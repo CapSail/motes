@@ -22,12 +22,19 @@ Runs in any browser, installs to a phone home screen as an app, works offline, a
 - **No guaranteed winner:** a house that outgrows the rest draws the pests first and can catch crowd fever (`KING` in `eco.js`).
 - **Hunting is a package.** The hunter's body (cheaper upkeep, rare breeding, thicker hide, carried eggs) comes in only from "mostly meat" up, together with the hunter's limits (`HUNT` in `eco.js`), so creatures that eat a bit of everything stay town folk.
 - **Family never hurts family.** Peaceful neighbours drift together and feed each other; anything frightening gets room.
-- **Towns** pack their nests tight, grow with their residents (four sizes), and wall themselves in. Unguarded nests get wrecked by hungry strangers; hungry egg thieves chew through walls.
+- **Towns** pack their nests tight, grow with their residents (four sizes, six where houses have moved in together), and wall themselves in. Unguarded nests get wrecked by hungry strangers; hungry egg thieves chew through walls.
+
+### Houses
+- Sociable creatures that keep a town become a **house**. A house takes in homeless friends (strangers too, in warm dishes), and well fed housemates put food on the table for hungry ones.
+- Towns that crowd each other come to a head: the two houses **move in together** (one bigger, mixed town, two names on the door) or **go to war**. A war ends in a truce, a surrender, or the losers packing up to settle elsewhere.
+- Big or restless houses **split**: part of the family walks off and founds a colony.
+- Every dish rolls its own **customs** (`customs.js`): how warm neighbours are, how restless, and what the local stomach favors. Some dishes grow a few big mixed towns, others scatter small colonies. Both customs about houses have sliders under Menu, Dish and saving.
+- Houses sit out the two challenges and Two Kingdoms.
 
 ### Worlds
 Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning gates and a vault), Two Kingdoms (castles, mountains, monarchs), Hunting Grounds (tall grass), Parasite Bloom (mire and salt springs), two evolved worlds and Day 1. What a world comes with cannot be erased. Seven dish shapes.
 
-Challenges: **The Long Winter** (60 alive after day 6) and **Guard the Keepers** (40 of the line alive until day 5 against three hunter waves).
+Challenges: **The Long Winter** (60 alive after day 6) and **Guard the Keepers** (60 of the line alive until day 5 against three hunter waves).
 
 ## What you can do
 - **Director mode:** the camera finds the drama, narrates it and slows time for the big moments.
@@ -54,6 +61,10 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 |---|---|
 | `sim.js` | the engine |
 | `eco.js` | food chain roles, eggs, parasites, packs, homes, smells, soil |
+| `hooks.js` | the plug board: how a rule system joins the engine |
+| `houses.js` | houses: taking in, merging, war, splits, colonies (numbers in `HOUSE`) |
+| `houses-ui.js` | everything about houses that you can see |
+| `customs.js` | what makes each dish its own |
 | `presets.js` | preset worlds and challenges |
 | `features.js` | the things only one world has, monarchs, newcomers |
 | `director.js` | director mode |
@@ -64,6 +75,16 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 | `ui.js`, `index.html` | drawing, controls and menus |
 | `guide.js` | How it works, About and credits, install steps |
 | `sw.js`, `manifest.webmanifest` | offline app |
+
+### Adding something new
+A rule system lives in its own file and never edits the engine:
+
+1. Write `thing.js`. Import `plug` from `hooks.js` and export `plug({ step, steer, save, load, ... })` with only the hooks you need; every hook is described at the top of `hooks.js`.
+2. Import it in `sim.js` and hand it the engine functions it needs at the bottom, next to `housesInit(ECO_API)`.
+3. Put what it shows (menu page, drawing, creature panel line) in `thing-ui.js` and call that from `ui.js`.
+4. Add both files to `FILES` in `sw.js` and bump `V`, add a section to `guide.js` and bump `VERSION`.
+
+Anything that should differ between dishes belongs in `customs.js`. Balance is judged across many seeds: dishes should come out different from each other and each stay lively, so check the spread as well as the average.
 
 Tests are headless scripts in `scripts/`: `eco-test`, `challenge-test`, `solid-test`, `steer-test`, `immortal-test`, `journal-test`, `spawn-test`, `wall-test`, `events-test`, `food-test`, `ext-test` (survival). To restart every device's dish after a big change, bump `WORLD_VER` in `ui.js`.
 

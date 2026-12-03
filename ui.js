@@ -6,6 +6,7 @@ import { PRESETS, CHALLENGES, presetWorld, challengeState, challengeTick } from 
 import { renderWorkshop } from './workshop.js';
 import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
+import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses } from './houses-ui.js';
 import { guideHTML, aboutHTML, VERSION, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
 // Install help: which device is this, are we already installed, and can the browser offer a one-tap install?
 const UA = navigator.userAgent;
@@ -39,7 +40,7 @@ function load() {
     } else { const s = localStorage.getItem(SAVE); if (s) return S.deserialize(s); }
   } catch (e) { console.warn('load failed', e); }
   firstRun = true;
-  return S.createWorld(S.BEST_SEED);          // a new game always starts at Day 1, generation 0, from the best founding seed
+  return S.freshCustoms(S.createWorld(S.BEST_SEED));          // a new game always starts at Day 1, generation 0, from the best founding seed, with customs of its own
 }
 w = load();
 // an evolved world: a dish grown on the dev machine before shipping (see scripts/grow-world.mjs)
@@ -267,11 +268,11 @@ function welcome3() {
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">A fresh dish for everyone. Friends pick parasites off each other, the nasty little guys get by on scraps, no house is guaranteed the crown, and every tribe has a proper title. Tap the clapperboard up top and let the dish film itself.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button><div class="dim" style="max-width:320px">Your dish carries on either way. To get everything a world now has, start that world from the Menu.</div>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">New: houses. Families around a town take in friends, move in together or go to war, and send people off to found colonies. Every dish has its own customs, so no two grow up alike.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button><div class="dim" style="max-width:320px">Your dish carries on either way, and houses form in it on their own.</div>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
-  if ($('v2New')) $('v2New').onclick = () => { if (!confirm('Erase your current dish, starred creatures and journals included, and start fresh?')) return; done(); setWorld(S.createWorld(S.BEST_SEED)); save(); maybeTour(); };
+  if ($('v2New')) $('v2New').onclick = () => { if (!confirm('Erase your current dish, starred creatures and journals included, and start fresh?')) return; done(); setWorld(S.freshCustoms(S.createWorld(S.BEST_SEED))); save(); maybeTour(); };
   $('v2Guide').onclick = () => { done(); menuTab = 'guide'; openMenu(); };
 }
 addEventListener('keydown', e => { if (e.code === 'Space') { $('bPause').click(); e.preventDefault(); } });
@@ -549,6 +550,7 @@ function renderInsp(force) {
   ib.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0"><span class="dot" style="background:${pal(m.hue, 4)}"></span>${esc(m.name)} ${m.fav ? '★' : ''}</h3><button data-a="close" style="width:50px;padding:0;font-size:20px" aria-label="Close">${follow ? '▾' : '✕'}</button></div>
   <div class="btns"><button data-a="follow" class="${follow ? 'on' : ''}">Follow</button><button data-a="fav">${m.fav ? '★ Immortal' : '☆ Star'}</button><button data-a="feed">Feed</button><button data-a="clone">Clone</button></div>${m.fav ? '<button data-a="steer" style="width:100%;margin-top:8px;min-height:50px">Take control</button><button data-a="journal" style="width:100%;margin-top:8px;min-height:46px">Read the journal</button>' : ''}
   <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && NICK[m.temper] !== roleOf(m) ? ' · ' + (NICK[m.temper] || m.temper) : ''}${m.home ? ' · has a home' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} kids</div>
+  ${houseLine(w, m, esc)}
   <div style="margin-top:8px;line-height:1.5"><b>Doing:</b> ${esc(cap[0])}<br><b>Feeling:</b> ${esc(cap[1])}</div>
   <div class="bars" style="margin-top:6px">${bar('energy', m.e, m.cap)}</div>
   <button data-a="more" style="width:100%;margin-top:8px;min-height:44px">${showMore ? '▴ Fewer details' : '▾ More details'}</button>${more}`;
@@ -637,6 +639,7 @@ const PAGES = [
   ['worlds', 'Worlds', 'A garden, a war or a fresh Day 1'],
   ['workshop', 'Workshop', 'Build a creature of your own'],
   ['species', 'The creatures', 'Who is winning, and who is gone'],
+  ['houses', 'Houses', 'Who moved in, who is feuding'],
   ['diary', 'The story', 'Firsts, feuds and farewells'],
   ['journals', 'Immortal journals', 'Your favorites, in full'],
   ['guide', 'How it works', 'The rules of the dish'],
@@ -645,7 +648,7 @@ const PAGES = [
   ['dish', 'Dish and saving', 'Shape, sound and backups'],
   ['install', 'Put it on your phone', 'Make it a real app'],
 ];
-const HOME = [['Play', ['worlds', 'workshop']], ['Watch', ['species', 'diary', 'journals']], ['Learn', ['guide', 'tour', 'about']], ['This device', ['dish', 'install']]];
+const HOME = [['Play', ['worlds', 'workshop']], ['Watch', ['species', 'houses', 'diary', 'journals']], ['Learn', ['guide', 'tour', 'about']], ['This device', ['dish', 'install']]];
 const GROUPPAGES = { life: ['species', 'tree', 'stats'], story: ['diary', 'stars'] };
 const SUBNAMES = { species: 'Tribes', tree: 'Family tree', stats: 'Stats', diary: 'Diary', stars: 'Starred' };
 // ---------- one immortal's journal ----------
@@ -703,7 +706,7 @@ function portrait(canvas, m, dt) {
   try { drawSquiggle(m, dt); } finally { ctx = main; cam.z = z; }
 }
 function startWorld(id) {
-  setWorld(presetWorld(id)); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; cam.x = cam.y = 0; cam.z = id === 'keepers' ? Math.min(W, H) / 260 : Math.min(W, H) / (2 * R) * 1.05;
+  setWorld(S.freshCustoms(presetWorld(id))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; cam.x = cam.y = 0; cam.z = id === 'keepers' ? Math.min(W, H) / 260 : Math.min(W, H) / (2 * R) * 1.05;
   const c = CHALLENGES.find(x => x[0] === id), p = PRESETS.find(x => x[0] === id), ft = FEATURE_TEXT[id]; showHint('', ft ? 'Only here: ' + ft[1] + '. ' + ft[2] : (c || p)[3] + (c ? ' Watch the count up top.' : ''));
 }
 function renderMenu() {
@@ -738,7 +741,10 @@ function renderMenu() {
     }
     return;
   }
-  if (menuTab === 'species') {
+  if (menuTab === 'houses') {
+    mbody.innerHTML = housesHTML(w, esc, pal);
+    mbody.onclick = e => { const b = e.target.closest('[data-at]'); if (!b) return; const [x, y] = b.dataset.at.split(',').map(Number); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; follow = false; camGoal = null; updChip(); cam.x = x; cam.y = y; cam.z = Math.max(cam.z, 1.2); };
+  } else if (menuTab === 'species') {
     const list = [...w.species.values()].sort((a, b) => (b.count - a.count) || (a.ext - b.ext));
     mbody.innerHTML = `<div class="dim">Nobody designed these. A new tribe appears when a family drifts far enough from its cousins. Tap one to meet a member.</div>` + list.slice(0, 80).map(s => `<div class="row" data-sp="${s.id}"><span class="dot" style="background:${pal(s.hue, s.ext ? -24 : 4)}"></span><b>${esc(s.name)}</b> ${s.ext ? '<span class="dim">extinct day ' + dayOf(s.ext) + '</span>' : (s.count ? `<button data-spot="${s.id}" class="${spot === s.id ? 'on' : ''}" style="padding:1px 9px;margin-left:4px;min-height:36px">Spotlight</button>${s.count <= 3 && s.peak >= 8 ? `<button data-help="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px">Help</button>` : ''}` : '') + `<button data-ren="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px" aria-label="Rename">Rename</button>`}<br><span class="dim">alive ${s.count} · peak ${s.peak} · born day ${dayOf(s.born)}${s.par && w.species.get(s.par) ? ' · from ' + esc(tribe(w.species.get(s.par).name)) : ''}</span></div>`).join('');
     mbody.onclick = e => {
@@ -748,7 +754,7 @@ function renderMenu() {
   } else if (menuTab === 'tree') {
     renderTree();
   } else if (menuTab === 'diary') {
-    const FILT = [['all', 'Everything'], ['year', 'Years'], ['first', 'Firsts'], ['species', 'Tribes'], ['event', 'Events'], ['rival', 'Rivals'], ['life', 'Lives'], ['fav', 'Stars']];
+    const FILT = [['all', 'Everything'], ['year', 'Years'], ['first', 'Firsts'], ['species', 'Tribes'], ['house', 'Houses'], ['event', 'Events'], ['rival', 'Rivals'], ['life', 'Lives'], ['fav', 'Stars']];
     const rows = S.allLog(w).filter(l => diaryFilter === 'all' || l.kind === diaryFilter).reverse().slice(0, 300);
     mbody.innerHTML = `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">${FILT.map(([k, l]) => `<button data-df="${k}" class="${diaryFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>` +
       (rows.map(l => `<div class="row k-${String(l.kind).replace(/\W/g, '')}"><span class="dim">${stamp(l.t)}</span> ${esc(l.text)}</div>`).join('') || '<div class="dim">Nothing here yet.</div>');
@@ -762,6 +768,7 @@ function renderMenu() {
     <div class="row">Average brain: ${(st.conns || 0).toFixed(1)} connections, ${(st.hid || 0).toFixed(2)} hidden neurons · average diet ${(st.diet || 0).toFixed(2)}</div>
     <div class="row">Births ${c.births} · eggs laid ${c.eggsLaid || 0} · crosses between tribes ${c.hybrids || 0} · deaths ${c.deaths} · kills ${c.kills} · built ${c.built} · torn down ${c.dug}</div>
     <div class="row">Friendships formed ${c.friends} · grudges ${c.grudges} · energy fed to relatives ${Math.round(c.famGifts)} · devoted-pair children ${c.devoted} · inbred births ${c.inbred}</div>
+    ${housesStatsHTML(w)}
     <div class="row">Energy shared ${Math.round(c.shared)} · stolen ${Math.round(c.stolen)} · hoarded ${Math.round(c.stored)} · tribes born ${c.newSpecies} · extinct ${c.extinct} · plagues ${c.plagues}</div>
     <h4>Records</h4>${fr('dynasty', 'Largest family', ' creatures')}${fr('oldest', 'Oldest', 's')}${fr('kids', 'Most children')}${fr('kills', 'Most kills')}${fr('brain', 'Biggest brain')}${fr('gen', 'Deepest generation')}`;
     drawGraph();
@@ -769,13 +776,13 @@ function renderMenu() {
     const card = ([id, , name, desc]) => `<button class="jrow" data-world="${id}"><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     mbody.innerHTML = '<div class="dim">Starting a world replaces this dish, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
-      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-seven days in. Farm country: wide fields, hardly any stone and families that stayed put.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-seven days in, with a different cast. Walled towns, more nests and more tribes.') +
+      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: houses moved in together and the biggest towns are a mix of tribes.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Open frontier: small houses and colonies all over the dish, and not all of them get along.') +
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A dish nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.world) { if (confirm('Erase this dish and start this world?')) startWorld(b.dataset.world); }
       else if (b.dataset.evo) { if (confirm('Replace this dish with this evolved world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
-      else if (b.dataset.day1) { if (confirm('Erase this dish and start a Day 1 dish?')) { setWorld(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9)); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
+      else if (b.dataset.day1) { if (confirm('Erase this dish and start a Day 1 dish?')) { setWorld(S.freshCustoms(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
     };
   } else if (menuTab === 'workshop') {
     renderWorkshop(mbody, { pal, portrait, look: S.previewMote, say: t => showHint('', t), drop: (design, count) => { dropCount = count || 3; dropDesign = design; menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; setTool('breed'); showHint('', `Tap the dish to drop in ${design.name || 'your creature'}.`); } });
@@ -795,6 +802,7 @@ function renderMenu() {
     <label class="wk">Food supply <b id="vFert">${w.fert}</b><input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"></label>
     <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events and newcomers</label>
     <p class="dim">Surprise weather, plague, meteors and crowd fever, plus fresh trouble wandering in when the hunters, parasites or egg thieves run thin.</p>
+    ${customsSettingsHTML(w)}
     <h4 class="msec">Dish shape</h4>
     <div class="chips" id="shapes">${S.SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" class="${(w.shape || 'circle') === k ? 'on' : ''}"><svg viewBox="-720 -720 1440 1440" width="30" height="30" style="vertical-align:middle;margin-right:8px"><path d="${S.shapeRings(k).map(r => 'M' + r.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join('L') + 'Z').join('')}" fill="#58c08a55" fill-rule="evenodd" stroke="#9fe0bd" stroke-width="60"/></svg>${n}</button>`).join('')}</div>
     <p class="dim">The glass changes on the spot and everyone slides inside. Whatever was built beyond the new edge is gone. World landmarks come back when the shape makes room again.</p>
@@ -806,6 +814,7 @@ function renderMenu() {
     <h4 class="msec">Start over</h4><div class="mrowb"><button id="nWorlds">Choose a world</button></div>
     <p class="dim">The dish saves itself on this device.</p>`;
     const g = id => $(id);
+    bindCustoms(w, S);
     g('shapes').onclick = e => { const b = e.target.closest('[data-shape]'); if (!b || b.dataset.shape === (w.shape || 'circle')) return; S.setShape(w, b.dataset.shape); undoStack.length = 0; ovT = 0; save(); for (const x of g('shapes').children) x.classList.toggle('on', x === b); showHint('', 'The dish is now: ' + S.SHAPES.find(s => s[0] === w.shape)[1] + '.'); };
     g('sMax').oninput = e => { w.maxPop = +e.target.value; g('vMax').textContent = w.maxPop; };
     g('sFert').oninput = e => { w.fert = +e.target.value; g('vFert').textContent = w.fert; };
@@ -1807,6 +1816,7 @@ function draw() {
   drawSky();
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
   if (w.steer && w.steer.on && !w.steer.stick) { ctx.strokeStyle = 'rgba(236,228,200,0.8)'; ctx.lineWidth = 1.6 / cam.z + 0.4; ctx.beginPath(); ctx.arc(w.steer.x, w.steer.y, 7 + Math.sin(performance.now() / 130) * 1.5, 0, 7); ctx.stroke(); }
+  if (layers.land) drawHouses(ctx, w, cam);      // names over towns, war lines, parties on the road
   const sm = selected();
   if (sm) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 / cam.z + 0.5; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r + 5, 0, 7); ctx.stroke();

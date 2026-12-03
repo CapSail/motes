@@ -207,3 +207,16 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Challenges: earlier balance checks stepped the sim at 0.2; the app steps at 0.05, and there Guard the Keepers could often be won untouched (also true of the live version before this). Re-judged at 0.05 with 6 small variations each: Winter is now seed 20 (untouched 0/6 won, helped 6/6); Keepers keeps seed 9 with the target raised from 12 to 40 (untouched 1/6 won, 0/1 at normal speed with no input; fed and defended 6/6). Some Keepers founding families starve inside their own walls whatever the player does, which is why the seed matters.
 - Judge any future challenge change at step 0.05, with a tick every step.
 - Fixed in passing: the "only 3 left" warning repeated after every reload (`warned` is now saved).
+- Group rules (from the PM, 2026-12-03): Motes is listed in `..\PHONE_APPS.md`; "5 🧫 MOTES" is its one and only chat, it edits only this folder, and it uses no side agents or side chats.
+
+## 2026-12-03: Motes 3.5, houses
+
+- Cap's asks: some mote types form house bonds; friendly houses that encroach merge or war; splits too; some dishes big diverse towns, others lots of little colonies; keep the project well segmented so changes hook in easily; check every menu; publish. And: "it's not about how the dish needs to turn out every time, it's keeping it variable enough to be something very different, and just as alive and thriving, is the goal." That sentence is the balance target: look at the spread across seeds, not only the average.
+- Structure: `hooks.js` is the plug board (hooks listed at the top of the file). `houses.js` is the rules (numbers in `HOUSE`), `houses-ui.js` everything visible, `customs.js` the per-dish dials (`warm`, `wander`, `gut`). README has the steps for adding the next system.
+- Houses: Herd, Hivemind, Horde and Pack hunter bond. Taking in friends (strangers too in warm dishes), a house supper table, crowding pressure that ends in a merge (bigger mixed town, two names) or a war (truce, surrender or exile), and splits that trek off to found colonies. Off in both challenges and Two Kingdoms.
+- Customs: rolled from the seed with their own dice. `gut` (diet exponent 2 to 3) lets stomachs differ between dishes. Dishes saved before 3.5, challenges and Two Kingdoms keep gut 3. `WORLD_VER` not bumped.
+- Anti-clumping: in big towns creatures only head for the middle at night from outside the walls, spread by id (`eco.js`).
+- Guard the Keepers: target 60 (was 40), three raiders in each of the first two waves (was two). Seed 9 unchanged.
+- Evolved worlds regrown: A is seed 531 (melting pot), B is seed 491 (open frontier, 17 settlements), both 75 sim-minutes (23 dish-days).
+- Checked: no dead dish in 64 runs x 1 h, 24 x 3 h and 12 partway to 10 h (2 to 9 hours reached). At 1 h, per dish: population 118 ± 30, tribes 22.5 ± 5, towns 9.5 ± 2, biggest town 25 ± 8 (peaks to 35 ± 13), per hour 2.7 move-ins, 2.0 wars, 4.2 partings, with wide spread. Ten rule tests pass; killers dropped into a dish last and the dish lives; both challenges lost when left alone at the app's own step. Phone-size menu check in the preview, no console errors; not tried on a real phone.
+- Open: tribes still thin out on long runs (it predates the town fix). A full 10-hour run of 12 dishes was started after publishing; see the next note.

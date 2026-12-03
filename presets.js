@@ -13,7 +13,7 @@ export const PRESETS = [
 ];
 export const CHALLENGES = [
   ['winter', '❄️', 'Challenge A: The Long Winter', 'Two ice ages and drought are coming. Have 60 alive when day 6 ends. Use anything you like.'],
-  ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 40 of the line alive to the end of day 5. Keep them fed.'],
+  ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 60 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
 const CHALLENGE_SEED = { winter: 20, keepers: 9 };   // judged at the app's own 0.05 step: usually lost if left alone, winnable with a player's help
@@ -85,6 +85,7 @@ export const KINDS = {
 };
 export function presetWorld(id, seed) {
   const w = S.createWorld(seed || CHALLENGE_SEED[id] || S.BEST_SEED);
+  if (id === 'winter' || id === 'keepers' || id === 'kingdoms') S.setCustoms(w, { gut: 3 });      // balanced as they are
   const at = (r, a) => [Math.cos(a) * S.R * r, Math.sin(a) * S.R * r];
   if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.4; }
   else if (id === 'barrens') { tweakSoil(w, 'barren'); w.nut.set(w.base); w.food.length = 0; const oases = [[0, 0], [-0.55, -0.35], [0.55, -0.3], [-0.35, 0.55], [0.45, 0.5]]; w.motes.forEach((m, i) => { const [ox, oy] = oases[i % 5]; m.x = ox * S.R + ((i * 37) % 60) - 30; m.y = oy * S.R + ((i * 53) % 60) - 30; }); for (const [ox, oy] of oases) for (let k = 0; k < 14; k++) S.paint(w, 'food', ox * S.R, oy * S.R, 60, 0.1); }
@@ -97,7 +98,7 @@ export function presetWorld(id, seed) {
     w.events = false; tweakSoil(w, 'rich'); w.nut.set(w.base);
     const kin = drop(w, Object.assign({}, KINDS.grazer, { brain: 'grazer', arms: 1, tool: 2, armor: 0.45, size: 0.55, speed: 0.55, bond: 0.95, energy: 0.9, name: 'Keeper' }), 0, 0, 14);
     const fam = w.motes.filter(m => m.sp === kin.sp); w.motes = w.motes.filter(m => m.sp === kin.sp); w.fert = 1.5; homestead(w, 0, 0, fam); for (const [fx, fy] of [[34, 22], [-36, -20], [-16, 38], [20, -38], [44, -4], [-44, 12], [0, 22], [8, -18], [-20, 4], [24, 2]]) S.paint(w, 'farm', fx, fy, 19, 1); S.paint(w, 'food', 0, 0, 55, 2); S.clearWalls(w);
-    w.challenge = { id, until: 5 * D, need: 40, line: kin.ln, waves: [[1 * D, 1.2, 2], [2.4 * D, 4.4, 2], [3.6 * D, 2.6, 3]], done: null };
+    w.challenge = { id, until: 5 * D, need: 60, line: kin.ln, waves: [[1 * D, 1.2, 3], [2.4 * D, 4.4, 3], [3.6 * D, 2.6, 3]], done: null };
   }
   if (id === 'kingdoms' || id === 'keepers') S.fixBuilt(w);      // what a world comes built with is there for good
   featSetup(w, id);                      // the things only this world has

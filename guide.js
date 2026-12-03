@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '3';
+export const VERSION = '3.5';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -166,11 +166,22 @@ export function guideHTML() {
 <li><b>Family does not bite family</b>, and a tribe does not hold grudges against itself.</li>
 <li><b>Everyone has a way of doing things.</b> A <b>Group Chat</b> (hive mind) moves and panics as one. A <b>Book Club</b> (herd) guards its own. A <b>Black Friday Crowd</b> (horde) swarms strangers. A <b>Bowling League</b> (pack hunters) fans out and surrounds. A <b>Lurker</b> lies dead still, then pounces. An <b>Introvert</b> goes it alone.</li>
 <li><b>Friends pick parasites off each other</b>, and sometimes eat them. Group Chats and Book Clubs help their own tribe, family and friends. A Bowling League only helps its own team. Nobody else bothers.</li>
-<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes.</li>
-<li><b>No house is guaranteed the crown.</b> One that outgrows the rest becomes the biggest target: parasites and egg thieves find it first, and crowd fever can break out in it. In Two Kingdoms the two crowns are measured against each other.</li>
+<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes, six for towns where houses have moved in together.</li>
+<li><b>No family is guaranteed the crown.</b> One that outgrows the rest becomes the biggest target: parasites and egg thieves find it first, and crowd fever can break out in it. In Two Kingdoms the two crowns are measured against each other.</li>
 <li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next hungry stranger. Fields and stone that nobody tends crumble.</li>
 <li><b>Neighbors</b> are chosen on merit. Peaceful grazers drift together and do each other good, which draws the borders. Anything frightening gets room.</li>
 <li><b>Friends and grudges</b> are earned. Close pairs share food and raise stronger young.</li>
+</ul></details>
+
+<details><summary>Houses</summary>
+<ul>
+<li>Every town grows a <b>house</b> around it, named for whoever started it. Group Chats, Book Clubs, Black Friday Crowds and Bowling Leagues feel part of one. Introverts, Lurkers and pests do not.</li>
+<li><b>Friends get taken in</b>, whatever their family or tribe, and warm dishes will even take in a stranger at the door. The well fed put something on the house table for the hungry.</li>
+<li><b>Two houses that crowd each other</b> come to a head. They either <b>move in together</b>, making one bigger and more mixed town, or go to <b>war</b>.</li>
+<li><b>In a war</b>, some of each side march on the other's town while the rest mind the nests. It ends in a truce, a surrender, or the losers packing up to start again somewhere else.</li>
+<li><b>Big or restless houses split</b>, and the ones who leave walk off to found a colony.</li>
+<li><b>Every dish has its own customs</b>: some lean to moving in, some to fighting, some to scattering. See them under <b>Houses</b>, change them under <b>Dish and saving</b>.</li>
+<li>Challenges and Two Kingdoms have their own quarrels, so houses sit those out.</li>
 </ul></details>
 
 <details><summary>Trouble makers</summary>
@@ -211,8 +222,8 @@ export function guideHTML() {
 </ul>
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
-<li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 40 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
-<li><b>Evolved worlds</b> start twenty-seven days in, with towns already built. <b>Day 1</b> starts clean.</li>
+<li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 60 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
+<li><b>Evolved worlds</b> start twenty-three days in, with towns and houses already there. <b>Day 1</b> starts clean.</li>
 <li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>
 
@@ -268,6 +279,8 @@ export function guideHTML() {
 <li>Drop some freeloaders on a Book Club and watch the friends get to work.</li>
 <li>Start Two Kingdoms and pick a side.</li>
 <li>Drop Porch Pirates next to a big town and watch the walls.</li>
+<li>Slide your dish's customs all the way to fighting, or all the way to colonies, and come back tomorrow.</li>
+<li>Open <b>Houses</b>, tap one at war and turn the director on.</li>
 <li>Steer an immortal straight through somebody's gate. Or through the wall.</li>
 <li>Beat both challenges. Then do it without Smite.</li>
 </ul></details>`;
@@ -282,6 +295,7 @@ export function aboutHTML() {
 <li>It takes two. Eggs are carried, nested, guarded and stolen.</li>
 <li>Friends who pick parasites off each other.</li>
 <li>Towns that grow with their residents, and no guaranteed winner.</li>
+<li>Houses that take in friends, move in together, go to war and send out colonies, in customs that differ from dish to dish.</li>
 <li>Every creature with a human name, every tribe with a title to match.</li>
 <li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>
 <li>Director mode. Sit back.</li>

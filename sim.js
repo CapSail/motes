@@ -12,6 +12,9 @@ import { PACK } from './founders.js';
 import { KIND_MOD, KIND, tribe } from './names.js';
 import { jOpen, jClose, jForget, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
 import { featInit, featStep } from './features.js';
+import { hooks } from './hooks.js';
+import { rollCustoms, OLD_GUT } from './customs.js';
+import { housesInit } from './houses.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
@@ -193,6 +196,13 @@ function giveNut(w, x, y, amt) {
   const q = amt * 0.25; if (i + 1 < n.length) n[i + 1] = Math.min(1.5, n[i + 1] + q); if (i - 1 >= 0) n[i - 1] = Math.min(1.5, n[i - 1] + q); if (i + GN < n.length) n[i + GN] = Math.min(1.5, n[i + GN] + q); if (i - GN >= 0) n[i - GN] = Math.min(1.5, n[i - GN] + q);
 }
 export const SPLIT = 0.56;
+// change a dish's customs (warm, wander, gut); a new stomach is felt by everyone already living there
+export function setCustoms(w, c) {
+  w.customs = Object.assign({}, w.customs, c);
+  if (c.gut !== undefined) for (const m of w.motes.concat((w.eggs || []).map(e => e.m))) { m.pk = w.customs.gut; derive(m); }
+}
+// a dish a player starts gets customs nobody saw coming, even from the same founders. Challenges and Two Kingdoms keep theirs.
+export const freshCustoms = (w, seed) => { if (!w.challenge && !w.realms) setCustoms(w, rollCustoms(seed || Date.now() % 2147483647)); return w; };
 
 function mutateG(g) {
   const b = g.b, mu = Math.max(0.25, b[B.MUT]);
@@ -354,6 +364,7 @@ export function createWorld(seed = 1, opts = {}) {
     if (Math.hypot(cx, cy) > R - CELL * 0.3) w.st[gy * GN + gx] = 255;
   }
   ecoSoil(w, seed * 7919 + 11, true);                          // rich valleys and poor flats, different in every dish
+  w.customs = rollCustoms(seed * 31 + 5);                      // and its own customs
   for (let i = 0; i < 700; i++) spawnFood(w, null, null, 0, 18);
   // a fresh dish starts from five lineages taken from evolved dishes (smart brains, generation 0), so it survives on any seed;
   // if the pack is missing it falls back to the hand-wired founders
@@ -409,7 +420,7 @@ export function derive(m) {
   m.thr = m.cap * (0.55 + 0.4 * b[B.REPRO]);
   m.invest = 0.25 + 0.5 * b[B.INVEST];
   m.intake = 0.7 + 0.6 * b[B.EFFIC];
-  m.plantEff = (1 - Math.pow(m.diet, globalThis.__PK || 3) * 0.92) * (1 - m.photo * 0.35);
+  m.plantEff = (1 - Math.pow(m.diet, globalThis.__PK || m.pk || OLD_GUT) * 0.92) * (1 - m.photo * 0.35);     // m.pk: what this dish's stomachs favor (customs.js)
   m.meatEff = 0.08 + 0.92 * m.diet;
   m.tpref = (b[B.TPREF] - 0.5) * 1.2; m.ttol = 0.15 + b[B.TTOL] * 0.6;
   m.toxr = b[B.TOXR]; m.disr = b[B.DISR];
@@ -463,6 +474,7 @@ function makeMote(w, g, x, y, e, gen) {
     dead: false, why: '', sick: 0, imm: 0, lt: w.t, cdB: 0, cdD: 0, cdA: rand() * 4, hurt: 0, killer: 0,
     r: 0, maxSp: 0, senseR: 0, diet: 0, armor: 0, photo: 0, cap: 0, life: 0, matureAge: 0, thr: 0, invest: 0, intake: 1,
     crowd: 0, ln: 0, strain: 0.5, imt: 0.5, aff: [0, 0, 0], para: 0, brood: 0, tier: 1, social: 0.5, home: null, foeId: 0, foeT: -9, preyId: 0, packN: 0, fightId: 0, fightT: -9, leeched: -9, leechT: -9, leechId: 0, latch: 0, latchT: 0, latchCd: 0, rt: 0, rth: 0, thrCap: 1, hunting: 0, bred: -999, sting: 0, camo: 0, jet: 0, jetOn: false, venom: 0, pod: 0, style: 0, spikes: 0, eyes: 2, frill: 0, glow: 0, mem: [0, 0, 0, 0, 0, 0], mood: 0, plantEff: 1, meatEff: 1, aimK: 0, aimX: 0, aimY: 0, aimT: -9, actT: -9, actK: 0, actX: 0, actY: 0, actS: 1, actF: 0, bt: 0, arms: 0, armLen: 0, tool: -1, hitB: 0, reach: 0, pierce: 0, greach: 0, gatherK: 1, tpref: 0, ttol: 0, toxr: 0, disr: 0, basal: 0, hue: 0, lobes: 3, bcost: 0,
+    hs: 0, foeHs: 0, hl: null, pk: w.customs ? w.customs.gut : OLD_GUT,
     pat: 0, accent: 0.5, ant: 0, fin: 0, segs: 4, lenF: 1, taper: 0.5, curl: 0, wamp: 0.5, wfreq: 0.5, limbs: 0, limbLen: 0.5, turnRate: 4.5, mvMul: 1, ph: rand() * 6.28,
   };
   derive(m); setBrain(m);
@@ -496,7 +508,7 @@ function assignSpecies(w, c, hint) {
 // Wild plants grow as meadows, not heaps: they like to sprout beside their own kind, but a full patch sends the seed elsewhere,
 // the whole dish has a carrying capacity, and whatever nobody eats withers and goes back into the soil.
 export const BITE = { guard: 0.25, feast: 1.35 };              // how well a hunter fends off teeth that were not made for hunting
-export { PARA, BROOD, PEST, GROOM, KING, HUNT };
+export { PARA, BROOD, PEST, GROOM, KING, HUNT, rollCustoms };
 export const GROW = { rate: 50, sprout: 0.45, spread: 24, bin: 70, patch: 9, cap: 850, life: 300, rim: 0.8, farm: 4 };
 const patchSide = () => Math.ceil((2 * R) / GROW.bin);
 function patchIdx(x, y) {
@@ -735,6 +747,7 @@ export function step(w, dt) {
 
   ecoStep(w, dt);
   featStep(w, dt);
+  hooks.step(w, dt);
 
   // births / deaths bookkeeping
   if (w.deadN) { let j = 0; for (let i = 0; i < motes.length; i++) if (!motes[i].dead) motes[j++] = motes[i]; motes.length = j; }
@@ -1177,7 +1190,7 @@ function think(w, m, i, dtt) {
   }
   if (m.cdD <= 0 && o[OUT.DIG] > 0.5 && idx >= 0) {
     const ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
-    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
+    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || hooks.friendly(m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
   }
   // -- reproduction
 }
@@ -1580,6 +1593,7 @@ export function deserialize(str) {
   w.stCount = sc; w.walls = w.st.reduce((n, s) => n + (s === 1 ? 1 : 0), 0);
   for (const f of d.food) { const p = { x: f[0], y: f[1], k: f[2], e: f[3], dead: false, age: f[4] || 0 }; if (f[4] === undefined && !p.k) p.age = plantLife(p) * (Math.abs(p.x * 3.17 + p.y * 7.73) % 1) * 0.8; w.food.push(p); }
   for (const s of d.species) w.species.set(s.id, { id: s.id, name: s.name, hue: s.hue, rep: unpackG(s.rep), count: 0, peak: s.peak, born: s.born, ext: s.ext, par: s.par, shown: s.sh === undefined ? true : !!s.sh, warned: !!s.wn });
+  w.customs = (d.eco && d.eco.customs) || { ...rollCustoms((d.eco && d.eco.soil) || 7), gut: OLD_GUT }; w.houses = null;     // older dishes keep their stomachs
   for (const p of d.motes) {
     const m = makeMote(w, unpackG(p.g), p.x, p.y, p.e, p.gen);
     m.id = p.i; m.ln = p.ln || 0; m.strain = p.sn === undefined ? 0.5 : p.sn; m.name = p.n; m.h = p.h; m.age = p.a; m.sp = p.sp; m.par = p.p; m.pa = p.pa || 0; m.pb = p.pb || 0; m.fr = new Map(p.fr || []); m.anc = p.an; m.kids = p.k; m.kills = p.kl; m.fav = !!p.f; m.sick = p.sk; m.imm = p.im; m.e = p.e; m.lt = w.t;
@@ -1675,7 +1689,7 @@ export function catchUpReport(cu) {
   let newSp = 0; for (const id of w.species.keys()) if (!b.speciesIds.has(id)) newSp++;
   const now = standingNow(w);
   const favs = b.favs.map(f => { const m = w.byId.get(f.id); return m && !m.dead ? { name: m.name, kids: m.kids - f.kids, kills: m.kills - f.kills } : { name: f.name, gone: true }; });
-  const rank = { year: 5, species: 4, first: 4, event: 3, fav: 3, life: 2 };
+  const rank = { year: 5, species: 4, first: 4, event: 3, fav: 3, house: 3, life: 2 };
   const news = allLog(w).filter(e => e.t > b.t && rank[e.kind]).sort((x, y) => rank[y.kind] - rank[x.kind] || y.t - x.t).slice(0, 4).sort((x, y) => x.t - y.t);
   return { simSec: cu.done * cu.dt, from: b.t, to: w.t, popBefore: b.pop, popAfter: w.motes.length, births: more('births'), deaths: more('deaths'), kills: more('kills'), built: more('built'), laid: more('eggsLaid'), hatched: more('hatched'), eaten: more('eggsEaten'), newSp, extinct: c.extinct - b.extinct, walls: [b.walls, now.walls], nests: [b.nests, now.nests], favs, news };
 }
@@ -1767,4 +1781,5 @@ export function spawnDesign(w, x, y, d, n = 3) {
   return first;
 }
 featInit({ R, CELL, GN, rand, cidx, solidAt, clearPath, spawnFood, log, clearWalls, milestone, spawn: spawnDesign, fix: fixCell, unfix: unfixCell, stone: (w, x, y, r) => { paint(w, 'wall', x, y, r, 1); for (let i = 0; i < w.st.length; i++) if (w.st[i] === 1 && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= r) fixCell(w, i); } });
-ecoInit({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, clearPath, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });
+const ECO_API = ({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, clearPath, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });
+ecoInit(ECO_API); housesInit(ECO_API);
