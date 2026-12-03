@@ -293,7 +293,8 @@ export function guideHTML() {
 <details><summary>While you are away, saving, and moving dishes</summary>
 <ul>
 <li>Your dish <b>saves itself</b> on this device every 45 seconds and whenever you leave.</li>
-<li>When you come back after a while, the dish <b>fast-forwards</b>: 1 second away is 0.25 seconds of dish time, up to about 40 dish-minutes, and you get a welcome-back report (births, deaths, new species, structures). The last dozen motes are protected during the fast-forward so you never return to an empty dish. You can tap <b>Skip ahead</b> to stop early.</li>
+<li>When you come back, the dish <b>jumps straight to now</b>. A welcome-back card says how long you were gone and what happened: creatures, births, deaths, eggs, new and lost kinds, nests and walls, your immortals and the big news. Dish time while away runs slowly (a quarter speed at most), only as much as your device can work out in a few seconds, and the last dozen creatures are protected.</li>
+<li><b>Towns:</b> packs pack their nests tight together, ring them with stone (leaving gates), sow fields inside and carry their eggs home to lay among the nests.</li>
 <li><b>Phone ↔ PC:</b> Menu → Dish and saving → <b>Download dish file</b> or <b>Copy dish code</b>, then <b>Load</b> it on the other device. Each device keeps its own copy.</li>
 <li><b>Dish settings:</b> max population (lower on slow phones), food abundance, random events on or off, and a New dish button (erases the current one).</li>
 <li><b>Everyone has an American name</b> (like Jake Miller), and children carry their parent's last name, so you can spot families. The icons and the panel use first names.</li>

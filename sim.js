@@ -10,7 +10,7 @@
 
 import { PACK } from './founders.js';
 import { jOpen, jClose, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
-import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf } from './eco.js';
+import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, TOWN } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
 export const GN = Math.ceil((2 * R) / CELL);
@@ -696,7 +696,7 @@ function body(w, m, dt, tempG) {
   if (steered) {                                            // you have the wheel: swim toward the finger, coast to a stop when it lifts
     const dx = steered.x - m.x, dy = steered.y - m.y, d = Math.hypot(dx, dy), off = ((((Math.atan2(dy, dx) - m.h + Math.PI) % 6.2832) + 6.2832) % 6.2832) - Math.PI;
     if (steered.on && d > 4) { const turn = m.turnRate * 2.2 * dt; m.h += clamp(off, -turn, turn); drive = d < 30 && Math.abs(off) > 1 ? 0.25 : Math.min(1, 0.25 + d / 40); } else drive = 0;
-  } else m.h += clamp(o[OUT.TURN] + m.rt, -1.5, 1.5) * m.turnRate * dt;
+  } else m.h += clamp(o[OUT.TURN] + m.rt, -1.5, 1.5) * m.turnRate * Math.min(dt, 0.25);        // big offline steps must not set them spinning
   const target = drive * m.maxSp * (m.jetOn ? 1 + 0.7 * m.jet : 1);
   m.v += (target - m.v) * Math.min(1, dt * 4);
   const ch = Math.cos(m.h), sh = Math.sin(m.h);
@@ -1070,11 +1070,12 @@ function think(w, m, i, dtt) {
   if (m.cdB <= 0 && idx >= 0 && w.stCount < 3200 && (globalThis.__NOSURV || m.e > m.cap * 0.5 || (w.steer && w.steer.id === m.id && w.steer.build))) {
     let bt = 0, best = 0.5;
     for (let k = 0; k < 4; k++) if (o[OUT.B_WALL + k] > best) { best = o[OUT.B_WALL + k]; bt = k + 1; }
-    if (bt && !(bt === 3 && (w.nNest || 0) > 44) && !(bt === 1 && (w.walls || 0) > 380)) {
+    if (bt && !(bt === 3 && (w.nNest || 0) > 62) && !(bt === 1 && (w.walls || 0) > TOWN.walls)) {
       const cost = [0, 9, 13, 16, 12][bt];
       if (m.e > cost * 2.5) {
         let ti = idx;
         if (bt === 1) ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
+        if (ti >= 0 && !(w.steer && w.steer.id === m.id)) { ti = ecoSite(w, m, bt, ti); if (ti < 0) m.cdB = 1; }   // on their own they build towns, not litter
         if (ti >= 0) {
           const cur = w.st[ti];
           if (cur === bt && w.hp[ti] < 255 && w.hp[ti] > 0) { w.hp[ti] = Math.min(250, w.hp[ti] + 60); m.e -= cost * 0.4; m.cdB = 2; }
@@ -1092,7 +1093,7 @@ function think(w, m, i, dtt) {
   }
   if (m.cdD <= 0 && o[OUT.DIG] > 0.5 && idx >= 0) {
     const ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
-    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
+    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
   }
   // -- reproduction
   m.cdA -= dtt;
@@ -1217,9 +1218,9 @@ function structures(w, dt) {
   for (const f of w.food) { const c = cidx(f.x, f.y); if (c >= 0 && !f.dead && f.k === 0 && crop[c] < 250) crop[c]++; }
   for (let i = 0; i < N; i++) {
     const t = st[i]; if (t === 0 || t === 255) continue;
-    count++; if (t === 1) walls++;
+    count++; if (t === 1 && hp[i] < 255) walls++;                // great stone never wears, and does not use up the wall allowance
     if (hp[i] < 255) {
-      wear[i] += (t === 1 ? 0.2 : t === 3 ? (w.lived && w.lived.has(i) ? 0.12 : 1) : t === 2 ? 0.9 : 0.5) * dt;   // stone and lived-in nests last a long time; empty nests and fields fade
+      wear[i] += (t === 1 ? (w.lived && w.lived.has(i) ? 0.1 : 0.22) : t === 3 ? (w.lived && w.lived.has(i) ? 0.12 : 1) : t === 2 ? (w.lived && w.lived.has(i) ? 0.35 : 0.9) : 0.5) * dt;   // stone and lived-in nests last a long time; empty nests and fields fade
       const n = wear[i] | 0; wear[i] -= n;             // hp holds whole numbers, so slow wear is saved up until it makes one
       const v = hp[i] - n;
       if (v <= 0) { if (t === 4 && w.store[i] > 0) { const n = Math.min(10, Math.ceil(w.store[i] / 18)); for (let q = 0; q < n; q++) spawnFood(w, (i % GN + 0.5) * CELL - R + gauss() * 4, Math.floor(i / GN) * CELL + CELL / 2 - R + gauss() * 4, 0, 18); w.store[i] = 0; } st[i] = 0; hp[i] = 0; count--; }
@@ -1434,7 +1435,7 @@ export function meteor(w, x, y, rad = 135) {
   let dead = 0;
   for (const m of w.motes) if (!m.dead && Math.hypot(m.x - x, m.y - y) < rad) { if (kill(w, m, 'meteor')) dead++; }
   if (w.deadN) { let j = 0; for (let i = 0; i < w.motes.length; i++) if (!w.motes[i].dead) w.motes[j++] = w.motes[i]; w.motes.length = j; w.deadN = 0; }
-  for (const f of w.food) if (Math.hypot(f.x - x, f.y - y) < rad) f.dead = true;
+  for (const f of w.food) if (Math.hypot(f.x - x, f.y - y) < rad) f.dead = true; cleanFood(w);
   const gx0 = Math.floor((x - rad + R) / CELL), gx1 = Math.floor((x + rad + R) / CELL), gy0 = Math.floor((y - rad + R) / CELL), gy1 = Math.floor((y + rad + R) / CELL);
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
     if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) continue;
@@ -1509,22 +1510,31 @@ export function deserialize(str) {
 }
 
 // ---------- offline catch-up (called by UI in slices) ----------
+// Time away is lived at a quarter speed, up to 12 dish-days. A time limit (cu.limit, in ms) lets the app jump straight back:
+// whatever fits inside it is what the dish lived. Creatures keep thinking every step here, or whole dishes die while you are out.
+const standingNow = w => { let walls = 0, nests = 0; for (let i = 0; i < w.st.length; i++) { if (w.st[i] === 1 && w.hp[i] < 255) walls++; else if (w.st[i] === 3) nests++; } return { walls, nests }; };
 export function beginCatchUp(w, awaySec) {
   const simSec = Math.min(awaySec * 0.25, 2400);
   const dt = 0.5, ticks = Math.floor(simSec / dt);
-  return { w, ticks, done: 0, dt, simSec, before: { pop: w.motes.length, species: new Set(w.motes.map(m => m.sp)), counters: Object.assign({}, w.counters), speciesIds: new Set(w.species.keys()), extinct: w.counters.extinct } };
+  return { w, ticks, done: 0, dt, spent: 0, limit: Infinity, each: null, before: Object.assign({ t: w.t, pop: w.motes.length, counters: Object.assign({}, w.counters), speciesIds: new Set(w.species.keys()), extinct: w.counters.extinct, favs: w.motes.filter(m => m.fav).map(m => ({ id: m.id, name: m.name, kids: m.kids, kills: m.kills })) }, standingNow(w)) };
 }
 export function runCatchUp(cu, budgetMs) {
   const w = cu.w, t0 = Date.now();
   w.mercy = true; w.noLog = false; w.thinkMask = 0;
-  while (cu.done < cu.ticks && Date.now() - t0 < budgetMs) { step(w, cu.dt); cu.done++; if (!w.motes.length) { cu.done = cu.ticks; break; } }
+  while (cu.done < cu.ticks && Date.now() - t0 < budgetMs) { step(w, cu.dt); cu.done++; if (cu.each) cu.each(w); if (!w.motes.length && !w.eggs.length) cu.ticks = cu.done; }
   w.mercy = false; w.thinkMask = 1;
+  cu.spent += Date.now() - t0;
+  if (cu.spent >= cu.limit && cu.done >= 1) cu.ticks = cu.done;
   return cu.done >= cu.ticks;
 }
 export function catchUpReport(cu) {
-  const w = cu.w, b = cu.before, c = w.counters, bc = b.counters;
+  const w = cu.w, b = cu.before, c = w.counters, bc = b.counters, more = k => Math.max(0, Math.round((c[k] || 0) - (bc[k] || 0)));
   let newSp = 0; for (const id of w.species.keys()) if (!b.speciesIds.has(id)) newSp++;
-  return { simSec: cu.simSec, popBefore: b.pop, popAfter: w.motes.length, births: c.births - bc.births, deaths: c.deaths - bc.deaths, kills: c.kills - bc.kills, built: c.built - bc.built, newSp, extinct: c.extinct - b.extinct };
+  const now = standingNow(w);
+  const favs = b.favs.map(f => { const m = w.byId.get(f.id); return m && !m.dead ? { name: m.name, kids: m.kids - f.kids, kills: m.kills - f.kills } : { name: f.name, gone: true }; });
+  const rank = { year: 5, species: 4, first: 4, event: 3, fav: 3, life: 2 };
+  const news = allLog(w).filter(e => e.t > b.t && rank[e.kind]).sort((x, y) => rank[y.kind] - rank[x.kind] || y.t - x.t).slice(0, 4).sort((x, y) => x.t - y.t);
+  return { simSec: cu.done * cu.dt, from: b.t, to: w.t, popBefore: b.pop, popAfter: w.motes.length, births: more('births'), deaths: more('deaths'), kills: more('kills'), built: more('built'), laid: more('eggsLaid'), hatched: more('hatched'), eaten: more('eggsEaten'), newSp, extinct: c.extinct - b.extinct, walls: [b.walls, now.walls], nests: [b.nests, now.nests], favs, news };
 }
 
 // genome helpers for the founders pack (see scripts/make-founders.mjs)

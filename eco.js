@@ -28,6 +28,93 @@ export const roleOf = m => (m.para ? 'Parasite' : m.brood ? 'Egg thief' : ROLES[
 // eating down the chain pays; eating your equals or betters pays poorly; apex hunters are built to take hunters
 export const ecoChain = (m, t) => (t.para ? 0.3 : m.tier === 4 && t.tier === 3 ? 1.35 : m.tier > t.tier ? 1.08 : m.tier === t.tier ? 0.88 : 0.68);
 
+// ---------- towns: one tight cluster of nests with a ring of stone around it and two gates ----------
+export const TOWN = { r: 52, max: 14, apart: 175, walls: 430, nests: 5, reach: 420 };
+const SPOTS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]];   // nests sit touching each other
+const cellXY = i => [(i % A.GN + 0.5) * A.CELL - A.R, (Math.floor(i / A.GN) + 0.5) * A.CELL - A.R];
+const angd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+export const gateWidth = t => Math.min(0.52, 32 / t.r);
+const gapOf = (x, y) => (Math.abs(Math.round(x * 7 + y * 13)) % 63) / 10;
+export function ecoTown(w, i, ln, r, g, cap, k) {
+  const [x, y] = cellXY(i), t = { i, x, y, ln, r: r || TOWN.r, g: g === undefined ? gapOf(x, y) : g, cap: cap || TOWN.nests, k: k || 0, slots: null };
+  (w.towns || (w.towns = [])).push(t); return t;
+}
+function myTown(w, m) { if (m.home && w.towns) for (const t of w.towns) if (Math.abs(t.x - m.home[0]) < 8 && Math.abs(t.y - m.home[1]) < 8) return t; return null; }
+function kinTown(w, m) {                               // the family town, or failing that one where its own kind lives
+  let t = lineTown(w, m.ln, m.x, m.y); if (t && dist2(m, t) < TOWN.reach * TOWN.reach) return t;
+  let bd = TOWN.reach * TOWN.reach; t = null; if (w.towns) for (const o of w.towns) if (o.sp === m.sp) { const d = dist2(m, o); if (d < bd) { bd = d; t = o; } }
+  return t;
+}
+function lineTown(w, ln, x, y) { let best = null, bd = 1e12; if (w.towns) for (const t of w.towns) if (t.ln === ln) { const d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d < bd) { bd = d; best = t; } } return best; }
+const dist2 = (m, t) => (m.x - t.x) ** 2 + (m.y - t.y) ** 2;
+export function townSlots(w, t) {                       // the cells its wall belongs on
+  if (t.slots) return t.slots;
+  const GN = A.GN, C = A.CELL, k = t.k || Math.ceil(t.r / C) + 1, gw = gateWidth(t), out = [], set = new Set();
+  for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) {
+    if (t.k) {                                       // a castle: the stone they keep up is the square keep, open in the middle of each side
+      const ax = Math.abs(dx), ay = Math.abs(dy); if (Math.max(ax, ay) !== t.k || Math.min(ax, ay) <= 1) continue;
+    } else {
+      if (Math.abs(Math.hypot(dx, dy) * C - t.r) > C * 0.5) continue;
+      const a = Math.atan2(dy, dx); if (Math.abs(angd(a, t.g)) < gw || Math.abs(angd(a, t.g + Math.PI)) < gw) continue;
+    }
+    const gx = t.i % GN + dx, gy = Math.floor(t.i / GN) + dy; if (gx < 0 || gy < 0 || gx >= GN || gy >= GN || !A.inDish(t.x + dx * C, t.y + dy * C)) continue;
+    out.push(gy * GN + gx); set.add(gy * GN + gx);
+  }
+  t.set = set; return (t.slots = out);
+}
+const slotTown = (w, i) => { if (w.towns) for (const t of w.towns) { townSlots(w, t); if (t.set.has(i)) return t; } return null; };
+const spot = (t, k) => (Math.floor(t.i / A.GN) + SPOTS[k][1]) * A.GN + (t.i % A.GN) + SPOTS[k][0];
+const heartTown = (w, i) => { if (w.towns) for (const t of w.towns) for (let k = 0; k < SPOTS.length; k++) if (spot(t, k) === i) return t; return null; };
+function canFound(w, x, y, ln) {
+  const T = w.towns || (w.towns = []); if (T.length >= TOWN.max || x * x + y * y > (A.R - TOWN.r - 26) ** 2) return false;
+  let own = 0;
+  for (const t of T) {
+    const d = Math.hypot(t.x - x, t.y - y); if (d < TOWN.apart + t.r - TOWN.r) return false;
+    if (t.ln === ln) { own++; if (d < TOWN.reach) return false; }
+  }
+  return own < 2;                                    // a family keeps to one town, or a second one far away
+}
+function wallSpot(w, t, m) {                          // the nearest gap or damaged stone in my town's ring that I can reach
+  const C = A.CELL; let best = -1, bd = 3600;
+  for (const i of townSlots(w, t)) {
+    const st = w.st[i]; if (st !== 0 && !(st === 1 && w.own[i] === t.ln && w.hp[i] < 160)) continue;
+    const [x, y] = cellXY(i), d = (x - m.x) ** 2 + (y - m.y) ** 2; if (d >= bd) continue;
+    if (st === 0) { let busy = false; for (const o of w.motes) { const dx = Math.max(0, Math.abs(o.x - x) - C / 2), dy = Math.max(0, Math.abs(o.y - y) - C / 2); if (dx * dx + dy * dy < (o.r + 1) ** 2) { busy = true; break; } } if (busy) continue; }
+    best = i; bd = d;
+  }
+  return best;
+}
+function nestSpot(w, t) {                             // a worn nest to mend, or the next free place in the cluster
+  let n = 0, free = -1;
+  for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (w.st[i] === 3 && w.own[i] === t.ln) { n++; if (w.hp[i] < 130) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
+  return n < t.cap ? free : -1;
+}
+const YARD = [[2, 1], [-2, -1], [-1, 2], [1, -2], [2, -1], [-2, 1], [1, 2], [-1, -2], [3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2], [2, -2], [-2, 2]];   // inside the ring, around the nests
+const yardCell = (t, k) => (Math.floor(t.i / A.GN) + YARD[k][1]) * A.GN + (t.i % A.GN) + YARD[k][0];
+function yardSpot(w, t) {                              // the town's own fields: mend one, or sow the next
+  if (t.k) return -1; let n = 0, free = -1;
+  for (let k = 0; k < YARD.length; k++) { const i = yardCell(t, k); if (w.st[i] === 2 && w.own[i] === t.ln) { n++; if (w.hp[i] < 110) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
+  return n < 8 ? free : -1;
+}
+// where a creature's own wish to build is allowed to land: walls go on its town's ring, nests go tight together
+export function ecoSite(w, m, type, ti) {
+  const t = myTown(w, m) || lineTown(w, m.ln, m.x, m.y);
+  if (type === 1) return t && dist2(m, t) < (t.r + 60) ** 2 ? wallSpot(w, t, m) : -1;
+  if (type === 3) {
+    if (t && dist2(m, t) < t.r * t.r) return nestSpot(w, t);
+    const [x, y] = cellXY(ti); return w.st[ti] === 0 && w.terr[ti] === 0 && canFound(w, x, y, m.ln) ? ti : -1;
+  }
+  return slotTown(w, ti) || heartTown(w, ti) ? -1 : ti;       // farms and granaries leave the ring and the nests alone
+}
+// a ready-made town (preset worlds): the whole ring standing and the nests packed in the middle
+export function ecoRaise(w, i, ln, r, g, cap, nests, hp, k) {
+  const t = ecoTown(w, i, ln, r, g, cap, k);
+  for (let k = 0; k < nests; k++) { const s = spot(t, k); w.st[s] = 3; w.hp[s] = 255; w.own[s] = ln; }
+  for (const s of townSlots(w, t)) if (w.st[s] === 0 || w.st[s] === 1) { w.st[s] = 1; w.hp[s] = hp; w.own[s] = ln; }
+  return t;
+}
+export const ecoOurs = (w, m, ln) => { const t = myTown(w, m); return !!t && t.ln === ln; };
+
 // ---------- packs ----------
 export const ecoMates = (m, o) => !m.para && !o.para && o.sp === m.sp && (o.ln === m.ln || A.relOf(m, o) > 0 || (m.fr.get(o.id) || 0) > 0.3);
 const acc = { m: null, host: null, hd: 0, px: 0, py: 0, hx: 0, hy: 0, pn: 0, share: 0, foe: 0, atk: new Map(), intr: null, idd: 0 };
@@ -41,9 +128,9 @@ export function ecoScan(w, m, o, d2) {
     if (o.foeId && w.t - o.foeT < 4) acc.foe = o.foeId;                     // a packmate is under attack
     if (o.hunting && o.preyId) acc.share = o.preyId;                        // a packmate is on a trail
     if (o.bt && o.o[A.OUT.BITE] > 0.3) acc.atk.set(o.bt, (acc.atk.get(o.bt) || 0) + 1);
-  } else if (m.home && o.ln !== m.ln) {
-    const hx = o.x - m.home[0], hy = o.y - m.home[1], q = hx * hx + hy * hy;      // a stranger inside our walls
-    if (q < 2300 && q < acc.idd && (m.x - m.home[0]) ** 2 + (m.y - m.home[1]) ** 2 < 8100) { acc.idd = q; acc.intr = o; }
+  } else if (m.home && o.ln !== m.ln && !(o.home && o.home[0] === m.home[0] && o.home[1] === m.home[1])) {
+    const r = m.hr || TOWN.r, hx = o.x - m.home[0], hy = o.y - m.home[1], q = hx * hx + hy * hy;      // a stranger inside our walls
+    if (q < (r + 8) ** 2 && q < acc.idd && (m.x - m.home[0]) ** 2 + (m.y - m.home[1]) ** 2 < (r + 80) ** 2) { acc.idd = q; acc.intr = o; }
   }
 }
 // biting together lands more often; a defended target is harder to take
@@ -110,13 +197,28 @@ export function ecoReflex(w, m, idx, ch, sh) {
     if (mine) { if (hunger > 0.35 || w.light < 0.45) smellPull(w, m, ch, sh, w.chem[2], 0.7); }
     else if (!(m.diet > 0.55 && hunger > 0.4)) smellPull(w, m, ch, sh, w.chem[2], -0.8);         // respect another's border, unless a hungry raider
   }
-  // home: tired, hungry or at night, head back to the nest
+  // home: tired or at night, head back to the town; well fed, do not stray far; hungry inside bare walls, go out by a gate
   if (m.home) {
-    const i = A.cidx(m.home[0], m.home[1]);
-    if (i < 0 || w.st[i] !== 3) { m.home = null; if (m.fav) A.jAdd(w, m, 'world', 'Its home nest is gone.', 'nolhome', 200); }
-    else if ((hunger > 0.55 && w.light < 0.7) || w.light < 0.35) { const d = (m.x - m.home[0]) ** 2 + (m.y - m.home[1]) ** 2; if (d > 900) toward(m, ch, sh, m.home[0], m.home[1], 0.8, 0.2); }
+    const t = myTown(w, m);
+    if (!t) { m.home = null; if (m.fav) A.jAdd(w, m, 'world', 'Its home nest is gone.', 'nolhome', 200); }
+    else {
+      const d = Math.sqrt(dist2(m, t));
+      const ready = !m.brood && m.e >= m.thr * 0.96 && m.age > m.matureAge;
+      if (ready && d > t.r * 0.6) homeward(m, ch, sh, t, d, 1.5, 0.4);
+      else if (d < t.r + 8 && hunger > 0.42 && w.light >= 0.25 && m.inp[A.IN.FOODDENS] < 0.45) { const ga = gateNear(m, t); toward(m, ch, sh, t.x + Math.cos(ga) * (t.r + 40), t.y + Math.sin(ga) * (t.r + 40), 1.2, 0.5); }
+      else if (w.light < 0.35 && hunger < 0.55 && d > 30) homeward(m, ch, sh, t, d, 0.9, 0.25);      // a fed creature sleeps at home; a hungry one forages
+      else if (hunger < 0.35 && m.social > 0.45 && d > Math.min(t.r * 2.8, 250)) homeward(m, ch, sh, t, d, 0.55, 0.14);
+    }
   }
   return out;
+}
+const gateNear = (m, t) => { const step = t.k ? Math.PI / 2 : Math.PI; return t.g + Math.round(angd(Math.atan2(m.y - t.y, m.x - t.x), t.g) / step) * step; };   // castles have four gates
+function homeward(m, ch, sh, t, d, kt, kr) {          // come in through a gate, walking round the wall to reach it
+  if (d <= t.r + 4) return toward(m, ch, sh, t.x, t.y, kt, kr);
+  const a = Math.atan2(m.y - t.y, m.x - t.x), ga = gateNear(m, t), off = angd(ga, a);
+  if (Math.abs(off) < gateWidth(t)) return toward(m, ch, sh, t.x, t.y, kt, kr);
+  const far = d > t.r + 70, aim = far ? ga : a + Math.max(-0.6, Math.min(0.6, off)), rr = t.r + 30;
+  return toward(m, ch, sh, t.x + Math.cos(aim) * rr, t.y + Math.sin(aim) * rr, kt, kr);
 }
 
 // ---------- actions taken by instinct, after the brain has had its say ----------
@@ -154,35 +256,42 @@ export function ecoAct(w, m, tgt, o, dtt, idx) {
       break;
     }
   }
-  // build the home: a nest in good company, then a ring of stone around it with two wide ways in
-  if (m.social > 0.5 && m.e > m.cap * 0.72 && m.age > m.matureAge && m.cdB <= 0 && idx >= 0 && !(w.steer && w.steer.id === m.id)) {
-    if (!m.home) {
-      if (acc.pn >= 2 && (w.nNest || 0) < 40 && w.st[idx] === 0 && w.terr[idx] === 0 && A.rand() < 0.08 * dtt) {
-        w.st[idx] = 3; w.hp[idx] = 230; w.own[idx] = m.ln; m.e -= 13; m.cdB = 4; w.stCount++; w.counters.built++; w.nNest = (w.nNest || 0) + 1; settle(w, m, idx);
-        A.milestone(w, 'home', `${m.name} founded a home nest for the pack.`); if (m.fav) A.jAdd(w, m, 'deed', 'Founded a home nest.', 'home', 100);
-      } else if (w.st[idx] === 3 && w.own[idx] === m.ln) settle(w, m, idx);
-    } else if ((w.walls || 0) < 320 && A.rand() < 0.22 * dtt) ringWall(w, m);
+  // build the town: found it in good company, then wall it round and pack the nests tight inside
+  if (m.social > 0.45 && m.e > m.cap * 0.6 && m.age > m.matureAge && m.cdB <= 0 && idx >= 0 && !(w.steer && w.steer.id === m.id)) {
+    let t = myTown(w, m);
+    if (!t) {
+      const kin = kinTown(w, m);
+      if (kin) { m.home = [kin.x, kin.y]; m.hr = kin.r; t = kin; }
+      else if (m.social > 0.5 && m.e > m.cap * 0.65 && acc.pn >= 2 && w.st[idx] === 0 && w.terr[idx] === 0 && A.rand() < 0.15 * dtt) {
+        const [x, y] = cellXY(idx);
+        if (canFound(w, x, y, m.ln)) { t = ecoTown(w, idx, m.ln); w.st[idx] = 3; w.hp[idx] = 230; w.own[idx] = m.ln; m.e -= 13; m.cdB = 3; w.stCount++; w.counters.built++; w.nNest = (w.nNest || 0) + 1; m.home = [t.x, t.y]; m.hr = t.r; A.milestone(w, 'home', `${m.name} founded a town for the pack.`); if (m.fav) A.jAdd(w, m, 'deed', 'Founded a home nest.', 'home', 100); }
+      }
+    }
+    if (t && m.cdB <= 0 && dist2(m, t) < (t.r + 60) ** 2 && A.rand() < 0.8 * dtt) {
+      const i = (w.walls || 0) < TOWN.walls ? wallSpot(w, t, m) : -1;
+      const f = i < 0 ? yardSpot(w, t) : -1;
+      if (i >= 0) stone(w, m, t, i);
+      else if (f >= 0 && m.e > m.cap * 0.68 && A.rand() < 0.65) { if (w.st[f] === 2) { w.hp[f] = Math.min(250, w.hp[f] + 90); m.e -= 3; } else { w.st[f] = 2; w.hp[f] = 220; w.own[f] = t.ln; m.e -= 8; w.stCount++; w.counters.built++; A.milestone(w, 'yard', `${m.name} sowed a field inside the town walls.`); } m.cdB = 4; }
+      else if (m.e > m.cap * 0.72 && A.rand() < 0.4) {
+        const n = nestSpot(w, t);
+        if (n >= 0) { if (w.st[n] === 3) { w.hp[n] = Math.min(250, w.hp[n] + 90); m.e -= 4; } else { w.st[n] = 3; w.hp[n] = 230; w.own[n] = t.ln; m.e -= 11; w.stCount++; w.counters.built++; w.nNest = (w.nNest || 0) + 1; } m.cdB = 6; }
+      }
+    }
   }
 }
-function settle(w, m, i) { const GN = A.GN, C = A.CELL; m.home = [(i % GN + 0.5) * C - A.R, (Math.floor(i / GN) + 0.5) * C - A.R]; }
-function ringWall(w, m) {
-  const C = A.CELL, hx = m.home[0], hy = m.home[1];
-  if ((m.x - hx) ** 2 + (m.y - hy) ** 2 > 8100) return;
-  const gap = ((Math.abs(Math.round(hx * 7 + hy * 13)) % 63) / 10);
-  for (let n = 0; n < 6; n++) {
-    const a = Math.atan2(m.y - hy, m.x - hx) + (A.rand() - 0.5) * 1.1, x = hx + Math.cos(a) * C * 3.3, y = hy + Math.sin(a) * C * 3.3;
-    const d1 = Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))), d2 = Math.abs(Math.atan2(Math.sin(a - gap - Math.PI), Math.cos(a - gap - Math.PI)));
-    if (d1 < 0.52 || d2 < 0.52) continue;                                        // the two ways in stay wide open
-    const i = A.cidx(x, y); if (i < 0 || w.st[i] !== 0 || !A.inDish(x, y) || (x - m.x) ** 2 + (y - m.y) ** 2 > 2100) continue;
-    let crowded = false; for (const o of w.motes) if ((o.x - x) ** 2 + (o.y - y) ** 2 < 360) { crowded = true; break; }
-    if (crowded) continue;
-    w.st[i] = 1; w.hp[i] = 225; w.own[i] = m.ln; m.e -= 6; m.cdB = 5; w.stCount++; w.walls = (w.walls || 0) + 1; w.counters.built++;
-    for (const f of w.food) if (A.cidx(f.x, f.y) === i) f.dead = true;
-    A.milestone(w, 'fort', `${m.name} began walling in the home nest.`); if (m.fav) A.jAdd(w, m, 'deed', 'Added stone to the walls around home.', 'fort', 300);
-    return;
-  }
+function stone(w, m, t, i) {
+  if (w.st[i] === 1) { w.hp[i] = Math.min(250, w.hp[i] + 90); m.e -= 2; m.cdB = 3; return; }
+  w.st[i] = 1; w.hp[i] = 225; w.own[i] = t.ln; m.e -= 4.5; m.cdB = 4; w.stCount++; w.walls = (w.walls || 0) + 1; w.counters.built++;
+  for (const f of w.food) if (A.cidx(f.x, f.y) === i) f.dead = true;
+  A.milestone(w, 'fort', `${m.name} began walling in the home nests.`); if (m.fav) A.jAdd(w, m, 'deed', 'Added stone to the walls around home.', 'fort', 300);
 }
-export function ecoBuilt(w, m, i, type) { w.own[i] = m.ln; if (type === 3 && !m.home) settle(w, m, i); }
+export function ecoBuilt(w, m, i, type) {
+  w.own[i] = m.ln;
+  if (type === 1) { const t = slotTown(w, i); if (t) w.own[i] = t.ln; return; }
+  if (type !== 3) return;
+  let t = heartTown(w, i); if (t) { w.own[i] = t.ln; return; }
+  t = ecoTown(w, i, m.ln); if (!m.home) { m.home = [t.x, t.y]; m.hr = t.r; }
+}
 export function ecoBitten(w, victim, by) { victim.foeId = by.id; victim.foeT = w.t; const i = A.cidx(victim.x, victim.y); if (i >= 0) w.chem[0][i] = Math.min(3, w.chem[0][i] + 0.7); }
 export function ecoBlood(w, m) { const i = A.cidx(m.x, m.y); if (i >= 0) w.chem[0][i] = Math.min(3, w.chem[0][i] + 1.5); }
 export function ecoGraze(w, m, isMeat) {
@@ -200,15 +309,23 @@ export function ecoRest(w, m, i) {
 export function ecoCanBreed(w, m) {
   if (m.para) return (w.paraShare || 0) < 0.1 && w.t - (m.bred || -999) > 28;
   if (m.brood) return (w.broodShare || 0) < 0.1 && w.t - (m.bred || -999) > 35;
-  return true;
+  const t = myTown(w, m);                    // a creature with a home carries its young there, unless it cannot make it in time
+  if (!t || dist2(m, t) < Math.max(175, t.r + 75) ** 2) { m.wait = 0; return true; }
+  if (!m.wait || w.t - m.wait > 130) m.wait = w.t;
+  return w.t - m.wait > 45;
 }
 
 // ---------- eggs ----------
 export function layEgg(w, c, pa, pb) {
   const k = w.motes.lastIndexOf(c); if (k < 0) return; w.motes.splice(k, 1);
+  const t = pa.para || pa.brood ? null : myTown(w, pa) || lineTown(w, pa.ln, pa.x, pa.y);
+  if (t && dist2(pa, t) < Math.max(190, t.r + 90) ** 2) {                // near home: it goes in among the nests, close and tight
+    const held = []; for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (w.st[i] === 3) held.push(i); }
+    if (held.length) { const [x, y] = cellXY(held[(A.rand() * held.length) | 0]); c.x = x + (A.rand() - 0.5) * 12; c.y = y + (A.rand() - 0.5) * 12; c.home = [t.x, t.y]; c.hr = t.r; }
+  }
   const i = A.cidx(c.x, c.y), nest = i >= 0 && (w.st[i] === 3 || w.terr[i] === pa.ln);
-  const t = 6 + A.rand() * 6;
-  w.eggs.push({ x: c.x, y: c.y, t: nest ? t * 0.7 : t, full: nest ? t * 0.7 : t, m: c, pa: pa.id, pb: pb ? pb.id : 0, nest: !!nest });
+  const wait = 6 + A.rand() * 6;
+  w.eggs.push({ x: c.x, y: c.y, t: nest ? wait * 0.7 : wait, full: nest ? wait * 0.7 : wait, m: c, pa: pa.id, pb: pb ? pb.id : 0, nest: !!nest });
   w.counters.eggsLaid = (w.counters.eggsLaid || 0) + 1;
   A.milestone(w, 'egg', `The first egg was laid, by ${pa.name}.`);
 }
@@ -264,25 +381,38 @@ export function ecoLand(w, dt) {
     if (ln) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { if (dx * dx + dy * dy > 18) continue; const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < GN && y < GN) terr[y * GN + x] = ln; }
   }
   w.nNest = nests;
-  // nests with someone calling them home last; homeless kin nearby move in
-  const lived = w.lived || (w.lived = new Set()); lived.clear();
-  const list = []; for (let i = 0; i < st.length; i++) if (st[i] === 3 && own[i]) list.push([i, (i % GN + 0.5) * A.CELL - A.R, (((i / GN) | 0) + 0.5) * A.CELL - A.R]);
-  for (const m of w.motes) {
-    if (!m.home && m.social > 0.45) for (const [i, x, y] of list) if (own[i] === m.ln && (m.x - x) ** 2 + (m.y - y) ** 2 < 4900) { m.home = [x, y]; break; }
-    if (m.home) { const i = A.cidx(m.home[0], m.home[1]); if (i >= 0) lived.add(i); }
+  // a town stands while one of its nests does; its ground belongs to it, and while someone calls it home it lasts
+  const towns = w.towns = (w.towns || []).filter(t => { for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (st[i] === 3 && own[i] === t.ln) return true; } return false; });
+  for (const t of towns) {
+    const gx = t.i % GN, gy = (t.i / GN) | 0, k = Math.ceil(t.r / A.CELL);
+    for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) { if (dx * dx + dy * dy > k * k + 1) continue; const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < GN && y < GN) terr[y * GN + x] = t.ln; }
+    t.pop = 0;
   }
+  for (const m of w.motes) {
+    let t = m.home ? myTown(w, m) : null; if (m.home && !t) m.home = null;
+    if (!t && !m.para && !m.brood && (m.social > 0.45 || (m.age > m.matureAge && m.e >= m.thr * 0.9))) { const o = kinTown(w, m); if (o) { t = o; m.home = [o.x, o.y]; } }
+    if (t) { m.hr = t.r; t.pop++; (t.kinds || (t.kinds = new Map())).set(m.sp, (t.kinds.get(m.sp) || 0) + 1); }
+  }
+  for (const t of towns) { let n = 0; t.sp = 0; if (t.kinds) for (const [sp, k] of t.kinds) if (k > n) { n = k; t.sp = sp; } t.kinds = null; }
+  const lived = w.lived || (w.lived = new Set()); lived.clear();
+  for (const t of towns) if (t.pop) { for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (st[i] === 3) lived.add(i); } for (const i of townSlots(w, t)) if (st[i] === 1 && own[i] === t.ln) lived.add(i); if (!t.k) for (let k = 0; k < YARD.length; k++) { const i = yardCell(t, k); if (st[i] === 2 && own[i] === t.ln) lived.add(i); } }
 }
 export function ecoSave(w, enc) {
   const own = []; for (let i = 0; i < w.own.length; i++) if (w.own[i]) own.push(i, w.own[i]);
   const homes = []; for (const m of w.motes) if (m.home) homes.push([m.id, Math.round(m.home[0]), Math.round(m.home[1])]);
-  return { soil: w.soilSeed, preset: w.soilTweak || null, own, homes, eggs: w.eggs.map(e => ({ x: Math.round(e.x), y: Math.round(e.y), t: Math.round(e.t * 10) / 10, full: Math.round(e.full * 10) / 10, pa: e.pa, pb: e.pb, n: e.nest ? 1 : 0, m: enc(e.m) })) };
+  return { soil: w.soilSeed, preset: w.soilTweak || null, own, homes, realms: w.realms || null, towns: (w.towns || []).map(t => [t.i, t.ln, t.r, Math.round(t.g * 1000) / 1000, t.cap, t.k]), eggs: w.eggs.map(e => ({ x: Math.round(e.x), y: Math.round(e.y), t: Math.round(e.t * 10) / 10, full: Math.round(e.full * 10) / 10, pa: e.pa, pb: e.pb, n: e.nest ? 1 : 0, m: enc(e.m) })) };
 }
 export function ecoLoad(w, d, dec) {
-  w.eggs.length = 0; w.own.fill(0);
+  w.eggs.length = 0; w.own.fill(0); w.towns = []; w.realms = (d && d.realms) || null;
   ecoSoil(w, d && d.soil ? d.soil : (w.nextId * 31 + 7), false); if (d && d.preset) tweakSoil(w, d.preset);
   if (!d) return;
   for (let k = 0; k < d.own.length; k += 2) w.own[d.own[k]] = d.own[k + 1];
   for (const [id, x, y] of d.homes) { const m = w.motes.find(m => m.id === id); if (m) m.home = [x, y]; }
+  if (d.towns) for (const [i, ln, r, g, cap, k] of d.towns) ecoTown(w, i, ln, r, g, cap, k);
+  else {                                             // a dish saved before towns: the healthiest nests become them
+    const old = []; for (let i = 0; i < w.st.length; i++) if (w.st[i] === 3 && w.own[i]) old.push(i);
+    for (const i of old.sort((a, b) => w.hp[b] - w.hp[a])) { const [x, y] = cellXY(i); if (canFound(w, x, y, w.own[i])) ecoTown(w, i, w.own[i]); }
+  }
   for (const e of d.eggs) { const m = dec(e.m); if (!m) continue; const k = w.motes.lastIndexOf(m); if (k >= 0) w.motes.splice(k, 1); w.eggs.push({ x: e.x, y: e.y, t: e.t, full: e.full, pa: e.pa, pb: e.pb, nest: !!e.n, m }); }
   ecoLand(w, 0);
 }

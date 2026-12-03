@@ -149,3 +149,9 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Every device gets a one-time "Motes v2" welcome (`motes.v` in localStorage) offering to keep the saved dish or start fresh. Saved dishes are not wiped (`WORLD_VER` unchanged).
 - Everything above this entry is the pre-release history.
 - Workshop drops arrive starred (immortal, with journals); their children are mortal. Their family does not count toward a challenge total (`challenge.guests`).
+
+## 2026-12-02: towns, grand Two Kingdoms, jump-to-now
+- eco.js towns: tight nest cluster, ring walls with gates, yard fields, eggs carried home. Brain-built walls/nests are redirected to towns.
+- Two Kingdoms rebuilt: two castles, mountain range with three passes (presets.js, drawLands/drawRampart/drawKeeps in ui.js).
+- Away time: no fast-forward screen; about 4 s max, then a report. Offline turn rate is clamped (big steps made creatures spin and die). Keep thinkMask 0 offline.
+- TODO: confirm long ext-test results, re-run challenge seed checks, README text.

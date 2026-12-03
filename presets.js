@@ -1,12 +1,12 @@
 // Preset worlds, challenge scenarios, and the Mote Workshop's designs. Everything is built from an ordinary fresh dish.
 import * as S from './sim.js';
-import { tweakSoil, ecoLand } from './eco.js';
+import { tweakSoil, ecoLand, ecoRaise } from './eco.js';
 
 export const PRESETS = [
   ['garden', '🌷', 'Rich Garden', 'Deep soil and plenty of food. Watch big packs and walled homes grow.'],
   ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground with five green oases. Hold an oasis or travel between them.'],
   ['maze', '🌀', 'Stone Maze', 'Rings of stone with narrow ways through. Ambush country.'],
-  ['kingdoms', '🏰', 'Two Kingdoms', 'Two walled homes on opposite sides, each with its own pack.'],
+  ['kingdoms', '🏰', 'Two Kingdoms', 'Redmarch and Bluehold: two great castles with towers, gates and a keep full of nests, split by a mountain range with three passes.'],
   ['hunting', '🐺', 'Hunting Grounds', 'A full food chain from the start: grazers, hunters, apex killers and egg thieves.'],
   ['swarm', '🦟', 'Parasite Bloom', 'Healthy herds and a hungry cloud of parasites.'],
 ];
@@ -23,10 +23,62 @@ function ring(w, cx, cy, rad, own, gaps, hp) {
     const i = S.cidx(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); if (i >= 0 && w.st[i] === 0) { w.st[i] = 1; w.hp[i] = hp; w.own[i] = own; }
   }
 }
-function homestead(w, cx, cy, family) {
-  const ln = family[0].ln || family[0].id, i = S.cidx(cx, cy);
-  w.st[i] = 3; w.hp[i] = 255; w.own[i] = ln; ring(w, cx, cy, 62, ln, [0.4, 3.54], 240);
-  family.forEach((m, k) => { m.ln = ln; m.x = cx + Math.cos(k * 2.4) * (14 + k * 2.4); m.y = cy + Math.sin(k * 2.4) * (14 + k * 2.4); m.home = [(i % S.GN + 0.5) * S.CELL - S.R, (Math.floor(i / S.GN) + 0.5) * S.CELL - S.R]; m.g.b[S.B.BOND] = Math.max(0.75, m.g.b[S.B.BOND]); S.derive(m); });
+function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
+  const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
+  family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });
+  return t;
+}
+// Two Kingdoms: two great castles, a mountain range between them with three passes, and every founding family sworn to a side
+const CROWNS = [['Redmarch', '#c8524a'], ['Bluehold', '#4d7fd0']];
+function stoneAt(w, gx, gy, type, hp, own) {
+  if (gx < 0 || gy < 0 || gx >= S.GN || gy >= S.GN) return -1;
+  const i = gy * S.GN + gx; if (w.st[i] === 255) return -1;
+  w.st[i] = type; w.hp[i] = hp; w.own[i] = own; return i;
+}
+const cellX = gx => (gx + 0.5) * S.CELL - S.R;
+function mountains(w, realm) {
+  const passes = [[0, 58], [-0.56 * S.R, 46], [0.56 * S.R, 46]], mid = S.GN / 2;
+  for (let gy = 0; gy < S.GN; gy++) {
+    const y = cellX(gy); if (passes.some(([p, h]) => Math.abs(y - p) < h)) continue;
+    const c = mid + 1.8 * Math.sin(y / 95) + 1.1 * Math.sin(y / 33 + 1), half = 2.2 + 0.9 * Math.abs(Math.sin(y / 51 + 2));
+    for (let gx = Math.floor(c - half); gx <= Math.ceil(c + half); gx++) if (Math.abs(gx + 0.5 - c) <= half) stoneAt(w, gx, gy, 1, 255, 0);
+    if (gy % 4 === 1 && Math.abs(y) < S.R - 40) realm.peaks.push([Math.round(cellX(c - 0.5)), Math.round(y), Math.round(30 + 12 * Math.abs(Math.sin(gy)))]);
+  }
+  for (const [p, h] of passes) for (const side of [-1, 1]) {            // a watchtower on each shoulder of every pass
+    const gy = Math.floor((p + side * (h + 24) + S.R) / S.CELL);
+    for (const gx of [mid - 5, mid + 4]) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) stoneAt(w, gx + dx, gy + dy, 1, 255, 0); realm.towers.push([Math.round(cellX(gx)), Math.round(cellX(gy)), 22, -1]); }
+  }
+}
+function castle(w, side, folk, realm) {
+  const cgx = Math.floor(((side ? 1 : -1) * S.R * 0.53 + S.R) / S.CELL), cgy = Math.floor(S.GN / 2);
+  const H = 15, D = 22, ln = folk[0].ln || folk[0].id;
+  const inside = (ax, ay, h, d) => ax <= h && ay <= h && ax + ay <= d;
+  const t = ecoRaise(w, S.cidx(cellX(cgx), cellX(cgy)), ln, 16 * S.CELL, 0, 13, 9, 245, 6);
+  for (let dy = -H; dy <= H; dy++) for (let dx = -H; dx <= H; dx++) {   // the curtain wall: two stones thick, a wide gate on every side
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (!inside(ax, ay, H, D) || inside(ax, ay, H - 2, D - 3) || Math.min(ax, ay) <= 2) continue;
+    stoneAt(w, cgx + dx, cgy + dy, 1, 255, ln);
+  }
+  const tower = (dx, dy, k, roof) => {
+    for (let y = -k; y <= k; y++) for (let x = -k; x <= k; x++) stoneAt(w, cgx + dx + x, cgy + dy + y, 1, 255, ln);
+    realm.towers.push([Math.round(cellX(cgx + dx)), Math.round(cellX(cgy + dy)), roof, side]);
+  };
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { tower(sx * 11, sy * 11, 3, 56); stoneAt(w, cgx + sx * 6, cgy + sy * 6, 1, 245, ln); }   // four great corner towers
+  for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const p of [-4, 4]) tower(ux * 15 + uy * p, uy * 15 + ux * p, 1, 26);   // gatehouses
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {                  // fields in the courtyard, and a granary by each corner
+    for (let a = 3; a <= 6; a++) for (let b = 9; b <= 11; b++) { stoneAt(w, cgx + sx * a, cgy + sy * b, 2, 255, ln); stoneAt(w, cgx + sx * b, cgy + sy * a, 2, 255, ln); }
+    const i = stoneAt(w, cgx + sx * 8, cgy + sy * 8, 4, 255, ln); if (i >= 0) w.store[i] = 200;
+  }
+  folk.forEach((m, k) => { const a = k * 2.4, d = 112 + (k % 4) * 13; m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = t.r; m.g.b[S.B.BOND] = Math.max(0.8, m.g.b[S.B.BOND]); S.derive(m); });
+  for (let k = 0; k < 12; k++) S.paint(w, 'food', t.x + Math.cos(k * 0.524) * 128, t.y + Math.sin(k * 0.524) * 128, 34, 0.25);
+  realm.sides[side] = { ln, name: CROWNS[side][0], color: CROWNS[side][1], x: Math.round(t.x), y: Math.round(t.y) };
+}
+function twoKingdoms(w) {
+  const folk = [[], []];
+  families(w).forEach(f => folk[folk[0].length <= folk[1].length ? 0 : 1].push(...f));
+  const realm = w.realms = { sides: [], towers: [], peaks: [] };
+  mountains(w, realm);
+  folk.forEach((f, n) => { if (f.length) castle(w, n, f, realm); });
 }
 const families = w => { const f = new Map(); for (const m of w.motes) { if (!f.has(m.sp)) f.set(m.sp, []); f.get(m.sp).push(m); } return [...f.values()].filter(a => !a[0].para && !a[0].brood).sort((a, b) => b.length - a.length); };
 function drop(w, design, x, y, n) { return S.spawnDesign(w, x, y, design, n); }
@@ -43,7 +95,7 @@ export function presetWorld(id, seed) {
   if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.5; }
   else if (id === 'barrens') { tweakSoil(w, 'barren'); w.nut.set(w.base); w.food.length = 0; const oases = [[0, 0], [-0.55, -0.35], [0.55, -0.3], [-0.35, 0.55], [0.45, 0.5]]; w.motes.forEach((m, i) => { const [ox, oy] = oases[i % 5]; m.x = ox * S.R + ((i * 37) % 60) - 30; m.y = oy * S.R + ((i * 53) % 60) - 30; }); for (const [ox, oy] of oases) for (let k = 0; k < 14; k++) S.paint(w, 'food', ox * S.R, oy * S.R, 60, 0.1); }
   else if (id === 'maze') { for (const [rad, off] of [[0.28, 0], [0.5, 1.6], [0.73, 3.1]]) ring(w, 0, 0, S.R * rad, 0, [off, off + 2.1, off + 4.2], 255); S.clearWalls(w); }
-  else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); const f = families(w); homestead(w, -S.R * 0.52, 0, f[0]); homestead(w, S.R * 0.52, 0, f[1]); S.clearWalls(w); }
+  else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.5; twoKingdoms(w); S.clearWalls(w); }
   else if (id === 'hunting') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.hunter, ...at(0.5, 0.4), 4); drop(w, KINDS.hunter, ...at(0.5, 2.8), 4); drop(w, KINDS.apex, ...at(0.65, 4.6), 2); drop(w, KINDS.thief, ...at(0.45, 5.6), 5); }
   else if (id === 'swarm') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.grazer, ...at(0.3, 1), 10); drop(w, KINDS.parasite, ...at(0.2, 4), 12); }
   else if (id === 'winter') {

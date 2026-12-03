@@ -89,28 +89,40 @@ document.addEventListener('visibilitychange', () => {
   else if (hiddenAt) { const away = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; maybeCatchUp(away); }
 });
 addEventListener('pagehide', save);
-{ const sa = +localStorage.getItem(SAVED_AT); if (sa) maybeCatchUp((Date.now() - sa) / 1000); }
+const bootAway = (() => { const sa = +localStorage.getItem(SAVED_AT); return sa ? (Date.now() - sa) / 1000 : 0; })();
 
-function fmtDur(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; }
+function fmtDur(s) { s = Math.round(s); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; }
+// Coming back: the dish jumps straight to now (a couple of seconds at most, nothing to tap through), then says how long you were gone and what happened.
+const AWAY_MIN = 60, CATCH_MS = 2600, CATCH_WALL = 4000;      // computing time, and the longest anyone waits
+let reportOpen = false;
 function maybeCatchUp(awaySec) {
-  if (awaySec < 120 || catching || !w.motes.length) return;
-  const cu = S.beginCatchUp(w, awaySec); cu.away = awaySec;
-  if (cu.ticks < 4) return;
-  catching = cu;
+  if (!(awaySec >= AWAY_MIN) || catching || !w.motes.length) return;
+  const cu = S.beginCatchUp(w, awaySec); cu.away = awaySec; cu.limit = CATCH_MS; cu.each = challengeTick;
+  catching = cu; reportOpen = true; cu.start = performance.now();
   const o = $('over'); o.style.display = 'flex';
-  o.innerHTML = `<div style="font-size:18px">Welcome back</div><div class="dim">You were away ${fmtDur(awaySec)}.<br>Your motes lived about ${fmtDur(cu.simSec)} of dish time.</div><div id="prog"><b></b></div><button id="skip">Skip ahead</button>`;
-  $('skip').onclick = () => { cu.ticks = cu.done; };
+  o.innerHTML = `<div style="font-size:18px">Welcome back</div><div class="dim">You were gone ${fmtDur(awaySec)}.<br>Bringing your dish up to now…</div>`;
+  setTimeout(catchStep, 40);                      // its own loop, so slow drawing never makes the wait longer
 }
 function catchStep() {
-  const cu = catching, fin = S.runCatchUp(cu, 12);
-  const b = document.querySelector('#prog b'); if (b) b.style.width = Math.min(100, (cu.done / Math.max(1, cu.ticks)) * 100) + '%';
-  if (fin) {
-    catching = null;
-    const r = S.catchUpReport(cu), o = $('over');
-    o.innerHTML = `<div style="font-size:18px">While you were away</div><div style="text-align:left;line-height:1.7">Population: ${r.popBefore} → <b>${r.popAfter}</b><br>Born: ${r.births} · Died: ${r.deaths} · Caught: ${r.kills}<br>New species: ${r.newSp} · Extinct: ${r.extinct}<br>Structures built: ${r.built}</div><div class="dim">The last few motes are protected while you're away.<br>Details are in the Diary.</div><button id="ok">Look at the dish</button>`;
-    $('ok').onclick = () => { o.style.display = 'none'; save(); };
-    if (!w.motes.length) o.innerHTML += '<div>The dish is empty. Use ⚡ Powers → ✨ New life to seed some.</div>';
-  }
+  const cu = catching; if (!cu) return;
+  if (performance.now() - cu.start > CATCH_WALL && cu.done) cu.ticks = cu.done;
+  if (!S.runCatchUp(cu, 120)) { setTimeout(catchStep, 0); return; }
+  catching = null; showAway(cu.away, S.catchUpReport(cu)); save();
+}
+function showAway(away, r) {
+  const o = $('over'); o.style.display = 'flex'; reportOpen = true;
+  const row = (a, b) => `<div class="arow"><span>${a}</span><b>${b}</b></div>`, days = r.simSec / DAY;
+  let rows = row('Creatures', `${r.popBefore} → ${r.popAfter}`) + row('Born', r.births) + row('Died', r.deaths + (r.kills ? ` <small>(${r.kills} caught)</small>` : ''))
+    + row('Eggs laid · hatched · eaten', `${r.laid} · ${r.hatched} · ${r.eaten}`) + row('New kinds · died out', `${r.newSp} · ${r.extinct}`)
+    + row('Nests standing', `${r.nests[0]} → ${r.nests[1]}`) + row('Walls standing', `${r.walls[0]} → ${r.walls[1]}`) + row('Things built', r.built);
+  const ch = challengeState(w); if (ch) rows += row(ch.done ? 'Challenge' : 'Challenge: days left', ch.done ? (ch.done === 'won' ? 'won' : 'lost') : ch.left.toFixed(1)) + row('Challenge count (need ' + ch.need + ')', ch.have);
+  const favs = r.favs.slice(0, 6).map(f => `<li>★ ${esc(f.name)}: ${f.gone ? 'no longer in the dish' : `${f.kids} new ${f.kids === 1 ? 'child' : 'children'}, ${f.kills} ${f.kills === 1 ? 'catch' : 'catches'}`}</li>`).join('');
+  const news = r.news.map(e => `<li>${esc(e.text)}</li>`).join('');
+  o.innerHTML = `<div class="away"><div class="dim">Welcome back. You were gone</div><div class="abig">${fmtDur(away)}</div>
+    <div class="dim">Your dish is up to now: day ${dayOf(r.from)} → day ${dayOf(r.to)}, ${days >= 0.95 ? days.toFixed(1) + ' dish-days' : fmtDur(r.simSec) + ' of dish time'} of life.</div>
+    <div class="abox">${rows}</div>${favs ? `<h4>Your immortals</h4><ul>${favs}</ul>` : ''}${news ? `<h4>What happened</h4><ul>${news}</ul>` : ''}
+    ${w.motes.length || w.eggs.length ? '' : '<p>The dish is empty. Use ⚡ Powers → ✨ New life to seed some.</p>'}</div><button id="ok">Look at the dish</button>`;
+  $('ok').onclick = () => { o.style.display = 'none'; reportOpen = false; save(); };
 }
 
 // ---------- tools: a dock of big buttons, a sheet of tiles that explain themselves, and a strip for the active tool ----------
@@ -762,7 +774,7 @@ function renderMenu() {
     <div class="mrowb"><button id="xDown">⬇️ Download dish file</button><button id="xCopy">📋 Copy dish code</button><input id="xFile" type="file" accept=".json,.motes" hidden><button id="xUp" type="button">📂 Load dish file</button></div>
     <textarea id="xText" placeholder="Paste a dish code here, then tap Load pasted code"></textarea><div class="mrowb"><button id="xPaste">Load pasted code</button></div>
     <h4 class="msec">Start over</h4><div class="mrowb"><button id="nWorlds">🗺️ Choose a world</button></div>
-    <p class="dim">The dish saves itself on this device. While you are away it keeps living at a slow pace, up to about 40 minutes of dish time, and the last few motes are protected so you never come back to an empty dish.</p>`;
+    <p class="dim">The dish saves itself on this device. When you come back it jumps straight to now and tells you how long you were gone and what happened. While you are away it lives at a slow pace, and the last few motes are protected so you do not come back to an empty dish.</p>`;
     const g = id => $(id);
     g('sMax').oninput = e => { w.maxPop = +e.target.value; g('vMax').textContent = w.maxPop; };
     g('sFert').oninput = e => { w.fert = +e.target.value; g('vFert').textContent = w.fert; };
@@ -1539,6 +1551,50 @@ function drawLeech() {
     ctx.strokeStyle = 'rgba(170,56,62,0.85)'; ctx.lineWidth = 1.1 + 0.5 * Math.sin(w.t * 11 + m.id); ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.quadraticCurveTo(mx, my, h.x, h.y); ctx.stroke();
   }
 }
+// the two kingdoms: coloured lands, snow-capped mountains, and roofs and banners on whatever towers still stand
+function drawLands(rm) {
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.clip();
+  rm.sides.forEach((s, n) => {
+    if (!s) return; ctx.globalAlpha = 0.1; ctx.fillStyle = s.color; ctx.fillRect(n ? 0 : -R, -R, R, 2 * R); ctx.globalAlpha = 0.13; ctx.beginPath(); ctx.arc(s.x, s.y, 265, 0, 7); ctx.fill();
+    const H = 15.5 * CELL, D = 22.5 * CELL, k = D - H;                      // the castle grounds: paved yard, four roads, the keep floor
+    ctx.globalAlpha = 0.34; ctx.fillStyle = '#8d8268'; ctx.beginPath();
+    for (const [x, y] of [[H, k], [k, H], [-k, H], [-H, k], [-H, -k], [-k, -H], [k, -H], [H, -k]]) ctx.lineTo(s.x + x, s.y + y);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#b3a584'; ctx.fillRect(s.x - 20 * CELL, s.y - 2.5 * CELL, 40 * CELL, 5 * CELL); ctx.fillRect(s.x - 2.5 * CELL, s.y - 20 * CELL, 5 * CELL, 40 * CELL);
+    ctx.globalAlpha = 0.5; ctx.fillStyle = '#a89c80'; ctx.fillRect(s.x - 6 * CELL, s.y - 6 * CELL, 12 * CELL, 12 * CELL);
+  });
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function drawRampart(gx, gy, color) {          // castle stone: solid blocks that join into one wall, with battlements along the open edges
+  const x = gx * CELL - R, y = gy * CELL - R, i = gy * GN + gx, open = j => w.st[j] !== 1;
+  ctx.fillStyle = '#8f8c81'; ctx.fillRect(x - 0.3, y - 0.3, CELL + 0.6, CELL + 0.6);
+  ctx.globalAlpha = 0.28; ctx.fillStyle = color; ctx.fillRect(x, y, CELL, CELL); ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(40,36,30,0.45)'; ctx.fillRect(x, y + CELL / 2, CELL, 1); ctx.fillRect(x + ((gx + gy) & 1 ? 4 : 10), y, 1, CELL / 2); ctx.fillRect(x + ((gx + gy) & 1 ? 10 : 4), y + CELL / 2, 1, CELL / 2);
+  const tooth = (a, b) => { ctx.fillStyle = '#c4c0b1'; ctx.fillRect(a, b, 5, 5); };
+  if (open(i - GN)) { ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x, y, CELL, 2.5); tooth(x + 4.5, y - 3); }
+  if (open(i + GN)) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y + CELL - 3, CELL, 3); tooth(x + 4.5, y + CELL - 2); }
+  if (open(i - 1)) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y, 2.5, CELL); tooth(x - 3, y + 4.5); }
+  if (open(i + 1)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + CELL - 3, y, 3, CELL); tooth(x + CELL - 2, y + 4.5); }
+}
+const standing = (x, y) => { const i = S.cidx(x, y); return i >= 0 && w.st[i] === 1; };
+function drawKeeps(rm) {
+  for (const [x, y, r] of rm.peaks) {
+    if (!standing(x, y)) continue;
+    ctx.fillStyle = '#4b504c'; ctx.beginPath(); ctx.moveTo(x - r, y + r * 0.55); ctx.lineTo(x - r * 0.1, y - r * 0.85); ctx.lineTo(x + r, y + r * 0.55); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#353a37'; ctx.beginPath(); ctx.moveTo(x - r * 0.1, y - r * 0.85); ctx.lineTo(x + r, y + r * 0.55); ctx.lineTo(x + r * 0.15, y + r * 0.55); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d9dfdc'; ctx.beginPath(); ctx.moveTo(x - r * 0.43, y - r * 0.34); ctx.lineTo(x - r * 0.1, y - r * 0.85); ctx.lineTo(x + r * 0.26, y - r * 0.34); ctx.lineTo(x + r * 0.05, y - r * 0.42); ctx.lineTo(x - r * 0.15, y - r * 0.27); ctx.closePath(); ctx.fill();
+  }
+  for (const [x, y, r, side] of rm.towers) {
+    if (!standing(x, y)) continue;
+    const s = side >= 0 ? rm.sides[side] : null, col = s ? s.color : '#7d8378';
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x + 4, y + 5, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8b8d85'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6b6d66'; for (let k = 0; k < 8; k++) { ctx.beginPath(); ctx.arc(x, y, r, k * 0.785, k * 0.785 + 0.39); ctx.lineTo(x, y); ctx.fill(); }
+    for (let k = 0; k < 8; k++) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.72, k * 0.785, (k + 1) * 0.785); ctx.closePath(); ctx.fill(); ctx.fillStyle = k < 3 ? 'rgba(0,0,0,0.3)' : k > 4 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)'; ctx.fill(); }
+    if (s && r > 30) { const wave = Math.sin(performance.now() / 260 + x) * 3; ctx.strokeStyle = '#d8d2bd'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - r * 1.15); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - r * 1.15); ctx.lineTo(x + r * 0.75, y - r * 1.02 + wave); ctx.lineTo(x, y - r * 0.78); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  if (cam.z < 1.1) { ctx.font = 'bold 38px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.65)'; for (const s of rm.sides) if (s) { ctx.strokeText(s.name, s.x, s.y - 284); ctx.fillStyle = s.color; ctx.fillText(s.name, s.x, s.y - 284); } }
+}
 let dtv = 0.016;
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1552,14 +1608,17 @@ function draw() {
   ctx.drawImage(floorArt || (floorArt = dishFloor()), -R, -R, R * 2, R * 2);
   if (performance.now() - ovT > 200) { updOverlay(); ovT = performance.now(); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
+  if (w.realms) drawLands(w.realms);
   // structures
   const x0 = Math.max(0, Math.floor((cam.x - W / 2 / cam.z + R) / CELL)), x1 = Math.min(GN - 1, Math.floor((cam.x + W / 2 / cam.z + R) / CELL));
   const y0 = Math.max(0, Math.floor((cam.y - H / 2 / cam.z + R) / CELL)), y1 = Math.min(GN - 1, Math.floor((cam.y + H / 2 / cam.z + R) / CELL));
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const t = w.st[gy * GN + gx]; if (t === 0 || t === 255) continue;
-    drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx]);
+    const own = w.realms && t === 1 ? w.own[gy * GN + gx] : 0, s = own && w.realms.sides.find(s => s && s.ln === own);
+    if (s) drawRampart(gx, gy, s.color); else drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx]);
   }
   ctx.globalAlpha = 1;
+  if (w.realms) drawKeeps(w.realms);
   drawFood();
   drawEggs();
   // motes
@@ -1621,7 +1680,7 @@ function draw() {
 // ---------- loop ----------
 let last = performance.now(), acc = 0, hudT = 0, menuT = 0;
 function challengeBanner() {
-  const c = w.challenge; if (!c || !c.done || c.shown || catching) return;
+  const c = w.challenge; if (!c || !c.done || c.shown || catching || (reportOpen && $('over').style.display === 'flex')) return;
   c.shown = true; paused = true; $('bPause').textContent = '▶';
   const o = $('over'), s = challengeState(w); o.style.display = 'flex';
   o.innerHTML = `<div style="font-size:21px">${c.done === 'won' ? '🏆 Challenge won!' : '💀 Challenge lost'}</div><div class="dim" style="max-width:320px">${s.name}<br>${s.have} alive, ${s.need} needed.</div><button id="chAgain" class="on">Try again</button><button id="chOn">Keep watching</button>`;
@@ -1631,8 +1690,8 @@ function challengeBanner() {
 function frame(now) {
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!fitted || W !== innerWidth || H !== innerHeight) resize();
-  if (catching) catchStep();
-  else if (!paused && menu.style.display !== 'flex') {
+  if (catching) { requestAnimationFrame(frame); return; }      // the welcome-back card covers the dish; catchStep runs on its own
+  if (!paused && menu.style.display !== 'flex') {
     acc += rdt * speed;
     const t0 = performance.now(); let n = 0;
     w.thinkMask = speed > 3 ? 3 : 1;
@@ -1664,6 +1723,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+maybeCatchUp(bootAway);
 window.__motes = { get w() { return w; }, S, cam, catchUp: maybeCatchUp, setTool: t => setTool(t) };
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
