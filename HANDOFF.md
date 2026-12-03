@@ -134,3 +134,18 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - 2026-11-28: control screen got a tools fly-out above Bite: wall, farm, nest, granary, dig, and red/green/blue smell toggles (`w.steer.build/dig/smell`). Ordered builds skip the half-full-belly rule but still cost energy.
 
 - 2026-11-28: killer chance from New life lowered from 35% to 10% at Cap's request; menu text updated.
+
+## 2026-12-02: the big ecology update
+- Cap asked for: multi-tier food chains, light parasites, eggs that can be eaten, new body variants, deeper soil, pack bonds, meaningful smells, nests and walls that matter and last, preset worlds plus Challenges A and B, a Mote Workshop with an over-the-limits option, and New life killers at 1 in 7.
+- New files: `eco.js` (roles, eggs, parasite latching, packs, homes and ring walls, smell meanings, soil base map; sim.js hands it helpers through `ecoInit`), `presets.js` (six worlds, two challenges), `workshop.js` (breed sliders, saved in localStorage `motes.breeds`). Body genes NB=50 (PARA 48, BROOD 49); old saves and `starter/` worlds load and run. `WORLD_VER` not bumped.
+- Balance: Challenge A (60 alive after day 6) runs on seed 126 and B (12 of the Keeper line after day 5; wave hunters are steered to the centre via `challenge.raiders`) on seed 33, set in `CHALLENGE_SEED` in `presets.js`. Headless, both are lost untouched and won with simple scripted help (feeding; smiting hunters). `scripts/challenge-test.mjs`.
+- `BEST_SEED` re-picked after the wall fix: 92 (168 seeds for 1 h, eight best for 3 h with `scripts/seed-search.mjs` and `roles-test.mjs`): hunters, apex hunters and egg thieves still there at 3 h.
+- Honest limits: parasites usually die out well before three hours (add more from the Workshop or Parasite Bloom). Survival on the final engine: 1 of 64 random seeds extinct at 1 h, 1 of 24 at 3 h. Because walls now last and the dish holds more, a step costs about twice what it did and a save about twice the size (about 800 KB at 20 minutes), so the welcome-back fast-forward takes longer on a phone. Checked in the desktop browser at phone size, not on a real phone.
+- Tests: `eco-test`, `solid`, `immortal`, `journal`, `steer`, `spawn`, `wall`, `events`, `food`.
+- Found while checking: creature structures had been wearing out in about 4 minutes whatever the rate said, because `w.hp` holds whole numbers and each one-second decay rounded down. Slow wear is now saved up in `w.wear`. Another pack's structure now takes eight digs, 3 s apart, and only a hungry creature (under 40% energy) tries; a steered favourite still does it in one.
+
+## 2026-12-02: Motes v2 release
+- Cap asked for the update to ship as version 2, with menus, notes and credits written as if it just came out. Menu home is now "Menu · v2" in four groups (Play, Watch, Learn, This device) with a new About and credits page. How it works rewritten with no changelog. Dish page tidied (duplicate weather and world buttons removed; worlds, including random Day 1, live on the Worlds page). README rewritten. `VERSION` lives in `guide.js`.
+- Every device gets a one-time "Motes v2" welcome (`motes.v` in localStorage) offering to keep the saved dish or start fresh. Saved dishes are not wiped (`WORLD_VER` unchanged).
+- Everything above this entry is the pre-release history.
+- Workshop drops arrive starred (immortal, with journals); their children are mortal. Their family does not count toward a challenge total (`challenge.guests`).

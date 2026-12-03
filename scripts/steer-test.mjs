@@ -21,6 +21,6 @@ console.log(fails ? fails + ' FAILED' : 'ALL PASS');
     for (let i = 0; i < 60 && !w.steer.did; i++) S.step(w, 0.05);
     console.log((w.steer.did === name ? 'PASS ' : 'FAIL ') + 'builds a ' + name + ' on order, even below half energy');
   }
-  w.steer = { id: m.id, x: 0, y: 0, on: false, bite: false, build: 0, dig: false, smell: 1, did: '' }; w.chem.forEach(c => c.fill(0));
+  w.steer = { id: m.id, x: 0, y: 0, on: false, bite: false, build: 0, dig: false, smell: 1, did: '' }; w.chem.forEach(c => c.fill(0)); w.st.fill(0); /* the nest built above would mark its own blue territory smell */
   for (let i = 0; i < 40; i++) S.step(w, 0.05); const sum = k => w.chem[k].reduce((a, b) => a + b, 0);
   console.log((sum(1) > 0.5 && sum(0) === 0 && sum(2) === 0 ? 'PASS ' : 'FAIL ') + 'releases only the chosen smell'); }

@@ -1,48 +1,78 @@
-# Motes
+# Motes v2
 
-A petri dish of tiny evolving digital organisms. Runs in any browser, installs to the phone home screen (PWA), works on PC too. No build step, no dependencies.
+A petri dish of tiny evolving digital creatures. They eat, lay eggs, raise families, form packs, wall in their homes, hunt, steal, fall sick and change shape over generations. You are the weather, the gardener and the meddling giant hand.
 
-## Run it
-```powershell
-node serve.mjs 5200      # then open http://127.0.0.1:5200
-node scripts/sim-test.mjs 1 30   # headless engine run: seed 1, 30 sim-minutes
-```
-Files: `sim.js` (the engine, pure JS), `ui.js` + `index.html` (plain UI), `sw.js` + `manifest.webmanifest` + icons (PWA).
+Runs in any browser, installs to a phone home screen as an app, works offline, and on a computer too. Plain JavaScript: no build step, no libraries, no accounts, no tracking.
 
-## What the engine does
-- **Every mote has an evolving brain**: a small recurrent neural net (NEAT-style). Neurons get added, connections get added/removed/re-weighted, crossover matches connections by innovation id. 69 senses in, 13 actions out, up to 48 hidden neurons and 420 connections.
-- **Senses** (sight 50-240 units, smell of food 1.5x further; plus an innate reflex that follows liked scents, flees toxin and seeks a favourite temperature): food (plant and meat) and how rich it is around, nearest mote (size, kinship, diet, energy, armor, whether it is biting), nearest prey, nearest threat, direction of the crowd, nearest kin, family and friends, food and danger memory, soil richness, walls on three rays, what tile it stands on, granary stock, temperature, toxin, light, sickness, three chemical channels with gradients, a clock, noise, pain, touch.
-- **Actions**: thrust, turn, bite, emit scent A/B/C, build wall/farm/nest/granary, dig, give-or-take energy (altruism, trade, parasitism, hoarding), mate willingness.
-- Nobody scripted what scents mean, whether to hoard, steal, build walls or hunt kin. Founders carry evolved brains plus a few instincts; everything after is evolution.
-- **Body genes**: a procedural squiggle shape (segments, length, taper, curl, wiggle, limbs; the body trails the head like a snake and every part has a cost and a payoff), **arms with a tool** (claw, spear, club = weapons; pincer, scoop, rake = gathering tools), size, speed, senses, diet, armor, photosynthesis, metabolism efficiency, fat, temperature range, toxin and disease resistance, lifespan, maturity age, mutation rates (that evolve too), colour.
-- **World**: day/night light, temperature fields you can paint, toxin that diffuses, three diffusing scent channels, food that grows in clumps, corpses that become meat, farms (grow food), nests (heal, boost newborns), granaries (stored energy), decaying structures that builders repair.
-- **Drama**: predators, cannibals, parasites, plague (spreads on contact, resistance evolves), altruists, builders, species that split on their own (names generated), extinctions, random blooms / cold snaps / heatwaves / toxic spills.
-- **Diary** logs firsts (first kill, first mating, first granary, first parasite, a brain growing its first neuron) and every speciation and extinction. **Stats** shows population / species / brain-size history and records.
-- **Short-term memory**: each mote remembers where it last saw food and where it was last hurt (fades over ~15 s), readable by its brain as senses.
-- **Walls and bodies are solid**: walls stop whole bodies, sight, smell and scents; creatures push each other apart, except a biter closing on its victim; nothing spawns inside a wall; drawn walls cannot be dug out by creatures. **Pods**: strongly bonded friends stay together and share energy. **Disasters**: meteors, ice age, drought, plus the older events.
-- **Looks**: rounded, shadowed, wet-looking bodies with a head per body plan and eyes that look and blink, over a textured dish floor; muted natural palette, six body plans (ringed worm, slug, plated crawler, see-through microbe, bristle worm, flatworm), three tail types, five eye types, skin markings, thorns, ruffled hems; no glow. Pebble walls, soil farms, woven nests, clay-pot granaries, algae and scrap food. All drawn in code, no image assets.
-- **Controls**: built for thumbs. Four big buttons at the bottom (Look, Build, Climate, Powers) open panels of tools that each explain themselves; the active tool shows a bar with brush size and a Done button; powers report what they did (for example Infected 3 motes). The Menu is a home screen of big cards with a Back button.
-- **Tools for you**: spotlight a species, family tree of species (🌳), save a picture, optional sound and haptics, backup storage for big dishes.
-- **A new game starts at Day 1, generation 0**, from five lineages (one of them meat-eating) whose brains were evolved on a computer, so a fresh dish survives on its own (`founders.js`, built by `scripts/pool.mjs` and `scripts/make-founders.mjs`). Nothing rescues a dish that is dying. Creatures have American names and children carry their parent's last name.
-- **Sunlight is not free**: it is weak (`SUN.k` in sim.js) and needs soil minerals that sun-eaters use up; minerals return from waste and from every body that dies (`NUT` in sim.js, 👁 → Soil richness shows it). Eating needs no soil.
-- **Brain viewer**: More details, Show brain gives a plain-words panel (what it senses, what it decides, why) and an optional live wiring map.
-- **Eating and biting show**: arms reach, grab a pellet and carry it to the mouth; jaws snap, meat-eaters show teeth, bites leave tooth marks and a red burst on a kill.
-- **Meat-eaters evolve**: a small taste for meat is cheap, a specialist pays a lot; dishes grow meat-leaning omnivores.
-- **Optional parts** that only some lineages grow: stinger (poisons through a bite), camouflage (noticed only up close while slow), water jet (burst of speed). Each costs upkeep.
-- **Survival first**: hunger steers to food, no sprinting with nothing in sight, no building or gifts when low, unarmed plant-eaters flee biters, no breeding into a famine.
-- **Immortals and their journals**: a starred creature cannot die and keeps a detailed life journal (`journal.js`): portrait, family, friends, grudges, fights, deeds, every cheated death, world events and a daily review; filter, copy or save as text.
-- **Killers**: New life drops three purpose-built predators about one time in ten; carnivores hunt by instinct, rest when full and stay rare.
-- **Personal space**: creatures drift away from crowds so food does not pile everyone into one clump.
-- **While you are away** the dish keeps living (1 away-second = 0.25 dish-seconds, capped at 40 dish-minutes), with a welcome-back report. The last few motes are protected during catch-up.
-- Dish is saved on the device. Export/import a dish file or code to move it between phone and PC.
+**Play:** https://capsail.github.io/motes/
+
+## What is in the dish
+
+### Life and evolution
+- Every creature has an **evolving brain**: a small recurrent neural net (NEAT-style) that adds, removes and rewires its own neurons and links. 69 senses in, 13 actions out, up to 48 hidden neurons and 420 connections.
+- Every creature has a **body grown from genes**: shape, size, speed, senses, diet, armor, sunlight eating, energy store, temperature comfort, resistances, lifespan, and mutation rates that evolve too.
+- Species split off, name themselves and go extinct. Creatures have names and children carry a family name.
+- Nothing rescues a dying dish.
+
+### The food chain
+Sun-drinkers, grazers, omnivores, hunters and apex hunters. Eating down the chain pays well; eating equals or betters pays poorly.
+- **Parasites** latch onto bigger bodies and drink their energy. Mostly only the host can bite them off.
+- **Egg thieves** raid nurseries.
+- **Eggs:** breeding lays an egg that hatches after a few seconds unless something eats it. Parents guard it.
+
+### Society
+- **Families, friends and grudges**, pods that share energy, rivalries and dynasties.
+- **Packs** travel together, share a hunt and defend each other.
+- **Home nests and walls:** a well-fed pack founds a nest and rings it with stone, leaving two ways in. Stone and lived-in nests last a long time. Only a hungry stranger will tear at them, and it takes many tries.
+- **Builders** make walls, farms, nests and granaries.
+
+### The world
+- **Smells with meaning:** red is blood and alarm, green is a food trail, blue is home territory.
+- **Soil:** each dish has rich and poor ground that decides plant growth, food value and recovery.
+- Day and night, temperature, poison, plague that mutates, blooms, droughts, ice ages and meteors.
+
+### Looks
+Six evolving body plans (ringed worm, smooth slug, plated crawler, see-through microbe, bristle worm, flatworm) plus three that come with a way of life (parasite drinking sack, long-snouted egg thief, shelled builder). Grabby arms with claws, spears, clubs, pincers, scoops or rakes; stingers, camouflage and a speed boost. Everything is drawn live in code.
+
+## What you can do
+- **Build and feed:** food, walls, farms, nests, granaries, eraser, with undo.
+- **Climate:** heat, cold, poison and the three smells.
+- **Powers:** plague, smite, meteor, new life (about one time in seven it brings three absolute killers), and one-tap weather.
+- **Worlds:** Rich Garden, Barrens and Oases, Stone Maze, Two Kingdoms, Hunting Grounds, Parasite Bloom, evolved worlds A and B, and Day 1.
+- **Challenges:** A, The Long Winter (60 alive after day 6). B, Guard the Keepers (keep 12 of the family alive until day 5 against three hunter waves).
+- **Mote Workshop:** design a breed with sliders, optionally past the normal limits, save it and drop it in. Your creations arrive immortal (their children do not).
+- **Favourites:** a starred creature is immortal, keeps a detailed life journal, and can be steered with a thumb stick, bite button and build and smell tools.
+- **Read the dish:** brain panel in plain words, family tree, species list, diary, stats and records.
+- Dishes save on the device, keep living at a slow pace while you are away, and can be exported to another device.
 
 ## Install it as an app
-Open https://capsail.github.io/motes/ and add it to your home screen. It then runs full-screen and offline. The app also has these steps built in (☰ → 📲 Install), and shows a one-tap Install button where the browser allows it.
-- **Android (Chrome):** ⋮ menu → Install app (or Add to Home screen) → Install.
-- **Samsung Galaxy (Samsung Internet):** ≡ menu → Add page to → Home screen → Add.
-- **iPhone / iPad (Safari):** Share button (square with up arrow) → Add to Home Screen → Add. The home-screen app keeps saves separate from the Safari tab; use Menu → Dish → Copy dish code to move a dish.
-- **Firefox Android:** ⋮ menu → Install.
-- **Computer (Chrome / Edge):** install icon at the right end of the address bar, or ⋮ → Cast, save and share → Install page as app.
+Open https://capsail.github.io/motes/ and add it to your home screen. The app also has these steps built in (Menu, Put it on your phone).
+- **Android (Chrome):** ⋮ menu, Install app (or Add to Home screen), Install.
+- **Samsung Galaxy (Samsung Internet):** ≡ menu, Add page to, Home screen, Add.
+- **iPhone / iPad (Safari):** Share button, Add to Home Screen, Add. The home-screen app keeps saves separate from the Safari tab; use Menu, Dish and saving, Copy dish code to move a dish.
+- **Firefox Android:** ⋮ menu, Install.
+- **Computer (Chrome / Edge):** install icon at the right end of the address bar.
 
-## Status
-Finished and live at https://capsail.github.io/motes/ (GitHub Pages from `main`). To restart every device's dish after a big change, bump `WORLD_VER` in `ui.js`. Tests: `scripts/solid-test.mjs`, `churn-test`, `events-test`, `wall-test`, `ext-test` (survival), `clump-test`. Full history in `HANDOFF.md`.
+## Run it yourself
+```powershell
+node serve.mjs 5200      # then open http://127.0.0.1:5200
+```
+
+| File | What it holds |
+|---|---|
+| `sim.js` | the engine |
+| `eco.js` | food chain roles, eggs, parasites, packs, homes, smells, soil |
+| `presets.js` | preset worlds and challenges |
+| `workshop.js` | Mote Workshop |
+| `journal.js` | immortal journals |
+| `founders.js`, `starter/` | evolved founding brains and the two evolved worlds |
+| `ui.js`, `index.html` | drawing, controls and menus |
+| `guide.js` | How it works, About and credits, install steps |
+| `sw.js`, `manifest.webmanifest` | offline app |
+
+Tests are headless scripts in `scripts/`: `eco-test`, `challenge-test`, `solid-test`, `steer-test`, `immortal-test`, `journal-test`, `spawn-test`, `wall-test`, `events-test`, `food-test`, `ext-test` (survival). To restart every device's dish after a big change, bump `WORLD_VER` in `ui.js`.
+
+## Credits
+Created and directed by Cap. Engineering, art and writing built together with Claude, by Anthropic. Playing and feedback: Cap and family. The growing brains are inspired by NEAT, by Kenneth Stanley and Risto Miikkulainen.
+
+Development history: `HANDOFF.md`.

@@ -1,6 +1,9 @@
 import * as S from './sim.js';
 import { JKINDS, jStamp, jText } from './journal.js';
-import { guideHTML, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
+import { roleOf } from './eco.js';
+import { PRESETS, CHALLENGES, presetWorld, challengeState, challengeTick } from './presets.js';
+import { renderWorkshop } from './workshop.js';
+import { guideHTML, aboutHTML, VERSION, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
 // Install help: which device is this, are we already installed, and can the browser offer a one-tap install?
 const UA = navigator.userAgent;
 const device = /SamsungBrowser/i.test(UA) ? 'samsung' : /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/i.test(UA) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/i.test(UA) ? (/Firefox/i.test(UA) ? 'firefox' : 'android') : 'desktop';
@@ -58,11 +61,10 @@ const idbGet = () => idb('readonly', st => st.get('save'));
 if (firstRun && !restarted) {
   idbGet().then(rec => {
     if (rec && rec.s) { w = S.deserialize(rec.s); firstRun = false; selId = 0; if (matchMedia('(pointer:coarse)').matches && w.maxPop > 450) w.maxPop = 450; maybeCatchUp((Date.now() - rec.at) / 1000); }
-    else maybeTour();
-  }).catch(() => maybeTour());
+    else welcomeV2();
+  }).catch(() => welcomeV2());
 }
 if (matchMedia('(pointer:coarse)').matches) { if (w.maxPop > 450) w.maxPop = 450; }
-if (restarted) setTimeout(() => showHint('x', 'New version! Every dish was restarted at Day 1: creatures that grab food and bite, new senses, a readable brain.'), 1500);
 let fitted = false;
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
@@ -107,7 +109,7 @@ function catchStep() {
     const r = S.catchUpReport(cu), o = $('over');
     o.innerHTML = `<div style="font-size:18px">While you were away</div><div style="text-align:left;line-height:1.7">Population: ${r.popBefore} → <b>${r.popAfter}</b><br>Born: ${r.births} · Died: ${r.deaths} · Caught: ${r.kills}<br>New species: ${r.newSp} · Extinct: ${r.extinct}<br>Structures built: ${r.built}</div><div class="dim">The last few motes are protected while you're away.<br>Details are in the Diary.</div><button id="ok">Look at the dish</button>`;
     $('ok').onclick = () => { o.style.display = 'none'; save(); };
-    if (!w.motes.length) o.innerHTML += '<div>The dish is empty. Use ✨ Spark to seed life.</div>';
+    if (!w.motes.length) o.innerHTML += '<div>The dish is empty. Use ⚡ Powers → ✨ New life to seed some.</div>';
   }
 }
 
@@ -122,13 +124,14 @@ const TOOLINFO = {
   heat: ['🔥', 'Heat', 'A warm patch (orange). Every kind has a favourite temperature, so some come and some run. Too hot drains energy.'],
   cold: ['❄️', 'Cold', 'A chilly patch (blue). Some kinds love it and some run. Too cold drains energy.'],
   toxin: ['☠️', 'Poison', 'A purple poison cloud. Everything runs from it, and anything inside loses energy fast. It slowly fades.'],
-  chemA: ['🔴', 'Red smell', 'A red smell. Some kinds are drawn to it and some run away. Creatures can release smells too.'],
-  chemB: ['🟢', 'Green smell', 'A green smell. Some kinds are drawn to it and some run away. Watch who reacts.'],
-  chemC: ['🔵', 'Blue smell', 'A blue smell. Some kinds are drawn to it and some run away. Watch who reacts.'],
+  chemA: ['🔴', 'Red smell', 'Blood and alarm. Hunters come to it, armed packs rally to it, everything else flees.'],
+  chemB: ['🟢', 'Green smell', 'Food this way. Hungry plant-eaters follow it. Use it to lead a herd.'],
+  chemC: ['🔵', 'Blue smell', 'Taken ground. Strangers keep out; a pack feels at home in its own. Paint borders with it.'],
   plague: ['🦠', 'Plague', 'Touch motes to infect them. Sick motes come out in yellow-green spots, lose energy, and pass it on when they touch others. The sickness mutates as it spreads.'],
   smite: ['⚡', 'Smite', 'Instantly kills the motes under your finger.'],
   meteor: ['☄️', 'Meteor', 'Tap to drop one. It kills everything in the crater, then plants grow around the rim.'],
-  spark: ['✨', 'New life', 'Tap inside the dish to drop in a new family. About one time in ten it is a family of three absolute killers.'],
+  spark: ['✨', 'New life', 'Tap inside the dish to drop in a new family. About one time in seven it is a family of three absolute killers.'],
+  breed: ['🧪', 'Your breed', 'Tap inside the dish to drop in three of your Workshop creature. They arrive starred, so they are immortal.'],
 };
 const EVTILES = [['bloom', '🌸', 'Food bloom', 'Plants boom for a while.'], ['cold', '🥶', 'Cold snap', 'The whole dish turns cold for a bit.'], ['heat', '🥵', 'Heatwave', 'The whole dish heats up for a bit.'], ['iceage', '🧊', 'Ice age', 'Long deep cold and thin food. Harsh!'], ['drought', '🏜️', 'Drought', 'Food becomes scarce for a while.']];
 const EVMSG = { bloom: '🌸 A food bloom has begun.', cold: '🥶 A cold snap is coming.', heat: '🥵 A heatwave is coming.', iceage: '🧊 An ice age has begun. It will be hard.', drought: '🏜️ A drought has begun.' };
@@ -175,7 +178,7 @@ function setTool(t) {
 }
 function renderStrip() {
   if (tool === 'look') { strip.style.display = 'none'; return; }
-  const [ic, name, desc] = TOOLINFO[tool], isPaint = tool !== 'spark' && tool !== 'meteor';
+  const [ic, name, desc] = TOOLINFO[tool], isPaint = tool !== 'spark' && tool !== 'meteor' && tool !== 'breed';
   strip.style.display = 'flex';
   strip.innerHTML = `<span class="ic">${ic}</span><div class="txt"><b>${name}</b><small>${desc}</small><small style="color:#6f8199">${isPaint ? 'Touch and drag on the dish.' : 'Tap on the dish.'} Two fingers move and zoom the map.</small></div>` +
     (isPaint ? `<div class="brush">${[[20, 'S'], [40, 'M'], [80, 'L']].map(([b, l]) => `<button data-b="${b}" class="${brush === b ? 'on' : ''}" aria-label="Brush size ${l}">${l}</button>`).join('')}</div>` : '') +
@@ -217,7 +220,7 @@ const TOUR = [
   { sel: '#dock [data-g="look"]', title: '👆 Look', text: 'Drag to move, pinch to zoom, and tap any creature to read its mind.' },
   { sel: '#dock', title: '🌱 Build · 🌡️ Climate · ⚡ Powers', text: 'Each opens a panel of tools that explain themselves. Try Powers, then Plague.' },
   { sel: '#top', title: 'Time and view', text: '⏸ pause, the number is speed, 👁 chooses what the dish shows.' },
-  { sel: '#bMenu', title: '☰ Menu', text: 'The creatures, the story so far, the guide and saving. “Show me around” replays this.' },
+  { sel: '#bMenu', title: '☰ Menu', text: 'Worlds and challenges, the Workshop, your creatures and their story, the guide and saving. “Show me around” replays this.' },
 ];
 const tourEl = document.createElement('div');
 tourEl.style.cssText = 'position:fixed;inset:0;z-index:60;display:none';
@@ -236,7 +239,20 @@ function startTour(i = 0) {
   $('tourSkip').onclick = () => startTour(TOUR.length);
 }
 function maybeTour() { if (!localStorage.getItem('motes.tour')) setTimeout(() => startTour(0), 500); }
-if (!firstRun) maybeTour();
+if (!firstRun || restarted) setTimeout(welcomeV2, 300);
+// shown once on every device: the version 2 welcome. Nothing is erased unless the player asks for it.
+function welcomeV2() {
+  let seen = ''; try { seen = localStorage.getItem('motes.v') || ''; } catch (_) {}
+  if (seen === VERSION) { maybeTour(); return; }
+  const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcomeV2, 900); return; }
+  const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex';
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.5">A petri dish of tiny evolving creatures: a living food chain, eggs, packs and walled homes, preset worlds, challenges and a Workshop for your own breeds.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">🌱 Start a fresh v2 dish</button><div class="dim" style="max-width:320px">Your saved dish keeps running. A fresh dish has everything from the start.</div>'}<button id="v2Guide">📖 How it works</button>`;
+  const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
+  if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
+  if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
+  if ($('v2New')) $('v2New').onclick = () => { if (!confirm('Erase your current dish, starred creatures and journals included, and start fresh?')) return; done(); setWorld(S.createWorld(S.BEST_SEED)); save(); maybeTour(); };
+  $('v2Guide').onclick = () => { done(); menuTab = 'guide'; openMenu(); };
+}
 addEventListener('keydown', e => { if (e.code === 'Space') { $('bPause').click(); e.preventDefault(); } });
 
 // the dish tells you what is happening: new species, disasters, firsts and records pop up as a short message
@@ -279,7 +295,7 @@ let pinch = null, downAt = null, painting = null, panning = null, gesturePushed 
 let pending = null, multi = false, committedAt = 0;
 // Brushes answer at once (the ring shows under the finger) and begin laying paint after a blink too short to feel; a second finger inside that blink leaves no trace.
 // Powers that cannot be undone fire as the finger lifts, like pressing a button.
-const TAP_ONLY = new Set(['spark', 'meteor']);              // these fire only when a single finger lifts without having dragged
+const TAP_ONLY = new Set(['spark', 'meteor', 'breed']);              // these fire only when a single finger lifts without having dragged
 const HOLD_MS = 120;                                        // smite and plague can also be held down or dragged
 const GRACE_MS = 70;
 function dropPending() { if (pending) { clearTimeout(pending.timer); pending = null; } }
@@ -288,6 +304,12 @@ function useTool(cx, cy) {                                  // the finger at scr
   painting = { x: wx, y: wy };
   if (UNDOABLE.has(tool)) { undoStack.push({ w, f: S.snapshotFields(w) }); gesturePushed = true; committedAt = performance.now(); if (undoStack.length > 10) undoStack.shift(); lastUndoAt = Date.now(); renderStrip(); }
   if (tool === 'smite' || tool === 'plague') feedback(tool, wx, wy);
+  if (tool === 'breed') {
+    const before = w.motes.length, m = dropDesign && S.spawnDesign(w, wx, wy, dropDesign, 3); painting = null;
+    if (m) { for (const x of w.motes.slice(before)) S.toggleFav(w, x); if (w.challenge) w.challenge.guests = (w.challenge.guests || []).concat(m.ln); save(); }   // your own creations arrive immortal; they do not count toward a challenge
+    if (!m) showHint('', S.inDish(wx, wy) ? '🧱 No room there. Tap open ground.' : '🧪 Tap inside the dish.');
+    else { fx.push({ x: wx, y: wy, r: 40, c: '200,225,190', t: 0 }); showHint('', `★ Dropped in 3 immortal ${dropDesign.name || 'creatures'}. Tap one to watch or steer it.`); sfx('spark'); buzz(15); }
+  }
   if (tool === 'spark') {
     const nm = S.spark(w, wx, wy); painting = null;
     if (!nm) showHint('', S.inDish(wx, wy) ? '🧱 That is a wall. Tap open ground.' : '✨ Tap inside the dish.');
@@ -498,7 +520,7 @@ function renderInsp(force) {
   <div class="btns" style="grid-template-columns:1fr 1fr"><button data-a="rename">✏️ Rename</button><button data-a="brain" class="${showBrain ? 'on' : ''}">🧠 Show brain</button></div>${showBrain ? mindHTML(m) : ''}` : '';
   ib.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0"><span class="dot" style="background:${pal(m.hue, 4)}"></span>${esc(m.name)} ${m.fav ? '★' : ''}</h3><button data-a="close" style="width:50px;padding:0;font-size:20px" aria-label="Close">${follow ? '▾' : '✕'}</button></div>
   <div class="btns"><button data-a="follow" class="${follow ? 'on' : ''}">👁<br>Follow</button><button data-a="fav">${m.fav ? '★<br>Immortal' : '☆<br>Star'}</button><button data-a="feed">🍎<br>Feed</button><button data-a="clone">🧬<br>Clone</button></div>${m.fav ? '<button data-a="steer" style="width:100%;margin-top:8px;min-height:50px">🕹️ Take control</button><button data-a="journal" style="width:100%;margin-top:8px;min-height:46px">📔 Read its journal</button>' : ''}
-  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${dietLabel(m.diet)} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} kids</div>
+  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${roleOf(m)}${m.home ? ' 🪺' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} kids</div>
   <div style="margin-top:8px;line-height:1.5">🎯 <b>Doing:</b> ${esc(cap[0])}<br>💭 <b>Feeling:</b> ${esc(cap[1])}</div>
   <div class="bars" style="margin-top:6px">${bar('energy', m.e, m.cap)}</div>
   <button data-a="more" style="width:100%;margin-top:8px;min-height:44px">${showMore ? '▴ Fewer details' : '▾ More details'}</button>${more}`;
@@ -584,14 +606,18 @@ function drawBrain() {
 // ---------- menu ----------
 const menu = $('menu'), mbody = $('mbody');
 const PAGES = [
-  ['guide', '📖', 'How it works', 'Plain-English guide to everything'],
+  ['worlds', '🗺️', 'Worlds and challenges', 'Six preset worlds, two challenges and more'],
+  ['workshop', '🧪', 'Mote Workshop', 'Design your own creature and drop it in'],
   ['species', '🧬', 'The creatures', 'Species, family tree and stats'],
-  ['diary', '📓', 'The story', 'Diary of everything that happened, and starred creatures'],
-  ['journals', '📔', 'Immortal journals', 'The full life story of every creature you starred'],
-  ['dish', '⚙️', 'Dish and saving', 'Load a world, share, save a picture'],
-  ['install', '📲', 'Put it on your phone', 'Add it to your home screen as an app'],
+  ['diary', '📓', 'The story', 'The diary of the dish and your stars'],
+  ['journals', '📔', 'Immortal journals', 'The life story of every creature you starred'],
+  ['guide', '📖', 'How it works', 'Everything explained in plain words'],
   ['tour', '🎓', 'Show me around', 'A 20-second tour of the buttons'],
+  ['about', '✨', 'About and credits', 'What is in version ' + VERSION + ' and who made it'],
+  ['dish', '⚙️', 'Dish and saving', 'Settings, sound, pictures and backups'],
+  ['install', '📲', 'Put it on your phone', 'Add it to your home screen as an app'],
 ];
+const HOME = [['Play', ['worlds', 'workshop']], ['Watch', ['species', 'diary', 'journals']], ['Learn', ['guide', 'tour', 'about']], ['This device', ['dish', 'install']]];
 const GROUPPAGES = { life: ['species', 'tree', 'stats'], story: ['diary', 'stars'] };
 const SUBNAMES = { species: 'Species', tree: '🌳 Family tree', stats: 'Stats', diary: 'Diary', stars: '⭐ Starred' };
 // ---------- one immortal's journal ----------
@@ -633,17 +659,24 @@ function subnav() {
 }
 $('mClose').onclick = () => { menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; };
 $('mBack').onclick = () => { menuTab = menuTab === 'journal' ? 'journals' : 'home'; mbody.scrollTop = 0; renderMenu(); };
-function openMenu() { menu.style.display = 'flex'; if (sheetFor) closeSheet(); renderMenu(); }
+function openMenu() { menu.style.display = 'flex'; if (sheetFor) closeSheet(); clearTimeout(hintT); hintEl.style.opacity = 0; renderMenu(); }
 const dayOf = t => Math.floor(t / DAY) + 1;
 const stamp = t => `Year ${Math.floor(t / S.YEAR) + 1}, day ${Math.floor((t % S.YEAR) / DAY) + 1}`;
 let diaryFilter = 'all', spot = 0, shake = 0;
+let dropDesign = null;
+function startWorld(id) {
+  setWorld(presetWorld(id)); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; cam.x = cam.y = 0; cam.z = id === 'keepers' ? Math.min(W, H) / 260 : Math.min(W, H) / (2 * R) * 1.05;
+  const c = CHALLENGES.find(x => x[0] === id), p = PRESETS.find(x => x[0] === id); showHint('', (c || p)[1] + ' ' + (c || p)[2] + (c ? '. Watch the count at the top.' : ''));
+}
 function renderMenu() {
+  mbody.oninput = mbody.onchange = null;
   const home = menuTab === 'home', pg = PAGES.find(p => p[0] === menuTab && !groupOf(p[0]));
   $('mBack').style.visibility = home ? 'hidden' : 'visible';
-  $('mTitle').textContent = home ? 'Menu' : menuTab === 'journal' ? 'Journal' : pg ? pg[2] : groupOf(menuTab) === 'life' ? 'The creatures' : groupOf(menuTab) === 'story' ? 'The story' : '';
+  $('mTitle').textContent = home ? 'Menu · v' + VERSION : menuTab === 'journal' ? 'Journal' : pg ? pg[2] : groupOf(menuTab) === 'life' ? 'The creatures' : groupOf(menuTab) === 'story' ? 'The story' : '';
   if (home) {
     mbody.dataset.tab = '';
-    mbody.innerHTML = '<div class="cards">' + PAGES.map(p => `<button class="card" data-pg="${p[0]}"><span class="ic">${p[1]}</span><b>${p[2]}</b><small>${p[3]}</small></button>`).join('') + '</div>';
+    const card = id => { const p = PAGES.find(x => x[0] === id); return `<button class="card" data-pg="${p[0]}"><span class="ic">${p[1]}</span><b>${p[2]}</b><small>${p[3]}</small></button>`; };
+    mbody.innerHTML = `<div class="vhead"><span class="abname">Motes</span><span class="vbadge">v${VERSION}</span></div>` + HOME.map(([t, ids]) => `<h4 class="msec">${t}</h4><div class="cards">${ids.map(card).join('')}</div>`).join('');
     mbody.onclick = e => { const c = e.target.closest('[data-pg]'); if (!c) return; if (c.dataset.pg === 'tour') { menu.style.display = 'none'; startTour(0); return; } menuTab = c.dataset.pg; mbody.scrollTop = 0; renderMenu(); };
     return;
   }
@@ -653,6 +686,11 @@ function renderMenu() {
     return;
   }
   mbody.dataset.tab = '';
+  if (menuTab === 'about') {
+    mbody.innerHTML = aboutHTML() + '<div class="mrowb"><button data-go="guide">📖 How it works</button><button data-go="tour">🎓 Show me around</button></div>';
+    mbody.onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (b.dataset.go === 'tour') { menu.style.display = 'none'; startTour(0); return; } menuTab = 'guide'; renderMenu(); };
+    return;
+  }
   if (menuTab === 'install') {
     mbody.onclick = null;
     mbody.innerHTML = installHTML(device, isStandalone());
@@ -668,7 +706,7 @@ function renderMenu() {
     mbody.onclick = e => {
       const rn = e.target.closest('[data-ren]'); if (rn) { const sp = w.species.get(+rn.dataset.ren); const nn = sp && prompt('Name this kind of creature', sp.name); if (nn) { sp.name = nn.slice(0, 28); renderMenu(); } return; }
       const hp = e.target.closest('[data-help]'); if (hp) { const n = S.helpSpecies(w, +hp.dataset.help); menu.style.display = 'none'; showHint('', n ? '🆘 You gave the last ' + n + ' a hand: food, a nest and some energy appeared beside them.' : 'There is nobody left to help.'); return; }
-      const sb = e.target.closest('[data-spot]'); if (sb) { const id = +sb.dataset.spot; spot = spot === id ? 0 : id; menu.style.display = 'none'; if (spot) { const sp = w.species.get(spot); showHint('spot', `Spotlight on ${sp.name}: every one of its motes is circled. Menu → Species → 🔦 again to clear.`); } return; } const r = e.target.closest('[data-sp]'); if (!r) return; const id = +r.dataset.sp; const ms = w.motes.filter(m => m.sp === id); if (ms.length) { menu.style.display = 'none'; startFollow(ms[(Math.random() * ms.length) | 0]); } };
+      const sb = e.target.closest('[data-spot]'); if (sb) { const id = +sb.dataset.spot; spot = spot === id ? 0 : id; menu.style.display = 'none'; if (spot) { const sp = w.species.get(spot); showHint('spot', `Spotlight on ${sp.name}: every one of its motes is circled. Menu → The creatures → 🔦 again to clear.`); } return; } const r = e.target.closest('[data-sp]'); if (!r) return; const id = +r.dataset.sp; const ms = w.motes.filter(m => m.sp === id); if (ms.length) { menu.style.display = 'none'; startFollow(ms[(Math.random() * ms.length) | 0]); } };
   } else if (menuTab === 'tree') {
     renderTree();
   } else if (menuTab === 'diary') {
@@ -689,6 +727,20 @@ function renderMenu() {
     <div class="row">Energy shared ${Math.round(c.shared)} · stolen ${Math.round(c.stolen)} · hoarded ${Math.round(c.stored)} · species born ${c.newSpecies} · extinct ${c.extinct} · plagues ${c.plagues}</div>
     <h4>Records</h4>${fr('dynasty', 'Largest family', ' creatures')}${fr('oldest', 'Oldest', 's')}${fr('kids', 'Most children')}${fr('kills', 'Most kills')}${fr('brain', 'Biggest brain')}${fr('gen', 'Deepest generation')}`;
     drawGraph();
+  } else if (menuTab === 'worlds') {
+    const card = ([id, ic, name, desc]) => `<button class="jrow" data-world="${id}"><b>${ic} ${name}</b><br><span class="dim">${desc}</span></button>`;
+    const row = (attr, ic, name, desc) => `<button class="jrow" ${attr}><b>${ic} ${name}</b><br><span class="dim">${desc}</span></button>`;
+    mbody.innerHTML = '<div class="dim">Starting a world erases the current dish, starred creatures and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
+      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', '🌍', 'Evolved world A', 'A crowded world of builders, fast-forwarded for dish-years on a computer.') + row('data-evo="world2"', '🌏', 'Evolved world B', 'A second long-evolved world with its own kinds.') +
+      '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', '🌱', 'Fresh Day 1', 'The best founding dish. The natural place to begin.') + row('data-day1="random"', '🎲', 'Random Day 1', 'A founding dish nobody has seen. Anything can happen.');
+    mbody.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.world) { if (confirm('Erase this dish and start this world?')) startWorld(b.dataset.world); }
+      else if (b.dataset.evo) { if (confirm('Replace this dish with this evolved world?')) { if (await loadStarter(false, b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
+      else if (b.dataset.day1) { if (confirm('Erase this dish and start a Day 1 dish?')) { setWorld(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9)); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
+    };
+  } else if (menuTab === 'workshop') {
+    renderWorkshop(mbody, { pal, say: t => showHint('', t), drop: design => { dropDesign = design; menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; setTool('breed'); showHint('', `🧪 Tap the dish to drop in ${design.name || 'your breed'}.`); } });
   } else if (menuTab === 'journals') {
     const list = Object.values(w.journals || {}).sort((a, b) => (a.mortal - b.mortal) || b.since - a.since);
     mbody.innerHTML = list.length ? list.map(j => `<button class="jrow" data-j="${j.id}"><span class="dot" style="background:${pal(j.hue, 4)}"></span><b>${esc(j.name)}</b> ${j.mortal ? '<span class="dim">mortal now</span>' : '<span style="color:#d9c36a">★ immortal</span>'}<br><span class="dim">since ${jStamp(j.since)} · ${j.entries.length} entries · ${j.stats.children} children · cheated death ${Object.values(j.stats.cheats).reduce((a, b) => a + b, 0)} times</span></button>`).join('') : '<div class="dim">No journals yet. Tap a creature, then ☆ Star. It becomes immortal and its journal begins.</div>';
@@ -700,21 +752,21 @@ function renderMenu() {
     mbody.onclick = e => { const r = e.target.closest('[data-fid]'); if (!r) return; const m = w.motes.find(m => m.id === +r.dataset.fid); if (m) { menu.style.display = 'none'; startFollow(m); } };
   } else if (menuTab === 'dish') {
     mbody.onclick = null;
-    mbody.innerHTML = `<label>Max population <input id="sMax" type="range" min="100" max="1200" step="50" value="${w.maxPop}"><span id="vMax">${w.maxPop}</span></label>
-    <label>Food abundance <input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"><span id="vFert">${w.fert}</span></label>
-    <label>Random events (blooms, cold, heat, plague, spills, droughts, meteors) <input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}></label>
-    <h4>Make something happen now</h4><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button id="eBloom">Call a bloom</button><button id="eCold">Cold snap</button><button id="eHeat">Heatwave</button><button id="eIce">Ice age</button><button id="eDry">Drought</button><button id="ePlague">Plague</button></div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0"><button id="bSound">${sndOn ? '🔊 Sound: on' : '🔈 Sound: off'}</button><button id="bPhoto">📷 Save a picture of the dish</button></div>
-    <h4>Save or share this dish (phone ⇄ computer)</h4>
-    <div style="display:flex;gap:4px;flex-wrap:wrap"><button id="xDown">Download dish file</button><button id="xCopy">Copy dish code</button><label style="display:inline"><input id="xFile" type="file" accept=".json,.motes" hidden><button id="xUp" type="button">Load dish file</button></label></div>
-    <textarea id="xText" placeholder="Paste a dish code here, then tap Load pasted code"></textarea><button id="xPaste">Load pasted code</button>
-    <h4>Start over</h4><div class="dim">Optional: worlds that were fast-forwarded for 3 dish-years on a computer while the creatures evolved. Loading one erases this dish.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button id="nStarter">🌍 Evolved world A</button><button id="nBuild">🌍 Evolved world B</button></div><div style="display:flex;gap:4px;flex-wrap:wrap"><button id="nBest">🌱 Fresh Day 1 (the best start)</button><button id="nNew">🎲 Fresh Day 1 (random)</button></div>
-    <p class="dim">Dish saves automatically on this device. While you're away it keeps living at a slow pace, up to about 40 minutes of dish time, and the last few motes are protected so you never come back to an empty dish.</p>`;
+    mbody.innerHTML = `<h4 class="msec">Dish settings</h4>
+    <label class="wk">Max population <b id="vMax">${w.maxPop}</b><input id="sMax" type="range" min="100" max="1200" step="50" value="${w.maxPop}"></label>
+    <label class="wk">Food abundance <b id="vFert">${w.fert}</b><input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"></label>
+    <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events (blooms, weather, plague, spills, meteors)</label>
+    <h4 class="msec">Sound and pictures</h4>
+    <div class="mrowb"><button id="bSound">${sndOn ? '🔊 Sound: on' : '🔈 Sound: off'}</button><button id="bPhoto">📷 Save a picture</button></div>
+    <h4 class="msec">Back up or move this dish</h4>
+    <div class="mrowb"><button id="xDown">⬇️ Download dish file</button><button id="xCopy">📋 Copy dish code</button><input id="xFile" type="file" accept=".json,.motes" hidden><button id="xUp" type="button">📂 Load dish file</button></div>
+    <textarea id="xText" placeholder="Paste a dish code here, then tap Load pasted code"></textarea><div class="mrowb"><button id="xPaste">Load pasted code</button></div>
+    <h4 class="msec">Start over</h4><div class="mrowb"><button id="nWorlds">🗺️ Choose a world</button></div>
+    <p class="dim">The dish saves itself on this device. While you are away it keeps living at a slow pace, up to about 40 minutes of dish time, and the last few motes are protected so you never come back to an empty dish.</p>`;
     const g = id => $(id);
     g('sMax').oninput = e => { w.maxPop = +e.target.value; g('vMax').textContent = w.maxPop; };
     g('sFert').oninput = e => { w.fert = +e.target.value; g('vFert').textContent = w.fert; };
     g('cEv').onchange = e => { w.events = e.target.checked; };
-    g('eBloom').onclick = () => S.triggerEvent(w, 'bloom'); g('eCold').onclick = () => S.triggerEvent(w, 'cold'); g('eHeat').onclick = () => S.triggerEvent(w, 'heat'); g('ePlague').onclick = () => S.startPlague(w, 6); g('eIce').onclick = () => S.triggerEvent(w, 'iceage'); g('eDry').onclick = () => S.triggerEvent(w, 'drought');
     g('bSound').onclick = () => { setSound(!sndOn); g('bSound').textContent = sndOn ? '🔊 Sound: on' : '🔈 Sound: off'; };
     g('bPhoto').onclick = () => { draw(); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'motes-dish-day' + dayOf(w.t) + '.png'; a.click(); }); };
     g('xDown').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.serialize(w)], { type: 'application/json' })); a.download = 'motes-dish-day' + dayOf(w.t) + '.motes'; a.click(); };
@@ -722,9 +774,7 @@ function renderMenu() {
     g('xUp').onclick = () => g('xFile').click();
     g('xFile').onchange = async e => { const f = e.target.files[0]; if (f) importStr(await f.text()); };
     g('xPaste').onclick = () => importStr(g('xText').value.trim());
-    for (const [id, nm] of [['nStarter', 'dish'], ['nBuild', 'world2']]) g(id).onclick = async () => { if (confirm('Replace this dish with this pre-evolved one?')) { if (await loadStarter(false, nm)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } };
-    g('nNew').onclick = () => { if (confirm('Erase this dish and start a new one?')) { setWorld(S.createWorld((Date.now() & 0x7fffffff) || 9)); save(); menu.style.display = 'none'; } };
-    g('nBest').onclick = () => { if (confirm('Erase this dish and start the best Day 1 dish?')) { setWorld(S.createWorld(S.BEST_SEED)); save(); menu.style.display = 'none'; } };
+    g('nWorlds').onclick = () => { menuTab = 'worlds'; mbody.scrollTop = 0; renderMenu(); };
   }
   if (groupOf(menuTab)) {
     mbody.insertAdjacentHTML('afterbegin', subnav());
@@ -758,7 +808,7 @@ function renderTree() {
   cvT.onclick = e => { const b = cvT.getBoundingClientRect(), y = (e.clientY - b.top) / b.height * H2, i = Math.round((y - 18) / rowH), s = order[i]; if (s) { const ms = w.motes.filter(m => m.sp === s.id); if (ms.length) { menu.style.display = 'none'; startFollow(ms[0]); } } };
 }
 
-// ---------- sound and haptics (off until you turn it on in Menu → Dish) ----------
+// ---------- sound and haptics (off until you turn it on in Menu → Dish and saving) ----------
 let sndOn = localStorage.getItem('motes.snd') === '1', AC = null; const lastSfx = {};
 function setSound(on) { sndOn = on; try { localStorage.setItem('motes.snd', on ? '1' : '0'); } catch (_) {} if (on) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); sfx('spark'); } catch (_) { sndOn = false; } } }
 function tone(f0, f1, dur, type, vol) { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02); }
@@ -813,6 +863,7 @@ function updOverlay() {
     for (let k = 0; k < 3; k++) if (view === 0 || view === k + 1) add(CC[k], Math.min(1, w.chem[k][i] * 1.1) * 210);
     if (view === 0 || view === 4) { const h = w.heat[i]; if (h > 0.03) add([255, 130, 30], Math.min(1, h) * 190); else if (h < -0.03) add([80, 170, 255], Math.min(1, -h) * 190); }
     if (view === 0 || view === 5) add([180, 60, 255], Math.min(1, w.tox[i] * 1.3) * 230);
+    if (view === 0 && w.st[i] !== 255) { const n = w.nut[i]; if (n > 0.98) add([46, 104, 44], Math.min(72, (n - 0.98) * 170)); else if (n < 0.45) add([122, 90, 54], Math.min(80, (0.45 - n) * 220)); }
     if (view === 6 && w.st[i] !== 255) { const n = Math.max(0, Math.min(1, w.nut[i])); add([Math.round(170 * (1 - n) + 40 * n), Math.round(95 * (1 - n) + 200 * n), 40], 170); }
     d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = a;
   }
@@ -1153,7 +1204,7 @@ function markings(m, n, sh0) {
 }
 // one light, from the upper left, for everything in the dish
 const LX = -0.58, LY = -0.81;
-const WIDE = [0.98, 1.0, 1.12, 1.14, 0.9, 1.22];
+const WIDE = [0.98, 1.0, 1.12, 1.14, 0.9, 1.22, 1.05, 0.9, 1.0];
 function drawShadow(m, n) {                              // each creature floats a little above the floor of the dish
   const dx = m.r * 0.34, dy = m.r * 0.52;
   ctx.translate(dx, dy); hull(n, WIDE[m.style] * 1.02, 0, 0); ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fill(); ctx.translate(-dx, -dy);
@@ -1181,6 +1232,20 @@ function volume(m, n) {
 }
 // every body plan has its own head
 function drawHead(m, fine) {
+  if (m.style === 6) {                                   // parasite: a ringed sucker mouth
+    const r = m.r, x = m.x + Math.cos(m.h) * r * 0.55, y = m.y + Math.sin(m.h) * r * 0.55;
+    ctx.fillStyle = pal(m.hue, shade(m) - 4); ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, 7); ctx.fill(); ctx.strokeStyle = pal(m.hue, shade(m) - 26); ctx.lineWidth = Math.max(0.5, r * 0.14); ctx.stroke();
+    if (fine) { const fx0 = x + Math.cos(m.h) * r * 0.5, fy = y + Math.sin(m.h) * r * 0.5; ctx.fillStyle = '#3a0f14'; ctx.beginPath(); ctx.arc(fx0, fy, r * 0.34, 0, 7); ctx.fill(); ctx.fillStyle = '#e8dcc4'; ctx.beginPath(); for (let q = 0; q < 7; q++) { const a = q * 0.9 + m.ph * 0.2; dot(fx0 + Math.cos(a) * r * 0.3, fy + Math.sin(a) * r * 0.3, Math.max(0.3, r * 0.08)); } ctx.fill(); }
+    return;
+  }
+  if (m.style === 7) {                                   // egg thief: a long probing snout
+    const r = m.r, sw2 = Math.sin(m.ph * 0.9 + m.id) * 0.22;
+    const a = at(m.x, m.y, m.h, r * 0.5), b = at(a[0], a[1], m.h + sw2 * 0.4, r * 0.95), c = at(b[0], b[1], m.h + sw2, r * 0.8);
+    FINE = fine; taper([a, b, c], [r * 0.85, r * 0.42, r * 0.2], pal(m.hue, shade(m) + 3), pal(m.hue, shade(m) - 26));
+    ctx.fillStyle = '#d9b9a8'; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(0.6, r * 0.15), 0, 7); ctx.fill();
+    ctx.fillStyle = pal(m.hue, shade(m) + 5); ctx.strokeStyle = pal(m.hue, shade(m) - 24); ctx.lineWidth = Math.max(0.5, r * 0.1); ctx.beginPath(); ctx.ellipse(m.x + Math.cos(m.h) * r * 0.1, m.y + Math.sin(m.h) * r * 0.1, r * 0.82, r * 0.74, m.h, 0, 7); ctx.fill(); ctx.stroke();
+    return;
+  }
   const r = m.r, ch = Math.cos(m.h), sh = Math.sin(m.h), sh0 = shade(m);
   const P = (f, l) => [m.x + ch * f * r - sh * l * r, m.y + sh * f * r + ch * l * r];
   const M = (f, l) => { const p = P(f, l); ctx.moveTo(p[0], p[1]); };
@@ -1225,7 +1290,24 @@ function drawBody(m, n, fine) {
   const edge = Math.max(0.5, r * (m.armor > 0.4 ? 0.13 + m.armor * 0.12 : 0.1)), edgeCol = m.armor > 0.4 ? pal(m.hue, sh0 - 30) : dark;
   const st = m.style;
   const skin = (wid, fill, ruffle) => { hull(n, wid, ruffle, m.ph * 0.9); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = edgeCol; ctx.lineWidth = edge; ctx.lineJoin = 'round'; ctx.stroke(); };
-  if (st === 2) {                                        // plated crawler: overlapping shields, tail first
+  if (st === 6) {                                        // parasite: a swollen drinking sack with grabbing hooks
+    if (fine) { ctx.strokeStyle = pal(m.hue, sh0 - 24); ctx.lineWidth = Math.max(0.5, r * 0.18); ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < Math.min(3, n); i++) for (const s of [1, -1]) { const a = side(i, s, 0.8), b = side(i, s, 1.75), k = Math.sin(m.ph * 2 + i) * r * 0.15; ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(b[0], b[1], b[0] + Math.cos(m.h) * (r * 0.55 + k), b[1] + Math.sin(m.h) * (r * 0.55 + k)); } ctx.stroke(); }
+    skin(1.08, pal(m.hue, sh0 - 3));
+    const k = Math.min(n - 1, Math.max(1, n >> 1)), full = Math.max(0, Math.min(1, m.e / m.cap));
+    ctx.fillStyle = `rgba(142,36,44,${0.25 + 0.55 * full})`; ctx.beginPath(); ctx.ellipse(PX[k], PY[k], PR[k] * (0.7 + 0.5 * full), PR[k] * (0.55 + 0.4 * full), PA[k], 0, 7); ctx.fill();
+    if (fine) creases(n, pal(m.hue, sh0 - 22), Math.max(0.35, r * 0.09), 0.95);
+  } else if (st === 7) {                                 // egg thief: lean, with a pouch for what it steals
+    skin(0.86, base);
+    const k = Math.min(n - 1, Math.max(1, n >> 1));
+    ctx.fillStyle = pal(m.accent, 10, 0.9); ctx.strokeStyle = dark; ctx.lineWidth = edge; ctx.beginPath(); ctx.ellipse(PX[k], PY[k], PR[k] * 1.25, PR[k] * 1.35, PA[k], 0, 7); ctx.fill(); ctx.stroke();
+    if (fine) { ctx.fillStyle = 'rgba(232,224,200,0.85)'; for (let q = 0; q < 3; q++) { const a = PA[k] + q * 2.1; ctx.beginPath(); ctx.ellipse(PX[k] + Math.cos(a) * PR[k] * 0.52, PY[k] + Math.sin(a) * PR[k] * 0.52, PR[k] * 0.34, PR[k] * 0.26, a, 0, 7); ctx.fill(); } spineLine(n, pal(m.hue, sh0 - 14, 0.6), Math.max(0.4, r * 0.14)); }
+  } else if (st === 8) {                                 // shelled homebody: a coiled shell on its back
+    skin(0.98, base); if (fine) creases(n, dark, Math.max(0.4, r * 0.11), 0.92);
+    const k = Math.min(n - 1, 1), x = PX[k], y = PY[k], R2 = r * 1.38;
+    ctx.fillStyle = pal(m.accent, sh0 - 6); ctx.strokeStyle = pal(m.accent, sh0 - 28); ctx.lineWidth = Math.max(0.7, r * 0.17); ctx.beginPath(); ctx.arc(x, y, R2, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = Math.max(0.5, r * 0.11); ctx.beginPath(); for (let q = 0; q <= 40; q++) { const a = PA[k] + q * 0.36, d = R2 * (0.92 - q * 0.021), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; q ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+    if (fine) { ctx.fillStyle = pal(m.accent, 24, 0.45); ctx.beginPath(); ctx.ellipse(x + LX * R2 * 0.45, y + LY * R2 * 0.45, R2 * 0.36, R2 * 0.2, Math.atan2(LY, LX) + 1.57, 0, 7); ctx.fill(); }
+  } else if (st === 2) {                                 // plated crawler: overlapping shields, tail first
     if (fine) { ctx.strokeStyle = dark; ctx.lineWidth = Math.max(0.5, r * 0.11); ctx.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const a = side(i, s, 0.8), b = side(i, s, 1.38); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0] + Math.cos(PA[i]) * PR[i] * 0.4, b[1] + Math.sin(PA[i]) * PR[i] * 0.4); } ctx.stroke(); }
     ctx.lineWidth = edge; ctx.strokeStyle = edgeCol;
     for (let i = n - 1; i >= 0; i--) { ctx.fillStyle = i & 1 ? pal(m.hue, sh0 - 6) : base; ctx.beginPath(); ctx.ellipse(PX[i], PY[i], PR[i] * 0.86, PR[i] * 1.14, PA[i], 0, 7); ctx.fill(); ctx.stroke(); }
@@ -1347,7 +1429,7 @@ function drawSquiggle(m, dtv) {
     }
   }
   if (m.sting) drawStinger(m, n, cam.z >= 0.95);
-  else if (m.fin > 0.15) drawTail(m, n);
+  else if (m.fin > 0.15 && m.style !== 6) drawTail(m, n);
   if (fine && m.frill > 0.35) {                           // a fine ruffled hem along both flanks
     ctx.strokeStyle = pal(m.accent, 4, 0.75); ctx.lineWidth = Math.max(0.5, m.r * 0.11); ctx.beginPath();
     for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = side(i, s, 1.06), b = side(i, s, 1.2 + m.frill * 0.55 + Math.sin(m.ph * 1.4 + i * 1.7 + s) * 0.2), c = Math.cos(PA[i]) * PR[i] * 0.5, d = Math.sin(PA[i]) * PR[i] * 0.5; ctx.moveTo(a[0] - c, a[1] - d); ctx.quadraticCurveTo(b[0], b[1], a[0] + c, a[1] + d); }
@@ -1438,6 +1520,25 @@ function dishFloor() {                                     // painted one time i
   const v = g.createRadialGradient(h, h, h * 0.55, h, h, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.42)'); g.fillStyle = v; g.fillRect(0, 0, SZ, SZ);
   g.restore(); return c;
 }
+// eggs lie where they were laid; they wobble when close to hatching, and nest eggs sit on straw
+function drawEggs() {
+  const x0 = cam.x - W / 2 / cam.z - 10, x1 = cam.x + W / 2 / cam.z + 10, y0 = cam.y - H / 2 / cam.z - 10, y1 = cam.y + H / 2 / cam.z + 10, near = cam.z >= 0.75;
+  for (const e of w.eggs) {
+    if (e.x < x0 || e.x > x1 || e.y < y0 || e.y > y1) continue;
+    const m = e.m, r = 2.1 + m.r * 0.3, soon = e.t < 2.5 ? Math.sin(w.t * 18 + m.id) * 0.28 : 0, a = (m.id % 31) / 5 + soon;
+    if (near && e.nest) { ctx.strokeStyle = 'rgba(150,120,80,0.8)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(e.x, e.y, r * 1.5, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = pal(m.hue, 20); ctx.beginPath(); ctx.ellipse(e.x, e.y, r * 1.18, r * 0.88, a, 0, 7); ctx.fill();
+    if (near) { ctx.strokeStyle = pal(m.hue, -22); ctx.lineWidth = 0.55; ctx.stroke(); ctx.fillStyle = pal(m.hue, -14, 0.8); ctx.beginPath(); for (let q = 0; q < 3; q++) dot(e.x + Math.cos(a + q * 2.3) * r * 0.45, e.y + Math.sin(a + q * 2.3) * r * 0.4, r * 0.15); ctx.fill(); ctx.fillStyle = 'rgba(244,240,225,0.7)'; ctx.beginPath(); ctx.arc(e.x - r * 0.35, e.y - r * 0.35, r * 0.18, 0, 7); ctx.fill(); }
+  }
+}
+// a parasite at its drink: a thin pulsing vein to its host
+function drawLeech() {
+  for (const m of w.motes) {
+    if (!m.para || w.t - m.leechT > 0.4) continue; const h = w.byId.get(m.leechId); if (!h) continue;
+    const mx = (m.x + h.x) / 2 + Math.sin(w.t * 9 + m.id) * 2.2, my = (m.y + h.y) / 2 + Math.cos(w.t * 7 + m.id) * 2.2;
+    ctx.strokeStyle = 'rgba(170,56,62,0.85)'; ctx.lineWidth = 1.1 + 0.5 * Math.sin(w.t * 11 + m.id); ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.quadraticCurveTo(mx, my, h.x, h.y); ctx.stroke();
+  }
+}
 let dtv = 0.016;
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1460,6 +1561,7 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   drawFood();
+  drawEggs();
   // motes
   const nowMs = performance.now(), showG = cam.z >= 1.25;
   const vx0 = cam.x - W / 2 / cam.z - 40, vx1 = cam.x + W / 2 / cam.z + 40, vy0 = cam.y - H / 2 / cam.z - 40, vy1 = cam.y + H / 2 / cam.z + 40;
@@ -1483,7 +1585,7 @@ function draw() {
       if (gl) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.72; ctx.font = sz + 'px sans-serif'; ctx.fillText(gl, m.x + (m.fav ? sz * 0.5 : 0), m.y - m.r * 2.1 - 2); ctx.globalAlpha = ga; }
     }
   }
-  if (cam.z >= 0.45) drawBiteFx();
+  if (cam.z >= 0.45) { drawBiteFx(); drawLeech(); }
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
   if (w.steer && w.steer.on && !w.steer.stick) { ctx.strokeStyle = 'rgba(236,228,200,0.8)'; ctx.lineWidth = 1.6 / cam.z + 0.4; ctx.beginPath(); ctx.arc(w.steer.x, w.steer.y, 7 + Math.sin(performance.now() / 130) * 1.5, 0, 7); ctx.stroke(); }
   const sm = selected();
@@ -1518,6 +1620,14 @@ function draw() {
 
 // ---------- loop ----------
 let last = performance.now(), acc = 0, hudT = 0, menuT = 0;
+function challengeBanner() {
+  const c = w.challenge; if (!c || !c.done || c.shown || catching) return;
+  c.shown = true; paused = true; $('bPause').textContent = '▶';
+  const o = $('over'), s = challengeState(w); o.style.display = 'flex';
+  o.innerHTML = `<div style="font-size:21px">${c.done === 'won' ? '🏆 Challenge won!' : '💀 Challenge lost'}</div><div class="dim" style="max-width:320px">${s.name}<br>${s.have} alive, ${s.need} needed.</div><button id="chAgain" class="on">Try again</button><button id="chOn">Keep watching</button>`;
+  $('chAgain').onclick = () => { o.style.display = 'none'; startWorld(c.id); };
+  $('chOn').onclick = () => { o.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; };
+}
 function frame(now) {
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!fitted || W !== innerWidth || H !== innerHeight) resize();
@@ -1534,6 +1644,8 @@ function frame(now) {
   const sm = selected();
   if (follow && sm) { cam.x += (sm.x - cam.x) * 0.15; cam.y += (sm.y - cam.y) * 0.15; }
   if (!catching) soundTick();
+  challengeTick(w);
+  challengeBanner();
   steerTick();
   dtv = rdt; draw();
   if (now - hudT > 400) {
@@ -1545,7 +1657,8 @@ function frame(now) {
     if (selId) renderInsp(false);
     if (follow && !selected()) { follow = false; inspHidden = false; renderInsp(true); }
     updChip();
-    if (!w.motes.length && !catching && $('over').style.display !== 'flex') { const o = $('over'); o.style.display = 'flex'; o.innerHTML = '<div style="font-size:18px">The dish is empty.</div><div class="dim">Every creature is gone. You can seed new founders, or start a fresh Day 1.</div><button id="seed" class="go">🌱 Seed new founders</button><button id="fresh">Fresh Day 1</button>'; $('seed').onclick = () => { S.reseed(w); o.style.display = 'none'; }; $('fresh').onclick = () => { setWorld(S.createWorld(S.BEST_SEED)); o.style.display = 'none'; }; }
+    { const cs = challengeState(w); if (cs && !cs.done) $('hud').textContent += ` · 🏆 ${cs.left.toFixed(1)} days · ${cs.have}/${cs.need}`; }
+    if (!w.motes.length && !w.eggs.length && !catching && $('over').style.display !== 'flex') { const o = $('over'); o.style.display = 'flex'; o.innerHTML = '<div style="font-size:18px">The dish is empty.</div><div class="dim">Every creature is gone. You can seed new founders, or start a fresh Day 1.</div><button id="seed" class="go">🌱 Seed new founders</button><button id="fresh">Fresh Day 1</button>'; $('seed').onclick = () => { S.reseed(w); o.style.display = 'none'; }; $('fresh').onclick = () => { setWorld(S.createWorld(S.BEST_SEED)); o.style.display = 'none'; }; }
   }
   drawBrain();
   requestAnimationFrame(frame);

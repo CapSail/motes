@@ -11,7 +11,7 @@ for (let seed = a; seed <= b; seed++) {
     S.step(w, 0.2);
     if (i % 5 === 4) { const now = new Set(w.motes.map(m => m.id)); for (const [id, m] of live) if (!now.has(id)) { T[m.why] = (T[m.why] || 0) + 1; ages += m.age / m.life; deaths++; live.delete(id); } }
     if (i % 300 === 299) { popSum += w.motes.length; popN++; if (i > 1500) mn = Math.min(mn, w.motes.length); }
-    if (!w.motes.length) { ext++; break; }
+    if (!w.motes.length && !w.eggs.length) { ext++; break; }
   }
   lows.push(mn);
 }

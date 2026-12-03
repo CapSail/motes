@@ -10,6 +10,7 @@
 
 import { PACK } from './founders.js';
 import { jOpen, jClose, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
+import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
 export const GN = Math.ceil((2 * R) / CELL);
@@ -65,8 +66,9 @@ export const B = {
   ARMS: 42, ARMLEN: 43, TOOL: 44,
   // optional parts, grown only when the gene is high enough
   STING: 45, CAMO: 46, JET: 47,
+  PARA: 48, BROOD: 49,        // living off others: parasite, egg thief (only when the gene is very high)
 };
-export const NB = 48;
+export const NB = 50;
 export const PART_AT = 0.64;
 export const PARTS = {
   sting: ['Stinger', 'A jointed tail with a venom sac and a hooked barb. Anything that bites this creature (or that it bites) is poisoned for a few seconds. Costs energy to keep.'],
@@ -126,7 +128,7 @@ function speciesName(g) {
 
 // ---------- genome ----------
 const ckey = (s, d) => s * 1000000 + d;
-function cloneG(g) { return { b: Float32Array.from(g.b), h: g.h.slice(), c: g.c.map(c => ({ k: c.k, s: c.s, d: c.d, w: c.w })) }; }
+function cloneG(g) { return { sup: g.sup, b: Float32Array.from(g.b), h: g.h.slice(), c: g.c.map(c => ({ k: c.k, s: c.s, d: c.d, w: c.w })) }; }
 
 // tiny wiring DSL for hand-made founders: nodes are numbers (inputs/outputs) or strings (hidden)
 function wire(body, links) {
@@ -162,7 +164,7 @@ function runBrain(net, inp) {
   for (let j = 0; j < n; j++) a[NI + j] = Math.tanh(acc[j]);
 }
 
-const BODY_DIFF = [B.STING, B.CAMO, B.JET, B.ARMS, B.SIZE, B.SPEED, B.SENSE, B.DIET, B.ARMOR, B.PHOTO, B.EFFIC, B.TPREF, B.LIFE, B.FAT, B.SEGS, B.LEN, B.CURL, B.LIMBS];
+const BODY_DIFF = [B.PARA, B.BROOD, B.STING, B.CAMO, B.JET, B.ARMS, B.SIZE, B.SPEED, B.SENSE, B.DIET, B.ARMOR, B.PHOTO, B.EFFIC, B.TPREF, B.LIFE, B.FAT, B.SEGS, B.LEN, B.CURL, B.LIMBS];
 function dist(a, b) {
   let bd = 0;
   for (let i = 0; i < BODY_DIFF.length; i++) bd += Math.abs(a.b[BODY_DIFF[i]] - b.b[BODY_DIFF[i]]);
@@ -247,6 +249,7 @@ function bodyOf(o) {
   b[B.IMT] = rand();
   b[B.ARMS] = rand() * 0.7; b[B.ARMLEN] = rand(); b[B.TOOL] = rand();
   b[B.STING] = rand() * 0.8; b[B.CAMO] = rand() * 0.8; b[B.JET] = rand() * 0.8;
+  b[B.PARA] = rand() * 0.7; b[B.BROOD] = rand() * 0.7;
   for (const k in o) b[B[k]] = o[k];
   return b;
 }
@@ -323,7 +326,7 @@ function wild(hue) {
 
 // ---------- world ----------
 // the founding seed that makes the best Day 1 dish (found by scripts/seed-search.mjs)
-export const BEST_SEED = 182;
+export const BEST_SEED = 92;
 export function createWorld(seed = 1, opts = {}) {
   seedRng(seed); INNOV = 1000;
   const N = GN * GN;
@@ -331,7 +334,7 @@ export function createWorld(seed = 1, opts = {}) {
     ver: 1, t: 0, tick: 0, nextId: 1, nextSp: 1,
     motes: [], food: [], species: new Map(),
     st: new Uint8Array(N), hp: new Uint8Array(N), store: new Float32Array(N),
-    heat: new Float32Array(N), tox: new Float32Array(N), nut: new Float32Array(N).fill(1),
+    heat: new Float32Array(N), tox: new Float32Array(N), nut: new Float32Array(N).fill(1), eggs: [], own: new Int32Array(N), terr: new Int32Array(N), challenge: null,
     chem: [new Float32Array(N), new Float32Array(N), new Float32Array(N)],
     deadN: 0, light: 1, tempEv: 0, tempEvLeft: 0, evTimer: 150, bloom: 0, drought: 0, thinkMask: 1,
     log: [], keep: [], lastYear: 0, snap: null, hist: [], fame: {}, favs: [], milestones: {},
@@ -346,6 +349,7 @@ export function createWorld(seed = 1, opts = {}) {
     const cx = (gx + 0.5) * CELL - R, cy = (gy + 0.5) * CELL - R;
     if (Math.hypot(cx, cy) > R - CELL * 0.3) w.st[gy * GN + gx] = 255;
   }
+  ecoSoil(w, seed * 7919 + 11, true);                          // rich valleys and poor flats, different in every dish
   for (let i = 0; i < 700; i++) spawnFood(w, null, null, 0, 18);
   // a fresh dish starts from five lineages taken from evolved dishes (smart brains, generation 0), so it survives on any seed;
   // if the pack is missing it falls back to the hand-wired founders
@@ -377,7 +381,8 @@ export function createWorld(seed = 1, opts = {}) {
       m.sp = sp.id; m.e = m.cap * (0.5 + rand() * 0.3); m.age = rand() * m.life * 0.2; m.ln = m.id;
     }
   }
-  log(w, 'The dish is seeded. Six kinds of life, ' + w.motes.length + ' motes.', 'life');
+  if (usePack && !opts.plain) for (const kind of [{ role: 'parasite', brain: 'scavenger', diet: 0.35, size: 0.4, speed: 0.65, bond: 0.2, hue: 0.93 }, { role: 'brood', brain: 'scavenger', diet: 0.5, size: 0.42, speed: 0.6, hue: 0.13 }]) { const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 100); spawnDesign(w, Math.cos(a) * d, Math.sin(a) * d, kind, 5); }
+  log(w, 'The dish is seeded: ' + w.motes.length + ' motes.', 'life');
   sample(w);
   return w;
 }
@@ -435,6 +440,7 @@ export function derive(m) {
   m.basal += (m.sting ? 0.06 + 0.08 * m.sting : 0) + (m.camo ? 0.05 + 0.07 * m.camo : 0) + (m.jet ? 0.04 + 0.04 * m.jet : 0);
   m.basal += m.arms * (0.1 + 0.15 * m.armLen);
   m.mvMul *= 1 - 0.72 * pred; m.basal *= 1 - 0.5 * pred; m.hitB += 0.7 * pred; m.cap *= 1 + 0.5 * pred; m.thr = m.cap * (0.55 + 0.4 * m.g.b[B.REPRO]); m.maxSp *= 1 - 0.07 * m.arms * (0.5 + m.armLen);
+  ecoDerive(m);
   const segX = (m.segs - 2) / 7;                                                      // long bodies: more energy storage and bite reach, but heavier
   m.cap += segX * 26; m.basal += 0.14 * segX; m.reach += 0.3 * (m.segs - 2) * m.lenF;
   m.cap *= 1.12 - 0.3 * m.taper;                                                      // thick bodies store more...
@@ -450,7 +456,7 @@ function makeMote(w, g, x, y, e, gen) {
     pa: 0, pb: 0, fr: new Map(),
     dead: false, why: '', sick: 0, imm: 0, lt: w.t, cdB: 0, cdD: 0, cdA: rand() * 4, hurt: 0, killer: 0,
     r: 0, maxSp: 0, senseR: 0, diet: 0, armor: 0, photo: 0, cap: 0, life: 0, matureAge: 0, thr: 0, invest: 0, intake: 1,
-    crowd: 0, ln: 0, strain: 0.5, imt: 0.5, aff: [0, 0, 0], rt: 0, rth: 0, thrCap: 1, hunting: 0, bred: -999, sting: 0, camo: 0, jet: 0, jetOn: false, venom: 0, pod: 0, style: 0, spikes: 0, eyes: 2, frill: 0, glow: 0, mem: [0, 0, 0, 0, 0, 0], mood: 0, plantEff: 1, meatEff: 1, aimK: 0, aimX: 0, aimY: 0, aimT: -9, actT: -9, actK: 0, actX: 0, actY: 0, actS: 1, actF: 0, bt: 0, arms: 0, armLen: 0, tool: -1, hitB: 0, reach: 0, pierce: 0, greach: 0, gatherK: 1, tpref: 0, ttol: 0, toxr: 0, disr: 0, basal: 0, hue: 0, lobes: 3, bcost: 0,
+    crowd: 0, ln: 0, strain: 0.5, imt: 0.5, aff: [0, 0, 0], para: 0, brood: 0, tier: 1, social: 0.5, home: null, foeId: 0, foeT: -9, preyId: 0, packN: 0, fightId: 0, fightT: -9, leeched: -9, leechT: -9, leechId: 0, latch: 0, latchT: 0, latchCd: 0, rt: 0, rth: 0, thrCap: 1, hunting: 0, bred: -999, sting: 0, camo: 0, jet: 0, jetOn: false, venom: 0, pod: 0, style: 0, spikes: 0, eyes: 2, frill: 0, glow: 0, mem: [0, 0, 0, 0, 0, 0], mood: 0, plantEff: 1, meatEff: 1, aimK: 0, aimX: 0, aimY: 0, aimT: -9, actT: -9, actK: 0, actX: 0, actY: 0, actS: 1, actF: 0, bt: 0, arms: 0, armLen: 0, tool: -1, hitB: 0, reach: 0, pierce: 0, greach: 0, gatherK: 1, tpref: 0, ttol: 0, toxr: 0, disr: 0, basal: 0, hue: 0, lobes: 3, bcost: 0,
     pat: 0, accent: 0.5, ant: 0, fin: 0, segs: 4, lenF: 1, taper: 0.5, curl: 0, wamp: 0.5, wfreq: 0.5, limbs: 0, limbLen: 0.5, turnRate: 4.5, mvMul: 1, ph: rand() * 6.28,
   };
   derive(m); setBrain(m);
@@ -571,6 +577,7 @@ function kill(w, m, why, killer) {
   w.counters.deaths++;
   if (m.sick > 0) { w.sick--; w.plagueDead++; }
   giveNut(w, m.x, m.y, NUT.body * (0.6 + m.r / 9));       // a body returns its minerals to the ground
+  if (why === 'eaten') ecoBlood(w, m);
   if (why !== 'eaten') {
     const total = 0.35 * (Math.max(0, m.e) + m.r * 7), n = 1 + Math.floor(m.r / 3.2);
     for (let i = 0; i < n; i++) spawnFood(w, m.x + gauss() * 4, m.y + gauss() * 4, 1, total / n);
@@ -652,7 +659,7 @@ export function step(w, dt) {
         const b = motes[q]; if (b.dead) continue;
         const dx = b.x - a.x, dy = b.y - a.y, rr = (a.r + b.r) * 0.95; if (dx > rr || dx < -rr || dy > rr || dy < -rr) continue;
         const d2 = dx * dx + dy * dy; if (d2 >= rr * rr) continue;
-        if ((a.o[OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[OUT.BITE] > 0.3 && b.bt === a.id)) continue;
+        if ((a.o[OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[OUT.BITE] > 0.3 && b.bt === a.id) || a.latch === b.id || b.latch === a.id) continue;
         let d = Math.sqrt(d2), ux, uy;
         if (d < 0.01) { const t = rand() * 6.283; ux = Math.cos(t); uy = Math.sin(t); d = 0; } else { ux = dx / d; uy = dy / d; }
         const push = (rr - d) * 0.55, ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
@@ -663,6 +670,8 @@ export function step(w, dt) {
       }
     }
   }
+
+  ecoStep(w, dt);
 
   // births / deaths bookkeeping
   if (w.deadN) { let j = 0; for (let i = 0; i < motes.length; i++) if (!motes[i].dead) motes[j++] = motes[i]; motes.length = j; }
@@ -740,6 +749,7 @@ function body(w, m, dt, tempG) {
     if (m.sick <= 0) { m.imm = 45; w.sick--; if (m.fav) jAdd(w, m, 'world', 'Fought off the sickness.'); }
   } else if (m.imm > 0) m.imm -= dt;
   if (m.hurt > 0) m.hurt -= dt * 2;
+  gain += ecoRest(w, m, idx);
   if (m.venom > 0) { drain += 3 * (1 - m.toxr * 0.7); m.venom -= dt; m.why2 = 'sting'; m.hurt = Math.max(m.hurt, 0.5); }
   m.e += (gain - drain) * dt;
   if (m.e > m.cap) m.e = m.cap;
@@ -762,6 +772,7 @@ function think(w, m, i, dtt) {
   let bfm = -1, bfmd = 1e9, fam = 0, bfr = -1, bfrd = 1e9;
   let byp = -1, bypd = 1e9, bth = -1, bthd = 1e9, fdn = 0, cdx = 0, cdy = 0, cdn = 0; const fd2 = s2 * 0.25;
   const hasFr = m.fr.size > 0;
+  ecoBegin(w, m);
   for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
     const c = cy * HN + cx;
     for (let f = H.fh[c]; f >= 0; f = H.fn[f]) {
@@ -777,15 +788,16 @@ function think(w, m, i, dtt) {
       if (o.camo && d2 > 400 && o.v < o.maxSp * 0.65) { const k = 1 - 0.65 * o.camo; if (d2 > s2 * k * k) continue; }
       if (hasW && d2 > 900 && blockedLine(w, m.x, m.y, o.x, o.y)) continue;
       count++; if (d2 < 1600) crowd++;
+      ecoScan(w, m, o, d2);
       const same = o.sp === m.sp;
       if (same) { kin++; if (d2 < bkd) { bkd = d2; bk = q; } }
       if (d2 < bnd) { bnd = d2; bn = q; }
       if (relOf(m, o) > 0) { fam++; if (d2 < bfmd) { bfmd = d2; bfm = q; } }
       const fs0 = hasFr ? (m.fr.get(o.id) || 0) : 0;
       if (hasFr && fs0 > 0.2 && d2 < bfrd) { bfrd = d2; bfr = q; }
-      if (d2 < 3600) { cdx += dx; cdy += dy; cdn++; }
-      if (!same && fs0 < 0.3 && relOf(m, o) === 0) {
-        if (o.r <= m.r * 1.15 && d2 < bypd) { bypd = d2; byp = q; }                                                            // something smaller I could eat
+      if (d2 < 3600 && !ecoMates(m, o)) { cdx += dx; cdy += dy; cdn++; }
+      if (!same && !o.para && fs0 < 0.3 && relOf(m, o) === 0) {
+        if (o.r <= m.r * (m.tier === 4 ? 1.35 : 1.15) && d2 < bypd) { bypd = d2; byp = q; }                                                            // something smaller I could eat
         if ((o.o[OUT.BITE] > 0.3 || o.diet > 0.35 || fs0 < -0.3) && o.r >= m.r * 0.7 && d2 < bthd) { bthd = d2; bth = q; }     // something that bites and is not tiny
       }
       if (infectR && d2 < (infectR + o.r) * (infectR + o.r) && rand() < 1.0 * dtt * (1 - o.disr * 0.6) * (1 - 0.75 * Math.exp(-((o.imt - m.strain) ** 2) / 0.02))) infect(w, o, clamp01(m.strain + gauss() * 0.06));
@@ -924,10 +936,11 @@ function think(w, m, i, dtt) {
       const q = byp >= 0 ? byp : bn >= 0 && motes[bn].sp !== m.sp && relOf(m, motes[bn]) === 0 && motes[bn].r <= m.r * 1.35 ? bn : -1;
       if (q >= 0) {
         const t = motes[q], dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy) || 1, f = (dx * ch + dy * sh) / d, sd = (dy * ch - dx * sh) / d;
-        rt = 2.2 * Math.tanh(sd * 3) + (f < -0.3 ? (m.id & 1 ? 0.9 : -0.9) : 0); rth = 0.55 + 0.45 * Math.max(0, f); m.hunting = 1;
+        rt = 2.2 * Math.tanh(sd * 3) + (f < -0.3 ? (m.id & 1 ? 0.9 : -0.9) : 0); rth = 0.55 + 0.45 * Math.max(0, f); m.hunting = 1; m.preyId = t.id;
         m.thrCap = d < 45 && f < 0.75 ? 0.42 : 1;                    // slow down to turn onto prey that is close but off to one side, instead of circling it
       } else { m.hunting = 0; if (bm < 0) m.thrCap = Math.min(m.thrCap, 0.45); }
     }
+    if (!globalThis.__NOECO) { const ex = ecoReflex(w, m, idx, ch, sh); rt += ex[0]; rth += ex[1]; }
     m.rt = clamp(rt, -1.5, 1.5); m.rth = clamp(rth, -1, 1); if (globalThis.__NOREFLEX) { m.rt = 0; m.rth = 0; }
   } else { m.rt = 0; m.rth = 0; }
   {   // walls are solid: steer away from them whatever the brain thinks
@@ -971,6 +984,7 @@ function think(w, m, i, dtt) {
   if (m.diet > 0.65 && m.e >= m.cap * HUNGRY && !globalThis.__NOSURV) o[OUT.BITE] = Math.min(o[OUT.BITE], 0);
   if (m.hunting) { o[OUT.TURN] *= 0.2; o[OUT.THRUST] = Math.max(o[OUT.THRUST], 0.7); }      // while the hunting instinct has the scent, it does the driving
   if (!globalThis.__NOSURV && m.diet > 0.65 && tgt && tgt.sp !== m.sp && m.e < m.cap * HUNGRY && relOf(m, tgt) === 0) o[OUT.BITE] = 1;       // and it bites what it catches
+  if (!globalThis.__NOECO) ecoAct(w, m, tgt, o, dtt, idx);
   m.jetOn = m.jet > 0 && m.e > m.cap * 0.35 && (inp[IN.THREAT_P] > 0.45 || (m.diet > 0.25 && inp[IN.PREY_P] > 0.4 && o[OUT.BITE] > 0));
   // where the arms reach (for drawing): toward a victim when biting, otherwise toward food that is close
   {
@@ -1013,10 +1027,10 @@ function think(w, m, i, dtt) {
   // -- eating
   if (m.e < m.cap) {
     if (bp >= 0 && bpd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && m.plantEff > 0.05) {
-      const f = food[bp]; jEat(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.plantEff * m.gatherK * rare(w, m); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.plantEff * m.gatherK * rare(w, m); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
     if (bm >= 0 && bmd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && !food[bm].dead && m.meatEff > 0.1) {
-      const f = food[bm]; jEat(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * rare(w, m); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bm]; jEat(w, m, true); ecoGraze(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * rare(w, m); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
   }
   // -- bite
@@ -1026,13 +1040,13 @@ function think(w, m, i, dtt) {
     if (tgt.sting && m.fav && jAdd(w, m, 'fight', `Was poisoned by ${tgt.name}'s stinger.`, 'stung', 120)) jStat(w, m, 'stung');
     if (tgt.sting) m.venom = Math.max(m.venom, 3 + 4 * tgt.sting);          // biting a stinger hurts
     if (m.sting) tgt.venom = Math.max(tgt.venom, 2 + 3 * m.sting);
-    const p = clamp(1.5 + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt;
+    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (tgt.para ? (tgt.latch === m.id ? 0.006 : 0) : 1);
     if (!tgt.fav && rand() < p) {
-      const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5);
+      const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt);
       m.e = Math.min(m.cap, m.e + gainE); m.kills++; w.counters.kills++; m.actK = 3;
       if (m.fav) { jStat(w, m, 'kills'); jAdd(w, m, 'fight', `Hunted down and ate ${tgt.name}${tgt.sp === m.sp ? ', one of its own kind' : ' (' + ((w.species.get(tgt.sp) || {}).name || 'another kind') + ')'}.`); }
       if (kill(w, tgt, 'eaten', m.id)) { milestone2(w, m, 'kill', `First kill: ${m.name} caught ${tgt.name}.`); if (tgt.sp === m.sp) milestone(w, 'cannibal', `Cannibalism! ${m.name} ate one of its own kind.`); }
-    } else { m.e -= 0.4; tgt.hurt = 1; grudge(w, tgt, m);
+    } else { m.e -= 0.4; tgt.hurt = 1; grudge(w, tgt, m); ecoBitten(w, tgt, m);
       if (tgt.fav && jAdd(w, tgt, 'fight', `Was attacked by ${m.name} (${(w.species.get(m.sp) || {}).name || 'unknown kind'}). Nothing can eat an immortal.`, 'bitby', 150)) { jStat(w, tgt, 'attacked'); if (w.journals && w.journals[tgt.id]) w.journals[tgt.id].day.fights++; }
       if (m.fav) jAdd(w, m, 'fight', `Bit ${tgt.name}.`, 'bite', 400);
     }
@@ -1056,7 +1070,7 @@ function think(w, m, i, dtt) {
   if (m.cdB <= 0 && idx >= 0 && w.stCount < 3200 && (globalThis.__NOSURV || m.e > m.cap * 0.5 || (w.steer && w.steer.id === m.id && w.steer.build))) {
     let bt = 0, best = 0.5;
     for (let k = 0; k < 4; k++) if (o[OUT.B_WALL + k] > best) { best = o[OUT.B_WALL + k]; bt = k + 1; }
-    if (bt) {
+    if (bt && !(bt === 3 && (w.nNest || 0) > 44) && !(bt === 1 && (w.walls || 0) > 380)) {
       const cost = [0, 9, 13, 16, 12][bt];
       if (m.e > cost * 2.5) {
         let ti = idx;
@@ -1066,6 +1080,7 @@ function think(w, m, i, dtt) {
           if (cur === bt && w.hp[ti] < 255 && w.hp[ti] > 0) { w.hp[ti] = Math.min(250, w.hp[ti] + 60); m.e -= cost * 0.4; m.cdB = 2; }
           else if (cur === 0) {
             w.st[ti] = bt; w.hp[ti] = 200; m.e -= cost; m.cdB = 3; w.counters.built++; w.stCount++;
+            ecoBuilt(w, m, ti, bt);
             if (w.steer && w.steer.id === m.id) { w.steer.build = 0; w.steer.did = ['', 'wall', 'farm', 'nest', 'granary'][bt]; }
             if (bt === 1) for (const f of w.food) if (cidx(f.x, f.y) === ti) f.dead = true;
             if (m.fav && w.journals && w.journals[m.id]) { const what = ['', 'wall', 'farm', 'nest', 'granary'][bt], b = w.journals[m.id].stats.built; b[what] = (b[what] || 0) + 1; if (b[what] === 1 || b[what] % 10 === 0) jAdd(w, m, 'deed', b[what] === 1 ? `Built its first ${what} as an immortal.` : `Has now built ${b[what]} ${what === 'granary' ? 'granaries' : what + 's'}.`); }
@@ -1077,7 +1092,7 @@ function think(w, m, i, dtt) {
   }
   if (m.cdD <= 0 && o[OUT.DIG] > 0.5 && idx >= 0) {
     const ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
-    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255) { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (w.steer && w.steer.id === m.id) { w.steer.dig = false; w.steer.did = 'dug'; } m.e -= 1; m.cdD = 1.2; w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); }
+    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
   }
   // -- reproduction
   m.cdA -= dtt;
@@ -1085,7 +1100,7 @@ function think(w, m, i, dtt) {
   const room4 = globalThis.__NOSURV || m.diet <= 0.65 || ((w.predShare || 0) < PRED_MAX && w.t - (m.bred || -999) > 90);
   // a survivor does not breed into a famine: it needs food around it, or a very full belly, or sunlight to live on
   const fedWell = globalThis.__NOSURV || m.photo > 0.4 || m.e > m.cap * 0.85 || inp[IN.FOODDENS] >= (globalThis.__FD === undefined ? 0.6 : globalThis.__FD);
-  if (o[OUT.MATE] > 0 && fedWell && room4 && m.age > m.matureAge && m.e >= m.thr && w.motes.length < w.maxPop) {
+  if (o[OUT.MATE] > 0 && fedWell && room4 && ecoCanBreed(w, m) && m.age > m.matureAge && m.e >= m.thr && w.motes.length + w.eggs.length < w.maxPop) {
     const t = bn >= 0 ? motes[bn] : null;
     if (t && !t.dead && t.id > m.id && t.sp === m.sp && inp[IN.CONTACT] === 1 && t.o[OUT.MATE] > 0 && t.age > t.matureAge && t.e >= t.thr * 0.9) {
       const ca = m.e * (0.25 + 0.5 * m.g.b[B.INVEST]) * 0.5, cb = t.e * (0.25 + 0.5 * t.g.b[B.INVEST]) * 0.5;
@@ -1135,6 +1150,7 @@ function birth(w, pa, pb, energy) {
   pa.bred = w.t; if (pb) pb.bred = w.t;
   const lineId = pa.ln || pa.id;
   const g = pb ? cross(pa.g, pb.g) : cloneG(pa.g);
+  if (pa.g.sup || (pb && pb.g.sup)) g.sup = pa.g.sup || pb.g.sup;           // super-motes breed true
   mutateG(g);
   const a = rand() * 6.283, d = pa.r + 3;
   let x = pa.x + Math.cos(a) * d, y = pa.y + Math.sin(a) * d;
@@ -1155,6 +1171,7 @@ function birth(w, pa, pb, energy) {
   if (pb) milestone(w, 'sex', 'The first mating: two parents, one child, mixed brains.');
   jBirth(w, pa, pb, c);
   if (c.net.nh > 0) milestone(w, 'hidden', `A brain grew a new neuron (${c.name}). Brains are getting more complex.`);
+  layEgg(w, c, pa, pb);                                         // life starts as an egg: it must survive until it hatches
 }
 
 // ---------- slow systems ----------
@@ -1165,7 +1182,7 @@ function growFood(w, dt) {
   if (w.bloom > 0) w.bloom -= dt;
   let n = rate * dt, k = 0;
   while (n > 0 && k < room) {
-    if (n >= 1 || rand() < n) { const f = spawnFood(w, null, null, 0, 18); if (f) { const ix = cidx(f.x, f.y); if (ix >= 0) { if (rand() > w.nut[ix]) w.food.pop(); else w.nut[ix] = Math.max(0, w.nut[ix] - NUT.pellet); } } }
+    if (n >= 1 || rand() < n) { const f = spawnFood(w, null, null, 0, 18); if (f) { const ix = cidx(f.x, f.y); if (ix >= 0) { if (rand() > w.nut[ix]) w.food.pop(); else { f.e = 18 * (0.7 + 0.46 * Math.min(1.2, w.nut[ix])); w.nut[ix] = Math.max(0, w.nut[ix] - NUT.pellet); } } } }
     n -= 1; k++;
   }
 }
@@ -1195,19 +1212,23 @@ function structures(w, dt) {
   if (w.walls > 0) clearWalls(w);
   const N = GN * GN, st = w.st, hp = w.hp;
   let count = 0, walls = 0;
+  const wear = w.wear || (w.wear = new Float32Array(N));
   const crop = w.crop || (w.crop = new Uint8Array(N)); crop.fill(0);
   for (const f of w.food) { const c = cidx(f.x, f.y); if (c >= 0 && !f.dead && f.k === 0 && crop[c] < 250) crop[c]++; }
   for (let i = 0; i < N; i++) {
     const t = st[i]; if (t === 0 || t === 255) continue;
     count++; if (t === 1) walls++;
     if (hp[i] < 255) {
-      const v = hp[i] - 2.2 * dt;
+      wear[i] += (t === 1 ? 0.2 : t === 3 ? (w.lived && w.lived.has(i) ? 0.12 : 1) : t === 2 ? 0.9 : 0.5) * dt;   // stone and lived-in nests last a long time; empty nests and fields fade
+      const n = wear[i] | 0; wear[i] -= n;             // hp holds whole numbers, so slow wear is saved up until it makes one
+      const v = hp[i] - n;
       if (v <= 0) { if (t === 4 && w.store[i] > 0) { const n = Math.min(10, Math.ceil(w.store[i] / 18)); for (let q = 0; q < n; q++) spawnFood(w, (i % GN + 0.5) * CELL - R + gauss() * 4, Math.floor(i / GN) * CELL + CELL / 2 - R + gauss() * 4, 0, 18); w.store[i] = 0; } st[i] = 0; hp[i] = 0; count--; }
       else hp[i] = v;
     }
     if (t === 2 && farmHasRoom(w, i, hp[i]) && rand() < (hp[i] === 255 ? 0.12 : 0.16) * w.light * dt) spawnFood(w, (i % GN + 0.5) * CELL - R + (rand() - 0.5) * CELL, Math.floor(i / GN) * CELL + CELL / 2 - R + (rand() - 0.5) * CELL, 0, 18);
   }
   w.stCount = count; w.walls = walls;
+  ecoLand(w, dt);
 }
 function fields(w, dt) {
   const N = GN * GN, heat = w.heat, tox = w.tox, ch = w.chem;
@@ -1215,7 +1236,7 @@ function fields(w, dt) {
     for (let y = 1; y < GN - 1; y++) for (let x = 1; x < GN - 1; x++) {
       const i = y * GN + x; if (sd[i] === 255) { tmp2[i] = 1; continue; } const c = nn[i];
       const l = sd[i - 1] === 255 ? c : nn[i - 1], r = sd[i + 1] === 255 ? c : nn[i + 1], u = sd[i - GN] === 255 ? c : nn[i - GN], d = sd[i + GN] === 255 ? c : nn[i + GN];
-      let v = c + df * ((l + r + u + d) / 4 - c) + rg * (1 - c); if (v > 1) v -= (v - 1) * 0.02; tmp2[i] = v;
+      let v = c + df * ((l + r + u + d) / 4 - c) + rg * ((w.base ? w.base[i] : 1) - c); if (v > 1.45) v -= (v - 1.45) * 0.05; tmp2[i] = v;
     }
     for (let i = 0; i < N; i++) { const y = (i / GN) | 0, x = i % GN; if (x > 0 && y > 0 && x < GN - 1 && y < GN - 1) nn[i] = tmp2[i]; } }
   const dh = Math.exp(-0.012 * dt), dtx = Math.exp(-0.03 * dt), dc = Math.exp(-0.16 * dt);
@@ -1240,10 +1261,13 @@ function fields(w, dt) {
     for (let i = 0; i < N; i++) tox[i] = tmp[i] < 0.01 ? 0 : tmp[i];
   }
 }
+// recount a dish that was rearranged by hand (preset worlds); prune also forgets kinds nobody is left of
+export function settle(w, prune) { if (prune) for (const id of [...w.species.keys()]) if (!w.motes.some(m => m.sp === id)) w.species.delete(id); w.hist.length = 0; sample(w); }
 function sample(w) {
   jTick(w);
   { let c = 0; for (const m of w.motes) if (m.diet > 0.65) c++; w.predShare = c / Math.max(1, w.motes.length); }
   for (const s of w.species.values()) s.count = 0;
+  ecoSample(w);
   let sumR = 0, sumDiet = 0, sumC = 0, sumH = 0, sumPhoto = 0, builders = 0;
   const ms = w.motes, lc = new Map(), lrep = new Map();
   for (const m of ms) {
@@ -1308,7 +1332,7 @@ export function paint(w, tool, x, y, rad, dt) {
         if (w.st[i] === 255) break;
         const t = { wall: 1, farm: 2, nest: 3, granary: 4 }[tool];
         if (w.st[i] === 0) w.stCount = (w.stCount || 0) + 1;
-        w.st[i] = t; w.hp[i] = 255; break;
+        w.st[i] = t; w.hp[i] = 255; w.own[i] = 0; break;
       }
       case 'erase': if (w.st[i] > 0 && w.st[i] < 255) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; } w.tox[i] = 0; w.heat[i] = 0; for (let k = 0; k < 3; k++) w.chem[k][i] = 0; break;
       case 'chemA': w.chem[0][i] = Math.min(3, w.chem[0][i] + 3 * dt * f); break;
@@ -1346,7 +1370,7 @@ function apex(hue) {
   for (const k in set) b[B[k]] = set[k];
   return g;
 }
-export const KILLER_CHANCE = 0.1;
+export const KILLER_CHANCE = 1 / 7;
 const HUNGRY = 0.72, PRED_MAX = 0.12;
 export function spark(w, x, y, forceKiller) {
   if (!inDish(x, y) || solidAt(w, x, y)) return null;                       // nothing is born outside the dish or inside a wall
@@ -1377,11 +1401,12 @@ export function feedMote(m) { m.e = m.cap; }
 const PRIME = 0.3;   // how far through life an immortal ever feels
 // who they were on the day they were starred
 function portrait(w, m) {
-  const sp = w.species.get(m.sp), PLAN = ['ringed worm', 'smooth slug', 'plated crawler', 'see-through microbe', 'bristle worm', 'flatworm'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
+  const sp = w.species.get(m.sp), PLAN = ['ringed worm', 'smooth slug', 'plated crawler', 'see-through microbe', 'bristle worm', 'flatworm', 'drinking sack', 'long-snouted body', 'shelled body'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
   const word = (v, lo, mid, hi) => (v < 0.34 ? lo : v < 0.67 ? mid : hi), b = m.g.b;
   const lines = [`Kind: ${sp ? sp.name : 'unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
     `Body: a ${word(b[B.SIZE], 'small', 'middling', 'large')} ${PLAN[m.style]} with ${m.segs} segments and ${EYES[m.eyes]}; ${word(b[B.SPEED], 'slow', 'steady', 'fast')}, with ${word(b[B.SENSE], 'short', 'fair', 'far')} sight.`,
     `Appetite: ${m.photo > 0.5 ? 'lives mostly on sunlight' : m.diet > 0.55 ? 'a meat-eater' : m.diet > 0.2 ? 'eats plants and meat' : 'a plant-eater'}${m.armor > 0.4 ? ', and armoured' : ''}.`];
+  lines.push(`Way of life: ${roleOf(m)}.`);
   if (m.arms) lines.push(`Hands: ${m.arms === 2 ? 'two pairs' : 'one pair'} of arms. ${TOOL_INFO[m.tool]}`);
   const parts = ['sting', 'camo', 'jet'].filter(k => m[k]).map(k => PARTS[k][0].toLowerCase()); if (parts.length) lines.push(`Special parts: ${parts.join(', ')}.`);
   lines.push(`Mind: ${m.net.nc} connections and ${m.net.nh} thinking neurons.`);
@@ -1443,15 +1468,15 @@ function u8b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += 
 function b64u8(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 const q8 = (f, scale, off = 0) => { const u = new Uint8Array(f.length); for (let i = 0; i < f.length; i++) u[i] = clamp(Math.round(f[i] * scale + off), 0, 255); return u; };
 const f8 = (u, scale, off = 0) => { const f = new Float32Array(u.length); for (let i = 0; i < u.length; i++) f[i] = (u[i] - off) / scale; return f; };
-function packG(g) { return { b: u8b64(q8(g.b, 255)), h: g.h, c: g.c.map(c => [c.s, c.d, Math.round(c.w * 1000) / 1000]) }; }
-function unpackG(p) { let b = f8(b64u8(p.b), 255); if (b.length < NB) { const nb = new Float32Array(NB).fill(0.5); nb.set(b); for (let i = b.length; i < NB; i++) nb[i] = i >= B.STING ? ((b[0] * 97.31 + b[13] * 31.77 + b[1] * 13.9 + i * 0.377) % 1) * 0.77 : i === B.ARMS ? 0.1 : i >= B.ARMS ? Math.random() : i >= B.SC_A ? 0.5 + (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.25) : 0.2 + ((i * 37) % 60) / 100; b = nb; } return { b, h: p.h.slice(), c: p.c.map(([s, d, w]) => ({ k: ckey(s, d), s, d, w })) }; }
+function packG(g) { return { s: g.sup, b: u8b64(q8(g.b, 255)), h: g.h, c: g.c.map(c => [c.s, c.d, Math.round(c.w * 1000) / 1000]) }; }
+function unpackG(p) { let b = f8(b64u8(p.b), 255); if (b.length < NB) { const nb = new Float32Array(NB).fill(0.5); nb.set(b); for (let i = b.length; i < NB; i++) nb[i] = i >= B.STING ? ((b[0] * 97.31 + b[13] * 31.77 + b[1] * 13.9 + i * 0.377) % 1) * 0.77 : i === B.ARMS ? 0.1 : i >= B.ARMS ? Math.random() : i >= B.SC_A ? 0.5 + (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.25) : 0.2 + ((i * 37) % 60) / 100; b = nb; } return { sup: p.s, b, h: p.h.slice(), c: p.c.map(([s, d, w]) => ({ k: ckey(s, d), s, d, w })) }; }
 
 export function serialize(w) {
   return JSON.stringify({
     v: 1, t: w.t, tick: w.tick, rng: RS, innov: INNOV, nextId: w.nextId, nextSp: w.nextSp,
     light: w.light, tempEv: w.tempEv, tempEvLeft: w.tempEvLeft, drift: w.drift || 0, drought: w.drought || 0, strain: w.strain, evTimer: w.evTimer, bloom: w.bloom,
     maxPop: w.maxPop, foodMax: w.foodMax, fert: w.fert, events: w.events,
-    counters: w.counters, milestones: w.milestones, fame: w.fame, favs: w.favs, journals: w.journals || {}, log: w.log.slice(-120), keep: w.keep.slice(-300), lastYear: w.lastYear, snap: w.snap, hist: w.hist,
+    counters: w.counters, milestones: w.milestones, fame: w.fame, favs: w.favs, journals: w.journals || {}, eco: ecoSave(w, encEgg), challenge: w.challenge || null, log: w.log.slice(-120), keep: w.keep.slice(-300), lastYear: w.lastYear, snap: w.snap, hist: w.hist,
     sick: w.sick, plagueOn: w.plagueOn, plagueDead: w.plagueDead,
     st: u8b64(w.st), hp: u8b64(w.hp), store: u8b64(q8(w.store, 1)), heat: u8b64(q8(w.heat, 100, 128)), tox: u8b64(q8(w.tox, 255)), nut: u8b64(q8(w.nut, 170)),
     chem: w.chem.map(c => u8b64(q8(c, 80))),
@@ -1465,7 +1490,7 @@ export function deserialize(str) {
   const w = createWorld(1);                     // allocates grids; then we overwrite everything
   w.motes.length = 0; w.food.length = 0; w.species.clear(); w.log.length = 0;
   RS = d.rng | 0 || 1; INNOV = d.innov || 1000;
-  Object.assign(w, { t: d.t, tick: d.tick, nextId: d.nextId, nextSp: d.nextSp, light: d.light, tempEv: d.tempEv, tempEvLeft: d.tempEvLeft, drift: d.drift || 0, drought: d.drought || 0, strain: d.strain, evTimer: d.evTimer, bloom: d.bloom, maxPop: d.maxPop, foodMax: d.foodMax, fert: d.fert, events: d.events, counters: Object.assign(w.counters, d.counters), milestones: d.milestones, fame: d.fame, favs: d.favs, journals: d.journals || {}, log: d.log, keep: d.keep || [], lastYear: d.lastYear != null ? d.lastYear : Math.floor(d.t / YEAR), snap: d.snap || null, hist: d.hist, sick: d.sick, plagueOn: d.plagueOn, plagueDead: d.plagueDead });
+  Object.assign(w, { t: d.t, tick: d.tick, nextId: d.nextId, nextSp: d.nextSp, light: d.light, tempEv: d.tempEv, tempEvLeft: d.tempEvLeft, drift: d.drift || 0, drought: d.drought || 0, strain: d.strain, evTimer: d.evTimer, bloom: d.bloom, maxPop: d.maxPop, foodMax: d.foodMax, fert: d.fert, events: d.events, counters: Object.assign(w.counters, d.counters), milestones: d.milestones, fame: d.fame, favs: d.favs, journals: d.journals || {}, challenge: d.challenge || null, log: d.log, keep: d.keep || [], lastYear: d.lastYear != null ? d.lastYear : Math.floor(d.t / YEAR), snap: d.snap || null, hist: d.hist, sick: d.sick, plagueOn: d.plagueOn, plagueDead: d.plagueDead });
   w.st.set(b64u8(d.st)); w.hp.set(b64u8(d.hp)); w.store.set(f8(b64u8(d.store), 1));
   w.heat.set(f8(b64u8(d.heat), 100, 128)); w.tox.set(f8(b64u8(d.tox), 255)); if (d.nut) w.nut.set(f8(b64u8(d.nut), 170));
   d.chem.forEach((c, k) => w.chem[k].set(f8(b64u8(c), 80)));
@@ -1477,6 +1502,7 @@ export function deserialize(str) {
     const m = makeMote(w, unpackG(p.g), p.x, p.y, p.e, p.gen);
     m.id = p.i; m.ln = p.ln || 0; m.strain = p.sn === undefined ? 0.5 : p.sn; m.name = p.n; m.h = p.h; m.age = p.a; m.sp = p.sp; m.par = p.p; m.pa = p.pa || 0; m.pb = p.pb || 0; m.fr = new Map(p.fr || []); m.anc = p.an; m.kids = p.k; m.kills = p.kl; m.fav = !!p.f; m.sick = p.sk; m.imm = p.im; m.e = p.e; m.lt = w.t;
   }
+  ecoLoad(w, d.eco, decEgg(w));
   w.nextId = Math.max(w.nextId, d.nextId);
   w.deadN = 0; sample(w);
   return w;
@@ -1502,6 +1528,8 @@ export function catchUpReport(cu) {
 }
 
 // genome helpers for the founders pack (see scripts/make-founders.mjs)
+const encEgg = m => ({ g: packG(m.g), i: m.id, n: m.name, sp: m.sp, ln: m.ln, gn: m.gen, e: Math.round(m.e), pa: m.pa, pb: m.pb, an: m.anc, h: m.hue });
+const decEgg = w => d => { const m = makeMote(w, unpackG(d.g), 0, 0, d.e, d.gn); m.id = d.i; m.name = d.n; m.sp = d.sp; m.ln = d.ln; m.pa = d.pa; m.pb = d.pb; m.par = d.pa; m.anc = d.an || []; return m; };
 export function packGenome(g) { return packG(g); }
 export function unpackGenome(p) { return unpackG(p); }
 
@@ -1541,3 +1569,35 @@ export function helpSpecies(w, id) {
   if (n) log(w, 'You gave the last ' + n + ' ' + name + ' a hand: food and nests appeared beside them.', 'event');
   return n;
 }
+
+// ---------- designed creatures (the workshop and preset worlds) ----------
+export function designGenome(d) {
+  let g;
+  if (d.brain === 'evolved' && PACK.length) { g = unpackG(PACK[(rand() * PACK.length) | 0]); for (const id of g.h) if (id >= INNOV) INNOV = id + 1; }
+  else g = ({ grazer, hunter, weaver, scavenger, drifter }[d.brain] || grazer)(rand());
+  const b = g.b, set = (k, v) => { if (v !== undefined && v !== null) b[B[k]] = clamp01(v); };
+  set('SIZE', d.size); set('SPEED', d.speed); set('SENSE', d.sense); set('DIET', d.diet); set('ARMOR', d.armor); set('PHOTO', d.photo); set('FAT', d.energy); set('LIFE', d.life); set('BOND', d.bond);
+  if (d.breed !== undefined) set('REPRO', 1 - d.breed);
+  if (d.arms !== undefined) set('ARMS', [0.1, 0.5, 0.85][d.arms]);
+  set('ARMLEN', d.armLen);
+  if (d.tool !== undefined) set('TOOL', (d.tool + 0.5) / 6);
+  if (d.style !== undefined) set('STYLE', (d.style + 0.5) / 6);
+  if (d.eyes !== undefined) set('EYES', (d.eyes + 0.5) / 5);
+  set('HUE', d.hue); set('ACCENT', d.accent);
+  for (const k of ['sting', 'camo', 'jet']) if (d[k] !== undefined) set(k.toUpperCase(), d[k] ? 0.95 : 0.1);
+  b[B.PARA] = d.role === 'parasite' ? 0.95 : 0.1; b[B.BROOD] = d.role === 'brood' ? 0.95 : 0.1;
+  if (d.super) g.sup = Object.assign({}, d.super);
+  return g;
+}
+// drop a designed family into the dish; returns the first of them (or null if there is no room there)
+export function spawnDesign(w, x, y, d, n = 3) {
+  if (!inDish(x, y) || solidAt(w, x, y)) return null;
+  const g = designGenome(d), sp = newSpecies(w, g, 0); if (d.name) sp.name = String(d.name).slice(0, 24);
+  let first = null;
+  for (let i = 0; i < n; i++) {
+    const spread = first ? Math.max(16, first.r * 2) : 16; let px = x + (i ? gauss() * spread : 0), py = y + (i ? gauss() * spread : 0); if (!inDish(px, py) || solidAt(w, px, py)) { px = x; py = y; }
+    const m = makeMote(w, cloneG(g), px, py, 0, 0); m.sp = sp.id; m.e = m.cap * 0.9; if (!first) { first = m; m.ln = m.id; } m.ln = first.id;
+  }
+  return first;
+}
+ecoInit({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, relOf, grudge, milestone, jAdd, inDish });
