@@ -245,7 +245,7 @@ function welcomeV2() {
   let seen = ''; try { seen = localStorage.getItem('motes.v') || ''; } catch (_) {}
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcomeV2, 900); return; }
-  const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex';
+  const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
   o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.5">A petri dish of tiny evolving creatures: a living food chain, eggs, packs and walled homes, preset worlds, challenges and a Workshop for your own breeds.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">🌱 Start a fresh v2 dish</button><div class="dim" style="max-width:320px">Your saved dish keeps running. A fresh dish has everything from the start.</div>'}<button id="v2Guide">📖 How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
@@ -257,7 +257,7 @@ addEventListener('keydown', e => { if (e.code === 'Space') { $('bPause').click()
 
 // the dish tells you what is happening: new species, disasters, firsts and records pop up as a short message
 let lastToastT = -1, lastToastAt = 0;
-function toastFeed() { if (w.steer) return;      // no pop-ups over the controls
+function toastFeed() { if (w.steer || $('over').style.display === 'flex') return;      // no pop-ups over the controls or a full-screen card
   if (lastToastT < 0 || w.t < lastToastT) { lastToastT = w.t; return; }
   if (menu.style.display === 'flex' || performance.now() - lastToastAt < 6000 || hintEl.style.opacity === '1') return;
   const fresh = w.log.slice(-6).concat(w.keep.slice(-6)).filter(e => e.t > lastToastT && ['species', 'event', 'first', 'fav', 'year', 'life'].includes(e.kind)).sort((a, b) => a.t - b.t);
