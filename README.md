@@ -73,6 +73,6 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 Tests are headless scripts in `scripts/`: `eco-test`, `challenge-test`, `solid-test`, `steer-test`, `immortal-test`, `journal-test`, `spawn-test`, `wall-test`, `events-test`, `food-test`, `ext-test` (survival). To restart every device's dish after a big change, bump `WORLD_VER` in `ui.js`.
 
 ## Credits
-Created and directed by Cap. Engineering, art and writing built together with Claude, by Anthropic. Playing and feedback: Cap and family. The growing brains are inspired by NEAT, by Kenneth Stanley and Risto Miikkulainen.
+Built by Cappy for his family. The growing brains are inspired by NEAT, by Kenneth Stanley and Risto Miikkulainen.
 
 Development history: `HANDOFF.md`.

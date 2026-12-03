@@ -359,9 +359,7 @@ export function aboutHTML() {
 </ul>
 <h4>Credits</h4>
 <ul>
-<li><b>Created and directed by</b> Cap: the idea, the god rule, the look and every call on how it should play.</li>
-<li><b>Engineering, art and writing</b> built together with Claude, by Anthropic.</li>
-<li><b>Playing and feedback:</b> Cap and family.</li>
+<li><b>Built by Cappy for his family.</b></li>
 <li><b>Standing on the shoulders of</b> NEAT, the method for evolving neural networks by Kenneth Stanley and Risto Miikkulainen, which inspired the growing brains.</li>
 </ul>
 <h4>How it is made</h4>
