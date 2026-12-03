@@ -1,7 +1,7 @@
 {
   "name": "Motes",
   "short_name": "Motes",
-  "description": "Motes version 2: a petri dish of tiny evolving digital creatures.",
+  "description": "Motes 2.17: a living dish of tiny evolving creatures.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

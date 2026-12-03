@@ -155,3 +155,11 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Two Kingdoms rebuilt: two castles, mountain range with three passes (presets.js, drawLands/drawRampart/drawKeeps in ui.js).
 - Away time: no fast-forward screen; about 4 s max, then a report. Offline turn rate is clamped (big steps made creatures spin and die). Keep thinkMask 0 offline.
 - TODO: confirm long ext-test results, re-run challenge seed checks, README text.
+
+## 2026-12-02: Motes 2.17
+- Cap's asks: mating the only reproduction; real egg logic; parasites that reproduce; towns sized to the pack; pack/hive/horde/ambush styles; family peace; unguarded nests wrecked; egg thieves breach walls; steered wall ramming; dish shapes; world-only features made permanent; rebuilt Workshop; more looks and family crests; stackable view layers; hybrids; symbiosis; one surprise (director mode); all menus rewritten in Cap's voice, professional, no emojis or slang, credit "Built by Cappy for his family."
+- New files: `features.js`, `director.js`. VERSION 2.17 in `guide.js`, cache `motes-v2.17`.
+- Voice for menu text: short plain sentences, confident, a little dry wit, no redundancy, no emojis (icons stay only on tool/control buttons and the mood faces in the dish).
+- Balance: parasite breeding cap and upkeep reworked; `newcomers()` in features.js re-seeds hunters/parasites/thieves that stay gone about 2 minutes (not in challenges or with random events off). 90-minute headless runs on 12 dishes: all alive, 90-290 creatures typical, parasites present nearly everywhere, hunters often low (0-5) between arrivals.
+- Challenge B: the Keepers were starving even in the previous release (one-kind crowding penalty); the penalty is now off for them. Lost if left alone, won with periodic feeding in a headless check. Challenge A moved to seed 15 (seed 126 became winnable untouched after the parasite rework): lost alone (37 alive), won with help (67).
+- WORLD_VER not bumped: saved dishes are kept. Old Two Kingdoms saves gain permanence and crowns; other world features appear when that world is started.

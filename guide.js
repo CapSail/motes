@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '2';
+export const VERSION = '2.17';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -72,303 +72,219 @@ const ACTION = {
   b_wall: 'build a wall in front of me', b_farm: 'build a farm under me', b_nest: 'build a nest under me', b_gran: 'build a granary under me',
   dig: 'tear down the structure in front of me',
   xfer: 'positive: give energy to whoever is touching me, or stock the granary I stand on. Negative: steal from whoever is touching me, or withdraw from the granary',
-  mate: 'willing to mate (positive). Very high with nobody around means budding a clone',
+  mate: 'willing to mate (positive)',
 };
 const li = (o, names, k) => `<li><b>${(names[k] || [k]).join(' / ')}</b>: ${o[k] || ''}</li>`;
 
 // Install steps for every common device. `dev` is the detected device so we can mark and open "your" section.
 export function installHTML(dev, standalone) {
-  const mark = d => (d === dev ? ' <span style="color:#58c08a">← this is you</span>' : '');
+  const mark = d => (d === dev ? ' <span style="color:#58c08a">(this device)</span>' : '');
   const open = d => (d === dev ? ' open' : '');
   const S = (d, title, steps, note = '') => `<details${open(d)}><summary>${title}${mark(d)}</summary><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>${note ? `<p class="dim">${note}</p>` : ''}</details>`;
   return `
-${standalone ? '<p style="color:#58c08a"><b>✔ You are already using the installed app.</b> Nothing more to do.</p>' : '<p>Motes is a <b>web app</b>: there is nothing to download from a store. Open the link in your phone\'s browser, then add it to your home screen. It then opens full-screen like any app, has its own icon, and <b>works offline</b>. It is free and nothing is uploaded anywhere.</p>'}
+${standalone ? '<p style="color:#58c08a"><b>You are in the installed app already.</b> Nothing left to do here.</p>' : '<p>No store, no download, no account. Open the link, add it to your home screen, and it runs full screen like any other app, even with no signal.</p>'}
 <div id="installNative"></div>
-${S('android', 'Android phones (Pixel, OnePlus, Motorola… using Chrome)', [
+${S('android', 'Android (Chrome)', [
     'Open <b>https://capsail.github.io/motes/</b> in <b>Chrome</b>.',
-    'Tap the <b>⋮</b> menu (top right).',
-    'Tap <b>Install app</b> (or <b>Add to Home screen</b>).',
-    'Tap <b>Install</b>, then <b>Add</b> if it asks. The Motes icon appears on your home screen.',
-  ], 'If you do not see Install, reload the page once and wait a few seconds, then try the ⋮ menu again.')}
+    'Tap the <b>three dots</b>, top right.',
+    'Tap <b>Install app</b> or <b>Add to Home screen</b>, then confirm.',
+  ], 'No install option yet? Reload once, give it a few seconds, and look again.')}
 ${S('samsung', 'Samsung Galaxy (Samsung Internet)', [
     'Open the link in <b>Samsung Internet</b>.',
-    'Tap the <b>≡</b> menu (bottom right).',
+    'Tap the <b>menu</b>, bottom right.',
     'Tap <b>Add page to</b>, then <b>Home screen</b>.',
-    'Tap <b>Add</b>.',
-  ], 'On a Galaxy you can also use Chrome: follow the Android steps above.')}
+  ])}
 ${S('ios', 'iPhone and iPad (Safari)', [
-    'Open the link in <b>Safari</b> (the blue compass icon).',
-    'Tap the <b>Share</b> button: the square with an arrow pointing up (bottom middle on iPhone, top right on iPad).',
-    'Scroll down and tap <b>Add to Home Screen</b>.',
-    'Tap <b>Add</b> (top right). The icon appears on your home screen.',
-  ], 'Heads up: an iPhone keeps the home-screen app\'s saves <b>separate</b> from the Safari tab. Start from the home-screen icon and stay there. To move a dish between them, use Menu → Dish and saving → Copy dish code, and paste it into the other one. On newer iOS you can also add from Chrome or Edge using their Share menu.')}
+    'Open the link in <b>Safari</b>.',
+    'Tap <b>Share</b>, the square with the arrow.',
+    'Tap <b>Add to Home Screen</b>, then <b>Add</b>.',
+  ], 'An iPhone keeps the home screen app and the Safari tab as two separate dishes. Pick the icon and stay with it.')}
 ${S('firefox', 'Firefox on Android', [
     'Open the link in <b>Firefox</b>.',
-    'Tap the <b>⋮</b> menu.',
-    'Tap <b>Install</b>, then confirm.',
+    'Tap the <b>three dots</b>, then <b>Install</b>.',
   ])}
 ${S('desktop', 'Computer (Chrome, Edge, Brave)', [
-    'Open the link in your browser.',
-    'Click the <b>install icon</b> at the right end of the address bar (a monitor with a down arrow), or open <b>⋮ → Cast, save and share → Install page as app</b> (Edge: <b>… → Apps → Install this site as an app</b>).',
-    'Click <b>Install</b>. It opens in its own window and gets a shortcut.',
-  ], 'On a Mac in Safari: File → Add to Dock.')}
-<h4>Sharing it</h4>
-<p>Send people the link <b>https://capsail.github.io/motes/</b> and point them to <b>☰ Menu → How it works</b> or <b>☰ Menu → Put it on your phone</b>. Everyone gets their own dish that lives on their own device.</p>
-<h4>Trouble?</h4>
-<ul><li><b>No install option:</b> make sure you are in the browser itself (not inside another app's built-in browser such as Facebook or Messenger). Use "Open in browser" first.</li>
-<li><b>Saves are separate per device and per install.</b> Menu → Dish and saving has Download dish file and Copy dish code to move one.</li>
-<li><b>Update the app:</b> just open it while online; it refreshes itself the next time you launch.</li>
-<li><b>Remove it:</b> press and hold the icon, then Uninstall / Remove. The dish on that device goes with it, so copy the dish code first if you care.</li></ul>`;
+    'Open the link.',
+    'Click the <b>install</b> icon at the right end of the address bar.',
+    'Confirm. It gets its own window and shortcut.',
+  ], 'On a Mac in Safari: File, then Add to Dock.')}
+<h4>Pass it on</h4>
+<p>Send the link <b>https://capsail.github.io/motes/</b>. Everyone gets a dish of their own, on their own device.</p>
+<h4>Good to know</h4>
+<ul>
+<li>If you opened the link inside another app, such as a messenger, choose <b>Open in browser</b> first.</li>
+<li>The app updates itself the next time you open it with a connection.</li>
+<li>Removing the app removes its dish. Back it up first from <b>Dish and saving</b> if you are attached.</li>
+</ul>`;
 }
 
 export function guideHTML() {
   return `
-<p>Welcome to <b>Motes v${VERSION}</b>: a petri dish of tiny digital creatures that live, eat, lay eggs, build homes, fight, cooperate and evolve on their own. You are not the boss of them. You are the weather, the gardener and the meddling giant hand. Past a few starting instincts nothing is scripted: what you see them do, they arrived at by evolution.</p>
+<p>Here is the deal. Everything in this dish is alive in its own small way. It eats, courts, raises young, picks fights, builds a home and, given time, changes. You are the weather, the gardener and the very large hand. What they do with that is up to them.</p>
 
-<details open><summary>The 30-second version</summary>
+<details open><summary>Start here</summary>
 <ul>
-<li>Every creature is a <b>mote</b>. It has a <b>body</b> (shape, size, speed, diet…) and a <b>brain</b> (a tiny neural network).</li>
-<li>Motes eat <b>plants</b> (green leaf sprigs) or <b>meat</b> (red chunks), burn energy to move and think, and when they have spare energy they <b>mate</b> or bud and lay an <b>egg</b>. Children inherit a mix of the parents' bodies and brains, plus random <b>mutations</b>.</li>
-<li>Motes that do well leave more children, so over time the population changes. That is evolution. Let it run, then come back.</li>
-<li>Tap a mote with <b>👆 Look</b> to see its stats, what it is doing and feeling, and (under More details) its <b>🧠 brain in plain words</b>. The <b>☰ Menu</b> button (top right) holds everything else: worlds and challenges, the Workshop, the creatures and their story, saving, and this guide.</li>
+<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own.</li>
+<li>It takes two to make a child. Children get a mix of both parents, plus the occasional surprise.</li>
+<li>Whoever does well leaves more young. Let it run, come back, and the dish will have moved on without you.</li>
+<li>Tap any creature to meet it. Tap the clapperboard up top to let the dish film itself.</li>
 </ul></details>
 
-<details><summary>What is in the dish</summary>
+<details><summary>Your controls</summary>
+<h4>Top of the screen</h4>
 <ul>
-<li><b>A living food chain:</b> sun-drinkers, grazers, omnivores, hunters, apex hunters, egg thieves and parasites.</li>
-<li><b>Evolving bodies and brains:</b> every body is grown from genes, every brain can add its own neurons.</li>
-<li><b>Eggs, families, packs and homes:</b> relatives travel and fight together, found nests and ring them with stone.</li>
-<li><b>Smells, soil, weather and disasters</b> that all change how creatures live.</li>
-<li><b>Six preset worlds, two challenges and two evolved worlds</b>, or a fresh Day 1.</li>
-<li><b>Mote Workshop:</b> design your own breed, even one that breaks the limits.</li>
-<li><b>Immortals:</b> star a creature to make it undying, read its life journal, and take control of it.</li>
-</ul></details>
-
-<details><summary>Buttons and controls</summary>
-<ul>
-<li><b>Top left:</b> <b>⏸</b> pauses (Space on a computer). <b>1×</b> changes speed: 1×, 3×, 8× and slow-motion 0.4×. <b>👁</b> chooses what the dish shows: everything at once, or just one smell, heat and cold, or poison. <b>☰ Menu</b> (top right) opens everything else.</li>
-<li><b>Bottom row</b> has four big buttons. <b>👆 Look</b> is the normal mode: drag to move the map, pinch (or mouse wheel) to zoom, tap a mote to inspect it. <b>🌱 Build</b>, <b>🌡️ Climate</b> and <b>⚡ Powers</b> each open a panel of tools. Every tool says in plain words what it does. Tap one to pick it, then touch the dish.</li>
-<li>With a tool picked, a bar appears above the buttons with its name, what it does, the brush size (<b>S / M / L</b>) and a green <b>✔ Done</b> that takes you back to Look. <b>Two fingers</b> always move and zoom the map, even with a tool picked, and never set the tool off. Brushes start as you touch; <b>New life</b> and <b>Meteor</b> go off as you lift a single finger (drag first to cancel). If one finger stays down after pinching, it moves the map.</li>
-<li><b>↶ Undo</b> appears after you paint with a Build or Climate tool (walls, farms, heat, poison, smells, food, erase). It undoes your last brush stroke, up to ten in a row. Powers like Smite and Meteor cannot be undone.</li>
-<li>When you use a power, you get a message saying what happened (for example “Infected 3 motes”) and a ring flashes where it hit.</li>
-<li>The first time you open the app you get a short tour of these buttons. Menu → 🎓 Show me around replays it.</li>
-<li><b>The little icon over a creature's head</b> (when you zoom in) shows what it is doing right now: 💢 hurt or attacked, ☠️ poisoned, 🤢 sick, 😈 hunting, 😠 stealing energy, 💛 giving energy, ❤️ looking for a mate, 🔨 building, 🍽️ hungry, 🤝 in a pod with a friend. ★ means you starred it. Tap a creature and its panel says in words what it is <b>doing</b> and how it is <b>feeling</b>; its best friend (💚), rival (💢) and nearest relatives (🏠) get a name tag and a line.</li>
-<li>Selected mote buttons: <b>👁 Follow</b> (camera tracks it), <b>☆ Star</b> (makes it <b>immortal</b>, and keeps its story), <b>🍎 Feed</b>, <b>🧬 Clone</b> (a mutated copy), <b>✏️ Rename</b>. A starred creature also has <b>🕹️ Take control</b>: push the <b>thumb stick</b> to swim (a little push goes slower), and hold the round <b>🦷 Bite</b> button to attack. It eats food it runs into. The bar at the top shows its energy and what it is doing. You can also hold a finger on the dish to send it there, and two fingers still zoom. The small <b>🛠️</b> button above Bite flies out your choices: build a <b>wall</b> (in front of it), <b>farm</b>, <b>nest</b> or <b>granary</b> (under it), <b>dig</b> out a creature-built structure ahead, or switch a <b>red, green or blue smell</b> on and off. Building costs it energy. <b>✔ Release</b> hands control back to its own brain. Under <b>More details</b>: <b>🧠 Show brain</b> lists what it senses and decides right now and why, with an optional wiring map.</li>
-</ul></details>
-
-<details><summary>The tools, one by one</summary>
-<p><b>🌱 Build</b></p>
-<ul>
-<li><b>🍃 Food</b>: sprinkle plant pellets.</li>
-<li><b>🧱 Wall</b>: a permanent wall. Nothing swims, sees or smells through it. Fence off a species, build mazes, protect a nest.</li>
-<li><b>🌱 Farm</b>: soil that grows plants on itself, even when the rest of the dish is full of food. Each tile of yours holds about two plants and regrows them as they are eaten (creature-built farms can pile higher, but crumble). Growth slows at night.</li>
-<li><b>🪺 Nest</b>: heals motes standing on it, slows their energy drain, and gives newborns a boost.</li>
-<li><b>🏺 Granary</b>: stores energy. Motes can learn to put some in and take some out.</li>
-<li><b>🧹 Erase</b>: clears structures, food, smells, heat and poison.</li>
+<li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts.</li>
+<li><b>Eye</b>: what the dish shows. Every layer switches on by itself, so run all three smells at once if you like. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too.</li>
+<li><b>Clapperboard</b>: director mode. The camera finds the drama, tells you what you are looking at and slows time for the big moments. Touch the dish to take the camera back.</li>
+<li><b>Menu</b>: everything else.</li>
 </ul>
-<p><b>🌡️ Climate</b></p>
+<h4>Bottom of the screen</h4>
 <ul>
-<li><b>🔥 Heat / ❄️ Cold</b>: warm or chilly patches. A short stroke is enough to be felt. Every kind has a favourite temperature and a tolerance, so some shrug off cold and others heat. They steer toward what they like and away from what is too hot or cold, and evolution adapts to your climate.</li>
-<li><b>☠️ Poison</b>: a purple cloud that lingers, spreading and fading slowly. It is deadly to stay in. Everything flees it; motes caught in it lose energy fast (zoom in to see ☠️ over their heads). Resistance costs energy but evolves.</li>
-<li><b>🔴🟢🔵 Red / Green / Blue smell</b>: <b>red</b> is blood and alarm, <b>green</b> is a food trail, <b>blue</b> is home territory. On top of those meanings every mote inherits its own like or dislike for each, and brains can sense and release them.</li>
+<li><b>Look</b> is home base. Drag to move, pinch or scroll to zoom, tap a creature.</li>
+<li><b>Build</b>, <b>Climate</b> and <b>Powers</b> open your tools. Each one says what it does. Two fingers always move the map, so you will not paint by accident.</li>
+<li><b>Undo</b> takes back up to ten brush strokes. Powers are final.</li>
 </ul>
-<p><b>⚡ Powers</b></p>
+<h4>Reading a creature</h4>
 <ul>
-<li><b>🦠 Plague</b>: touch motes to infect them. Sick motes come out in yellow-green spots, lose energy fast, and pass the sickness to motes they touch, so it can sweep through a crowd. The weak often die of it. It wears off after about half a minute and leaves survivors briefly immune. Touch <i>right on</i> some motes. If you miss you get a message saying so.</li>
-<li><b>⚡ Smite</b>: kills the motes under your finger.</li>
-<li><b>☄️ Meteor</b>: tap to drop one. It kills everything in its wide crater, burns the ground bare and leaves it hot and poisoned, then plants spring up around the rim.</li>
-<li><b>✨ New life</b>: tap inside the dish to drop in a new kind with its own look and a working brain. Usually it is a family of four. About <b>one time in seven</b> it is three <b>absolute killers</b>: big, fast, far-sighted, meat-eating, armed with weapons, sometimes with a speed boost, stinger or camouflage. Born killers hunt by instinct and cruise slowly to save energy when no prey is in sight. Nothing can be dropped outside the dish or inside a wall.</li>
-</ul>
-<p>The one-tap events: <b>Food bloom</b> is a short boost, <b>Drought</b> makes food scarce for a couple of minutes, <b>Ice age</b> is the harshest (three minutes of deep cold with thin food), and cold snaps and heatwaves pass in about a minute. The 🆘 Help button for a species on the edge gives food and short-lived nests.</p>
-<p>Walls, farms, nests and granaries you paint are permanent. Creature-built stone and lived-in nests last a very long time; other structures fade unless repaired.</p></details>
-
-<details><summary>Bodies, and the squiggles</summary>
-<p>Each mote's body is <b>generated from its genes</b>, so every shape you see was grown, not drawn. The shape genes are:</p>
-<ul>
-<li><b>Segments</b> (2–9) and <b>length</b> — how long and chunky the spine is.</li>
-<li><b>Taper</b> — how much it narrows toward the tail. <b>Curl</b> — how tightly it can turn (a curled body turns sharply but runs slower).</li>
-<li><b>Wiggle strength</b> and <b>wiggle speed</b> — how much it undulates while swimming.</li>
-<li><b>Limbs</b> (0–4 pairs of legs) and <b>limb length</b>.</li>
-<li><b>Arms</b> (0–2 pairs) with a <b>tool</b> on the end: claw, spear, club, pincer, scoop or rake (see Arms and tools below).</li>
-<li><b>Skin markings</b>: plain, freckles, crosswise bands or lopsided blotches, in a second evolving <b>colour</b>.</li>
-<li><b>Feelers</b> (0–3, some forked) and a <b>tail</b> (forked, a ribbed fan or a leaf paddle). Antennae see a little further but cost a little to keep; a big fin makes swimming cheaper.</li>
-</ul>
-<p>Shape is not just looks:</p>
-<ul>
-<li>Long bodies run <b>faster</b> but <b>turn slowly</b>.</li>
-<li>Limbs help <b>turning</b> but add <b>drag</b> (more energy to move).</li>
-<li>A strong wiggle makes swimming <b>cheaper</b>. Thick bodies store more energy; streamlined ones swim cheaper.</li>
-<li>Shape counts toward species: when bodies drift far enough apart a new species appears, and it looks different from its parent.</li>
-</ul>
-<p>Other body genes: <b>size</b> (big = more energy storage and wins fights, but costs more to run), <b>speed</b>, <b>senses</b> (how far it sees; costs energy), <b>diet</b> (plants ↔ meat; plant-eaters digest meat badly and the reverse), <b>armor</b> (harder to bite or drain, but costs energy), <b>sunlight</b> (makes energy from daylight like a plant, at the price of digesting less food), <b>metabolism efficiency</b>, <b>fat</b>, <b>temperature range</b>, <b>toxin resistance</b>, <b>disease resistance</b>, <b>lifespan</b>, <b>maturity age</b>, <b>how much to invest in children</b>, and two <b>mutation rates</b> (one for body, one for brain) that evolve too.</p>
-<p>Look for trade-offs: nothing is free. A tough, fast, far-seeing, disease-proof mote burns energy so quickly that it starves. Evolution finds the balance that fits the dish you built.</p></details>
-
-<details><summary>Eggs, the food chain, packs, homes, smells and soil</summary>
-<ul>
-<li><b>Eggs.</b> Breeding lays an egg where the parent is. It hatches after a few seconds (sooner on a nest or home ground). A parent standing close guards it. Egg thieves, and very hungry meat-eaters, eat eggs of other kinds.</li>
-<li><b>The food chain.</b> Sunlight and plants feed grazers; omnivores take a bit of everything; hunters take them; <b>apex hunters</b> (big, nearly pure meat) can take hunters. Eating down the chain pays well, eating your equals or betters pays poorly. A creature's panel names its way of life.</li>
-<li><b>Parasites</b> are small round drinkers. One clings to a bigger body, is carried along, and drinks its energy through a thin red vein. Only its host can bite it off. They rarely last for ever in a dish; add more from the Workshop or the Parasite Bloom world.</li>
-<li><b>Egg thieves</b> are lean, long-snouted raiders with a pouch.</li>
-<li><b>Packs.</b> Sociable creatures of the same family stay together and swim the same way. When one is attacked the others turn on the attacker if they are armed or numerous, and flee if not. They join each other's hunts, and bites from several at once land far more often. A creature among packmates is harder to take.</li>
-<li><b>Home nests and walls.</b> A well-fed pack founds a home nest and over time rings it with stone, leaving two wide ways in. They return when tired or at night, chase strangers out, and never dig their own work. Lived-in nests and creature-built stone last a very long time; empty nests and fields fade.</li>
-<li><b>Smells.</b> <b>Red</b> is blood and alarm (bites and kills leave it): hunters follow it, armed packs rally, others flee. <b>Green</b> is a food trail left by good feeding: the hungry follow it. <b>Blue</b> marks territory around nests: strangers keep out unless they are hungry raiders, and owners come home to it.</li>
-<li><b>Soil and ground.</b> Every dish has rich valleys (greenish) and poor flats (brownish). Rich soil grows more and better plants and lets a resting creature recover; barren ground wears it down; heavy grazing thins the soil until it rests.</li>
+<li>Its panel says what it is doing, how it feels, what kind it is and how it hunts or herds. <b>More details</b> opens its genes, family and brain.</li>
+<li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
+<li>The small face floating over a head is its mood. Gold lines show family.</li>
 </ul></details>
 
-<details><summary>Worlds, challenges and the Workshop</summary>
+<details><summary>Eating, mating and eggs</summary>
 <ul>
-<li><b>☰ Menu → 🗺️ Worlds and challenges.</b> Starting any of them erases the current dish.</li>
-<li><b>Preset worlds:</b> Rich Garden (deep soil, big packs), Barrens and Oases (five green spots in poor ground), Stone Maze (rings of stone), Two Kingdoms (two walled packs), Hunting Grounds (a full food chain from the start) and Parasite Bloom (herds and a cloud of parasites).</li>
-<li><b>Evolved worlds A and B</b> were fast-forwarded for dish-years on a computer. <b>Fresh Day 1</b> starts from the best founding dish, or a random one.</li>
-<li><b>Challenge A, The Long Winter:</b> two ice ages with drought. Have 60 creatures alive at the end of day 6.</li>
-<li><b>Challenge B, Guard the Keepers:</b> your walled family of 14 lives alone until hunters come for it in three waves. Keep 12 of their line (eggs count) alive until the end of day 5. Wall, smite, feed or star and steer them. The count is at the top of the screen.</li>
-<li><b>☰ Menu → 🧪 Mote Workshop</b>: choose a starting brain and way of life, set sliders for body and habits, looks, arms and parts, and name it. <b>Super mote</b> breaks the normal limits (bigger, faster, stronger, longer-lived), and its children inherit that. <b>Save breed</b> keeps it on this device; <b>Drop into the dish</b>, then tap, puts three in. <b>They arrive starred, so they are immortal</b>, each with its own journal, and you can take control of them. Their children are ordinary mortals; tap the star to make one of yours mortal too. In a challenge, your Workshop family does not count toward the total.</li>
+<li><b>The food chain</b> runs from sun drinkers and grazers through omnivores to hunters and apex hunters. Eating down the chain pays. Picking on your equals does not.</li>
+<li><b>Mating</b> is the only way the dish makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
+<li><b>Different kinds can pair up</b> when they live alike and their own kind is scarce. The child takes the best of both.</li>
+<li><b>Nest keepers</b>, mostly grazers and the peaceful, carry the egg home and set it among the nests.</li>
+<li><b>Hunters</b> mate on the move and carry the egg on their backs until it hatches.</li>
+<li><b>An egg left out</b> in the open spoils. An egg in reach of a thief, or of a starving meat eater, is lunch.</li>
 </ul></details>
 
-<details><summary>Survival, arms, special parts and walls</summary>
+<details><summary>Families, packs and towns</summary>
 <ul>
-<li><b>Survival comes first.</b> A hungry creature turns to food and eases off sprinting when nothing is in sight. It stops building, smelling and giving away when it runs low, unarmed plant-eaters run from things that bite, and nobody breeds into a famine: they need food around or a very full belly. These are body instincts; nothing in the app ever rescues a dish.</li>
-<li><b>Arms and tools.</b> Some creatures grow one or two pairs of little grabby arms out of their sides, in their own colour, and every tool is part of the body. <b>Weapons</b> are bone: <i>claws</i> (hooked talons) make bites land, a <i>spear</i> (barbed bone spike) reaches further, a <i>club</i> (knobbed fist) gets through armor. <b>Gathering hands</b>: <i>pincers</i> (snapping jaws) make each pellet worth more, a <i>scoop</i> (webbed hand with pale fingertips) and a <i>rake</i> (long spindly fingers) bring in food from further away. Arms cost energy and slow a creature a little, so they only pay off if the hand fits the way it lives. Zoom in to see them twitch, reach, snatch food into the mouth and jab at victims. Tap a creature to read its hands.</li>
-<li><b>Optional parts.</b> Three parts that a creature grows only if evolution takes it there. A <b>stinger</b> (a jointed scorpion-like tail with a venom sac and a hooked barb) poisons whatever bites it, and whatever it bites. <b>Camouflage</b> (murky mottled skin) means a slow-moving creature is only noticed from much closer. A <b>speed boost</b> (two grey nozzles) gives a burst of speed to escape or to catch prey, with a spray behind, and burns a lot of energy. Each costs energy to keep, so it only spreads where it pays off. Tap a creature to see what it has.</li>
-<li><b>Eating and biting show.</b> A creature with arms reaches out, grabs the food and carries it to its mouth. Without arms the food is slurped in. Jaws open and snap when biting, meat-eaters show teeth, and a bite leaves tooth marks and a flash on the victim, with a red burst when it is killed.</li>
-<li><b>Body shape matters.</b> Every part of a body has a price and a payoff. <b>Long, thin</b> bodies run fast and swim cheaply but turn slowly. <b>Thick, short</b> bodies store more energy and turn fast. <b>Curled</b> bodies turn tightly but run slower. <b>More segments</b> mean more stored energy and a longer bite reach, but a heavier body. Limbs help turning, fins and wiggle make swimming cheaper. Natural selection weighs it all, so shapes drift toward what works in that dish.</li>
-<li><b>Prey, threats and crowds.</b> Besides the nearest creature, every brain can sense the nearest <i>prey</i> (another kind it could eat), the nearest <i>threat</i> (something that bites and is not tiny), how rich the food is all around, and which way the crowd is. Creatures also keep a little personal space: they drift away from a crowd, and crowding costs energy, so food does not pile everyone into one clump. Tap a creature, More details, Show brain to read what it senses and decides in plain words.</li>
-<li><b>Solid bodies and walls.</b> Creatures cannot walk through each other. They bump and push apart, and the only way to overlap is a bite: a creature that is biting its victim can close in on it. Walls stop whole bodies, even fast ones. Walls you draw cannot be torn down by creatures. Walls that creatures built themselves can still be broken, but only by a hungry stranger that keeps digging at them (a creature you steer does it in one go).</li>
-<li><b>Meat is a trade-off.</b> The more a creature leans toward meat, the worse it digests plants, but a small taste for meat costs almost nothing. So a small taste is cheap and pays off when prey is around, and a true specialist has to give up a lot. Over the years dishes grow meat-leaning omnivores. Check the 🧬 Stats chip for the average diet.</li>
+<li><b>Family does not bite family</b>, and a kind does not hold grudges against itself.</li>
+<li><b>Everyone has a way of doing things.</b> A <b>hivemind</b> moves and panics as one. A <b>herd</b> guards its own. A <b>horde</b> swarms strangers. <b>Pack hunters</b> fan out and surround. <b>Ambushers</b> lie dead still, then pounce. <b>Loners</b> please themselves.</li>
+<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The bigger the family, the bigger the town.</li>
+<li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next stranger. Fields and stone that nobody tends crumble.</li>
+<li><b>Neighbors</b> are chosen on merit. Peaceful grazers drift together and do each other good, which draws the borders. Anything frightening gets room.</li>
+<li><b>Friends and grudges</b> are earned. Close pairs share food and raise stronger young.</li>
 </ul></details>
 
-<details><summary>Brains: what motes sense and do</summary>
-<p>Every mote's brain is a small <b>recurrent neural network</b>. Senses go in on the left, actions come out on the right, and in between are <b>hidden neurons</b> that can hold memory. Tap a mote to watch its brain fire live. Under More details, Show brain gives a plain-words panel: the strongest senses, the decisions and why. The optional wiring map shows the network itself: green lines excite, red lines suppress, thicker means stronger.</p>
-<p>Brains <b>evolve their own structure</b>: mutations re-weight links, add links, remove links and split a link to insert a new hidden neuron. When two motes mate, their brains are combined link by link. Brains that cost more to run drain more energy, so they only grow when the extra thinking pays off. A brain can grow up to <b>48 hidden neurons and 420 connections</b>, and a hidden neuron can connect to itself, which gives it a short memory.</p>
-<p>The founders carry brains evolved for years on the developer's computer plus a few built-in instincts (steer toward liked scents, flee toxin and threats, keep a little personal space, stay away from walls). Everything beyond that is discovered. Nobody told them what a scent means, that hoarding is possible, that stealing works, or that a wall protects you.</p>
-<h4>Senses</h4><ul>${IN_NAMES.map(k => li(SENSE, IN_LABEL, k)).join('')}</ul>
-<h4>Actions</h4><ul>${OUT_NAMES.map(k => li(ACTION, OUT_LABEL, k)).join('')}</ul></details>
-
-<details><summary>Friendships and families</summary>
-<p><b>Families are real.</b> Every mote remembers its parents. A mote can tell <b>parent/child</b> (relation 1) and <b>siblings</b> (0.5) apart from strangers, and it senses where its relatives are. When you select a mote, gold lines connect it to its family and the text shows who they are.</p>
-<p><b>Friendships are earned.</b> Each mote keeps a little address book of up to <b>4</b> bonds:</p>
+<details><summary>Trouble makers</summary>
 <ul>
-<li>Spending time close to a mote that is not hostile builds a bond, faster for motes with a high <b>bond gene</b>. Sharing energy builds it fast. Children start with a bond to their parents.</li>
-<li>Being <b>bitten or drained</b> by someone makes a <b>grudge</b> (red lines). A grudge fades only slowly. Betraying a relative is logged in the Diary.</li>
-<li>Bonds fade if you drift apart, and vanish when the friend dies. A full address book drops its weakest friend to make room.</li>
-<li>A mote with a bonded mate has a <b>devoted</b> child (starts with extra energy). Mating with a close relative (parent, child, sibling) gives a <b>weak, inbred</b> child (starts with much less energy), so evolution has a reason to learn to avoid it.</li>
+<li><b>Parasites</b> latch onto bigger bodies and drink. They court like anyone else, and their eggs ride along on the host.</li>
+<li><b>Egg thieves</b> are lean, long snouted and unashamed. They will chew through a wall to see what is behind it.</li>
+<li><b>Plague</b> spreads by touch and changes as it goes. Survivors resist it, until it learns.</li>
+<li><b>Newcomers.</b> If the hunters, parasites or thieves die out, a new party eventually wanders in from the edge. Switch off random events if you would rather they stayed gone.</li>
+</ul></details>
+
+<details><summary>Your hands: building, weather and powers</summary>
+<h4>Build</h4>
+<ul>
+<li><b>Food</b>, <b>walls</b>, <b>farms</b>, <b>nests</b> and <b>granaries</b>. What you build stays until you erase it. Your walls are forever as far as the creatures are concerned.</li>
+<li><b>Erase</b> clears your work and theirs. It will not touch what a world came with. Those castles are staying.</li>
 </ul>
-<p>Nothing says what to <i>do</i> about friends and family except a few starter instincts in the founders: drift toward friends and relatives, and feed a hungry relative who is touching you when you are full. After that, brains can learn to hunt in packs, guard children, never bite relatives, share only with friends, take revenge on grudges, or ignore all of it if it doesn't pay. Watch the Stats page for friendships formed, grudges, family feedings and inbred births.</p></details>
-
-<details><summary>The world</summary>
+<h4>Climate</h4>
 <ul>
-<li><b>Day and night:</b> daylight rises and falls over a 200-second day. Plants grow faster in daylight, and sun-feeding motes only earn energy by day.</li>
-<li><b>Food:</b> plants grow in clumps where the soil is good, so some places are rich and some are deserts. Farms add their own on top. Nothing grows inside walls or outside the dish. When a mote dies it leaves <b>meat</b> that rots away in about a minute. Hunters and scavengers digest meat well.</li>
-<li><b>Temperature, toxin and scents</b> are fields you can see with the <b>👁</b> button. Toxin spreads slowly. Scents spread and fade over about half a minute, so they work like messages and trails. If you want to see creatures releasing smells, turn on “Show smell ripples” in the 👁 panel.</li>
-<li><b>Structures</b> motes can build: walls (block movement), farms (grow food), nests (heal and boost babies), granaries (store energy). Creature-built stone and lived-in nests last a very long time; empty nests, fields and stores fade unless repaired. A hungry stranger can also dig down another pack’s work, a bit at a time, so raiders are possible. Walls you draw cannot be dug out.</li>
-<li><b>Random events</b> (optional, on by default): blooms of food, cold snaps, heatwaves, plagues and toxic spills. Random events can also bring droughts and the odd meteor. You can call events yourself from the ⚡ Powers panel.</li>
-</ul></details>
-
-<details><summary>Drama you may see (none of it is scripted)</summary>
-<ul>
-<li><b>Predators and prey</b>: hunters chase and bite. Prey evolve to flee, to armor up, or to out-run them. Watch for jaws snapping, tooth marks on the victim and a red burst when a kill lands.</li>
-<li><b>Cannibals</b>: nothing stops a mote biting its own species. Sometimes it pays off.</li>
-<li><b>Energy thieves</b>: an ordinary mote that learns to steal from a neighbour without killing it. Hosts answer with armor, distance or kicking them out.</li>
-<li><b>Egg raids and guards</b>: thieves slip in for the eggs while parents stand over them.</li>
-<li><b>Altruism and cooperation</b>: motes that give energy to neighbours. It tends to spread when relatives help each other.</li>
-<li><b>Hoarders and economies</b>: granaries stocked in good times and drawn on in bad times.</li>
-<li><b>Builders and raiders</b>: walls, farm plots, nest clusters, and motes that evolve to tear them down.</li>
-<li><b>Communicators</b>: a mote that sprays a scent when it is bitten or when it finds food, and neighbours that learn to follow or avoid it. Try painting a scent yourself to see who reacts.</li>
-<li><b>Plague</b>: spreads when motes touch. Disease resistance evolves, and crowding makes it worse.</li>
-<li><b>Boom and bust</b>: populations crash and rebuild in cycles. That is normal and healthy.</li>
-<li><b>Speciation and extinction</b>: species split on their own when genes or brains drift apart; names are generated. Extinct species stay in the list.</li>
+<li><b>Heat</b>, <b>cold</b> and <b>poison</b>. Every kind has a comfort zone and will move to keep it.</li>
+<li><b>Smells</b> are their language. <b>Red</b> means blood and alarm, <b>green</b> means food this way, <b>blue</b> means this ground is taken.</li>
 </ul>
-<p>The <b>Diary</b> records the big firsts (the first kill, first mating, first granary, first parasite, first neuron added) and every speciation and extinction. <b>Stats</b> shows population, species and brain-size history, plus all-time records.</p></details>
-
-<details><summary>Species, favorites and records</summary>
-<p>In <b>Species</b> tap 🔦 to spotlight a species on the dish, or tap its name to follow one of its motes. <b>🌳 Tree</b> draws the whole family tree of species. In <b>☰ Menu → Dish and saving</b> you can turn on sound and buzz, and save a picture of the dish.</p>
+<h4>Powers</h4>
 <ul>
-<li><b>Diary</b> (menu): the journal of the dish, stamped with the dish year and day. Filter it by Years (an "in review" entry is written at the end of every dish-year), Firsts (first kill, first granary, first best friends…), Species, Events and Stars. Firsts, year reviews and star stories are never pushed out; smaller news scrolls away.</li>
-<li><b>Species</b> (menu): everyone alive and extinct, with population, peak, birth day and parent species. Tap one to jump to a member.</li>
-<li><b>📔 Immortal journals</b>: from the moment you star it, a creature's life is written down: who it was that day, every child and grandchild, meals, hunts and attacks on it, every death it cheated, friends made and lost, grudges, pods, gifts, thefts, buildings, sickness, the big events it lived through, and a review of every dish-day. Open it from the creature's panel or ☰ Menu → Immortal journals. Filter it, copy it, or save it as a text file. Removing the star keeps the journal.</li>
-<li><b>Stars, the god rule</b>: a starred creature is <b>immortal</b>. Hunger, old age, teeth, plague, poison, heat, cold, Smite and Meteor cannot kill it, and nothing can eat it or steal from it. It still lives, eats, breeds and fights as normal; its children are ordinary mortals. It <b>never grows old</b>: its brain always feels in its prime, however many days it has lived. Tap the star again to make it mortal; it goes back to ageing from its prime. Starting a new dish removes everything, stars included.</li>
-<li><b>Stats → Records</b>: oldest, most children, most kills, biggest brain, deepest generation.</li>
+<li><b>Plague</b>, <b>Smite</b>, <b>Meteor</b> and <b>New life</b>. New life usually delivers a nice family. About one time in seven it delivers three absolute killers.</li>
+<li><b>Weather on demand</b>: food bloom, cold snap, heatwave, drought and ice age.</li>
 </ul></details>
 
-<details><summary>While you are away, saving, and moving dishes</summary>
+<details><summary>Worlds, challenges and dish shape</summary>
+<p>Each preset world has something no other world has, and it cannot be erased.</p>
 <ul>
-<li>Your dish <b>saves itself</b> on this device every 45 seconds and whenever you leave.</li>
-<li>When you come back, the dish <b>jumps straight to now</b>. A welcome-back card says how long you were gone and what happened: creatures, births, deaths, eggs, new and lost kinds, nests and walls, your immortals and the big news. Dish time while away runs slowly (a quarter speed at most), only as much as your device can work out in a few seconds, and the last dozen creatures are protected.</li>
-<li><b>Towns:</b> packs pack their nests tight together, ring them with stone (leaving gates), sow fields inside and carry their eggs home to lay among the nests.</li>
-<li><b>Phone ↔ PC:</b> Menu → Dish and saving → <b>Download dish file</b> or <b>Copy dish code</b>, then <b>Load</b> it on the other device. Each device keeps its own copy.</li>
-<li><b>Dish settings:</b> max population (lower on slow phones), food abundance, random events on or off, and a New dish button (erases the current one).</li>
-<li><b>Everyone has an American name</b> (like Jake Miller), and children carry their parent's last name, so you can spot families. The icons and the panel use first names.</li>
-<li><b>A new game starts at Day 1, generation 0.</b> The five founding lineages (one of them meat-eating) carry brains that were evolved for years on the developer's computer, so a fresh dish is smart enough to survive on its own, but everything after Day 1 is still evolution. ☰ Menu → Worlds and challenges starts another, or loads a world that was fast-forwarded for several dish-years (a dish-year is 365 days of 200 seconds).</li>
-<li>To install it as an app that works offline, see <b>☰ Menu → Put it on your phone</b>.</li>
+<li><b>Rich Garden</b>: the World Tree, dropping golden fruit.</li>
+<li><b>Barrens and Oases</b>: a dust devil that wrecks your afternoon and leaves good soil behind.</li>
+<li><b>Stone Maze</b>: gates that keep turning around a vault of golden fruit.</li>
+<li><b>Two Kingdoms</b>: two real castles, a mountain range with three passes, and a monarch on each side.</li>
+<li><b>Hunting Grounds</b>: tall grass, where anything can be waiting.</li>
+<li><b>Parasite Bloom</b>: a mire that feeds the parasites and salt springs that wash them off.</li>
+</ul>
+<ul>
+<li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
+<li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 12 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
+<li><b>Evolved worlds</b> have years of history already. <b>Day 1</b> starts clean.</li>
+<li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>
 
-<details><summary>Senses, memory, stories and the finer points</summary>
+<details><summary>The Workshop</summary>
 <ul>
-<li><b>Sight and smell have range.</b> A mote sees other motes out to 50–240 units depending on its sense gene (hunters see a bit further). It smells <i>food</i> up to 1.5× that far. Antennae add a little more.</li>
-<li><b>Walls block everything.</b> Nothing sees, smells or walks through a wall. Food or prey on the far side is simply not noticed, so motes have to go around. Scents and toxin also spread around walls, not through them. Motes steer away from walls on instinct, and turn when they bump one.</li>
-<li><b>Short-term memory.</b> Each mote remembers where it last saw food and where it last got hurt. The memory fades over about 15 seconds and clears when it gets there. Brains can feel both memories, plus a slow mood (fed versus hungry). Tap a mote to see the green dotted line to the food it remembers and a red ring where it was hurt.</li>
-<li><b>Instincts you can see.</b> Everything has an inherited like or dislike for each scent. Everything flees toxin. Everything steers toward its favourite temperature. Everything keeps a little personal space.</li>
-<li><b>Pods.</b> Two motes with a strong two-way friendship stay close and even out their energy, so the fed one feeds the hungry one. With “Show smell ripples” on in the 👁 panel, a gold line joins podmates. Pods ride out famine together.</li>
-<li><b>Looks.</b> Six body plans evolve freely: <b>ringed worm</b>, <b>smooth slug</b> with a back stripe, <b>plated crawler</b> with little legs under its shields, <b>see-through microbe</b> full of tiny organs, <b>bristle worm</b>, and <b>flatworm</b> with a rippling edge and veins. Add thorns, ruffled hems, see-through bellies, and eyes: none, one big one, two beads, a spider cluster or stalks (meat-eaters get amber slit eyes). Parasites (a drinking sack), egg thieves (long snout and pouch) and heavy social builders (a domed shell) grow three more. Colours stay natural and muted. Thorns, ruffles and see-through bellies are for looks and cost a little energy. All of it is inherited and mutates, and big differences make new species.</li>
-<li><b>Stories.</b> The Diary now tells you: <b>rivalries</b> (two creatures that each hold a grudge against the other), <b>family lines</b> (“The Hill family has grown to 60 creatures”), <b>records</b> (oldest, most children, deadliest), <b>obituaries</b> for starred and very successful creatures, <b>“last of their kind”</b> alerts (tap 🆘 Help next to the species to give them food, nests and energy), and <b>firsts for each species</b> (“Moskiqui Leafling learned to hunt”). You can rename a species with ✏️ in the Species list.</li>
-<li><b>The plague mutates.</b> Every sickness has a strain. It changes a little each time it spreads, and each creature has an inherited immune type: hosts whose type is close to the strain barely catch it. So a plague sweeps through, survivors become resistant, the strain drifts to get past them, and the cycle repeats.</li>
-<li><b>Soil minerals: sunlight is not a free lunch.</b> Sunlight here is weak, like the real thing: a small still body can live on it, but an active one cannot. Living on sunlight also needs minerals from the ground under you, and it uses them up. Soil slowly recovers by itself, and gets minerals back whenever anything eats (waste) and from every body that dies. Poor soil means weak sun-eaters and slow plant growth, so a clump of still sun-eaters starves its own patch. Eating other creatures needs no soil. That is why hunting and scavenging pay off. Choose 👁 → Soil richness to see it: green is rich, brown is poor.</li>
-<li><b>Geography.</b> The dish is always a little cooler at the top and warmer at the bottom, on top of the weather and anything you paint. Kinds that like cool and kinds that like warm can each own a region, which helps new species appear.</li>
-<li><b>Crowding and rarity.</b> Standing in a crowd (more than about 4 others within a short distance) costs energy, creatures drift away from crowds, and the more of your own kind there are, the harder it is to find enough food. These stop everything balling up into one clump and help several species survive together.</li>
-<li><b>Disasters.</b> Ice age, Drought, Food bloom, Cold snap and Heatwave are one-tap tiles at the bottom of the ⚡ Powers panel, the ☄️ Meteor tool drops a crater anywhere, and random events now include rare meteors and droughts too (only when the dish is healthy).</li>
+<li>A live portrait swims at the top while you build, with its strengths listed underneath.</li>
+<li><b>Start</b> from a ready made creature or a blank one. Then set its <b>mind</b>, <b>body</b>, <b>looks</b> and <b>gear</b>: way of life, pack style, egg habits, body plan, family crest, colors, arms and special parts.</li>
+<li><b>Super</b> ignores the rules: regeneration, wall breaking, healing aura, venom cloud, twin eggs, weatherproofing and oversized everything.</li>
+<li>Drop in one or a dozen. <b>Yours arrive immortal</b>, so nobody eats your masterpiece. Their children take their chances.</li>
+</ul></details>
+
+<details><summary>Immortals and taking the wheel</summary>
+<ul>
+<li><b>Star</b> a creature and nothing can kill it: not age, not teeth, not you. It never grows old.</li>
+<li>It gets a <b>journal</b>: children, meals, fights, friends, grudges and every death it walked away from.</li>
+<li><b>Take control</b> to swim it yourself with the thumb stick, bite, build, dig and leave smells.</li>
+<li>Keep ramming a wall that creatures built and it cracks, then gives way. Your walls and the world's walls will not budge.</li>
+</ul></details>
+
+<details><summary>Bodies</summary>
+<ul>
+<li>Shape is a bargain. Long bodies are fast and turn badly. Thick ones store more. Legs help the turning and add drag. Armor saves your hide and costs dinner.</li>
+<li><b>Arms</b> carry weapons (claws, spear, club) or gathering hands (pincers, scoop, rake).</li>
+<li><b>Extras</b> that evolution can pick up: a stinger, camouflage and a speed boost.</li>
+<li>Families wear their own crests, so you can tell whose side someone is on.</li>
+<li>Meat eaters digest plants poorly and the other way around. Sun drinkers need decent soil underneath.</li>
+</ul></details>
+
+<details><summary>Brains</summary>
+<p>Real little neural networks. Senses go in, actions come out, and the wiring in between is inherited, mixed and mutated. It can grow new neurons. Smarter costs more to run, so it has to earn its keep. Founders start with a few instincts. The rest they work out.</p>
+<details><summary>Every sense</summary><ul>${IN_NAMES.map(k => li(SENSE, IN_LABEL, k)).join('')}</ul></details>
+<details><summary>Every action</summary><ul>${OUT_NAMES.map(k => li(ACTION, OUT_LABEL, k)).join('')}</ul></details></details>
+
+<details><summary>The land and the story</summary>
+<ul>
+<li>A day lasts 200 seconds. Plants grow best by daylight, on rich soil. Overgraze it and it needs a rest. The top of the dish runs cooler than the bottom.</li>
+<li><b>The creatures</b> lists every kind, living and gone, with a family tree and records. Rename any kind you like.</li>
+<li><b>The story</b> is the dish's diary: firsts, feuds, dynasties, obituaries and the year in review.</li>
+</ul></details>
+
+<details><summary>Time away and backups</summary>
+<ul>
+<li>The dish saves itself. When you come back it jumps to now and reports what you missed.</li>
+<li>It lives slowly while you are gone, and the last few creatures are protected.</li>
+<li>Each device keeps its own dish. Move one with a file or a dish code under <b>Dish and saving</b>.</li>
 </ul></details>
 
 <details><summary>Things to try</summary>
 <ul>
-<li>Pause, tap a hunter, hit <b>Follow</b>, and watch its brain while it hunts.</li>
-<li>Wall off half the dish for ten minutes (use 8×), then remove the wall and see which side evolved differently.</li>
-<li>Paint a ring of cold around one species' home. Do they evolve fat and armor, or migrate?</li>
-<li>Release a plague into the biggest herd. Who survives?</li>
-<li>Spotlight a species (☰ Menu → The creatures → 🔦) and watch where its motes live and travel. Open 🌳 Tree to see how every species is related.</li>
-<li>Build a wall with a gap and drop food behind it. Do they find the gap?</li>
-<li>Put a red smell patch near food over and over. Does anyone start following it?</li>
-<li>Design a tiny, fast, plant-loving breed in the Workshop and see if it can outlive an apex hunter.</li>
-<li>Beat both challenges. Then beat them without Smite.</li>
-<li>Use <b>✨ New life</b> in a quiet corner a few times and watch the newcomers either take over or get eaten.</li>
-<li>Turn food abundance down to 0.4 and see which body plan wins when times are hard.</li>
-<li>Star a mote, leave for a day, and read its descendants' story in the Diary.</li>
-</ul></details>
-
-<details><summary>Plain-English glossary</summary>
-<ul>
-<li><b>Gene</b>: a number that shapes the body (size, speed, shape…). <b>Genome</b>: all of them plus the brain wiring.</li>
-<li><b>Mutation</b>: a small random change to a child's genes or brain.</li>
-<li><b>Crossover</b>: mixing two parents' genes and brain links to make a child.</li>
-<li><b>Species</b>: a group whose genes and brains are similar enough to breed with each other. Motes only mate within their species.</li>
-<li><b>Neuron / hidden neuron</b>: a node in the brain that adds up its inputs. Hidden neurons sit between senses and actions and can hold a bit of memory.</li>
-<li><b>Generation</b>: how many parents-to-child steps from a founder.</li>
-<li><b>Budding</b>: reproducing alone, making a mutated clone. Costs more.</li>
-</ul></details>
-<p class="dim">Motes v${VERSION}. Everything stays on your device. Nothing is sent anywhere.</p>`;
+<li>Turn on director mode, set the speed to 3× and put your feet up.</li>
+<li>Follow an ambusher. Be patient.</li>
+<li>Start Two Kingdoms and pick a side.</li>
+<li>Drop egg thieves next to a big town and watch the walls.</li>
+<li>Steer an immortal straight through somebody's gate. Or through the wall.</li>
+<li>Beat both challenges. Then do it without Smite.</li>
+</ul></details>`;
 }
 
 export function aboutHTML() {
   return `
-<div class="about"><div class="abname">Motes</div><div class="abver">Version ${VERSION} · ${RELEASED}</div><p>A petri dish of tiny digital creatures with evolving bodies and brains, and a giant hand to meddle with them.</p></div>
-<h4>What you get</h4>
+<div class="about"><div class="abname">Motes</div><div class="abver">Version ${VERSION} · ${RELEASED}</div><p>A living dish that fits in your pocket.</p></div>
+<p>I wanted something my family could watch, meddle with and get attached to. Not a game that plays you, and not a screensaver that pretends. Creatures that actually live in there, make their own choices and remember who did them wrong. Then I kept asking for more, and it turned into this.</p>
+<h4>New in ${VERSION}</h4>
 <ul>
-<li><b>Life:</b> a food chain from sun-drinkers to apex hunters, with parasites, egg thieves, eggs, families, friends and grudges.</li>
-<li><b>Evolution:</b> ${IN_NAMES.length} senses, ${OUT_NAMES.length} actions, brains that grow, bodies that change shape, new species that name themselves.</li>
-<li><b>Society:</b> packs that hunt and defend together, home nests, stone walls, farms, granaries and raiders.</li>
-<li><b>World:</b> day and night, rich and poor soil, three meaningful smells, weather, plague, poison and meteors.</li>
-<li><b>Play:</b> six preset worlds, two challenges, two evolved worlds, the Mote Workshop (your creations arrive immortal), immortal favourites with life journals, and direct control of them.</li>
+<li>It takes two now. Eggs are carried, nested, guarded and stolen.</li>
+<li>Towns that grow with the family, and packs with real temperaments.</li>
+<li>A rebuilt Workshop, new body plans and family crests.</li>
+<li>Seven dish shapes, and something in every world that exists nowhere else.</li>
+<li>Director mode. Sit back.</li>
 </ul>
 <h4>Credits</h4>
 <ul>
 <li><b>Built by Cappy for his family.</b></li>
-<li><b>Standing on the shoulders of</b> NEAT, the method for evolving neural networks by Kenneth Stanley and Risto Miikkulainen, which inspired the growing brains.</li>
+<li>The growing brains owe a debt to NEAT, the method by Kenneth Stanley and Risto Miikkulainen.</li>
 </ul>
-<h4>How it is made</h4>
-<ul>
-<li>Plain web code with no libraries, accounts, ads or tracking.</li>
-<li>Every creature, plant and stone is drawn live in code.</li>
-<li>Founding brains and the two evolved worlds were evolved headless on a computer.</li>
-<li>It works offline once installed, and your dish is saved only on your device.</li>
-</ul>
-<p class="dim">Made for watching, poking and getting attached.</p>`;
+<h4>Under the hood</h4>
+<p>Plain web code. No libraries, accounts, ads or tracking. Every creature and stone is drawn live, it works offline once installed, and your dish never leaves your device.</p>`;
 }

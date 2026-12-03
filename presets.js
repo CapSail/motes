@@ -1,28 +1,22 @@
 // Preset worlds, challenge scenarios, and the Mote Workshop's designs. Everything is built from an ordinary fresh dish.
 import * as S from './sim.js';
 import { tweakSoil, ecoLand, ecoRaise } from './eco.js';
+import { featSetup } from './features.js';
 
 export const PRESETS = [
-  ['garden', '🌷', 'Rich Garden', 'Deep soil and plenty of food. Watch big packs and walled homes grow.'],
-  ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground with five green oases. Hold an oasis or travel between them.'],
-  ['maze', '🌀', 'Stone Maze', 'Rings of stone with narrow ways through. Ambush country.'],
-  ['kingdoms', '🏰', 'Two Kingdoms', 'Redmarch and Bluehold: two great castles with towers, gates and a keep full of nests, split by a mountain range with three passes.'],
-  ['hunting', '🐺', 'Hunting Grounds', 'A full food chain from the start: grazers, hunters, apex killers and egg thieves.'],
-  ['swarm', '🦟', 'Parasite Bloom', 'Healthy herds and a hungry cloud of parasites.'],
+  ['garden', '🌷', 'Rich Garden', 'Deep soil, easy living and a World Tree dropping golden fruit. Big families, big towns.'],
+  ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground, five green oases and a dust devil with no manners.'],
+  ['maze', '🌀', 'Stone Maze', 'Rings of stone with gates that keep moving. Golden fruit waits in the vault.'],
+  ['kingdoms', '🏰', 'Two Kingdoms', 'Redmarch and Bluehold. Two castles, a mountain range, three passes and two crowns.'],
+  ['hunting', '🐺', 'Hunting Grounds', 'Grazers, hunters, apex killers and egg thieves. Watch the tall grass.'],
+  ['swarm', '🦟', 'Parasite Bloom', 'Herds against a cloud of parasites. The salt springs help. The mire does not.'],
 ];
 export const CHALLENGES = [
-  ['winter', '❄️', 'Challenge A: The Long Winter', 'Two ice ages and hard droughts are coming. Have at least 60 creatures alive when day 6 ends. Your tools are allowed.'],
-  ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family, the Keepers, lives alone until hunters arrive in three waves. Keep at least 12 of their line alive until day 5. Wall, smite, feed and steer all allowed.'],
+  ['winter', '❄️', 'Challenge A: The Long Winter', 'Two ice ages and drought are coming. Have 60 alive when day 6 ends. Use anything you like.'],
+  ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 12 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
-const CHALLENGE_SEED = { winter: 126, keepers: 33 };   // dishes where each is lost if left alone and winnable with a little help
-function ring(w, cx, cy, rad, own, gaps, hp) {
-  const C = S.CELL;
-  for (let a = 0; a < 6.283; a += C * 0.6 / rad) {
-    if (gaps.some(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 26 / rad)) continue;
-    const i = S.cidx(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); if (i >= 0 && w.st[i] === 0) { w.st[i] = 1; w.hp[i] = hp; w.own[i] = own; }
-  }
-}
+const CHALLENGE_SEED = { winter: 15, keepers: 33 };   // dishes where each is lost if left alone and winnable with a little help
 function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
   const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
   family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });
@@ -94,7 +88,6 @@ export function presetWorld(id, seed) {
   const at = (r, a) => [Math.cos(a) * S.R * r, Math.sin(a) * S.R * r];
   if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.5; }
   else if (id === 'barrens') { tweakSoil(w, 'barren'); w.nut.set(w.base); w.food.length = 0; const oases = [[0, 0], [-0.55, -0.35], [0.55, -0.3], [-0.35, 0.55], [0.45, 0.5]]; w.motes.forEach((m, i) => { const [ox, oy] = oases[i % 5]; m.x = ox * S.R + ((i * 37) % 60) - 30; m.y = oy * S.R + ((i * 53) % 60) - 30; }); for (const [ox, oy] of oases) for (let k = 0; k < 14; k++) S.paint(w, 'food', ox * S.R, oy * S.R, 60, 0.1); }
-  else if (id === 'maze') { for (const [rad, off] of [[0.28, 0], [0.5, 1.6], [0.73, 3.1]]) ring(w, 0, 0, S.R * rad, 0, [off, off + 2.1, off + 4.2], 255); S.clearWalls(w); }
   else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.5; twoKingdoms(w); S.clearWalls(w); }
   else if (id === 'hunting') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.hunter, ...at(0.5, 0.4), 4); drop(w, KINDS.hunter, ...at(0.5, 2.8), 4); drop(w, KINDS.apex, ...at(0.65, 4.6), 2); drop(w, KINDS.thief, ...at(0.45, 5.6), 5); }
   else if (id === 'swarm') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.grazer, ...at(0.3, 1), 10); drop(w, KINDS.parasite, ...at(0.2, 4), 12); }
@@ -106,6 +99,8 @@ export function presetWorld(id, seed) {
     const fam = w.motes.filter(m => m.sp === kin.sp); w.motes = w.motes.filter(m => m.sp === kin.sp); w.fert = 1.5; homestead(w, 0, 0, fam); for (const [fx, fy] of [[34, 22], [-36, -20], [-16, 38], [20, -38], [44, -4], [-44, 12], [0, 22], [8, -18], [-20, 4], [24, 2]]) S.paint(w, 'farm', fx, fy, 19, 1); S.paint(w, 'food', 0, 0, 55, 2); S.clearWalls(w);
     w.challenge = { id, until: 5 * D, need: 12, line: kin.ln, waves: [[1 * D, 1.2, 2], [2.4 * D, 4.4, 2], [3.6 * D, 2.6, 3]], done: null };
   }
+  if (id === 'kingdoms' || id === 'keepers') S.fixBuilt(w);      // what a world comes built with is there for good
+  featSetup(w, id);                      // the things only this world has
   ecoLand(w, 0); S.settle(w, id === 'keepers');
   return w;
 }
