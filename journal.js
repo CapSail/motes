@@ -1,5 +1,6 @@
 // The immortals' journals: a detailed life story for every starred creature. Pure data, no drawing.
 // The engine calls these as things happen; the app only reads w.journals.
+import { tribe } from './names.js';
 const DAY = 200, YEAR = 365 * DAY, CAP = 700;
 export const JKINDS = [['all', 'Everything'], ['day', 'Daily'], ['family', 'Family'], ['friend', 'Friends'], ['fight', 'Fights'], ['cheat', 'Cheated death'], ['deed', 'Deeds'], ['world', 'World']];
 
@@ -124,8 +125,8 @@ export function jTick(w) {
     s.fr = fr; s.foe = foe;
     if (m.pod && m.pod !== s.pod) { const o = w.byId.get(m.pod); if (o) jAdd(w, m, 'friend', `Formed a pod with ${o.name}: they stick together and share food.`, 'pod' + o.id, 300); }
     s.pod = m.pod || s.pod;
-    if (m.sp !== s.sp) { s.sp = m.sp; if (sp) jAdd(w, m, 'life', `Is now counted as a new kind: ${sp.name}.`); }
-    if (sp && sp.count === 1 && !s.alone) { s.alone = true; jAdd(w, m, 'life', `Is the very last of its kind (${sp.name}).`, 'last', 2000); } else if (sp && sp.count > 2) s.alone = false;
+    if (m.sp !== s.sp) { s.sp = m.sp; if (sp) jAdd(w, m, 'life', `Now belongs to a new tribe: ${tribe(sp.name)}.`); }
+    if (sp && sp.count === 1 && !s.alone) { s.alone = true; jAdd(w, m, 'life', `Is the very last of ${tribe(sp.name)}.`, 'last', 2000); } else if (sp && sp.count > 2) s.alone = false;
     const lived = Math.floor(m.age / DAY);
     if (lived > s.bornDays) { s.bornDays = lived; if (lived <= 5 || lived % 5 === 0) jAdd(w, m, 'life', `Has now lived ${lived} ${lived === 1 ? 'day' : 'days'}.`); }
     // big things happening in the dish

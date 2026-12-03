@@ -192,4 +192,18 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Challenge dishes moved to seeds 22 (winter) and 9 (keepers): lost if left alone, winnable with help.
 - Both evolved worlds were regrown under these rules with no rescue (`scripts/grow-world.mjs`): A is seed 115, B is seed 114, each at 60 sim-minutes (18 dish-days). Each kept its towns over a further hour of testing.
 - Checked: 64 seeds x 1 h and 24 x 3 h with no extinction; all presets and Day 1 alive after an hour.
-- Open balance issue: on long runs towns fade. Averaged over 6 seeds, standing structures go from about 220 in hour 1 to about 35 in hours 2-3 and under 10 in hours 4-5. The same happens on the pre-Version 3 code, so neither Version 3 nor the wall fix caused it. This is why the evolved worlds are young.
+- Long runs: towns faded after about hour 1 (also on pre-Version 3 code). Fixed the same day, see the next section.
+
+## 2026-12-03: towns last, kinds are tribes
+
+- Cap's asks: fix the fading towns; kind names should read like "the Anxious Tanning Addicts tribe"; check menus; update docs.
+- Cause of the fade: a genome cliff. The hunter's perks (cheap upkeep, rare breeding, thicker hide, carried eggs) began at diet 0.5, while the hunter's limits began above 0.65. Evolution piled into the gap and stopped keeping nests (keepers fell from 74% to 4%).
+- Fix (`HUNT` in eco.js): perks fade in from diet 0.6 to 0.7, nest keeping ends at 0.62, rare breeding, hunter limits and bite feast/guard all start at 0.65.
+- Measured, 12 seeds x 5 h, old -> new: standing structures hour 1 193 -> 251, hours 1-3 47 -> 193, hours 3-5 16 -> 158; towns in hours 3-5 2.1 -> 6.0. 10 seeds x 10 h on the new rules: 4.3 towns in hours 5-10, no dead dish.
+- Still drifts on long runs: more mixed eaters, fewer tribes (about 7 by hour 5-10), less social founding.
+- Saved dishes: 8 continued for an hour under old and new rules. Under the new ones none died and each kept or rebuilt towns.
+- Tribe wording: `names.js` holds the titles and `tribe(name)`. Generated titles are pluralized; names a player typed are left as typed. Diary lines already saved in a dish keep their old wording. "Kind" and "species" in menus and stats now read "tribe".
+- Evolved worlds regrown (`scripts/grow-world.mjs`): A is seed 115, B is seed 110, both at 90 sim-minutes (27 dish-days), each run a further hour with towns intact.
+- Challenges: earlier balance checks stepped the sim at 0.2; the app steps at 0.05, and there Guard the Keepers could often be won untouched (also true of the live version before this). Re-judged at 0.05 with 6 small variations each: Winter is now seed 20 (untouched 0/6 won, helped 6/6); Keepers keeps seed 9 with the target raised from 12 to 40 (untouched 1/6 won, 0/1 at normal speed with no input; fed and defended 6/6). Some Keepers founding families starve inside their own walls whatever the player does, which is why the seed matters.
+- Judge any future challenge change at step 0.05, with a tick every step.
+- Fixed in passing: the "only 3 left" warning repeated after every reload (`warned` is now saved).

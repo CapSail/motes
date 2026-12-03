@@ -3,6 +3,9 @@
 let A = null;
 export function ecoInit(api) { A = api; }
 export const PARA_AT = 0.8, BROOD_AT = 0.8;
+// A real hunter starts here. Everything that comes with being one (the long stomach, the easy breeding, the tough hide) arrives
+// together with its limits, so there is no sweet spot just past the middle where a creature gets the perks and pays nothing.
+export const HUNT = { from: 0.6, at: 0.65, full: 0.7, home: 0.62 };
 export const ROLES = ['Sunbather', 'Vegan Hippie', 'Buffet Regular', 'Grill Master', 'Hostile CEO'];     // what they eat, from light up to each other
 export const NICK = { 'Hivemind': 'Group Chat', 'Herd': 'Book Club', 'Horde': 'Black Friday Crowd', 'Pack hunter': 'Bowling League', 'Ambusher': 'Lurker', 'Loner': 'Introvert', 'Parasite': 'Freeloader', 'Egg thief': 'Porch Pirate' };
 
@@ -16,7 +19,8 @@ export function ecoDerive(m) {
     m.arms = 0; m.tool = -1; m.armS = 0; m.hitB = 0; m.reach = 0; m.pierce = 0; m.greach = 0; m.gatherK = 1; m.style = 6;
   } else if (m.brood) { m.life *= 1.45; m.matureAge *= 0.6; m.basal *= 0.44; m.mvMul *= 0.7; m.cap *= 1.25; m.plantEff *= 0.8; m.senseR *= 1.2; m.style = 7; }
   else if (m.armor > 0.72 && b[B.BOND] > 0.55 && m.diet < 0.5) m.style = 8;          // heavy, social, home-loving builders carry a shell
-  if (!m.para && !m.brood && m.diet >= 0.5) { m.basal *= 0.66; m.cap *= 1.2; m.senseR *= 1.1; m.armor = Math.min(1.2, m.armor + 0.16); }       // hunters are built to go long between meals
+  const hk = !m.para && !m.brood ? Math.max(0, Math.min(1, (m.diet - HUNT.from) / (HUNT.full - HUNT.from))) : 0;
+  if (hk > 0) { m.basal *= 1 - 0.34 * hk; m.cap *= 1 + 0.2 * hk; m.senseR *= 1 + 0.1 * hk; m.armor = Math.min(1.2, m.armor + 0.16 * hk); }       // hunters are built to go long between meals
   const s = m.g.sup;
   if (s) {                            // workshop super-motes: limits the genes cannot reach
     m.r *= s.size || 1; m.maxSp *= s.speed || 1; m.senseR *= s.sense || 1; m.cap *= s.energy || 1; m.basal *= s.upkeep === undefined ? 1 : s.upkeep;
@@ -26,7 +30,7 @@ export function ecoDerive(m) {
   m.social = m.para ? 0 : b[B.BOND];
   m.thr = m.cap * (0.55 + 0.4 * b[B.REPRO]);
   const habit = m.g.habit;
-  m.homer = !m.para && !m.brood && (habit ? habit === 'nest' : m.diet < 0.5);      // plant eaters and the peaceful keep nests; hunters carry their eggs with them
+  m.homer = !m.para && !m.brood && (habit ? habit === 'nest' : m.diet < HUNT.home);      // everyone short of a hunter keeps nests; hunters carry their eggs with them
   if (m.g.look && m.g.look.body !== undefined && !m.para && !m.brood) m.style = m.g.look.body;
   if (s && s.proof) { m.toxr = 1; m.ttol = 3; }
   m.temper = !m.para && !m.brood && m.g.temper ? m.g.temper : temperOf(m);
@@ -41,7 +45,7 @@ function temperOf(m) {
 // family never hurts family, and peaceful grazers of any kind live side by side
 export const ecoKin = (m, o) => o.sp === m.sp || A.relOf(m, o) > 0 || (m.homer && o.homer && m.diet < 0.35 && o.diet < 0.35) || !!(m.home && o.home && m.home[0] === o.home[0] && m.home[1] === o.home[1]);
 const scares = (m, o) => !o.para && o.diet > 0.55 && m.diet < 0.45 && !m.para && o.r > m.r * 0.75 && !ecoKin(m, o);
-const rare = m => m.para || m.brood || m.diet >= 0.5;
+const rare = m => m.para || m.brood || m.diet > HUNT.at;
 export const PARA = { most: 0.09, mire: 0.2 };       // the largest share of the dish that parasites will breed up to
 export const BROOD = { hunt: 26, thief: 0.06 };      // seconds a hunter waits between young; the largest share egg thieves breed up to
 // the nasty little guys live on scraps. Eggs are a treat: a thief has to be hungry, takes one at a time, and chews walls slowly

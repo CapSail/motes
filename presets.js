@@ -13,10 +13,10 @@ export const PRESETS = [
 ];
 export const CHALLENGES = [
   ['winter', '❄️', 'Challenge A: The Long Winter', 'Two ice ages and drought are coming. Have 60 alive when day 6 ends. Use anything you like.'],
-  ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 12 of the line alive to the end of day 5. Keep them fed.'],
+  ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 40 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
-const CHALLENGE_SEED = { winter: 22, keepers: 9 };   // dishes where each is lost if left alone and winnable with a little help
+const CHALLENGE_SEED = { winter: 20, keepers: 9 };   // judged at the app's own 0.05 step: usually lost if left alone, winnable with a player's help
 function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
   const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
   family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });
@@ -97,7 +97,7 @@ export function presetWorld(id, seed) {
     w.events = false; tweakSoil(w, 'rich'); w.nut.set(w.base);
     const kin = drop(w, Object.assign({}, KINDS.grazer, { brain: 'grazer', arms: 1, tool: 2, armor: 0.45, size: 0.55, speed: 0.55, bond: 0.95, energy: 0.9, name: 'Keeper' }), 0, 0, 14);
     const fam = w.motes.filter(m => m.sp === kin.sp); w.motes = w.motes.filter(m => m.sp === kin.sp); w.fert = 1.5; homestead(w, 0, 0, fam); for (const [fx, fy] of [[34, 22], [-36, -20], [-16, 38], [20, -38], [44, -4], [-44, 12], [0, 22], [8, -18], [-20, 4], [24, 2]]) S.paint(w, 'farm', fx, fy, 19, 1); S.paint(w, 'food', 0, 0, 55, 2); S.clearWalls(w);
-    w.challenge = { id, until: 5 * D, need: 12, line: kin.ln, waves: [[1 * D, 1.2, 2], [2.4 * D, 4.4, 2], [3.6 * D, 2.6, 3]], done: null };
+    w.challenge = { id, until: 5 * D, need: 40, line: kin.ln, waves: [[1 * D, 1.2, 2], [2.4 * D, 4.4, 2], [3.6 * D, 2.6, 3]], done: null };
   }
   if (id === 'kingdoms' || id === 'keepers') S.fixBuilt(w);      // what a world comes built with is there for good
   featSetup(w, id);                      // the things only this world has

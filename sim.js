@@ -9,9 +9,10 @@
 // or whether taking energy from a neighbour is a good idea. Evolution decides.
 
 import { PACK } from './founders.js';
+import { KIND_MOD, KIND, tribe } from './names.js';
 import { jOpen, jClose, jForget, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
 import { featInit, featStep } from './features.js';
-import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING } from './eco.js';
+import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
 export const GN = Math.ceil((2 * R) / CELL);
@@ -118,17 +119,7 @@ export function petName() {
   for (let i = 0; i < n; i++) s += SYL[(rand() * SYL.length) | 0];
   return s[0].toUpperCase() + s.slice(1);
 }
-// kinds get human titles to match their human names: a little something about them, then what they obviously are
-const KIND_MOD = ['Retired', 'Part-Time', 'Self-Taught', 'Night-Shift', 'Semi-Pro', 'Aspiring', 'Suburban', 'Freelance', 'Certified', 'Overcaffeinated', 'Reformed', 'Downtown', 'Off-Grid', 'Loud', 'Polite', 'Anxious', 'Undercover', 'Amateur', 'Veteran', 'Discount', 'Deluxe', 'Seasonal', 'Sleepy', 'Competitive', 'Small-Town', 'Weekend', 'Unlicensed', 'Retro', 'Gluten-Free', 'Honorary'];
-const KIND = {
-  sun: ['Sunbather', 'Tanning Addict', 'Beach Bum', 'Solar Salesman', 'Lawn Chair Dad', 'Poolside Napper', 'Vitamin D Fan', 'Hammock Tester'],
-  plant: ['Vegan Hippie', 'Granola Mom', 'Salad Influencer', 'Kombucha Brewer', 'Tofu Preacher', 'Market Regular', 'Yoga Instructor', 'Plant Parent', 'Smoothie Intern', 'Birdwatcher', 'Quinoa Dad', 'Herbal Tea Snob'],
-  club: ['HOA President', 'Potluck Host', 'PTA Treasurer', 'Block Captain', 'Choir Alto', 'Scout Leader', 'Quilting Champ', 'Bake Sale Boss'],
-  mix: ['Buffet Regular', 'Coupon Clipper', 'Flea Market Dealer', 'Gas Station Chef', 'Yard Sale Shark', 'Leftover Enjoyer', 'Food Truck Critic', 'Sample Collector', 'Snack Accountant', 'Brunch Crasher'],
-  meat: ['Grill Master', 'Brisket Dad', 'Gym Bro', 'Steak Regular', 'Debt Collector', 'Car Salesman', 'Repo Agent', 'Protein Shaker', 'Wing Night Champ', 'Deli Menace'],
-  para: ['Couch Surfer', 'Freeloader', 'Plus One', 'Rent Dodger', 'Fridge Raider', 'Wifi Borrower'],
-  brood: ['Porch Pirate', 'Cookie Bandit', 'Midnight Snacker', 'Package Swiper', 'Pantry Burglar', 'Lunch Thief'],
-};
+// a kind is a tribe: its title is picked here, and names.js turns it into a phrase for sentences
 export function kindName(g, w) {
   const b = g.b, d = b[B.DIET];
   const pool = KIND[b[B.PARA] > 0.8 ? 'para' : b[B.BROOD] > 0.8 ? 'brood' : b[B.PHOTO] > 0.6 ? 'sun' : d > 0.55 ? 'meat' : d > 0.3 ? 'mix' : b[B.BOND] > 0.72 && rand() < 0.5 ? 'club' : 'plant'];
@@ -505,7 +496,7 @@ function assignSpecies(w, c, hint) {
 // Wild plants grow as meadows, not heaps: they like to sprout beside their own kind, but a full patch sends the seed elsewhere,
 // the whole dish has a carrying capacity, and whatever nobody eats withers and goes back into the soil.
 export const BITE = { guard: 0.25, feast: 1.35 };              // how well a hunter fends off teeth that were not made for hunting
-export { PARA, BROOD, PEST, GROOM, KING };
+export { PARA, BROOD, PEST, GROOM, KING, HUNT };
 export const GROW = { rate: 50, sprout: 0.45, spread: 24, bin: 70, patch: 9, cap: 850, life: 300, rim: 0.8, farm: 4 };
 const patchSide = () => Math.ceil((2 * R) / GROW.bin);
 function patchIdx(x, y) {
@@ -606,16 +597,16 @@ function yearReview(w) {
   const c = w.counters, s = w.snap || { newSpecies: 0, extinct: 0, births: 0, kills: 0, friends: 0 };
   let top = null; for (const sp of w.species.values()) if (sp.count > 0 && (!top || sp.count > top.count)) top = sp;
   const f = w.fame, bits = [];
-  bits.push(`population ${w.motes.length}, ${w.stats.species} species alive`);
-  bits.push(`${c.newSpecies - s.newSpecies} species born, ${c.extinct - s.extinct} went extinct`);
+  bits.push(`population ${w.motes.length}, ${w.stats.species} tribes alive`);
+  bits.push(`${c.newSpecies - s.newSpecies} new tribes, ${c.extinct - s.extinct} died out`);
   bits.push(`${c.births - s.births} births, ${c.kills - s.kills} kills, ${c.friends - s.friends} friendships`);
-  if (top) bits.push(`the ${top.name}s lead with ${top.count}`);
+  if (top) bits.push(`${tribe(top.name)} leads with ${top.count}`);
   if (f.gen) bits.push(`deepest line: generation ${Math.round(f.gen.val)}`);
   log(w, `Year ${w.lastYear} in review: ${bits.join('; ')}.`, 'year');
   w.snap = { newSpecies: c.newSpecies, extinct: c.extinct, births: c.births, kills: c.kills, friends: c.friends };
 }
 const firstName = n => String(n).split(' ')[0];
-const spNameOf = (w, m) => (w.species.get(m.sp) || { name: 'A kind' }).name;
+const spNameOf = (w, m) => { const s = w.species.get(m.sp); return s ? tribe(s.name, true) : 'A tribe'; };
 // a "first" that happens once per dish AND once per species, so every kind gets its own story
 const SPFIRST = {
   kill: (S, f) => `${S} learned to hunt: ${f} made their first kill.`,
@@ -666,10 +657,10 @@ function noteFavDead(w, m) {
 // a short obituary for starred creatures and for the very successful
 function obit(w, m) {
   const sp = w.species.get(m.sp), killer = m.killer && w.byId.get(m.killer);
-  const cause = { 'old age': 'died peacefully of old age', starved: 'starved', eaten: 'was eaten' + (killer ? ' by ' + firstName(killer.name) : ''), toxin: 'was poisoned', plague: 'died of the plague', heat: 'died of heat', cold: 'froze', smitten: 'was struck down', meteor: 'was hit by a meteor' }[m.why] || 'died (' + m.why + ')';
+  const cause = { 'old age': 'died peacefully', starved: 'starved', eaten: 'was eaten' + (killer ? ' by ' + firstName(killer.name) : ''), toxin: 'was poisoned', plague: 'died of the plague', heat: 'died of heat', cold: 'froze', smitten: 'was struck down', meteor: 'was hit by a meteor' }[m.why] || 'died (' + m.why + ')';
   const bits = []; if (m.kids) bits.push(m.kids + (m.kids > 1 ? ' children' : ' child')); if (m.kills) bits.push(m.kills + (m.kills > 1 ? ' kills' : ' kill'));
   const fr = [...m.fr.values()].filter(v => v > 0.3).length; if (fr) bits.push(fr + (fr > 1 ? ' close friends' : ' close friend'));
-  log(w, `${m.fav ? '★ ' : ''}${m.name}${sp ? ' (' + sp.name + ')' : ''} ${cause} at age ${Math.round(m.age)}s, generation ${m.gen}.${bits.length ? ' Left behind: ' + bits.join(', ') + '.' : ''}`, m.fav ? 'fav' : 'life');
+  log(w, `${m.fav ? '★ ' : ''}${m.name}${sp ? ' of ' + tribe(sp.name) : ''} ${cause} at age ${Math.round(m.age)}s, generation ${m.gen}.${bits.length ? ' Left behind: ' + bits.join(', ') + '.' : ''}`, m.fav ? 'fav' : 'life');
 }
 const REC_MIN = { oldest: 150, kids: 6, kills: 6 };
 const REC_TXT = { oldest: (m, v) => `${m.name} is now the oldest creature ever: ${Math.round(v)} seconds.`, kids: (m, v) => `${m.name} now has the most children ever: ${v}.`, kills: (m, v) => `${m.name} is now the deadliest hunter ever: ${v} kills.` };
@@ -1133,14 +1124,14 @@ function think(w, m, i, dtt) {
     if (tgt.sting && m.fav && jAdd(w, m, 'fight', `Was poisoned by ${tgt.name}'s stinger.`, 'stung', 120)) jStat(w, m, 'stung');
     if (tgt.sting) m.venom = Math.max(m.venom, 3 + 4 * tgt.sting);          // biting a stinger hurts
     if (m.sting) tgt.venom = Math.max(tgt.venom, 2 + 3 * m.sting);
-    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (m.diet < 0.55 && tgt.diet >= 0.55 && !tgt.para && !tgt.brood && !(w.challenge && w.challenge.line === m.ln) ? BITE.guard : 1) * (tgt.para ? (tgt.latch === m.id ? 0.0012 : 0) : 1);
+    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (m.diet <= HUNT.at && tgt.diet > HUNT.at && !tgt.para && !tgt.brood && !(w.challenge && w.challenge.line === m.ln) ? BITE.guard : 1) * (tgt.para ? (tgt.latch === m.id ? 0.0012 : 0) : 1);
     if (!tgt.fav && rand() < p) {
-      const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt) * (m.diet >= 0.55 && !m.para && !m.brood ? BITE.feast : 1);
+      const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt) * (m.diet > HUNT.at && !m.para && !m.brood ? BITE.feast : 1);
       m.e = Math.min(m.cap, m.e + gainE); m.kills++; w.counters.kills++; m.actK = 3;
-      if (m.fav) { jStat(w, m, 'kills'); jAdd(w, m, 'fight', `Hunted down and ate ${tgt.name}${tgt.sp === m.sp ? ', one of its own kind' : ' (' + ((w.species.get(tgt.sp) || {}).name || 'another kind') + ')'}.`); }
-      if (kill(w, tgt, 'eaten', m.id)) { milestone2(w, m, 'kill', `First kill: ${m.name} caught ${tgt.name}.`); if (tgt.sp === m.sp) milestone(w, 'cannibal', `Cannibalism! ${m.name} ate one of its own kind.`); }
+      if (m.fav) { jStat(w, m, 'kills'); jAdd(w, m, 'fight', `Hunted down and ate ${tgt.name}${tgt.sp === m.sp ? ', one of its own tribe' : w.species.get(tgt.sp) ? ' of ' + tribe(w.species.get(tgt.sp).name) : ', from another tribe'}.`); }
+      if (kill(w, tgt, 'eaten', m.id)) { milestone2(w, m, 'kill', `First kill: ${m.name} caught ${tgt.name}.`); if (tgt.sp === m.sp) milestone(w, 'cannibal', `Cannibalism! ${m.name} ate one of its own tribe.`); }
     } else { m.e -= 0.4; tgt.hurt = 1; grudge(w, tgt, m); ecoBitten(w, tgt, m);
-      if (tgt.fav && jAdd(w, tgt, 'fight', `Was attacked by ${m.name} (${(w.species.get(m.sp) || {}).name || 'unknown kind'}). Nothing can eat an immortal.`, 'bitby', 150)) { jStat(w, tgt, 'attacked'); if (w.journals && w.journals[tgt.id]) w.journals[tgt.id].day.fights++; }
+      if (tgt.fav && jAdd(w, tgt, 'fight', `Was attacked by ${m.name}${w.species.get(m.sp) ? ' of ' + tribe(w.species.get(m.sp).name) : ''}. Nothing can eat an immortal.`, 'bitby', 150)) { jStat(w, tgt, 'attacked'); if (w.journals && w.journals[tgt.id]) w.journals[tgt.id].day.fights++; }
       if (m.fav) jAdd(w, m, 'fight', `Bit ${tgt.name}.`, 'bite', 400);
     }
   }
@@ -1255,7 +1246,7 @@ function birth(w, pa, pb, energy, twin) {
   if (pb) milestone(w, 'sex', 'The first mating: two parents, one child, mixed brains.');
   jBirth(w, pa, pb, c);
   if (c.net.nh > 0) milestone(w, 'hidden', `A brain grew a new neuron (${c.name}). Brains are getting more complex.`);
-  if (mixed) { w.counters.hybrids = (w.counters.hybrids || 0) + 1; milestone(w, 'hybrid', `${pa.name} and ${pb.name}, two different kinds, had young together.`); }
+  if (mixed) { w.counters.hybrids = (w.counters.hybrids || 0) + 1; milestone(w, 'hybrid', `${pa.name} and ${pb.name}, from two different tribes, had young together.`); }
   layEgg(w, c, pa, pb);                                         // life starts as an egg: it must survive until it hatches
   if (!twin && pa.g.sup && pa.g.sup.twins) birth(w, pa, pb, asked * 0.9, true);
 }
@@ -1377,9 +1368,9 @@ function sample(w) {
   for (const s of w.species.values()) {
     if (s.count > s.peak) s.peak = s.count;
     if (s.shown === undefined) s.shown = true;           // species from older saves are already known
-    if (s.count > 0 && s.count <= 3 && s.shown && s.peak >= 8 && !s.warned) { s.warned = true; if (!w.noLog) log(w, `Last of their kind: only ${s.count} ${s.name} left. Open Menu, The creatures, and tap Help.`, 'event'); } else if (s.count > 8) s.warned = false;
-    if (s.count > 0) { alive++; s.ext = 0; if (!s.shown && s.count >= 3) { s.shown = true; const p = w.species.get(s.par); if (!w.noLog) log(w, `New species: ${s.name}` + (p ? ` (split from ${p.name})` : ''), 'species'); } }
-    else if (!s.ext && w.t - s.born > 20) { s.ext = w.t; w.counters.extinct++; if (!w.noLog && s.shown) log(w, `Extinct: ${s.name} (peak ${s.peak}).`, 'species'); }
+    if (s.count > 0 && s.count <= 3 && s.shown && s.peak >= 8 && !s.warned) { s.warned = true; if (!w.noLog) log(w, `Only ${s.count} left in ${tribe(s.name)}. Open Menu, The creatures, and tap Help.`, 'event'); } else if (s.count > 8) s.warned = false;
+    if (s.count > 0) { alive++; s.ext = 0; if (!s.shown && s.count >= 3) { s.shown = true; const p = w.species.get(s.par); if (!w.noLog) log(w, `A new tribe: ${tribe(s.name)}` + (p ? `, split from ${tribe(p.name)}.` : '.'), 'species'); } }
+    else if (!s.ext && w.t - s.born > 20) { s.ext = w.t; w.counters.extinct++; if (!w.noLog && s.shown) log(w, `${tribe(s.name, true)} has died out (peak ${s.peak}).`, 'species'); }
   }
   // prune very old extinct species
   if (w.species.size > 260) { for (const [id, s] of w.species) { if (s.ext && w.species.size > 200 && !ms.some(m => m.sp === id) && !isParent(w, id)) w.species.delete(id); } }
@@ -1477,7 +1468,7 @@ export function spark(w, x, y, forceKiller) {
     let px = x + (i ? gauss() * 14 : 0), py = y + (i ? gauss() * 14 : 0); if (solidAt(w, px, py) || !inDish(px, py)) { px = x; py = y; }
     const m = makeMote(w, gg, px, py, 0, 0); m.sp = ns.id; m.e = m.cap * (killer ? 0.8 : 0.9); first = first || m;
   }
-  log(w, killer ? `A killer has appeared: ${ns.name}.` : `A spark of new life: ${ns.name}.`, 'life');
+  log(w, killer ? `A killer has appeared, and it brought family: ${tribe(ns.name)}.` : `A spark of new life: ${tribe(ns.name)}.`, 'life');
   first.apex = killer;
   return first;
 }
@@ -1494,7 +1485,7 @@ const PRIME = 0.3;   // how far through life an immortal ever feels
 function portrait(w, m) {
   const sp = w.species.get(m.sp), PLAN = ['ringed worm', 'smooth slug', 'plated crawler', 'see-through microbe', 'bristle worm', 'flatworm', 'drinking sack', 'long-snouted body', 'shelled body'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
   const word = (v, lo, mid, hi) => (v < 0.34 ? lo : v < 0.67 ? mid : hi), b = m.g.b;
-  const lines = [`Kind: ${sp ? sp.name : 'unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
+  const lines = [`${sp ? tribe(sp.name, true) : 'Tribe unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
     `Body: a ${word(b[B.SIZE], 'small', 'middling', 'large')} ${PLAN[m.style]} with ${m.segs} segments and ${EYES[m.eyes]}; ${word(b[B.SPEED], 'slow', 'steady', 'fast')}, with ${word(b[B.SENSE], 'short', 'fair', 'far')} sight.`,
     `Appetite: ${m.photo > 0.5 ? 'lives mostly on sunlight' : m.diet > 0.55 ? 'a meat-eater' : m.diet > 0.2 ? 'eats plants and meat' : 'a plant-eater'}${m.armor > 0.4 ? ', and armoured' : ''}.`];
   lines.push(`Way of life: ${roleOf(m)}.`);
@@ -1572,7 +1563,7 @@ export function serialize(w) {
     st: u8b64(w.st), hp: u8b64(w.hp), store: u8b64(q8(w.store, 1)), heat: u8b64(q8(w.heat, 100, 128)), tox: u8b64(q8(w.tox, 255)), nut: u8b64(q8(w.nut, 170)),
     chem: w.chem.map(c => u8b64(q8(c, 80))),
     food: w.food.map(f => [Math.round(f.x), Math.round(f.y), f.k, Math.round(f.e), Math.round(f.age)]),
-    species: [...w.species.values()].map(s => ({ id: s.id, name: s.name, hue: s.hue, rep: packG(s.rep), peak: s.peak, born: s.born, ext: s.ext, par: s.par, sh: s.shown ? 1 : 0 })),
+    species: [...w.species.values()].map(s => ({ id: s.id, name: s.name, hue: s.hue, rep: packG(s.rep), peak: s.peak, born: s.born, ext: s.ext, par: s.par, sh: s.shown ? 1 : 0, wn: s.warned ? 1 : 0 })),
     motes: w.motes.map(m => ({ i: m.id, ln: m.ln || 0, sn: m.strain, n: m.name, g: packG(m.g), x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10, h: Math.round(m.h * 100) / 100, e: Math.round(m.e * 10) / 10, a: Math.round(m.age * 10) / 10, gen: m.gen, sp: m.sp, p: m.par, pa: m.pa, pb: m.pb, fr: [...m.fr].map(([id, s]) => [id, Math.round(s * 100) / 100]), an: m.anc, k: m.kids, kl: m.kills, f: m.fav ? 1 : 0, sk: Math.round(m.sick * 10) / 10, im: Math.round(m.imm) })),
   });
 }
@@ -1588,7 +1579,7 @@ export function deserialize(str) {
   let sc = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255) sc++;
   w.stCount = sc; w.walls = w.st.reduce((n, s) => n + (s === 1 ? 1 : 0), 0);
   for (const f of d.food) { const p = { x: f[0], y: f[1], k: f[2], e: f[3], dead: false, age: f[4] || 0 }; if (f[4] === undefined && !p.k) p.age = plantLife(p) * (Math.abs(p.x * 3.17 + p.y * 7.73) % 1) * 0.8; w.food.push(p); }
-  for (const s of d.species) w.species.set(s.id, { id: s.id, name: s.name, hue: s.hue, rep: unpackG(s.rep), count: 0, peak: s.peak, born: s.born, ext: s.ext, par: s.par, shown: s.sh === undefined ? true : !!s.sh });
+  for (const s of d.species) w.species.set(s.id, { id: s.id, name: s.name, hue: s.hue, rep: unpackG(s.rep), count: 0, peak: s.peak, born: s.born, ext: s.ext, par: s.par, shown: s.sh === undefined ? true : !!s.sh, warned: !!s.wn });
   for (const p of d.motes) {
     const m = makeMote(w, unpackG(p.g), p.x, p.y, p.e, p.gen);
     m.id = p.i; m.ln = p.ln || 0; m.strain = p.sn === undefined ? 0.5 : p.sn; m.name = p.n; m.h = p.h; m.age = p.a; m.sp = p.sp; m.par = p.p; m.pa = p.pa || 0; m.pb = p.pb || 0; m.fr = new Map(p.fr || []); m.anc = p.an; m.kids = p.k; m.kills = p.kl; m.fav = !!p.f; m.sick = p.sk; m.imm = p.im; m.e = p.e; m.lt = w.t;
@@ -1728,7 +1719,7 @@ export function helpSpecies(w, id) {
     const ix = cidx(m.x, m.y); if (ix >= 0 && w.st[ix] === 0) { w.st[ix] = 3; w.hp[ix] = 220; w.stCount++; }
   }
   const sp = w.species.get(id); if (sp) name = sp.name;
-  if (n) log(w, 'You gave the last ' + n + ' ' + name + ' a hand: food and nests appeared beside them.', 'event');
+  if (n) log(w, 'You gave the last ' + n + ' of ' + tribe(name) + ' a hand: food and nests appeared beside them.', 'event');
   return n;
 }
 

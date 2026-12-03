@@ -1,5 +1,5 @@
 // grow a candidate evolved world with no rescue, saving it at 45, 60, 75 and 90 sim-minutes: node scripts/grow-world.mjs <seed> <folder>
-// starter/dish.json is seed 115 at 60 minutes, starter/world2.json is seed 114 at 60 minutes
+// starter/dish.json is seed 115 at 90 minutes, starter/world2.json is seed 110 at 90 minutes
 import * as S from '../sim.js'; import { writeFileSync } from 'node:fs';
 const [seed, out] = [process.argv[2] || '115', process.argv[3] || '.'];
 const w = S.createWorld(+seed); w.maxPop = 500;

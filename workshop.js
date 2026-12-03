@@ -32,7 +32,7 @@ const BODY = [
   ['size', 'Size', ['tiny', 'small', 'medium', 'big', 'huge'], 'Big bodies are tough and store more, but eat more.'],
   ['speed', 'Speed', ['sluggish', 'slow', 'steady', 'quick', 'darting'], 'Fast swimming burns energy.'],
   ['sense', 'Senses', ['short-sighted', 'dim', 'fair', 'sharp', 'eagle-eyed'], 'Far sight finds food and danger early, at a small cost.'],
-  ['diet', 'Appetite', ['plants only', 'mostly plants', 'eats anything', 'mostly meat', 'pure hunter'], 'Past the middle it hunts, and carries its eggs.'],
+  ['diet', 'Appetite', ['plants only', 'mostly plants', 'eats anything', 'mostly meat', 'pure hunter'], 'From mostly meat up it hunts, and carries its eggs.'],
   ['armor', 'Armour', ['soft', 'leathery', 'tough', 'plated', 'fortress'], 'Harder to bite, heavier to feed.'],
   ['photo', 'Sunlight eating', ['none', 'a little', 'half and half', 'mostly', 'living leaf'], 'Free food from light, but slower.'],
   ['energy', 'Energy store', ['lean', 'light', 'average', 'deep', 'bottomless'], 'How long it can go between meals.'],

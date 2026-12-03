@@ -10,10 +10,10 @@ const SENSE = {
   plant_s: 'plant food: how far to the left (+) or right (−)',
   meat_f: 'meat (corpse bits): ahead or behind', meat_s: 'meat: left or right',
   mote_f: 'nearest other mote: ahead or behind', mote_s: 'nearest other mote: left or right', mote_p: 'nearest other mote: how close it is',
-  mote_size: 'that mote is bigger (+) or smaller (−) than me', mote_kin: '+1 if it is my species, −1 if not',
+  mote_size: 'that mote is bigger (+) or smaller (−) than me', mote_kin: '+1 if it is my tribe, −1 if not',
   mote_diet: 'that mote is a hunter (+) or a grazer (−)', mote_e: 'how full its energy tank is',
-  kin_f: 'nearest member of my own species: ahead or behind', kin_s: 'nearest member of my own species: left or right',
-  dens: 'how crowded it is around me', kincount: 'how many of my own species are near',
+  kin_f: 'nearest member of my own tribe: ahead or behind', kin_s: 'nearest member of my own tribe: left or right',
+  dens: 'how crowded it is around me', kincount: 'how many of my own tribe are near',
   wall_l: 'a wall or the dish edge close on my left', wall_f: 'a wall straight ahead', wall_r: 'a wall on my right',
   on_farm: 'standing on a farm', on_nest: 'standing on a nest', on_gran: 'standing on a granary', gran_store: 'how much energy is stored in the granary I stand on',
   temp: 'too hot (+) or too cold (−) for my body', tox: 'toxin under me', light: 'daylight', sick: 'I am infected',
@@ -28,7 +28,7 @@ const SENSE = {
   friend_f: 'my nearest friend: ahead or behind', friend_s: 'my nearest friend: left or right',
   nut: 'how rich the soil is under me (+ rich, − poor)', mem_food_f: 'remembered food: ahead (+) or behind (−), fading over ~15s', mem_food_s: 'remembered food: left (+) or right (−)', mem_food_t: 'how fresh the food memory is (1 = just seen, 0 = forgotten)',
   mem_foe_f: 'where I last got hurt: ahead or behind', mem_foe_s: 'where I last got hurt: left or right', mem_foe_t: 'how fresh that memory is', mood: 'slow mood: fed and content (+) or hungry (−)',
-  prey_f: 'the nearest creature of another kind that I could eat: ahead or behind', prey_s: 'that prey: left or right', prey_p: 'that prey: how close',
+  prey_f: 'the nearest creature of another tribe that I could eat: ahead or behind', prey_s: 'that prey: left or right', prey_p: 'that prey: how close',
   threat_f: 'the nearest creature that bites and is not tiny: ahead or behind', threat_s: 'that threat: left or right', threat_p: 'that threat: how close',
   fooddens: 'how much food lies all around me (a rich place or a poor one)', crowd_f: 'the middle of the crowd around me: ahead or behind', crowd_s: 'the middle of the crowd: left or right',
   fam_f: 'my nearest relative: ahead or behind', fam_s: 'my nearest relative: left or right', famcount: 'how many relatives are near me',
@@ -39,8 +39,8 @@ export const IN_LABEL = {
   plant_f: ['Plant food behind', 'Plant food ahead'], plant_s: ['Plant food on the right', 'Plant food on the left'],
   meat_f: ['Meat behind', 'Meat ahead'], meat_s: ['Meat on the right', 'Meat on the left'],
   mote_f: ['Creature behind', 'Creature ahead'], mote_s: ['Creature on the right', 'Creature on the left'], mote_p: ['A creature is close'],
-  mote_size: ['Neighbour is smaller', 'Neighbour is bigger'], mote_kin: ['Neighbour is another kind', 'Neighbour is my kind'], mote_diet: ['Neighbour eats plants', 'Neighbour eats meat'], mote_e: ['Neighbour is full of energy'],
-  kin_f: ['My kind behind', 'My kind ahead'], kin_s: ['My kind on the right', 'My kind on the left'], dens: ['Crowded around me'], kincount: ['Many of my kind near'],
+  mote_size: ['Neighbour is smaller', 'Neighbour is bigger'], mote_kin: ['Neighbour is another tribe', 'Neighbour is my tribe'], mote_diet: ['Neighbour eats plants', 'Neighbour eats meat'], mote_e: ['Neighbour is full of energy'],
+  kin_f: ['My tribe behind', 'My tribe ahead'], kin_s: ['My tribe on the right', 'My tribe on the left'], dens: ['Crowded around me'], kincount: ['Many of my tribe near'],
   wall_l: ['Wall on my left'], wall_f: ['Wall ahead'], wall_r: ['Wall on my right'],
   on_farm: ['Standing on a farm'], on_nest: ['Standing on a nest'], on_gran: ['Standing on a granary'], gran_store: ['Granary is stocked'],
   temp: ['Too cold', 'Too hot'], tox: ['Poison here'], light: ['Dark', 'Daylight'], sick: ['I am sick'],
@@ -124,7 +124,7 @@ export function guideHTML() {
 
 <details open><summary>Start here</summary>
 <ul>
-<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own. Each has a human name, and its kind has a title to match, such as the Retired Vegan Hippies.</li>
+<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own. Each has a human name and belongs to a tribe with a title to match, such as the Retired Vegan Hippies tribe.</li>
 <li>It takes two to make a child. Children get a mix of both parents, plus the occasional surprise.</li>
 <li>Whoever does well leaves more young. Let it run, come back, and the dish will have moved on without you.</li>
 <li>Tap any creature to meet it. Tap the clapperboard up top to let the dish film itself.</li>
@@ -146,7 +146,7 @@ export function guideHTML() {
 </ul>
 <h4>Reading a creature</h4>
 <ul>
-<li>Its panel says what it is doing, how it feels, what kind it is, what it lives on and how it gets along. <b>More details</b> opens its genes, family and brain.</li>
+<li>Its panel says what it is doing, how it feels, which tribe it belongs to, what it lives on and how it gets along. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
 <li>The small face floating over a head is its mood. Gold lines show family.</li>
 </ul></details>
@@ -155,17 +155,17 @@ export function guideHTML() {
 <ul>
 <li><b>The food chain</b> runs from Sunbathers and Vegan Hippies through the Buffet Regulars to Grill Masters and Hostile CEOs. Eating down the chain pays. Picking on your equals does not. Meat eaters are hard to bring down with teeth that were not made for hunting.</li>
 <li><b>Mating</b> is the only way the dish makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
-<li><b>Different kinds can pair up</b> when they live alike and their own kind is scarce. The child takes the best of both.</li>
-<li><b>Nest keepers</b>, mostly grazers and the peaceful, carry the egg home and set it among the nests.</li>
-<li><b>Hunters</b> mate on the move and carry the egg on their backs until it hatches.</li>
+<li><b>Different tribes can pair up</b> when they live alike and their own tribe is scarce. The child takes the best of both.</li>
+<li><b>Nest keepers</b>, from pure grazers to those that eat a bit of everything, carry the egg home and set it among the nests.</li>
+<li><b>Hunters</b>, the mostly meat crowd, mate on the move and carry the egg on their backs until it hatches.</li>
 <li><b>An egg left out</b> in the open spoils into scraps. An egg in reach of a hungry thief, or of a starving meat eater, is lunch.</li>
 </ul></details>
 
 <details><summary>Families, packs and towns</summary>
 <ul>
-<li><b>Family does not bite family</b>, and a kind does not hold grudges against itself.</li>
+<li><b>Family does not bite family</b>, and a tribe does not hold grudges against itself.</li>
 <li><b>Everyone has a way of doing things.</b> A <b>Group Chat</b> (hive mind) moves and panics as one. A <b>Book Club</b> (herd) guards its own. A <b>Black Friday Crowd</b> (horde) swarms strangers. A <b>Bowling League</b> (pack hunters) fans out and surrounds. A <b>Lurker</b> lies dead still, then pounces. An <b>Introvert</b> goes it alone.</li>
-<li><b>Friends pick parasites off each other</b>, and sometimes eat them. Group Chats and Book Clubs help their own kind, family and friends. A Bowling League only helps its own team. Nobody else bothers.</li>
+<li><b>Friends pick parasites off each other</b>, and sometimes eat them. Group Chats and Book Clubs help their own tribe, family and friends. A Bowling League only helps its own team. Nobody else bothers.</li>
 <li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes.</li>
 <li><b>No house is guaranteed the crown.</b> One that outgrows the rest becomes the biggest target: parasites and egg thieves find it first, and crowd fever can break out in it. In Two Kingdoms the two crowns are measured against each other.</li>
 <li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next hungry stranger. Fields and stone that nobody tends crumble.</li>
@@ -190,7 +190,7 @@ export function guideHTML() {
 </ul>
 <h4>Climate</h4>
 <ul>
-<li><b>Heat</b>, <b>cold</b> and <b>poison</b>. Every kind has a comfort zone and will move to keep it.</li>
+<li><b>Heat</b>, <b>cold</b> and <b>poison</b>. Every tribe has a comfort zone and will move to keep it.</li>
 <li><b>Smells</b> are their language. <b>Red</b> means blood and alarm, <b>green</b> means food this way, <b>blue</b> means this ground is taken.</li>
 </ul>
 <h4>Powers</h4>
@@ -211,8 +211,8 @@ export function guideHTML() {
 </ul>
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
-<li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 12 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
-<li><b>Evolved worlds</b> start eighteen days in, with towns already built. <b>Day 1</b> starts clean.</li>
+<li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 40 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
+<li><b>Evolved worlds</b> start twenty-seven days in, with towns already built. <b>Day 1</b> starts clean.</li>
 <li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>
 
@@ -250,7 +250,7 @@ export function guideHTML() {
 <details><summary>The land and the story</summary>
 <ul>
 <li>A day lasts 200 seconds. Plants grow in meadows, best by daylight and on rich soil. A full patch sends its seed elsewhere, and whatever nobody eats withers back into the ground. Overgraze the soil and it needs a rest. The top of the dish runs cooler than the bottom.</li>
-<li><b>The creatures</b> lists every kind, living and gone, with a family tree and records. Rename any kind you like.</li>
+<li><b>The creatures</b> lists every tribe, living and gone, with a family tree and records. Rename any tribe you like.</li>
 <li><b>The story</b> is the dish's diary: firsts, feuds, dynasties, obituaries and the year in review.</li>
 </ul></details>
 
@@ -282,7 +282,7 @@ export function aboutHTML() {
 <li>It takes two. Eggs are carried, nested, guarded and stolen.</li>
 <li>Friends who pick parasites off each other.</li>
 <li>Towns that grow with their residents, and no guaranteed winner.</li>
-<li>Every creature with a human name, every kind with a title to match.</li>
+<li>Every creature with a human name, every tribe with a title to match.</li>
 <li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>
 <li>Director mode. Sit back.</li>
 </ul>
