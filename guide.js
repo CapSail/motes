@@ -212,7 +212,7 @@ export function guideHTML() {
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
 <li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 12 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
-<li><b>Evolved worlds</b> have years of history already. <b>Day 1</b> starts clean.</li>
+<li><b>Evolved worlds</b> start eighteen days in, with towns already built. <b>Day 1</b> starts clean.</li>
 <li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>
 

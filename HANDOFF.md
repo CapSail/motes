@@ -185,3 +185,11 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Scorecard, 42 dishes, 60 sim-min, before -> after: eggs eaten 6% -> 2% of laid; walls and nests wrecked 133 -> 41 per hour; creatures 153 -> 166; kinds 25 -> 28; hunters 5.9 -> 7.9; time a Two Kingdoms crown held over 3/4 of the two 30% -> 15%.
 - Verified: 0/64 extinct at 1 h (seeds 300-363), 0/24 at 3 h (400-423); both challenges lost if ignored, won with help (winter 7 alone, 87 helped; keepers 0 alone, 43 helped); test scripts pass; checked at phone size with no console errors, not on a real phone.
 - Known: thieves are a larger share of the dish than before (about 7-10%) because they live longer on scraps, though they do far less damage.
+
+## 2026-12-03: walls and new evolved worlds
+
+- Walls: a line is a line (see the senses note below). The live code before this let creatures sense through diagonal joints, and through any wall closer than 30 units.
+- Challenge dishes moved to seeds 22 (winter) and 9 (keepers): lost if left alone, winnable with help.
+- Both evolved worlds were regrown under these rules with no rescue (`scripts/grow-world.mjs`): A is seed 115, B is seed 114, each at 60 sim-minutes (18 dish-days). Each kept its towns over a further hour of testing.
+- Checked: 64 seeds x 1 h and 24 x 3 h with no extinction; all presets and Day 1 alive after an hour.
+- Open balance issue: on long runs towns fade. Averaged over 6 seeds, standing structures go from about 220 in hour 1 to about 35 in hours 2-3 and under 10 in hours 4-5. The same happens on the pre-Version 3 code, so neither Version 3 nor the wall fix caused it. This is why the evolved worlds are young.

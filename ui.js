@@ -41,19 +41,11 @@ function load() {
   return S.createWorld(S.BEST_SEED);          // a new game always starts at Day 1, generation 0, from the best founding seed
 }
 w = load();
-// First visit: offer the pre-evolved dish (simulated for years on the dev machine before shipping).
-async function loadStarter(intro, name = 'dish') {
+// an evolved world: a dish grown on the dev machine before shipping (see scripts/grow-world.mjs)
+async function loadStarter(name) {
   try {
     const r = await fetch('starter/' + name + '.json'); if (!r.ok) throw new Error('no starter');
     setWorld(S.deserialize(await r.text())); localStorage.setItem(SAVED_AT, String(Date.now())); save();
-    if (intro) {
-      const o = $('over'); o.style.display = 'flex';
-      const yrs = (w.t / S.YEAR).toFixed(1);
-      o.innerHTML = `<div style="font-size:18px">This dish has ${yrs} years behind it</div><div class="dim" style="max-width:330px">It was run forward on a computer, so you are walking into a place with history. The Menu has its diary and the guide. Or skip all that and start at Day 1.</div><button id="stWatch">Watch it</button><button id="stFresh">Start a fresh dish</button>${isStandalone() ? '' : '<button id="stInstall">Install it as an app</button>'}`;
-      $('stWatch').onclick = () => { o.style.display = 'none'; maybeTour(); };
-      if ($('stInstall')) $('stInstall').onclick = () => { o.style.display = 'none'; menuTab = 'install'; openMenu(); };
-      $('stFresh').onclick = () => { setWorld(S.createWorld((Date.now() & 0x7fffffff) || 7)); save(); o.style.display = 'none'; maybeTour(); };
-    }
     return true;
   } catch (e) { return false; }
 }
@@ -776,12 +768,12 @@ function renderMenu() {
     const card = ([id, , name, desc]) => `<button class="jrow" data-world="${id}"><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     mbody.innerHTML = '<div class="dim">Starting a world replaces this dish, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
-      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Crowded, busy, with years of building behind it.') + row('data-evo="world2"', 'Evolved world B', 'Another long history, with a different cast.') +
+      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Eighteen days in. Farm country: packed nests, wide fields and families that stayed put.') + row('data-evo="world2"', 'Evolved world B', 'Eighteen days in, with a different cast. More stone, fewer farms, more teeth.') +
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A dish nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.world) { if (confirm('Erase this dish and start this world?')) startWorld(b.dataset.world); }
-      else if (b.dataset.evo) { if (confirm('Replace this dish with this evolved world?')) { if (await loadStarter(false, b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
+      else if (b.dataset.evo) { if (confirm('Replace this dish with this evolved world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
       else if (b.dataset.day1) { if (confirm('Erase this dish and start a Day 1 dish?')) { setWorld(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9)); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
     };
   } else if (menuTab === 'workshop') {
