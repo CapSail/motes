@@ -149,6 +149,7 @@ export function ecoRaise(w, i, ln, r, g, cap, nests, hp, k) {
 export const ecoOurs = (w, m, ln) => { const t = myTown(w, m); return !!t && t.ln === ln; };
 
 // ---------- packs ----------
+const sees = (w, a, b) => A.clearPath(w, a.x, a.y, b.x, b.y);      // nothing is sensed or reached through a wall
 export const ecoMates = (m, o) => !m.para && !o.para && o.sp === m.sp && (o.ln === m.ln || A.relOf(m, o) > 0 || (m.fr.get(o.id) || 0) > 0.3);
 const acc = { tick: null, td: 0, mix: null, xd: 0, own: 0, mate: null, md: 0, prey: null, pd: 0, sx: 0, sy: 0, sn: 0, ax: 0, ay: 0, an: 0, al: null, m: null, host: null, hd: 0, px: 0, py: 0, hx: 0, hy: 0, pn: 0, share: 0, foe: 0, atk: new Map(), intr: null, idd: 0 };
 export function ecoBegin(w, m) {
@@ -188,7 +189,7 @@ function toward(m, ch, sh, x, y, kt, kr) {
   return d;
 }
 function grad(w, m, ch, sh, arr) {              // [stronger ahead, stronger to the left, strength here]
-  const at = (x, y) => { const i = A.cidx(x, y); return i >= 0 ? arr[i] : 0; };
+  const at = (x, y) => { const i = A.clearPath(w, m.x, m.y, x, y) ? A.cidx(x, y) : -1; return i >= 0 ? arr[i] : 0; };
   return [at(m.x + ch * 30, m.y + sh * 30) - at(m.x - ch * 16, m.y - sh * 16), at(m.x - sh * 28, m.y + ch * 28) - at(m.x + sh * 28, m.y - ch * 28), at(m.x, m.y)];
 }
 function smellPull(w, m, ch, sh, arr, k) {      // k > 0 drawn to it, k < 0 pushed away
@@ -212,7 +213,7 @@ export function ecoReflex(w, m, idx, ch, sh) {
   if (wantsEgg && !w.eggs.length) prowl(w, m, ch, sh);
   if (w.eggs.length && (wantsEgg || (!m.brood && m.meatEff > 0.45 && hunger > 0.62))) {
     let best = null, bd = (m.brood ? m.senseR * 1.7 : 80) ** 2;
-    for (const e of w.eggs) { if (e.m.sp === m.sp || e.c === m.id) continue; const d = (e.x - m.x) ** 2 + (e.y - m.y) ** 2; if (d < bd) { bd = d; best = e; } }
+    for (const e of w.eggs) { if (e.m.sp === m.sp || e.c === m.id) continue; const d = (e.x - m.x) ** 2 + (e.y - m.y) ** 2; if (d < bd && sees(w, m, e)) { bd = d; best = e; } }
     if (best) toward(m, ch, sh, best.x, best.y, m.brood ? 2 : 0.9, m.brood ? 0.8 : 0.35);
     else if (m.brood) prowl(w, m, ch, sh);
   }
@@ -237,7 +238,7 @@ export function ecoReflex(w, m, idx, ch, sh) {
     else if (m.temper === 'Pack hunter' && acc.pn >= 1 && hunger > 0.15 && d < 160) { const side = ((m.id % 3) - 1) * Math.min(55, d * 0.55), ux = (prey.x - m.x) / (d || 1), uy = (prey.y - m.y) / (d || 1); toward(m, ch, sh, prey.x - uy * side, prey.y + ux * side, 1.4, 0.65); m.preyId = prey.id; m.hunting = true; if (d < prey.r + m.r + 12) { m.fightId = prey.id; m.fightT = w.t; } }
   }
   if (m.diet >= 0.5 && !m.brood && !acc.mate && hunger > 0.18) {                     // a hungry hunter finds something to chase and finishes the job
-    let p = prey; if (!p && hunger > 0.4) { let bd = 90000; for (const o of w.motes) { if (o === m || o.dead || o.fav || o.para || o.diet >= 0.5 || o.r > m.r * 1.15) continue; const d = dist2(m, o); if (d < bd && !ecoKin(m, o)) { bd = d; p = o; } } if (p) toward(m, ch, sh, p.x, p.y, 1.4, 0.7); }
+    let p = prey; if (!p && hunger > 0.4) { let bd = 90000; for (const o of w.motes) { if (o === m || o.dead || o.fav || o.para || o.diet >= 0.5 || o.r > m.r * 1.15) continue; const d = dist2(m, o); if (d < bd && !ecoKin(m, o) && sees(w, m, o)) { bd = d; p = o; } } if (p) toward(m, ch, sh, p.x, p.y, 1.4, 0.7); }
     if (p && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (p.r + m.r + 11) ** 2) { m.fightId = p.id; m.fightT = w.t; m.preyId = p.id; }
   }
   // stay with the pack, and swim the way it swims
@@ -251,14 +252,14 @@ export function ecoReflex(w, m, idx, ch, sh) {
   if (m.foeId && w.t - m.foeT < 4) foe = w.byId.get(m.foeId);
   if (!foe && social && acc.foe) foe = w.byId.get(acc.foe);
   if (!foe && acc.intr && social) foe = acc.intr;
-  if (foe && !foe.dead && !foe.fav && foe.sp !== m.sp) {
+  if (foe && !foe.dead && !foe.fav && foe.sp !== m.sp && sees(w, m, foe)) {
     fight = (m.tool >= 0 && m.tool <= 2) || m.diet > 0.45 || m.r >= foe.r * 0.95 || acc.pn >= 2;
     if (fight && m.e > m.cap * 0.3) { toward(m, ch, sh, foe.x, foe.y, 1.7, 0.7); m.preyId = foe.id; m.fightId = foe.id; m.fightT = w.t; }
     else if (!fight) toward(m, ch, sh, foe.x, foe.y, -1.4, -0.2);
   }
   if (!foe && acc.share && social && m.diet > 0.3 && hunger > 0.15) {
     const t = w.byId.get(acc.share);
-    if (t && !t.dead && t.sp !== m.sp && (t.x - m.x) ** 2 + (t.y - m.y) ** 2 < 62500) { toward(m, ch, sh, t.x, t.y, 1.4, 0.6); m.preyId = t.id; m.fightId = t.id; m.fightT = w.t; }
+    if (t && !t.dead && t.sp !== m.sp && (t.x - m.x) ** 2 + (t.y - m.y) ** 2 < 62500 && sees(w, m, t)) { toward(m, ch, sh, t.x, t.y, 1.4, 0.6); m.preyId = t.id; m.fightId = t.id; m.fightT = w.t; }
   }
   // smells that mean something. Red: blood and alarm. Green: here is food. Blue: this ground is taken.
   const rally = m.diet > 0.55 ? 0.9 : social && m.tool >= 0 && m.tool <= 2 ? 0.6 : -0.75;
@@ -298,7 +299,7 @@ function findMate(w, m) {
   if (acc.own) m.ownAt = w.t;
   if (!acc.ready || acc.mate) return;
   if (acc.mix && w.t - (m.ownAt || 0) > 22) { acc.mate = acc.mix; return; }
-  if (rare(m)) { let bd = 160000; for (const o of w.motes) { if (o === m || o.dead || !ecoPair(m, o)) continue; const d = dist2(m, o); if (d < bd && ecoReady(w, o)) { bd = d; acc.mate = o; } } }
+  if (rare(m)) { let bd = 160000; for (const o of w.motes) { if (o === m || o.dead || !ecoPair(m, o)) continue; const d = dist2(m, o); if (d < bd && ecoReady(w, o) && sees(w, m, o)) { bd = d; acc.mate = o; } } }
 }
 function prowl(w, m, ch, sh) {                        // no egg in sight: go and look inside somebody's walls
   let best = null, bd = 102400; if (w.towns) for (const t of w.towns) { const d = dist2(m, t) / (1 + KING.lure * over(w, t.ln)); if (d < bd) { bd = d; best = t; } }
@@ -315,7 +316,7 @@ function wreck(w, m, ch, sh, idx) {
     if (i < 0 || w.st[i] !== 3 || !w.own[i] || w.hp[i] >= 255) continue;
     const t = heartTown(w, i); if (w.own[i] === m.ln || (t && myTown(w, m) === t)) continue;
     const [x, y] = cellXY(i); let guarded = false;
-    for (const o of w.motes) if (o !== m && !o.dead && (o.ln === w.own[i] || (t && myTown(w, o) === t)) && (o.x - x) ** 2 + (o.y - y) ** 2 < 5600) { if (ecoKin(m, o)) return; guarded = true; o.foeId = m.id; o.foeT = w.t; }
+    for (const o of w.motes) if (o !== m && !o.dead && (o.ln === w.own[i] || (t && myTown(w, o) === t)) && (o.x - x) ** 2 + (o.y - y) ** 2 < 5600 && sees(w, o, m)) { if (ecoKin(m, o)) return; guarded = true; o.foeId = m.id; o.foeT = w.t; }
     if (guarded && !m.brood) return;
     if (!breaker && (m.brood ? !peckish : m.e > m.cap * PEST.stranger)) return;          // nobody wrecks a nest on a full stomach
     w.hp[i] = Math.max(0, w.hp[i] - (guarded ? PEST.guarded : PEST.nest)); m.cdD = 1.4; if (!w.hp[i]) fell(w, i, m, 'sack', `${m.name} wrecked an unguarded nest.`);
@@ -352,10 +353,10 @@ export function ecoAct(w, m, tgt, o, dtt, idx) {
   if (w.eggs.length && (m.brood ? m.e < m.cap * PEST.eggHungry && w.t - (m.fed || -999) > PEST.sated : m.meatEff > 0.45 && m.e < m.cap * 0.28)) {
     for (let i = 0; i < w.eggs.length; i++) {
       const e = w.eggs[i]; if (e.m.sp === m.sp || e.c === m.id || A.relOf(m, e.m) > 0) continue;
-      const rr = m.r + 6 + (m.brood ? 3 : 0); if ((e.x - m.x) ** 2 + (e.y - m.y) ** 2 > rr * rr) continue;
+      const rr = m.r + 6 + (m.brood ? 3 : 0); if ((e.x - m.x) ** 2 + (e.y - m.y) ** 2 > rr * rr || !sees(w, m, e)) continue;
       const bearer = e.c && w.byId.get(e.c);                          // stealing from a living back is risky
       if (bearer && !bearer.dead) { bearer.foeId = m.id; bearer.foeT = w.t; bearer.fightId = m.id; bearer.fightT = w.t; if (A.rand() > (m.brood ? 0.14 : 0.06)) continue; }
-      let guard = null; for (const id of [e.pa, e.pb]) { const p = w.byId.get(id); if (p && !p.dead && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < 3600) guard = p; }
+      let guard = null; for (const id of [e.pa, e.pb]) { const p = w.byId.get(id); if (p && !p.dead && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < 3600 && sees(w, p, e)) guard = p; }
       if (guard) { guard.foeId = m.id; guard.foeT = w.t; A.grudge(w, guard, m); if (A.rand() > (e.nest ? 0.25 : 0.5)) continue; }
       w.eggs.splice(i, 1); m.fed = w.t; m.e = Math.min(m.cap, m.e + (24 + e.m.e * 0.7) * (m.brood ? PEST.eggMeal : 0.7)); m.actT = w.t; m.actK = 1; m.actX = e.x; m.actY = e.y; m.actF = 1;
       w.counters.eggsEaten = (w.counters.eggsEaten || 0) + 1; A.milestone(w, 'eggthief', `${m.name} ate an egg. Nests need guarding now.`);
@@ -389,7 +390,7 @@ export function ecoAct(w, m, tgt, o, dtt, idx) {
   }
 }
 function groom(w, m, p, dtt) {                         // a helper reaches a parasite on one of its own
-  if (p.dead || !p.latch || (p.x - m.x) ** 2 + (p.y - m.y) ** 2 > (m.r + p.r + 9) ** 2 || A.rand() > GROOM.rate * dtt) return;
+  if (p.dead || !p.latch || (p.x - m.x) ** 2 + (p.y - m.y) ** 2 > (m.r + p.r + 9) ** 2 || !sees(w, m, p) || A.rand() > GROOM.rate * dtt) return;
   const h = w.byId.get(p.latch); if (!h || h.dead || !ecoGrooms(m, h)) return;
   m.actT = w.t; m.actK = 1; m.actX = p.x; m.actY = p.y; m.actF = 1;
   A.bump(w, h, m, 0.35); A.bump(w, m, h, 0.25);
@@ -397,7 +398,7 @@ function groom(w, m, p, dtt) {                         // a helper reaches a par
   const meal = !p.fav && A.rand() < GROOM.eat;
   m.groomT = w.t; m.groomH = h.id; m.groomAte = meal;
   if (meal) { m.e = Math.min(m.cap, m.e + GROOM.snack + p.e * 0.25); A.kill(w, p, 'eaten', m.id); }
-  else { const a = Math.atan2(p.y - h.y, p.x - h.x) || 0, x = h.x + Math.cos(a) * 26, y = h.y + Math.sin(a) * 26; if (!A.solidAt(w, x, y) && A.inDish(x, y)) { p.x = x; p.y = y; } }
+  else { const a = Math.atan2(p.y - h.y, p.x - h.x) || 0, x = h.x + Math.cos(a) * 26, y = h.y + Math.sin(a) * 26; if (!A.solidAt(w, x, y) && A.clearPath(w, p.x, p.y, x, y) && A.inDish(x, y)) { p.x = x; p.y = y; } }
   A.milestone(w, 'groom', `${m.name} picked a parasite off ${h.name}. Friends are good for something.`);
   if (m.fav) A.jAdd(w, m, 'deed', meal ? `Picked a parasite off ${h.name} and ate it.` : `Pulled a parasite off ${h.name}.`, 'groom', 90);
   if (h.fav) A.jAdd(w, h, 'world', `${m.name} picked a parasite off its back.`, 'groomed', 90);
@@ -405,7 +406,7 @@ function groom(w, m, p, dtt) {                         // a helper reaches a par
 function mateNow(w, m) {
   const o = acc.m === m ? acc.mate : null;
   if (!o || o.dead || !ecoReady(w, m) || !ecoReady(w, o) || w.motes.length + w.eggs.length >= w.maxPop || !A.predOk(w, m)) return;
-  if ((o.x - m.x) ** 2 + (o.y - m.y) ** 2 > (m.r + o.r + 9) ** 2) return;
+  if ((o.x - m.x) ** 2 + (o.y - m.y) ** 2 > (m.r + o.r + 9) ** 2 || !sees(w, m, o)) return;
   if (!(m.photo > 0.4 || m.e > m.cap * 0.8 || m.home || m.para || m.inp[A.IN.FOODDENS] >= 0.35)) return;
   const ca = m.e * (0.25 + 0.5 * m.g.b[A.B.INVEST]) * 0.5, cb = o.e * (0.25 + 0.5 * o.g.b[A.B.INVEST]) * 0.5;
   m.e -= ca; o.e -= cb; A.birth(w, m, o, (ca + cb) * (rare(m) ? 1.5 : 0.9));
@@ -472,7 +473,7 @@ export function ecoStep(w, dt) {
     m.carry = 0; m.seek = false;
     if (!m.latch || m.dead) continue;
     const h = w.byId.get(m.latch);
-    if (!h || h.dead || h.fav || w.t - m.latchT > 22 || (h.x - m.x) ** 2 + (h.y - m.y) ** 2 > 900) { m.latch = 0; m.latchCd = w.t + 3; continue; }
+    if (!h || h.dead || h.fav || w.t - m.latchT > 22 || (h.x - m.x) ** 2 + (h.y - m.y) ** 2 > 900 || !sees(w, m, h)) { m.latch = 0; m.latchCd = w.t + 3; continue; }
     const a = (m.id % 7) - 3 + h.h + 3.14, x = h.x + Math.cos(a) * h.r * 0.8, y = h.y + Math.sin(a) * h.r * 0.8, k = Math.min(1, dt * 7);
     if (!A.solidAt(w, x, y)) { m.x += (x - m.x) * k; m.y += (y - m.y) * k; }
     const take = Math.min(h.e, PEST.drain * (1 - Math.min(1, h.armor) * 0.6) * dt); h.e -= take; m.e = Math.min(m.cap, m.e + take * 0.95); h.leeched = w.t; m.leechT = w.t; m.leechId = h.id; h.hurt = Math.max(h.hurt, 0.2);

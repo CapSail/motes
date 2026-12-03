@@ -185,6 +185,7 @@ export function guideHTML() {
 <h4>Build</h4>
 <ul>
 <li><b>Food</b>, <b>walls</b>, <b>farms</b>, <b>nests</b> and <b>granaries</b>. What you build stays until you erase it. Your walls are forever as far as the creatures are concerned.</li>
+<li><b>A line is a line.</b> Nothing sees, smells, bites or squeezes through a wall, not even a single row of stones drawn on the slant.</li>
 <li><b>Erase</b> clears your work and theirs. It will not touch what a world came with. Those castles are staying.</li>
 </ul>
 <h4>Climate</h4>

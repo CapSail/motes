@@ -16,7 +16,7 @@ export const CHALLENGES = [
   ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 12 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
-const CHALLENGE_SEED = { winter: 10, keepers: 3 };   // dishes where each is lost if left alone and winnable with a little help
+const CHALLENGE_SEED = { winter: 22, keepers: 9 };   // dishes where each is lost if left alone and winnable with a little help
 function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
   const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
   family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });

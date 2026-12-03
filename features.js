@@ -83,7 +83,7 @@ export function featStep(w, dt) {
         }
         // a creature with something drinking from it heads for the nearest salt
         for (const m of w.motes) {
-          if (m.dead || m.fav || w.t - m.leeched > 2.5) continue; const dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy); if (d > 260 || d < f.r * 0.5) continue;
+          if (m.dead || m.fav || w.t - m.leeched > 2.5) continue; const dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy); if (d > 260 || d < f.r * 0.5 || !A.clearPath(w, m.x, m.y, f.x, f.y)) continue;
           if (F.some(o => o !== f && o.k === 'spring' && (o.x - m.x) ** 2 + (o.y - m.y) ** 2 < d * d)) continue;
           const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - m.h), Math.cos(Math.atan2(dy, dx) - m.h)); m.h += Math.max(-1, Math.min(1, off)) * 3.5 * Math.min(dt, 0.25);
         }

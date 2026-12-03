@@ -574,12 +574,25 @@ function wallScore(w, x, y, rad) {
   if (solidAt(w, x + k, y + k)) sc++; if (solidAt(w, x - k, y + k)) sc++; if (solidAt(w, x + k, y - k)) sc++; if (solidAt(w, x - k, y - k)) sc++;
   return sc;
 }
-// is a wall in the way between two points? (walls block sight, smell and movement)
+// is a wall in the way between two points? (walls block sight, smell, reach and movement)
+// Every cell the line passes through is checked, so nothing slips between two stones that only touch at their corners: a line is a line.
+const solidCell = (w, gx, gy) => { if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) return true; const s = w.st[gy * GN + gx]; return s === 1 || s === 255; };
 function blockedLine(w, x0, y0, x1, y1) {
-  const dx = x1 - x0, dy = y1 - y0, n = Math.ceil(Math.hypot(dx, dy) / (CELL * 0.8));
-  for (let i = 1; i < n; i++) { const t = i / n; if (solidAt(w, x0 + dx * t, y0 + dy * t)) return true; }
+  let gx = Math.floor((x0 + R) / CELL), gy = Math.floor((y0 + R) / CELL);
+  const dx = x1 - x0, dy = y1 - y0, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+  const stepX = dx ? CELL / Math.abs(dx) : Infinity, stepY = dy ? CELL / Math.abs(dy) : Infinity;
+  let tx = dx ? ((gx + (dx > 0 ? 1 : 0)) * CELL - R - x0) / dx : Infinity, ty = dy ? ((gy + (dy > 0 ? 1 : 0)) * CELL - R - y0) / dy : Infinity;
+  while (tx <= 1 || ty <= 1) {
+    if (Math.abs(tx - ty) < 1e-9) {                       // dead through a corner: two stones meeting there close it
+      if (solidCell(w, gx + sx, gy) && solidCell(w, gx, gy + sy)) return true;
+      gx += sx; gy += sy; tx += stepX; ty += stepY;
+    } else if (tx < ty) { gx += sx; tx += stepX; } else { gy += sy; ty += stepY; }
+    if (solidCell(w, gx, gy)) return true;
+  }
   return false;
 }
+const walled = w => w.walls > 0 || (!!w.shape && w.shape !== 'circle');      // is there anything to get in the way at all?
+const clearPath = (w, x0, y0, x1, y1) => !walled(w) || !blockedLine(w, x0, y0, x1, y1);
 export const YEAR = 365 * DAY;
 const KEEP = new Set(['first', 'year', 'fav']);
 export function log(w, text, kind) {
@@ -723,8 +736,8 @@ export function step(w, dt) {
         const push = (rr - d) * 0.55, ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
         const rA = Math.min(a.r * 0.9, 10), rB = Math.min(b.r * 0.9, 10);
         const ax = a.x - ux * push * fa, ay = a.y - uy * push * fa, bx = b.x + ux * push * fb, by = b.y + uy * push * fb;
-        if (wallScore(w, ax, ay, rA) <= wallScore(w, a.x, a.y, rA) && (ax * ax + ay * ay) < (R - a.r - 2) * (R - a.r - 2)) { a.x = ax; a.y = ay; }
-        if (wallScore(w, bx, by, rB) <= wallScore(w, b.x, b.y, rB) && (bx * bx + by * by) < (R - b.r - 2) * (R - b.r - 2)) { b.x = bx; b.y = by; }
+        if (wallScore(w, ax, ay, rA) <= wallScore(w, a.x, a.y, rA) && clearPath(w, a.x, a.y, ax, ay) && (ax * ax + ay * ay) < (R - a.r - 2) * (R - a.r - 2)) { a.x = ax; a.y = ay; }
+        if (wallScore(w, bx, by, rB) <= wallScore(w, b.x, b.y, rB) && clearPath(w, b.x, b.y, bx, by) && (bx * bx + by * by) < (R - b.r - 2) * (R - b.r - 2)) { b.x = bx; b.y = by; }
       }
     }
   }
@@ -771,12 +784,13 @@ function body(w, m, dt, tempG) {
     const fit = (x, y) => { const r2 = x * x + y * y; if (r2 > lim2) { const k = lim / Math.sqrt(r2); edge = true; return [x * k, y * k]; } return [x, y]; };
     for (let k = 0; k < ns; k++) {
       const s0 = wallScore(w, nx, ny, rad);
+      const fits = p => wallScore(w, p[0], p[1], rad) <= s0 && (solidAt(w, nx, ny) || clearPath(w, nx, ny, p[0], p[1]));
       let c = fit(nx + sx, ny + sy);
-      if (wallScore(w, c[0], c[1], rad) <= s0) { nx = c[0]; ny = c[1]; continue; }
+      if (fits(c)) { nx = c[0]; ny = c[1]; continue; }
       hit = true; c = fit(nx + sx, ny);
-      if (wallScore(w, c[0], c[1], rad) <= s0) { nx = c[0]; ny = c[1]; continue; }
+      if (fits(c)) { nx = c[0]; ny = c[1]; continue; }
       c = fit(nx, ny + sy);
-      if (wallScore(w, c[0], c[1], rad) <= s0) { nx = c[0]; ny = c[1]; continue; }
+      if (fits(c)) { nx = c[0]; ny = c[1]; continue; }
       break;
     }
   }
@@ -840,7 +854,7 @@ function think(w, m, i, dtt) {
   const y0 = Math.max(0, Math.floor((m.y + R - sm) / HS)), y1 = Math.min(HN - 1, Math.floor((m.y + R + sm) / HS));
   let bp = -1, bpd = 1e9, bm = -1, bmd = 1e9, bn = -1, bnd = 1e9, bk = -1, bkd = 1e9, count = 0, kin = 0;
   const infectR = m.sick > 0 ? (m.r + 8) : 0;
-  const hasW = w.walls > 0; let crowd = 0;
+  const hasW = walled(w); let crowd = 0;
   let bfm = -1, bfmd = 1e9, fam = 0, bfr = -1, bfrd = 1e9;
   let byp = -1, bypd = 1e9, bth = -1, bthd = 1e9, fdn = 0, cdx = 0, cdy = 0, cdn = 0; const fd2 = s2 * 0.25;
   const hasFr = m.fr.size > 0;
@@ -859,7 +873,7 @@ function think(w, m, i, dtt) {
       const dx = o.x - m.x, dy = o.y - m.y, d2 = dx * dx + dy * dy; if (d2 > s2) continue;
       if (o.grass && !m.grass && d2 > 2025 && o.sp !== m.sp) continue;      // hidden in tall grass
       if (o.camo && d2 > 400 && o.v < o.maxSp * 0.65) { const k = 1 - 0.65 * o.camo; if (d2 > s2 * k * k) continue; }
-      if (hasW && d2 > 900 && blockedLine(w, m.x, m.y, o.x, o.y)) continue;
+      if (hasW && blockedLine(w, m.x, m.y, o.x, o.y)) continue;                 // near or far, a wall hides it
       count++; if (d2 < 1600) crowd++;
       ecoScan(w, m, o, d2);
       const same = o.sp === m.sp;
@@ -912,9 +926,10 @@ function think(w, m, i, dtt) {
   inp[IN.DENS] = Math.min(1, count / 8); inp[IN.KINCOUNT] = Math.min(1, kin / 8);
   const ray = (a) => {
     const cx = Math.cos(m.h + a), cy = Math.sin(m.h + a);
-    if (solidAt(w, m.x + cx * CELL, m.y + cy * CELL)) return 1;
-    return solidAt(w, m.x + cx * CELL * 2.2, m.y + cy * CELL * 2.2) ? 0.5 : 0;
+    if (blockedLine(w, m.x, m.y, m.x + cx * CELL, m.y + cy * CELL)) return 1;
+    return blockedLine(w, m.x, m.y, m.x + cx * CELL * 2.2, m.y + cy * CELL * 2.2) ? 0.5 : 0;
   };
+  const probe = (x, y) => hasW && blockedLine(w, m.x, m.y, x, y) ? -1 : cidx(x, y);       // the ground it can sense at a distance: never behind a wall
   inp[IN.WALL_L] = ray(0.75); inp[IN.WALL_F] = ray(0); inp[IN.WALL_R] = ray(-0.75);
   const idx = cidx(m.x, m.y);
   const stHere = idx >= 0 ? w.st[idx] : 0;
@@ -926,8 +941,8 @@ function think(w, m, i, dtt) {
     for (let k = 0; k < 3; k++) {
       const arr = w.chem[k];
       inp[IN.CH_A + k] = Math.tanh(arr[idx] * 2);
-      const fx = cidx(m.x + ch * 9, m.y + sh * 9), bx = cidx(m.x - ch * 9, m.y - sh * 9);
-      const lx = cidx(m.x - sh * 9, m.y + ch * 9), rx = cidx(m.x + sh * 9, m.y - ch * 9);
+      const fx = probe(m.x + ch * 9, m.y + sh * 9), bx = probe(m.x - ch * 9, m.y - sh * 9);
+      const lx = probe(m.x - sh * 9, m.y + ch * 9), rx = probe(m.x + sh * 9, m.y - ch * 9);
       inp[IN.GA_F + k * 2] = Math.tanh(((fx >= 0 ? arr[fx] : 0) - (bx >= 0 ? arr[bx] : 0)) * 6);
       inp[IN.GA_S + k * 2] = Math.tanh(((lx >= 0 ? arr[lx] : 0) - (rx >= 0 ? arr[rx] : 0)) * 6);
     }
@@ -935,7 +950,7 @@ function think(w, m, i, dtt) {
     // be drawn to scents it likes and pushed away from ones it dislikes; everybody flees toxin
     let rt = 0, rth = 0;
     const sniff = (arr, dist) => {
-      const f = cidx(m.x + ch * dist, m.y + sh * dist), l = cidx(m.x - sh * dist, m.y + ch * dist), r = cidx(m.x + sh * dist, m.y - ch * dist);
+      const f = probe(m.x + ch * dist, m.y + sh * dist), l = probe(m.x - sh * dist, m.y + ch * dist), r = probe(m.x + sh * dist, m.y - ch * dist);
       const here = arr[idx], ahead = f >= 0 ? arr[f] : 0;
       return [ahead - here, (l >= 0 ? arr[l] : 0) - (r >= 0 ? arr[r] : 0), here + ahead];
     };
@@ -961,7 +976,7 @@ function think(w, m, i, dtt) {
     // temperature: head toward the warmth or cold it prefers, shy away from what is too hot or too cold for it
     {
       const T = w.tempG - m.tpref, hv = w.heat, d = 26;
-      const f = cidx(m.x + ch * d, m.y + sh * d), l = cidx(m.x - sh * d, m.y + ch * d), r = cidx(m.x + sh * d, m.y - ch * d);
+      const f = probe(m.x + ch * d, m.y + sh * d), l = probe(m.x - sh * d, m.y + ch * d), r = probe(m.x + sh * d, m.y - ch * d);
       const bad0 = Math.abs(T + hv[idx] + geoT(m.y));
       const vf = f >= 0 ? Math.abs(T + hv[f] + geoT(m.y + sh * d)) : bad0, vl = l >= 0 ? Math.abs(T + hv[l] + geoT(m.y + ch * d)) : bad0, vr = r >= 0 ? Math.abs(T + hv[r] + geoT(m.y - ch * d)) : bad0;
       const dis = clamp((bad0 - m.ttol * 0.4) / 0.5, 0, 1), sc = dis;
@@ -972,7 +987,7 @@ function think(w, m, i, dtt) {
       }
     }
     if (m.photo > 0.25) {
-      const nn = w.nut, a = cidx(m.x + ch * 26, m.y + sh * 26), l = cidx(m.x - sh * 26, m.y + ch * 26), r2 = cidx(m.x + sh * 26, m.y - ch * 26), here = nn[idx];
+      const nn = w.nut, a = probe(m.x + ch * 26, m.y + sh * 26), l = probe(m.x - sh * 26, m.y + ch * 26), r2 = probe(m.x + sh * 26, m.y - ch * 26), here = nn[idx];
       rt += m.photo * Math.tanh(((l >= 0 ? nn[l] : here) - (r2 >= 0 ? nn[r2] : here)) * 4);
       rth += m.photo * (0.5 * Math.tanh(((a >= 0 ? nn[a] : here) - here) * 4) + Math.max(0, 0.35 - here) * 1.4);
     }
@@ -1158,7 +1173,7 @@ function think(w, m, i, dtt) {
           const cur = w.st[ti];
           if (cur === bt && w.hp[ti] < 255 && w.hp[ti] > 0) { w.hp[ti] = Math.min(250, w.hp[ti] + 60); m.e -= cost * 0.4; m.cdB = 2; }
           else if (cur === 0) {
-            w.st[ti] = bt; w.hp[ti] = 200; m.e -= cost; m.cdB = 3; w.counters.built++; w.stCount++;
+            w.st[ti] = bt; w.hp[ti] = 200; m.e -= cost; m.cdB = 3; w.counters.built++; w.stCount++; if (bt === 1) w.walls = (w.walls || 0) + 1;
             ecoBuilt(w, m, ti, bt);
             if (w.steer && w.steer.id === m.id) { w.steer.build = 0; w.steer.did = ['', 'wall', 'farm', 'nest', 'granary'][bt]; }
             if (bt === 1) for (const f of w.food) if (cidx(f.x, f.y) === ti) f.dead = true;
@@ -1330,7 +1345,8 @@ function fields(w, dt) {
   // toxin spreads a little as well
   if (w.tick % 8 === 0) {
     const tmp = w.tmpArr || (w.tmpArr = new Float32Array(N));
-    for (let y = 1; y < GN - 1; y++) for (let x = 1; x < GN - 1; x++) { const i = y * GN + x; tmp[i] = tox[i] * 0.92 + (tox[i - 1] + tox[i + 1] + tox[i - GN] + tox[i + GN]) * 0.02; }
+    const sd = w.st, thru = (i, j) => sd[j] === 1 ? tox[i] : tox[j];
+    for (let y = 1; y < GN - 1; y++) for (let x = 1; x < GN - 1; x++) { const i = y * GN + x; tmp[i] = sd[i] === 1 ? 0 : tox[i] * 0.92 + (thru(i, i - 1) + thru(i, i + 1) + thru(i, i - GN) + thru(i, i + GN)) * 0.02; }
     for (let i = 0; i < N; i++) tox[i] = tmp[i] < 0.01 ? 0 : tmp[i];
   }
 }
@@ -1414,7 +1430,7 @@ export function paint(w, tool, x, y, rad, dt) {
       case 'chemC': w.chem[2][i] = Math.min(3, w.chem[2][i] + 3 * dt * f); break;
     }
   }
-  if (tool === 'wall') clearWalls(w);
+  if (tool === 'wall') { clearWalls(w); w.walls = Math.max(1, w.walls || 0); }
   if (tool === 'food') { const n = Math.max(1, Math.round(30 * dt * (rad / 40))); for (let i = 0; i < n; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * rad; spawnFood(w, x + Math.cos(a) * d, y + Math.sin(a) * d, 0, 18); } }
   if (tool === 'erase') { for (const f of w.food) if (Math.hypot(f.x - x, f.y - y) < rad) f.dead = true; }
   if (tool === 'smite' || tool === 'plague') {
@@ -1570,7 +1586,7 @@ export function deserialize(str) {
   w.heat.set(f8(b64u8(d.heat), 100, 128)); w.tox.set(f8(b64u8(d.tox), 255)); if (d.nut) w.nut.set(f8(b64u8(d.nut), 170));
   d.chem.forEach((c, k) => w.chem[k].set(f8(b64u8(c), 80)));
   let sc = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255) sc++;
-  w.stCount = sc;
+  w.stCount = sc; w.walls = w.st.reduce((n, s) => n + (s === 1 ? 1 : 0), 0);
   for (const f of d.food) { const p = { x: f[0], y: f[1], k: f[2], e: f[3], dead: false, age: f[4] || 0 }; if (f[4] === undefined && !p.k) p.age = plantLife(p) * (Math.abs(p.x * 3.17 + p.y * 7.73) % 1) * 0.8; w.food.push(p); }
   for (const s of d.species) w.species.set(s.id, { id: s.id, name: s.name, hue: s.hue, rep: unpackG(s.rep), count: 0, peak: s.peak, born: s.born, ext: s.ext, par: s.par, shown: s.sh === undefined ? true : !!s.sh });
   for (const p of d.motes) {
@@ -1759,5 +1775,5 @@ export function spawnDesign(w, x, y, d, n = 3) {
   }
   return first;
 }
-featInit({ R, CELL, GN, rand, cidx, solidAt, spawnFood, log, clearWalls, milestone, spawn: spawnDesign, fix: fixCell, unfix: unfixCell, stone: (w, x, y, r) => { paint(w, 'wall', x, y, r, 1); for (let i = 0; i < w.st.length; i++) if (w.st[i] === 1 && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= r) fixCell(w, i); } });
-ecoInit({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });
+featInit({ R, CELL, GN, rand, cidx, solidAt, clearPath, spawnFood, log, clearWalls, milestone, spawn: spawnDesign, fix: fixCell, unfix: unfixCell, stone: (w, x, y, r) => { paint(w, 'wall', x, y, r, 1); for (let i = 0; i < w.st.length; i++) if (w.st[i] === 1 && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= r) fixCell(w, i); } });
+ecoInit({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, clearPath, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });

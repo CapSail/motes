@@ -39,7 +39,7 @@
 - The starter dish was not re-evolved (brains still tuned for the short range); genes load padded. Not tested on a real phone.
 
 ## 2026-11-21: walls, short-term memory, new looks, QoL, and a smarter evolved dish
-- **Walls are solid for the senses**: they block sight, smell (food and motes need a clear line) and the spread of scents/toxin; motes steer away from walls and turn when they bump one. `scripts/wall-test.mjs` checks it.
+- **Walls are solid for the senses**: every cell a sight line crosses is checked (two stones touching at a corner close it), at any distance. Food, creatures, eggs, scent, toxin, reaching, biting, mating, grooming and shoving all need a clear line (`clearPath` in sim.js). Memory of home or a remembered meal still points through walls, and thieves still head for towns. `scripts/wall-test.mjs` checks straight and both diagonal lines.
 - **Short-term memory** (NI=59): each mote remembers where it last saw food and where it was last hurt (fades over about 15 s) plus a slow mood; founders use it. Selected mote shows a dotted line to the food it remembers.
 - **Looks** (NB=41): six body styles (beads, smooth tube, diamonds, stars, rings, leaves), spikes, 0-4 eyes, dorsal frill, glow. Cosmetic with tiny energy costs. Old saves get random looks for the new genes.
 - **Pods**: strongly bonded friends stay together and even out energy (gold line).
