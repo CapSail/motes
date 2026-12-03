@@ -1,4 +1,4 @@
-# Motes 2.17
+# Motes 3
 
 A living dish that fits in your pocket. Tiny creatures eat, court, carry their eggs, build towns, pick fights and change over the generations. You are the weather, the gardener and the very large hand.
 
@@ -16,9 +16,12 @@ Runs in any browser, installs to a phone home screen as an app, works offline, a
 - Species split off, name themselves and go extinct. If hunters, parasites or egg thieves run thin, newcomers eventually wander in (off in challenges, or with random events off).
 
 ### Society
-- **Temperaments:** hivemind, herd, horde, pack hunter, ambusher, loner, plus parasites and egg thieves.
+- **Titles:** kinds are named like neighbors ("Retired Vegan Hippie"). Ways of life: Group Chat (hive mind), Book Club (herd), Black Friday Crowd (horde), Bowling League (pack hunters), Lurker, Introvert, Freeloader (parasite), Porch Pirate (egg thief).
+- **Grooming:** Group Chats and Book Clubs pick parasites off their own kind, family and friends; a Bowling League only off its team.
+- **Scraps and thieves:** parasites and egg thieves live mostly on scraps; thieves raid only when hungry (`PEST` in `eco.js`).
+- **No guaranteed winner:** a house that outgrows the rest draws the pests first and can catch crowd fever (`KING` in `eco.js`).
 - **Family never hurts family.** Peaceful neighbours drift together and feed each other; anything frightening gets room.
-- **Towns** pack their nests tight, grow with the family, and wall themselves in. Unguarded nests get wrecked; egg thieves chew through walls.
+- **Towns** pack their nests tight, grow with their residents (four sizes), and wall themselves in. Unguarded nests get wrecked by hungry strangers; hungry egg thieves chew through walls.
 
 ### Worlds
 Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning gates and a vault), Two Kingdoms (castles, mountains, monarchs), Hunting Grounds (tall grass), Parasite Bloom (mire and salt springs), two evolved worlds and Day 1. What a world comes with cannot be erased. Seven dish shapes.

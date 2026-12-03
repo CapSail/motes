@@ -7,7 +7,7 @@ for (const dt of [0.2, 0.05]) {
   const proto = w.motes.slice().sort((a, b) => b.maxSp - a.maxSp)[0];
   const m = S.cloneMote(w, proto); w.motes.length = 0; w.motes.push(m); w.food.length = 0;
   m.x = -200; m.y = 0; m.h = 0; m.maxSp = 70; m.e = m.cap; m.rt = 0; m.rth = 1;
-  for (let y = -400; y <= 400; y += 4) { const i = S.cidx(-100, y); if (i >= 0) { w.st[i] = 1; w.hp[i] = 255; } }
+  for (let y = -700; y <= 700; y += 4) { const i = S.cidx(-100, y); if (i >= 0) { w.st[i] = 1; w.hp[i] = 255; } }
   w.walls = 99; let maxX = -999;
   m.think = null;
   for (let t = 0; t < 400; t++) { m.e = m.cap; m.o[S.OUT.THRUST] = 1; m.o[S.OUT.TURN] = 0; S.step(w, dt); if (m.dead) break; maxX = Math.max(maxX, m.x); }

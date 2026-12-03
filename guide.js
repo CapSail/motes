@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '2.17';
+export const VERSION = '3';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -124,7 +124,7 @@ export function guideHTML() {
 
 <details open><summary>Start here</summary>
 <ul>
-<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own.</li>
+<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own. Each has a human name, and its kind has a title to match, such as the Retired Vegan Hippies.</li>
 <li>It takes two to make a child. Children get a mix of both parents, plus the occasional surprise.</li>
 <li>Whoever does well leaves more young. Let it run, come back, and the dish will have moved on without you.</li>
 <li>Tap any creature to meet it. Tap the clapperboard up top to let the dish film itself.</li>
@@ -135,7 +135,7 @@ export function guideHTML() {
 <ul>
 <li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts.</li>
 <li><b>Eye</b>: what the dish shows. Every layer switches on by itself, so run all three smells at once if you like. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too.</li>
-<li><b>Clapperboard</b>: director mode. The camera finds the drama, tells you what you are looking at and slows time for the big moments. Touch the dish to take the camera back.</li>
+<li><b>Clapperboard</b>: director mode. The camera finds the drama (a catch, a raid, a friend picking a parasite off a friend, a fever in a crowded house), tells you what you are looking at and slows time for the big moments. Touch the dish to take the camera back.</li>
 <li><b>Menu</b>: everything else.</li>
 </ul>
 <h4>Bottom of the screen</h4>
@@ -146,37 +146,39 @@ export function guideHTML() {
 </ul>
 <h4>Reading a creature</h4>
 <ul>
-<li>Its panel says what it is doing, how it feels, what kind it is and how it hunts or herds. <b>More details</b> opens its genes, family and brain.</li>
+<li>Its panel says what it is doing, how it feels, what kind it is, what it lives on and how it gets along. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
 <li>The small face floating over a head is its mood. Gold lines show family.</li>
 </ul></details>
 
 <details><summary>Eating, mating and eggs</summary>
 <ul>
-<li><b>The food chain</b> runs from sun drinkers and grazers through omnivores to hunters and apex hunters. Eating down the chain pays. Picking on your equals does not. Hunters are hard to bring down with teeth that were not made for hunting.</li>
+<li><b>The food chain</b> runs from Sunbathers and Vegan Hippies through the Buffet Regulars to Grill Masters and Hostile CEOs. Eating down the chain pays. Picking on your equals does not. Meat eaters are hard to bring down with teeth that were not made for hunting.</li>
 <li><b>Mating</b> is the only way the dish makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
 <li><b>Different kinds can pair up</b> when they live alike and their own kind is scarce. The child takes the best of both.</li>
 <li><b>Nest keepers</b>, mostly grazers and the peaceful, carry the egg home and set it among the nests.</li>
 <li><b>Hunters</b> mate on the move and carry the egg on their backs until it hatches.</li>
-<li><b>An egg left out</b> in the open spoils. An egg in reach of a thief, or of a starving meat eater, is lunch.</li>
+<li><b>An egg left out</b> in the open spoils into scraps. An egg in reach of a hungry thief, or of a starving meat eater, is lunch.</li>
 </ul></details>
 
 <details><summary>Families, packs and towns</summary>
 <ul>
 <li><b>Family does not bite family</b>, and a kind does not hold grudges against itself.</li>
-<li><b>Everyone has a way of doing things.</b> A <b>hivemind</b> moves and panics as one. A <b>herd</b> guards its own. A <b>horde</b> swarms strangers. <b>Pack hunters</b> fan out and surround. <b>Ambushers</b> lie dead still, then pounce. <b>Loners</b> please themselves.</li>
-<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The bigger the family, the bigger the town.</li>
-<li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next stranger. Fields and stone that nobody tends crumble.</li>
+<li><b>Everyone has a way of doing things.</b> A <b>Group Chat</b> (hive mind) moves and panics as one. A <b>Book Club</b> (herd) guards its own. A <b>Black Friday Crowd</b> (horde) swarms strangers. A <b>Bowling League</b> (pack hunters) fans out and surrounds. A <b>Lurker</b> lies dead still, then pounces. An <b>Introvert</b> goes it alone.</li>
+<li><b>Friends pick parasites off each other</b>, and sometimes eat them. Group Chats and Book Clubs help their own kind, family and friends. A Bowling League only helps its own team. Nobody else bothers.</li>
+<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes.</li>
+<li><b>No house is guaranteed the crown.</b> One that outgrows the rest becomes the biggest target: parasites and egg thieves find it first, and crowd fever can break out in it. In Two Kingdoms the two crowns are measured against each other.</li>
+<li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next hungry stranger. Fields and stone that nobody tends crumble.</li>
 <li><b>Neighbors</b> are chosen on merit. Peaceful grazers drift together and do each other good, which draws the borders. Anything frightening gets room.</li>
 <li><b>Friends and grudges</b> are earned. Close pairs share food and raise stronger young.</li>
 </ul></details>
 
 <details><summary>Trouble makers</summary>
 <ul>
-<li><b>Parasites</b> latch onto bigger bodies and drink. They court like anyone else, and their eggs ride along on the host.</li>
-<li><b>Egg thieves</b> are lean, long snouted and unashamed. They will chew through a wall to see what is behind it.</li>
+<li><b>Freeloaders</b> (parasites) latch onto bigger bodies and drink. Between hosts they get by on scraps. They court like anyone else, and their eggs ride along on the host.</li>
+<li><b>Porch Pirates</b> (egg thieves) are lean, long snouted and mostly scraping by on leftovers. One that gets hungry enough will chew through a wall to see what is behind it, take an egg, and leave the rest alone for a while.</li>
 <li><b>Plague</b> spreads by touch and changes as it goes. Survivors resist it, until it learns.</li>
-<li><b>Newcomers.</b> If the hunters, parasites or thieves run thin, a new party eventually wanders in from the edge. Switch off random events if you would rather they stayed gone.</li>
+<li><b>Newcomers.</b> If the hunters, parasites or thieves run thin, a new party eventually wanders in from the edge. Switching off random events keeps them gone, and stops crowd fever too.</li>
 </ul></details>
 
 <details><summary>Your hands: building, weather and powers</summary>
@@ -261,9 +263,10 @@ export function guideHTML() {
 <details><summary>Things to try</summary>
 <ul>
 <li>Turn on director mode, set the speed to 3× and put your feet up.</li>
-<li>Follow an ambusher. Be patient.</li>
+<li>Follow a Lurker. Be patient.</li>
+<li>Drop some freeloaders on a Book Club and watch the friends get to work.</li>
 <li>Start Two Kingdoms and pick a side.</li>
-<li>Drop egg thieves next to a big town and watch the walls.</li>
+<li>Drop Porch Pirates next to a big town and watch the walls.</li>
 <li>Steer an immortal straight through somebody's gate. Or through the wall.</li>
 <li>Beat both challenges. Then do it without Smite.</li>
 </ul></details>`;
@@ -273,14 +276,14 @@ export function aboutHTML() {
   return `
 <div class="about"><div class="abname">Motes</div><div class="abver">Version ${VERSION} · ${RELEASED}</div><p>A living dish that fits in your pocket.</p></div>
 <p>I wanted something my family could watch, meddle with and get attached to. Not a game that plays you, and not a screensaver that pretends. Creatures that actually live in there, make their own choices and remember who did them wrong. Then I kept asking for more, and it turned into this.</p>
-<h4>New in ${VERSION}</h4>
+<h4>In the dish</h4>
 <ul>
-<li>It takes two now. Eggs are carried, nested, guarded and stolen.</li>
-<li>Towns that grow with the family, and packs with real temperaments.</li>
-<li>A rebuilt Workshop, new body plans and family crests.</li>
-<li>Seven dish shapes, and something in every world that exists nowhere else.</li>
+<li>It takes two. Eggs are carried, nested, guarded and stolen.</li>
+<li>Friends who pick parasites off each other.</li>
+<li>Towns that grow with their residents, and no guaranteed winner.</li>
+<li>Every creature with a human name, every kind with a title to match.</li>
+<li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>
 <li>Director mode. Sit back.</li>
-<li>Food that spreads into meadows, and hunters that can hold their own.</li>
 </ul>
 <h4>Credits</h4>
 <ul>

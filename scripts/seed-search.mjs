@@ -9,7 +9,7 @@ for (let seed = a; seed <= b; seed++) {
     for (let i = 0; i < 60 / 0.2; i++) S.step(w, 0.2);
     if ([5, 10, 20, 30, 45, 60].includes(min)) {
       const ms = w.motes, n = ms.length, k = r => ms.filter(x => roleOf(x) === r).length;
-      snap.push({ n, sp: new Set(ms.map(x => x.sp)).size, H: k('Hunter'), A: k('Apex hunter'), P: k('Parasite'), E: k('Egg thief'), O: k('Omnivore'), tiles: new Set(ms.map(x => Math.floor(x.x / 100) + ',' + Math.floor(x.y / 100))).size, styles: new Set(ms.map(m => m.style)).size });
+      snap.push({ n, sp: new Set(ms.map(x => x.sp)).size, H: k('Grill Master'), A: k('Hostile CEO'), P: k('Freeloader'), E: k('Porch Pirate'), O: k('Buffet Regular'), tiles: new Set(ms.map(x => Math.floor(x.x / 100) + ',' + Math.floor(x.y / 100))).size, styles: new Set(ms.map(m => m.style)).size });
     }
     if (!w.motes.length && !w.eggs.length) { snap.push({ n: 0 }); break; }
   }

@@ -1,6 +1,6 @@
 import * as S from './sim.js';
 import { JKINDS, jStamp, jText } from './journal.js';
-import { roleOf } from './eco.js';
+import { roleOf, NICK } from './eco.js';
 import { PRESETS, CHALLENGES, presetWorld, challengeState, challengeTick } from './presets.js';
 import { renderWorkshop } from './workshop.js';
 import { FEATURE_TEXT, isMonarch } from './features.js';
@@ -27,11 +27,11 @@ let catching = null;
 // ---------- boot ----------
 let firstRun = false, restarted = false;
 // Bump this when a new version should start every dish over (the old dishes were made under old body and wall rules). Each device restarts once.
-const WORLD_VER = '2026-11-25-mind-bites', VERKEY = 'motes.worldVer';
+const WORLD_VER = '3-2026-12-03', VERKEY = 'motes.worldVer';
 function load() {
   try {
     if (localStorage.getItem(VERKEY) !== WORLD_VER) {
-      const had = !!localStorage.getItem(SAVE);
+      const had = !!localStorage.getItem(SAVE) || !!localStorage.getItem(VERKEY);        // a big dish may live only in backup storage
       localStorage.removeItem(SAVE); localStorage.removeItem(SAVED_AT); localStorage.setItem(VERKEY, WORLD_VER);
       try { const r = indexedDB.open('motes', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { try { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').delete('save'); } catch (_) {} }; } catch (_) {}
       restarted = had;
@@ -64,8 +64,8 @@ const idbGet = () => idb('readonly', st => st.get('save'));
 if (firstRun && !restarted) {
   idbGet().then(rec => {
     if (rec && rec.s) { w = S.deserialize(rec.s); firstRun = false; selId = 0; if (matchMedia('(pointer:coarse)').matches && w.maxPop > 450) w.maxPop = 450; maybeCatchUp((Date.now() - rec.at) / 1000); }
-    else welcomeV2();
-  }).catch(() => welcomeV2());
+    else welcome3();
+  }).catch(() => welcome3());
 }
 if (matchMedia('(pointer:coarse)').matches) { if (w.maxPop > 450) w.maxPop = 450; }
 let fitted = false;
@@ -267,14 +267,14 @@ function startTour(i = 0) {
   $('tourSkip').onclick = () => startTour(TOUR.length);
 }
 function maybeTour() { if (!localStorage.getItem('motes.tour')) setTimeout(() => startTour(0), 500); }
-if (!firstRun || restarted) setTimeout(welcomeV2, 300);
-// shown once on every device: the version 2 welcome. Nothing is erased unless the player asks for it.
-function welcomeV2() {
+if (!firstRun || restarted) setTimeout(welcome3, 300);
+// shown once on every device: the welcome for this version.
+function welcome3() {
   let seen = ''; try { seen = localStorage.getItem('motes.v') || ''; } catch (_) {}
   if (seen === VERSION) { maybeTour(); return; }
-  const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcomeV2, 900); return; }
+  const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">It takes two to make an egg now. Hunters carry theirs, towns grow with the family, and the worlds have landmarks all their own. Tap the clapperboard up top and let the dish film itself.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button><div class="dim" style="max-width:320px">Your dish carries on either way. To get everything a world now has, start that world from the Menu.</div>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">A fresh dish for everyone. Friends pick parasites off each other, the nasty little guys get by on scraps, no house is guaranteed the crown, and every kind has a proper title. Tap the clapperboard up top and let the dish film itself.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button><div class="dim" style="max-width:320px">Your dish carries on either way. To get everything a world now has, start that world from the Menu.</div>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
@@ -529,7 +529,7 @@ let lastInsp = 0, showBrain = false, showMore = false, inspDown = false, showWir
 insp.addEventListener('pointerdown', () => { inspDown = true; });
 addEventListener('pointerup', () => setTimeout(() => { inspDown = false; }, 80));
 addEventListener('pointercancel', () => { inspDown = false; });
-const dietLabel = d => d < 0.2 ? 'Grazer' : d < 0.45 ? 'Forager' : d < 0.7 ? 'Omnivore' : 'Hunter';
+const dietLabel = d => d < 0.2 ? 'Vegan Hippie' : d < 0.45 ? 'Salad Curious' : d < 0.7 ? 'Buffet Regular' : 'Grill Master';
 function bar(label, v, max = 1) { return `<span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></b></i>`; }
 function renderInsp(force) {
   if (!force && inspDown) return;
@@ -555,7 +555,7 @@ function renderInsp(force) {
   <div class="btns" style="grid-template-columns:1fr 1fr"><button data-a="rename">Rename</button><button data-a="brain" class="${showBrain ? 'on' : ''}">Show brain</button></div>${showBrain ? mindHTML(m) : ''}` : '';
   ib.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0"><span class="dot" style="background:${pal(m.hue, 4)}"></span>${esc(m.name)} ${m.fav ? '★' : ''}</h3><button data-a="close" style="width:50px;padding:0;font-size:20px" aria-label="Close">${follow ? '▾' : '✕'}</button></div>
   <div class="btns"><button data-a="follow" class="${follow ? 'on' : ''}">Follow</button><button data-a="fav">${m.fav ? '★ Immortal' : '☆ Star'}</button><button data-a="feed">Feed</button><button data-a="clone">Clone</button></div>${m.fav ? '<button data-a="steer" style="width:100%;margin-top:8px;min-height:50px">Take control</button><button data-a="journal" style="width:100%;margin-top:8px;min-height:46px">Read the journal</button>' : ''}
-  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && m.temper !== roleOf(m) ? ' · ' + m.temper : ''}${m.home ? ' · has a home' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} kids</div>
+  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && NICK[m.temper] !== roleOf(m) ? ' · ' + (NICK[m.temper] || m.temper) : ''}${m.home ? ' · has a home' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} kids</div>
   <div style="margin-top:8px;line-height:1.5"><b>Doing:</b> ${esc(cap[0])}<br><b>Feeling:</b> ${esc(cap[1])}</div>
   <div class="bars" style="margin-top:6px">${bar('energy', m.e, m.cap)}</div>
   <button data-a="more" style="width:100%;margin-top:8px;min-height:44px">${showMore ? '▴ Fewer details' : '▾ More details'}</button>${more}`;
@@ -801,7 +801,7 @@ function renderMenu() {
     <label class="wk">Most creatures at once <b id="vMax">${w.maxPop}</b><input id="sMax" type="range" min="100" max="1200" step="50" value="${w.maxPop}"></label>
     <label class="wk">Food supply <b id="vFert">${w.fert}</b><input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"></label>
     <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events and newcomers</label>
-    <p class="dim">Surprise weather, plague and meteors, plus fresh trouble wandering in if the old hunters die out.</p>
+    <p class="dim">Surprise weather, plague, meteors and crowd fever, plus fresh trouble wandering in when the hunters, parasites or egg thieves run thin.</p>
     <h4 class="msec">Dish shape</h4>
     <div class="chips" id="shapes">${S.SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" class="${(w.shape || 'circle') === k ? 'on' : ''}"><svg viewBox="-720 -720 1440 1440" width="30" height="30" style="vertical-align:middle;margin-right:8px"><path d="${S.shapeRings(k).map(r => 'M' + r.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join('L') + 'Z').join('')}" fill="#58c08a55" fill-rule="evenodd" stroke="#9fe0bd" stroke-width="60"/></svg>${n}</button>`).join('')}</div>
     <p class="dim">The glass changes on the spot and everyone slides inside. Whatever was built beyond the new edge is gone. World landmarks come back when the shape makes room again.</p>

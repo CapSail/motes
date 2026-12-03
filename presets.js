@@ -8,15 +8,15 @@ export const PRESETS = [
   ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground, five green oases and a dust devil with no manners.'],
   ['maze', '🌀', 'Stone Maze', 'Rings of stone with gates that keep moving. Golden fruit waits in the vault.'],
   ['kingdoms', '🏰', 'Two Kingdoms', 'Redmarch and Bluehold. Two castles, a mountain range, three passes and two crowns.'],
-  ['hunting', '🐺', 'Hunting Grounds', 'Grazers, hunters, apex killers and egg thieves. Watch the tall grass.'],
-  ['swarm', '🦟', 'Parasite Bloom', 'Herds against a cloud of parasites. The salt springs help. The mire does not.'],
+  ['hunting', '🐺', 'Hunting Grounds', 'Vegan Hippies, Grill Masters, Hostile CEOs and Porch Pirates. Watch the tall grass.'],
+  ['swarm', '🦟', 'Parasite Bloom', 'Herds against a cloud of Freeloaders. The salt springs help. The mire does not.'],
 ];
 export const CHALLENGES = [
   ['winter', '❄️', 'Challenge A: The Long Winter', 'Two ice ages and drought are coming. Have 60 alive when day 6 ends. Use anything you like.'],
   ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 12 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
-const CHALLENGE_SEED = { winter: 15, keepers: 4 };   // dishes where each is lost if left alone and winnable with a little help
+const CHALLENGE_SEED = { winter: 10, keepers: 3 };   // dishes where each is lost if left alone and winnable with a little help
 function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
   const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
   family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });

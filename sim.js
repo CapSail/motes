@@ -11,7 +11,7 @@
 import { PACK } from './founders.js';
 import { jOpen, jClose, jForget, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
 import { featInit, featStep } from './features.js';
-import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD } from './eco.js';
+import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
 export const GN = Math.ceil((2 * R) / CELL);
@@ -118,14 +118,23 @@ export function petName() {
   for (let i = 0; i < n; i++) s += SYL[(rand() * SYL.length) | 0];
   return s[0].toUpperCase() + s.slice(1);
 }
-const NOUNS_PLANT = ['Grazer', 'Nibbler', 'Muncher', 'Browser'];
-const NOUNS_MEAT = ['Chomper', 'Stalker', 'Snapper', 'Hunter'];
-const NOUNS_MIX = ['Scavenger', 'Forager', 'Rummager', 'Gleaner'];
-const NOUNS_PHOTO = ['Bloomer', 'Sunsipper', 'Drifter', 'Leafling'];
-function speciesName(g) {
-  const b = g.b;
-  const arr = b[B.PHOTO] > 0.6 ? NOUNS_PHOTO : b[B.DIET] > 0.62 ? NOUNS_MEAT : b[B.DIET] > 0.3 ? NOUNS_MIX : NOUNS_PLANT;
-  return petName() + ' ' + arr[(rand() * arr.length) | 0];
+// kinds get human titles to match their human names: a little something about them, then what they obviously are
+const KIND_MOD = ['Retired', 'Part-Time', 'Self-Taught', 'Night-Shift', 'Semi-Pro', 'Aspiring', 'Suburban', 'Freelance', 'Certified', 'Overcaffeinated', 'Reformed', 'Downtown', 'Off-Grid', 'Loud', 'Polite', 'Anxious', 'Undercover', 'Amateur', 'Veteran', 'Discount', 'Deluxe', 'Seasonal', 'Sleepy', 'Competitive', 'Small-Town', 'Weekend', 'Unlicensed', 'Retro', 'Gluten-Free', 'Honorary'];
+const KIND = {
+  sun: ['Sunbather', 'Tanning Addict', 'Beach Bum', 'Solar Salesman', 'Lawn Chair Dad', 'Poolside Napper', 'Vitamin D Fan', 'Hammock Tester'],
+  plant: ['Vegan Hippie', 'Granola Mom', 'Salad Influencer', 'Kombucha Brewer', 'Tofu Preacher', 'Market Regular', 'Yoga Instructor', 'Plant Parent', 'Smoothie Intern', 'Birdwatcher', 'Quinoa Dad', 'Herbal Tea Snob'],
+  club: ['HOA President', 'Potluck Host', 'PTA Treasurer', 'Block Captain', 'Choir Alto', 'Scout Leader', 'Quilting Champ', 'Bake Sale Boss'],
+  mix: ['Buffet Regular', 'Coupon Clipper', 'Flea Market Dealer', 'Gas Station Chef', 'Yard Sale Shark', 'Leftover Enjoyer', 'Food Truck Critic', 'Sample Collector', 'Snack Accountant', 'Brunch Crasher'],
+  meat: ['Grill Master', 'Brisket Dad', 'Gym Bro', 'Steak Regular', 'Debt Collector', 'Car Salesman', 'Repo Agent', 'Protein Shaker', 'Wing Night Champ', 'Deli Menace'],
+  para: ['Couch Surfer', 'Freeloader', 'Plus One', 'Rent Dodger', 'Fridge Raider', 'Wifi Borrower'],
+  brood: ['Porch Pirate', 'Cookie Bandit', 'Midnight Snacker', 'Package Swiper', 'Pantry Burglar', 'Lunch Thief'],
+};
+export function kindName(g, w) {
+  const b = g.b, d = b[B.DIET];
+  const pool = KIND[b[B.PARA] > 0.8 ? 'para' : b[B.BROOD] > 0.8 ? 'brood' : b[B.PHOTO] > 0.6 ? 'sun' : d > 0.55 ? 'meat' : d > 0.3 ? 'mix' : b[B.BOND] > 0.72 && rand() < 0.5 ? 'club' : 'plant'];
+  let name = '';
+  for (let i = 0; i < 8; i++) { name = KIND_MOD[(rand() * KIND_MOD.length) | 0] + ' ' + pool[(rand() * pool.length) | 0]; if (!w || ![...w.species.values()].some(s => s.name === name)) break; }
+  return name;
 }
 
 // ---------- genome ----------
@@ -330,7 +339,7 @@ function wild(hue) {
 
 // ---------- world ----------
 // the founding seed that makes the best Day 1 dish (found by scripts/seed-search.mjs)
-export const BEST_SEED = 110;
+export const BEST_SEED = 130;
 export function createWorld(seed = 1, opts = {}) {
   seedRng(seed); INNOV = 1000;
   const N = GN * GN;
@@ -478,7 +487,7 @@ function setBrain(m) {
 
 // ---------- species ----------
 function newSpecies(w, g, parentSp) {
-  const sp = { id: w.nextSp++, name: speciesName(g), hue: g.b[B.HUE], rep: cloneG(g), count: 0, peak: 0, born: w.t, ext: 0, par: parentSp, shown: false };
+  const sp = { id: w.nextSp++, name: kindName(g, w), hue: g.b[B.HUE], rep: cloneG(g), count: 0, peak: 0, born: w.t, ext: 0, par: parentSp, shown: false };
   w.species.set(sp.id, sp);
   return sp;
 }
@@ -496,7 +505,7 @@ function assignSpecies(w, c, hint) {
 // Wild plants grow as meadows, not heaps: they like to sprout beside their own kind, but a full patch sends the seed elsewhere,
 // the whole dish has a carrying capacity, and whatever nobody eats withers and goes back into the soil.
 export const BITE = { guard: 0.25, feast: 1.35 };              // how well a hunter fends off teeth that were not made for hunting
-export { PARA, BROOD };
+export { PARA, BROOD, PEST, GROOM, KING };
 export const GROW = { rate: 50, sprout: 0.45, spread: 24, bin: 70, patch: 9, cap: 850, life: 300, rim: 0.8, farm: 4 };
 const patchSide = () => Math.ceil((2 * R) / GROW.bin);
 function patchIdx(x, y) {
@@ -1004,6 +1013,11 @@ function think(w, m, i, dtt) {
         m.thrCap = d < 45 && f < 0.75 ? 0.42 : 1;                    // slow down to turn onto prey that is close but off to one side, instead of circling it
       } else { m.hunting = 0; if (bm < 0) m.thrCap = Math.min(m.thrCap, 0.45); }
     }
+    // the nasty little guys are always on the lookout for scraps
+    if (!globalThis.__NOSURV && (m.brood || (m.para && !m.latch)) && m.e < m.cap * PEST.hungry) {
+      const k = bm >= 0 && (bp < 0 || bmd <= bpd * 2) ? bm : bp;
+      if (k >= 0) { const dx = food[k].x - m.x, dy = food[k].y - m.y, d = Math.hypot(dx, dy) || 1, f = (dx * ch + dy * sh) / d, sd = (dy * ch - dx * sh) / d; rt += PEST.pull * Math.tanh(sd * 3); rth += PEST.pull * (d < 18 && f < 0.5 ? -0.4 : 0.2 + 0.3 * Math.max(0, f)); m.thrCap = 1; }
+    }
     if (!globalThis.__NOECO) { const ex = ecoReflex(w, m, idx, ch, sh); rt += ex[0]; rth += ex[1]; }
     m.rt = clamp(rt, -1.5, 1.5); m.rth = clamp(rth, -1, 1); if (globalThis.__NOREFLEX) { m.rt = 0; m.rth = 0; }
   } else { m.rt = 0; m.rth = 0; }
@@ -1091,10 +1105,10 @@ function think(w, m, i, dtt) {
   // -- eating
   if (m.e < m.cap) {
     if (bp >= 0 && bpd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && m.plantEff > 0.05) {
-      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.plantEff * m.gatherK * rare(w, m); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.plantEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
     if (bm >= 0 && bmd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && !food[bm].dead && m.meatEff > 0.1) {
-      const f = food[bm]; jEat(w, m, true); ecoGraze(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * rare(w, m); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bm]; jEat(w, m, true); ecoGraze(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
   }
   // -- bite
@@ -1746,4 +1760,4 @@ export function spawnDesign(w, x, y, d, n = 3) {
   return first;
 }
 featInit({ R, CELL, GN, rand, cidx, solidAt, spawnFood, log, clearWalls, milestone, spawn: spawnDesign, fix: fixCell, unfix: unfixCell, stone: (w, x, y, r) => { paint(w, 'wall', x, y, r, 1); for (let i = 0; i < w.st.length; i++) if (w.st[i] === 1 && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= r) fixCell(w, i); } });
-ecoInit({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, relOf, grudge, milestone, jAdd, inDish, birth, predOk });
+ecoInit({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });

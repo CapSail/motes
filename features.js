@@ -46,7 +46,7 @@ const within = (f, o) => (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < f.r * f.r;
 function fruit(w, x, y) { const p = A.spawnFood(w, x, y, 0, 55); return !!p; }
 const gilded = (w, x, y, r) => { let n = 0; for (const p of w.food) if (!p.dead && p.k === 0 && p.e > 30 && (p.x - x) ** 2 + (p.y - y) ** 2 < r * r) n++; return n; };
 
-export const ARRIVE = { wait: 80, hunt: 4, para: 4, thief: 3, huntShare: 0.05, mirePara: 14 };
+export const ARRIVE = { wait: 80, hunt: 4, para: 4, thief: 2, huntShare: 0.05, mirePara: 14 };
 export function featStep(w, dt) {
   const F = w.features, { R, rand } = A;
   if (F) {
@@ -98,8 +98,8 @@ export function featStep(w, dt) {
 // party wanders in from the edge. From then on they live, mate and die by the same rules as everyone else.
 const ARRIVALS = [
   ['hunt', 4, m => !m.para && !m.brood && m.diet >= 0.55, 'A hunting party has wandered in from the edge of the dish.', { brain: 'hunter', diet: 0.76, size: 0.6, speed: 0.72, bond: 0.8, arms: 1, tool: 0, energy: 0.95 }],
-  ['para', 6, m => m.para, 'Something small and hungry has drifted in: new parasites.', { brain: 'scavenger', diet: 0.5, size: 0.35, speed: 0.68, role: 'parasite', energy: 0.95 }],
-  ['thief', 4, m => m.brood, 'Egg thieves have slipped in from the edge of the dish.', { brain: 'scavenger', diet: 0.5, size: 0.4, speed: 0.62, role: 'brood', arms: 0, energy: 0.95 }],
+  ['para', 6, m => m.para, 'Something small and hungry has drifted in: new Freeloaders.', { brain: 'scavenger', diet: 0.5, size: 0.35, speed: 0.68, role: 'parasite', energy: 0.95 }],
+  ['thief', 4, m => m.brood, 'Porch Pirates have slipped in from the edge of the dish.', { brain: 'scavenger', diet: 0.5, size: 0.4, speed: 0.62, role: 'brood', arms: 0, energy: 0.95 }],
 ];
 function newcomers(w, dt) {
   w.arriveT = (w.arriveT || 0) + dt; if (w.arriveT < 5) return;
