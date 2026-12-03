@@ -172,7 +172,7 @@ function undo() {
 }
 undoPill.onclick = undo;
 function updUndo() {
-  const show = tool === 'look' && undoStack.length && sheet.style.display !== 'block' && insp.style.display !== 'block' && menu.style.display !== 'flex' && Date.now() - lastUndoAt < 90000;
+  const show = !director.on && tool === 'look' && undoStack.length &&sheet.style.display !== 'block' && insp.style.display !== 'block' && menu.style.display !== 'flex' && Date.now() - lastUndoAt < 90000;
   undoPill.style.display = show ? 'block' : 'none';
 }
 setInterval(updUndo, 800);
