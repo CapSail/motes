@@ -9,7 +9,7 @@
 // or whether taking energy from a neighbour is a good idea. Evolution decides.
 
 import { PACK } from './founders.js';
-import { jOpen, jClose, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
+import { jOpen, jClose, jForget, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
 import { featInit, featStep } from './features.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN } from './eco.js';
 export const R = 700;                    // dish radius
@@ -591,7 +591,7 @@ function kill(w, m, why, killer) {
   if (m.fav) noteFavDead(w, m);
   if (!w.noLog && (m.fav || ((m.kids >= 12 || m.kills >= 12) && w.t - (w.lastObit || -1e9) > 15))) { if (!m.fav) w.lastObit = w.t; obit(w, m); }
   fameUpdate(w, m);
-  if (w.journals) { const k = killer ? (w.byId.get(killer) || {}).name : ''; jDeath(w, m, why, k, relOf); }
+  if (w.journals) { const k = killer ? (w.byId.get(killer) || {}).name : ''; jDeath(w, m, why, k, relOf); jForget(w, m.id); }
   return true;
 }
 function noteFavDead(w, m) {
@@ -1514,6 +1514,7 @@ export function deserialize(str) {
     m.id = p.i; m.ln = p.ln || 0; m.strain = p.sn === undefined ? 0.5 : p.sn; m.name = p.n; m.h = p.h; m.age = p.a; m.sp = p.sp; m.par = p.p; m.pa = p.pa || 0; m.pb = p.pb || 0; m.fr = new Map(p.fr || []); m.anc = p.an; m.kids = p.k; m.kills = p.kl; m.fav = !!p.f; m.sick = p.sk; m.imm = p.im; m.e = p.e; m.lt = w.t;
   }
   ecoLoad(w, d.eco, decEgg(w));
+  const here = new Set(w.motes.map(m => m.id)); for (const id in w.journals) if (!here.has(+id)) jForget(w, +id);   // journals left behind by ex-immortals who have since died
   if (d.fixed) { w.fixed = new Map(); for (let k = 0; k < d.fixed.length; k += 3) w.fixed.set(d.fixed[k], [d.fixed[k + 1], d.fixed[k + 2]]); }
   else if (d.fixed === undefined && w.realms) {          // a Two Kingdoms dish from before: make its castles and mountains permanent now
     const lns = w.realms.sides.filter(Boolean).map(s => s.ln);

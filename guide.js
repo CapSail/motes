@@ -225,6 +225,7 @@ export function guideHTML() {
 <ul>
 <li><b>Star</b> a creature and nothing can kill it: not age, not teeth, not you. It never grows old.</li>
 <li>It gets a <b>journal</b>: children, meals, fights, friends, grudges and every death it walked away from.</li>
+<li>Lift the star and the journal stays only as long as they do.</li>
 <li><b>Take control</b> to swim it yourself with the thumb stick, bite, build, dig and leave smells.</li>
 <li>Keep ramming a wall that creatures built and it cracks, then gives way. Your walls and the world's walls will not budge.</li>
 </ul></details>

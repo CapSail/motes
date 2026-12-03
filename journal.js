@@ -37,6 +37,10 @@ export function jClose(w, m) {
   const j = w.journals && w.journals[m.id]; if (!j) return;
   j.mortal = true; push(j, w.t, 'life', `The star was removed. ${m.name} is mortal again, aged ${Math.round(m.age)}s.`);
 }
+// a creature that gave up its star takes its journal with it when it dies
+export function jForget(w, id) {
+  const j = w.journals && w.journals[id]; if (j && j.mortal) delete w.journals[id];
+}
 export function jStat(w, m, k, n = 1) {
   const j = book(w, m); if (!j) return 0;
   j.stats[k] = (j.stats[k] || 0) + n; if (j.day[k] !== undefined) j.day[k] += n; return j.stats[k];

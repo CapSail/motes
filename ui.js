@@ -587,7 +587,7 @@ insp.addEventListener('click', e => {
     if (a === 'wire') { showWire = !showWire; renderInsp(true); return; }
     if (a === 'more') { showMore = !showMore; renderInsp(true); return; }
     if (a === 'follow') { if (!follow) { startFollow(m); return; } follow = false; }
-    if (a === 'fav') { S.toggleFav(w, m); showHint('', m.fav ? `${m.name} is immortal now. Nothing touches them until you lift the star.` : `${m.name} is mortal again.`); }
+    if (a === 'fav') { S.toggleFav(w, m); showHint('', m.fav ? `${m.name} is immortal now. Nothing touches them until you lift the star.` : `${m.name} is mortal again. The journal goes when they do.`); }
     if (a === 'feed') S.feedMote(m);
     if (a === 'clone') { const c = S.cloneMote(w, m); selId = c.id; }
     if (a === 'rename') { const n = prompt('Name', m.name); if (n) { m.name = n.slice(0, 28); const f = w.favs.find(f => f.id === m.id); if (f) f.name = m.name; } }

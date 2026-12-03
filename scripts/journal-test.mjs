@@ -13,5 +13,8 @@ ok('daily reviews written', kinds.day >= 20); ok('cheated death recorded', kinds
 const saved = S.serialize(w), w2 = S.deserialize(saved);
 ok('journals survive save and load', Object.keys(w2.journals).length === 3 && w2.journals[picks[0].id].entries.length === w.journals[picks[0].id].entries.length, 'save ' + (saved.length / 1024 | 0) + 'KB, journals ' + (JSON.stringify(w.journals).length / 1024 | 0) + 'KB');
 S.toggleFav(w, picks[2]); ok('unstar keeps the journal', w.journals[picks[2].id].mortal === true);
+const gone = picks[2].id; S.paint(w, 'smite', picks[2].x, picks[2].y, 3, 1); ok('an ex-immortal takes its journal with it', !w.motes.some(m => m.id === gone) && !w.journals[gone]);
+ok('immortal journals are untouched', !!w.journals[picks[0].id] && !!w.journals[picks[1].id]);
+const old = JSON.parse(saved); old.journals[999999] = Object.assign({}, old.journals[picks[0].id], { id: 999999, mortal: true }); const w3 = S.deserialize(JSON.stringify(old)); ok('old leftover entries are cleared on load', !w3.journals[999999] && Object.keys(w3.journals).length === 3);
 const lines = jText(w.journals[picks[0].id]).split('\n'); console.log('---- sample ----\n' + lines.slice(0, 14).join('\n') + '\n  ...\n' + lines.slice(-22).join('\n'));
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
