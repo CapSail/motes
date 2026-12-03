@@ -12,7 +12,8 @@ Runs in any browser, installs to a phone home screen as an app, works offline, a
 - Every creature has an **evolving brain**, a small recurrent neural net (NEAT style) that grows and rewires itself, and a **body grown from genes**.
 - **It takes two.** Mating is the only way the dish reproduces. Different kinds that live alike can cross, and the child takes the best of both.
 - **Eggs have logistics.** Nest keepers carry them home, hunters carry them on their backs until they hatch, parasites ride theirs on a host, and anything left out spoils or gets eaten.
-- Species split off, name themselves and go extinct. If hunters, parasites or egg thieves die out, newcomers eventually wander in (off in challenges, or with random events off).
+- **Food grows in meadows.** A full patch sends seed elsewhere, uneaten plants wither back into the soil, and poor ground grows less (`GROW` in `sim.js`; `scripts/food-spread.mjs` checks it).
+- Species split off, name themselves and go extinct. If hunters, parasites or egg thieves run thin, newcomers eventually wander in (off in challenges, or with random events off).
 
 ### Society
 - **Temperaments:** hivemind, herd, horde, pack hunter, ambusher, loner, plus parasites and egg thieves.

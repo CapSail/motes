@@ -11,7 +11,7 @@
 import { PACK } from './founders.js';
 import { jOpen, jClose, jForget, jAdd, jStat, jEat, jCheat, jDeath, jBirth, jTick } from './journal.js';
 import { featInit, featStep } from './features.js';
-import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN } from './eco.js';
+import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
 export const GN = Math.ceil((2 * R) / CELL);
@@ -330,7 +330,7 @@ function wild(hue) {
 
 // ---------- world ----------
 // the founding seed that makes the best Day 1 dish (found by scripts/seed-search.mjs)
-export const BEST_SEED = 92;
+export const BEST_SEED = 110;
 export function createWorld(seed = 1, opts = {}) {
   seedRng(seed); INNOV = 1000;
   const N = GN * GN;
@@ -493,19 +493,62 @@ function assignSpecies(w, c, hint) {
 }
 
 // ---------- food ----------
+// Wild plants grow as meadows, not heaps: they like to sprout beside their own kind, but a full patch sends the seed elsewhere,
+// the whole dish has a carrying capacity, and whatever nobody eats withers and goes back into the soil.
+export const BITE = { guard: 0.25, feast: 1.35 };              // how well a hunter fends off teeth that were not made for hunting
+export { PARA, BROOD };
+export const GROW = { rate: 50, sprout: 0.45, spread: 24, bin: 70, patch: 9, cap: 850, life: 300, rim: 0.8, farm: 4 };
+const patchSide = () => Math.ceil((2 * R) / GROW.bin);
+function patchIdx(x, y) {
+  const n = patchSide(), gx = Math.min(n - 1, Math.max(0, ((x + R) / GROW.bin) | 0)), gy = Math.min(n - 1, Math.max(0, ((y + R) / GROW.bin) | 0));
+  return gy * n + gx;
+}
+// how much food sits in each patch, and how much of the patch is open ground (patches at the glass or among walls hold less)
+function countPatches(w) {
+  const N = patchSide() ** 2;
+  if (!w.patch || w.patch.length !== N) { w.patch = new Uint16Array(N); w.room = new Float32Array(N); }
+  const c = w.patch, room = w.room, per = (CELL / GROW.bin) ** 2; c.fill(0); room.fill(0);
+  for (let i = 0; i < w.st.length; i++) if (w.st[i] !== 255 && w.st[i] !== 1) room[patchIdx((i % GN + 0.5) * CELL - R, (Math.floor(i / GN) + 0.5) * CELL - R)] += per;
+  for (const f of w.food) if (!f.dead) c[patchIdx(f.x, f.y)]++;
+}
+// how full the patch at this spot is (1 = full); richer soil holds more
+function patchFill(w, x, y) {
+  const i = cidx(x, y), p = patchIdx(x, y), soil = i < 0 ? 1 : (w.base ? w.base[i] : w.nut[i]);
+  return w.patch[p] / Math.max(0.6, GROW.patch * clamp(soil, 0.2, 1.4) * Math.min(1, w.room[p]));
+}
+const canSeed = (w, x, y) => x * x + y * y <= (R - 6) * (R - 6) && !solidAt(w, x, y) && patchFill(w, x, y) < 1;
+function wildSpot(w) {
+  if (!w.patch) countPatches(w);
+  if (w.food.length && rand() < GROW.sprout) {            // beside a neighbour, if there is still room in its patch
+    const p = w.food[(rand() * w.food.length) | 0], x = p.x + gauss() * GROW.spread, y = p.y + gauss() * GROW.spread;
+    if (canSeed(w, x, y)) return [x, y];
+  }
+  let best = null, bf = 9;                                  // otherwise the barer of two random spots
+  for (let k = 0; k < 2; k++) {
+    const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 10), x = Math.cos(a) * d, y = Math.sin(a) * d;
+    if (d > R * 0.86 && rand() > GROW.rim) continue;         // the ground right against the glass is a little poorer
+    if (!canSeed(w, x, y)) continue;
+    const fill = patchFill(w, x, y); if (fill < bf) { bf = fill; best = [x, y]; }
+  }
+  return best;
+}
+// each plant keeps for its own length of time, fixed by where it grew, so a meadow never dies off all at once
+const plantLife = f => GROW.life * (0.65 + 0.7 * (Math.abs(f.x * 12.9898 + f.y * 78.233) % 1));
 function spawnFood(w, x, y, k, e) {
   if (w.food.length >= w.foodMax + 600) return null;
-  if (x === null) {
-    if (w.food.length && rand() < 0.6) {
-      const p = w.food[(rand() * w.food.length) | 0];
-      x = p.x + gauss() * 22; y = p.y + gauss() * 22;
-    } else { const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 10); x = Math.cos(a) * d; y = Math.sin(a) * d; }
-  }
+  if (x === null) { const p = wildSpot(w); if (!p) return null; x = p[0]; y = p[1]; }
   if (x * x + y * y > (R - 6) * (R - 6)) return null;
   if (solidAt(w, x, y)) return null;                      // never inside a wall
   const f = { x, y, k, e, dead: false, age: 0 };
   w.food.push(f);
+  if (w.patch) w.patch[patchIdx(x, y)]++;
   return f;
+}
+// dishes saved before plants could wither may be carrying great heaps: thin them to full patches
+function thinHeaps(w) {
+  countPatches(w);
+  for (let i = w.food.length - 1; i >= 0; i--) { const f = w.food[i]; if (f.k === 0 && patchFill(w, f.x, f.y) > 1.3) { f.dead = true; w.patch[patchIdx(f.x, f.y)]--; } }
+  cleanFood(w);
 }
 
 // ---------- helpers ----------
@@ -683,7 +726,12 @@ export function step(w, dt) {
   // births / deaths bookkeeping
   if (w.deadN) { let j = 0; for (let i = 0; i < motes.length; i++) if (!motes[i].dead) motes[j++] = motes[i]; motes.length = j; }
   let fj = 0, fdead = 0;
-  for (let i = 0; i < food.length; i++) { const f = food[i]; if (f.k === 1) { f.age += dt; f.e -= dt * 0.16; if (f.e <= 0.5) f.dead = true; } if (f.dead) fdead++; }
+  for (let i = 0; i < food.length; i++) {
+    const f = food[i];
+    if (f.k === 1) { f.age += dt; f.e -= dt * 0.16; if (f.e <= 0.5) f.dead = true; }
+    else if (!f.dead && (f.age += dt) > plantLife(f)) { f.e -= dt * 0.6; if (f.e <= 0.5) { f.dead = true; giveNut(w, f.x, f.y, NUT.pellet); } }
+    if (f.dead) fdead++;
+  }
   if (fdead) { for (let i = 0; i < food.length; i++) if (!food[i].dead) food[fj++] = food[i]; food.length = fj; }
 
   // slow world systems
@@ -761,7 +809,7 @@ function body(w, m, dt, tempG) {
   } else if (m.imm > 0) m.imm -= dt;
   if (m.hurt > 0) m.hurt -= dt * 2;
   gain += ecoRest(w, m, idx);
-  if (m.para) drain *= 0.8 + 5 * Math.max(0, (w.paraShare || 0) - (w.mire ? 0.17 : 0.11));   // small and built to wait, but too many of them fight over the same blood
+  if (m.para) drain *= 0.8 + 5 * Math.max(0, (w.paraShare || 0) - (w.mire ? PARA.mire : PARA.most));   // small and built to wait, but too many of them fight over the same blood
   if (m.g.sup && m.g.sup.regen) { gain += 1.7; m.venom = 0; m.sick = Math.max(0, m.sick - 2 * dt); }
   if (m.para) m.venom = 0;                     // a drinker of other bodies shrugs off their stings
   if (m.venom > 0) { drain += 3 * (1 - m.toxr * 0.7); m.venom -= dt; m.why2 = 'sting'; m.hurt = Math.max(m.hurt, 0.5); }
@@ -1056,9 +1104,9 @@ function think(w, m, i, dtt) {
     if (tgt.sting && m.fav && jAdd(w, m, 'fight', `Was poisoned by ${tgt.name}'s stinger.`, 'stung', 120)) jStat(w, m, 'stung');
     if (tgt.sting) m.venom = Math.max(m.venom, 3 + 4 * tgt.sting);          // biting a stinger hurts
     if (m.sting) tgt.venom = Math.max(tgt.venom, 2 + 3 * m.sting);
-    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (tgt.para ? (tgt.latch === m.id ? 0.0012 : 0) : 1);
+    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (m.diet < 0.55 && tgt.diet >= 0.55 && !tgt.para && !tgt.brood && !(w.challenge && w.challenge.line === m.ln) ? BITE.guard : 1) * (tgt.para ? (tgt.latch === m.id ? 0.0012 : 0) : 1);
     if (!tgt.fav && rand() < p) {
-      const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt);
+      const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt) * (m.diet >= 0.55 && !m.para && !m.brood ? BITE.feast : 1);
       m.e = Math.min(m.cap, m.e + gainE); m.kills++; w.counters.kills++; m.actK = 3;
       if (m.fav) { jStat(w, m, 'kills'); jAdd(w, m, 'fight', `Hunted down and ate ${tgt.name}${tgt.sp === m.sp ? ', one of its own kind' : ' (' + ((w.species.get(tgt.sp) || {}).name || 'another kind') + ')'}.`); }
       if (kill(w, tgt, 'eaten', m.id)) { milestone2(w, m, 'kill', `First kill: ${m.name} caught ${tgt.name}.`); if (tgt.sp === m.sp) milestone(w, 'cannibal', `Cannibalism! ${m.name} ate one of its own kind.`); }
@@ -1185,13 +1233,15 @@ function birth(w, pa, pb, energy, twin) {
 
 // ---------- slow systems ----------
 function growFood(w, dt) {
-  const rate = 70 * w.fert * w.light * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
+  countPatches(w);
+  const rate = GROW.rate * w.fert * w.light * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
+  const hold = Math.min(w.foodMax, GROW.cap * clamp(w.fert, 0.3, 1.5) * (w.bloom > 0 ? 1.35 : 1) * (w.drought > 0 ? 0.7 : 1));
   if (w.drought > 0) w.drought -= dt;
   const room = w.foodMax - w.food.length;
   if (w.bloom > 0) w.bloom -= dt;
-  let n = rate * dt, k = 0;
+  let n = rate * dt * clamp(2 * (1 - w.food.length / hold), 0, 1), k = 0;      // growth eases off as the dish fills
   while (n > 0 && k < room) {
-    if (n >= 1 || rand() < n) { const f = spawnFood(w, null, null, 0, 18); if (f) { const ix = cidx(f.x, f.y); if (ix >= 0) { if (rand() > w.nut[ix]) w.food.pop(); else { f.e = 18 * (0.7 + 0.46 * Math.min(1.2, w.nut[ix])); w.nut[ix] = Math.max(0, w.nut[ix] - NUT.pellet); } } } }
+    if (n >= 1 || rand() < n) { const f = spawnFood(w, null, null, 0, 18); if (f) { const ix = cidx(f.x, f.y); if (ix >= 0) { if (rand() > Math.min(w.nut[ix], w.base ? w.base[ix] * 1.3 + 0.15 : 9)) { w.food.pop(); w.patch[patchIdx(f.x, f.y)]--; } else { f.e = 18 * (0.7 + 0.46 * Math.min(1.2, w.nut[ix])); w.nut[ix] = Math.max(0, w.nut[ix] - NUT.pellet); } } } }
     n -= 1; k++;
   }
 }
@@ -1216,7 +1266,7 @@ export function clearWalls(w) {
   f.length = j;
 }
 const FARM_FULL = 2;                                    // how many plants a farm tile holds before it waits to be harvested
-const farmHasRoom = (w, i, strength) => w.crop[i] < FARM_FULL || (strength < 255 && w.food.length < w.foodMax);      // your farms stop at a couple per tile; creature farms may pile higher while the dish has room
+const farmHasRoom = (w, i, strength) => w.crop[i] < FARM_FULL || (strength < 255 && w.crop[i] < GROW.farm && w.food.length < w.foodMax);      // your farms stop at a couple per tile; creature farms may stack a few more
 function structures(w, dt) {
   if (w.walls > 0) clearWalls(w);
   const N = GN * GN, st = w.st, hp = w.hp;
@@ -1491,7 +1541,7 @@ export function serialize(w) {
     sick: w.sick, plagueOn: w.plagueOn, plagueDead: w.plagueDead,
     st: u8b64(w.st), hp: u8b64(w.hp), store: u8b64(q8(w.store, 1)), heat: u8b64(q8(w.heat, 100, 128)), tox: u8b64(q8(w.tox, 255)), nut: u8b64(q8(w.nut, 170)),
     chem: w.chem.map(c => u8b64(q8(c, 80))),
-    food: w.food.map(f => [Math.round(f.x), Math.round(f.y), f.k, Math.round(f.e)]),
+    food: w.food.map(f => [Math.round(f.x), Math.round(f.y), f.k, Math.round(f.e), Math.round(f.age)]),
     species: [...w.species.values()].map(s => ({ id: s.id, name: s.name, hue: s.hue, rep: packG(s.rep), peak: s.peak, born: s.born, ext: s.ext, par: s.par, sh: s.shown ? 1 : 0 })),
     motes: w.motes.map(m => ({ i: m.id, ln: m.ln || 0, sn: m.strain, n: m.name, g: packG(m.g), x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10, h: Math.round(m.h * 100) / 100, e: Math.round(m.e * 10) / 10, a: Math.round(m.age * 10) / 10, gen: m.gen, sp: m.sp, p: m.par, pa: m.pa, pb: m.pb, fr: [...m.fr].map(([id, s]) => [id, Math.round(s * 100) / 100]), an: m.anc, k: m.kids, kl: m.kills, f: m.fav ? 1 : 0, sk: Math.round(m.sick * 10) / 10, im: Math.round(m.imm) })),
   });
@@ -1507,7 +1557,7 @@ export function deserialize(str) {
   d.chem.forEach((c, k) => w.chem[k].set(f8(b64u8(c), 80)));
   let sc = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255) sc++;
   w.stCount = sc;
-  for (const f of d.food) w.food.push({ x: f[0], y: f[1], k: f[2], e: f[3], dead: false, age: 0 });
+  for (const f of d.food) { const p = { x: f[0], y: f[1], k: f[2], e: f[3], dead: false, age: f[4] || 0 }; if (f[4] === undefined && !p.k) p.age = plantLife(p) * (Math.abs(p.x * 3.17 + p.y * 7.73) % 1) * 0.8; w.food.push(p); }
   for (const s of d.species) w.species.set(s.id, { id: s.id, name: s.name, hue: s.hue, rep: unpackG(s.rep), count: 0, peak: s.peak, born: s.born, ext: s.ext, par: s.par, shown: s.sh === undefined ? true : !!s.sh });
   for (const p of d.motes) {
     const m = makeMote(w, unpackG(p.g), p.x, p.y, p.e, p.gen);
@@ -1520,6 +1570,7 @@ export function deserialize(str) {
     const lns = w.realms.sides.filter(Boolean).map(s => s.ln);
     for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255 && w.hp[i] >= 244 && (lns.includes(w.own[i]) || (w.st[i] === 1 && !w.own[i] && Math.abs((i % GN + 0.5) * CELL - R) < 90))) fixCell(w, i);
   }
+  w.patch = null; if (d.food.length && d.food[0].length < 5) thinHeaps(w);
   w.nextId = Math.max(w.nextId, d.nextId);
   w.deadN = 0; sample(w);
   return w;

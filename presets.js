@@ -16,7 +16,7 @@ export const CHALLENGES = [
   ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 12 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
-const CHALLENGE_SEED = { winter: 15, keepers: 33 };   // dishes where each is lost if left alone and winnable with a little help
+const CHALLENGE_SEED = { winter: 15, keepers: 4 };   // dishes where each is lost if left alone and winnable with a little help
 function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
   const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
   family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });
@@ -86,13 +86,13 @@ export const KINDS = {
 export function presetWorld(id, seed) {
   const w = S.createWorld(seed || CHALLENGE_SEED[id] || S.BEST_SEED);
   const at = (r, a) => [Math.cos(a) * S.R * r, Math.sin(a) * S.R * r];
-  if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.5; }
+  if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.4; }
   else if (id === 'barrens') { tweakSoil(w, 'barren'); w.nut.set(w.base); w.food.length = 0; const oases = [[0, 0], [-0.55, -0.35], [0.55, -0.3], [-0.35, 0.55], [0.45, 0.5]]; w.motes.forEach((m, i) => { const [ox, oy] = oases[i % 5]; m.x = ox * S.R + ((i * 37) % 60) - 30; m.y = oy * S.R + ((i * 53) % 60) - 30; }); for (const [ox, oy] of oases) for (let k = 0; k < 14; k++) S.paint(w, 'food', ox * S.R, oy * S.R, 60, 0.1); }
-  else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.5; twoKingdoms(w); S.clearWalls(w); }
+  else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.15; twoKingdoms(w); S.clearWalls(w); }
   else if (id === 'hunting') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.hunter, ...at(0.5, 0.4), 4); drop(w, KINDS.hunter, ...at(0.5, 2.8), 4); drop(w, KINDS.apex, ...at(0.65, 4.6), 2); drop(w, KINDS.thief, ...at(0.45, 5.6), 5); }
   else if (id === 'swarm') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.grazer, ...at(0.3, 1), 10); drop(w, KINDS.parasite, ...at(0.2, 4), 12); }
   else if (id === 'winter') {
-    w.events = false; w.fert = 0.55; w.challenge = { id, until: 6 * D, need: 60, ice: [1.2 * D, 3.9 * D], done: null };
+    w.events = false; w.fert = 0.68; w.challenge = { id, until: 6 * D, need: 60, ice: [1.2 * D, 3.9 * D], done: null };
   } else if (id === 'keepers') {
     w.events = false; tweakSoil(w, 'rich'); w.nut.set(w.base);
     const kin = drop(w, Object.assign({}, KINDS.grazer, { brain: 'grazer', arms: 1, tool: 2, armor: 0.45, size: 0.55, speed: 0.55, bond: 0.95, energy: 0.9, name: 'Keeper' }), 0, 0, 14);

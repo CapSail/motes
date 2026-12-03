@@ -46,6 +46,7 @@ const within = (f, o) => (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < f.r * f.r;
 function fruit(w, x, y) { const p = A.spawnFood(w, x, y, 0, 55); return !!p; }
 const gilded = (w, x, y, r) => { let n = 0; for (const p of w.food) if (!p.dead && p.k === 0 && p.e > 30 && (p.x - x) ** 2 + (p.y - y) ** 2 < r * r) n++; return n; };
 
+export const ARRIVE = { wait: 80, hunt: 4, para: 4, thief: 3, huntShare: 0.05, mirePara: 14 };
 export function featStep(w, dt) {
   const F = w.features, { R, rand } = A;
   if (F) {
@@ -63,9 +64,11 @@ export function featStep(w, dt) {
         const nx = f.x + Math.cos(f.h) * 26 * dt, ny = f.y + Math.sin(f.h) * 26 * dt;
         if (nx * nx + ny * ny > (R - 50) ** 2 || A.solidAt(w, nx, ny)) { f.h += 2.5; if (A.solidAt(w, f.x, f.y)) { f.x = (rand() - 0.5) * R; f.y = (rand() - 0.5) * R; } }
         else { f.x = nx; f.y = ny; }
-        const grab = (o, s) => { const dx = o.x - f.x, dy = o.y - f.y, d = Math.hypot(dx, dy); if (d > 46 || d < 1) return false; const x = o.x + (-dy / d * s - dx / d * s * 0.25) * dt, y = o.y + (dx / d * s - dy / d * s * 0.25) * dt; if (x * x + y * y < (R - 12) ** 2 && !A.solidAt(w, x, y)) { o.x = x; o.y = y; } return true; };
-        for (const m of w.motes) if (!m.dead && !m.fav && grab(m, 70)) { m.h += 4 * Math.min(dt, 0.25); m.v *= 0.96; }
-        for (const p of w.food) if (!p.dead) grab(p, 60);
+        const grab = (o, s, pull) => { const dx = o.x - f.x, dy = o.y - f.y, d = Math.hypot(dx, dy); if (d > 46 || d < 1) return false; const x = o.x + (-dy / d * s - dx / d * s * pull) * dt, y = o.y + (dx / d * s - dy / d * s * pull) * dt; if (x * x + y * y < (R - 12) ** 2 && !A.solidAt(w, x, y)) { o.x = x; o.y = y; } return true; };
+        for (const m of w.motes) if (!m.dead && !m.fav && grab(m, 70, 0.25)) { m.h += 4 * Math.min(dt, 0.25); m.v *= 0.96; }
+        for (const p of w.food) if (!p.dead && grab(p, 60, -0.55) && rand() < 1.1 * dt) {      // and what it picks up it throws well clear, so nothing heaps up behind it
+          const a = rand() * 6.283, d = 60 + rand() * 130, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (x * x + y * y < (R - 12) ** 2 && !A.solidAt(w, x, y)) { p.x = x; p.y = y; }
+        }
         f.t -= dt; if (f.t <= 0) { f.t = 0.7; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = A.cidx(f.x + dx * A.CELL, f.y + dy * A.CELL); if (i >= 0 && w.st[i] !== 255) { w.nut[i] = Math.min(1.35, w.nut[i] + 0.5); if (w.base) w.base[i] = Math.min(1.1, w.base[i] + 0.12); } } if (rand() < 0.25) A.spawnFood(w, f.x, f.y, 0, 18); }
       } else if (f.k === 'grass') {
         for (const m of w.motes) if (within(f, m)) m.grass = 1;
@@ -75,7 +78,7 @@ export function featStep(w, dt) {
       } else if (f.k === 'spring') {
         for (const m of w.motes) {
           if (m.dead || !m.para || !m.latch) continue; const h = w.byId.get(m.latch); if (!h || !within(f, h)) continue;
-          m.latch = 0; m.latchCd = 9; m.e -= m.cap * 0.2; const a = rand() * 6.283, x = f.x + Math.cos(a) * (f.r + 14), y = f.y + Math.sin(a) * (f.r + 14); if (!A.solidAt(w, x, y)) { m.x = x; m.y = y; }
+          m.latch = 0; m.latchCd = 9; m.e -= m.cap * 0.1; const a = rand() * 6.283, x = f.x + Math.cos(a) * (f.r + 14), y = f.y + Math.sin(a) * (f.r + 14); if (!A.solidAt(w, x, y)) { m.x = x; m.y = y; }
           w.counters.washed = (w.counters.washed || 0) + 1; w.splash = [h.x, h.y, w.t]; A.milestone(w, 'washed', 'A parasite was washed off in a salt spring.');
         }
         // a creature with something drinking from it heads for the nearest salt
@@ -94,20 +97,21 @@ export function featStep(w, dt) {
 // A dish that has lost its hunters, parasites or egg thieves does not stay tame forever: after a quiet spell a small
 // party wanders in from the edge. From then on they live, mate and die by the same rules as everyone else.
 const ARRIVALS = [
-  ['hunt', 3, 4, m => !m.para && !m.brood && m.diet >= 0.55, 'A hunting party has wandered in from the edge of the dish.', { brain: 'hunter', diet: 0.76, size: 0.6, speed: 0.72, bond: 0.8, arms: 1, tool: 0, energy: 0.95 }],
-  ['para', 3, 6, m => m.para, 'Something small and hungry has drifted in: new parasites.', { brain: 'scavenger', diet: 0.5, size: 0.35, speed: 0.68, role: 'parasite', energy: 0.95 }],
-  ['thief', 2, 4, m => m.brood, 'Egg thieves have slipped in from the edge of the dish.', { brain: 'scavenger', diet: 0.5, size: 0.4, speed: 0.62, role: 'brood', arms: 0, energy: 0.95 }],
+  ['hunt', 4, m => !m.para && !m.brood && m.diet >= 0.55, 'A hunting party has wandered in from the edge of the dish.', { brain: 'hunter', diet: 0.76, size: 0.6, speed: 0.72, bond: 0.8, arms: 1, tool: 0, energy: 0.95 }],
+  ['para', 6, m => m.para, 'Something small and hungry has drifted in: new parasites.', { brain: 'scavenger', diet: 0.5, size: 0.35, speed: 0.68, role: 'parasite', energy: 0.95 }],
+  ['thief', 4, m => m.brood, 'Egg thieves have slipped in from the edge of the dish.', { brain: 'scavenger', diet: 0.5, size: 0.4, speed: 0.62, role: 'brood', arms: 0, energy: 0.95 }],
 ];
 function newcomers(w, dt) {
   w.arriveT = (w.arriveT || 0) + dt; if (w.arriveT < 5) return;
   const step = w.arriveT; w.arriveT = 0;
   if (w.challenge || w.events === false) return;
   const gone = w.gone || (w.gone = {});
-  for (const [key, floor, n, is, text, design] of ARRIVALS) {
+  for (const [key, n, is, text, design] of ARRIVALS) {
     let c = 0; for (const m of w.motes) if (is(m)) c++; for (const e of w.eggs) if (is(e.m)) c++;
-    if (c >= floor) { gone[key] = 0; continue; }
+    const need = key === 'hunt' ? Math.max(ARRIVE.hunt, Math.round(w.motes.length * ARRIVE.huntShare)) : key === 'para' && w.mire ? ARRIVE.mirePara : ARRIVE[key];
+    if (c >= need) { gone[key] = 0; continue; }
     gone[key] = (gone[key] || 0) + step;
-    if (gone[key] < 110 || w.motes.length < (key === 'para' ? 60 : 35) || w.motes.length + n >= w.maxPop) continue;
+    if (gone[key] < ARRIVE.wait || w.motes.length < (key === 'para' ? 60 : 35) || w.motes.length + n >= w.maxPop) continue;
     for (let k = 0; k < 12; k++) {
       const a = A.rand() * 6.283, x = Math.cos(a) * A.R * 0.78, y = Math.sin(a) * A.R * 0.78;
       if (A.solidAt(w, x, y) || !A.spawn(w, x, y, design, n)) continue;

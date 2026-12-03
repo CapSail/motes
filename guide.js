@@ -153,7 +153,7 @@ export function guideHTML() {
 
 <details><summary>Eating, mating and eggs</summary>
 <ul>
-<li><b>The food chain</b> runs from sun drinkers and grazers through omnivores to hunters and apex hunters. Eating down the chain pays. Picking on your equals does not.</li>
+<li><b>The food chain</b> runs from sun drinkers and grazers through omnivores to hunters and apex hunters. Eating down the chain pays. Picking on your equals does not. Hunters are hard to bring down with teeth that were not made for hunting.</li>
 <li><b>Mating</b> is the only way the dish makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
 <li><b>Different kinds can pair up</b> when they live alike and their own kind is scarce. The child takes the best of both.</li>
 <li><b>Nest keepers</b>, mostly grazers and the peaceful, carry the egg home and set it among the nests.</li>
@@ -176,7 +176,7 @@ export function guideHTML() {
 <li><b>Parasites</b> latch onto bigger bodies and drink. They court like anyone else, and their eggs ride along on the host.</li>
 <li><b>Egg thieves</b> are lean, long snouted and unashamed. They will chew through a wall to see what is behind it.</li>
 <li><b>Plague</b> spreads by touch and changes as it goes. Survivors resist it, until it learns.</li>
-<li><b>Newcomers.</b> If the hunters, parasites or thieves die out, a new party eventually wanders in from the edge. Switch off random events if you would rather they stayed gone.</li>
+<li><b>Newcomers.</b> If the hunters, parasites or thieves run thin, a new party eventually wanders in from the edge. Switch off random events if you would rather they stayed gone.</li>
 </ul></details>
 
 <details><summary>Your hands: building, weather and powers</summary>
@@ -246,7 +246,7 @@ export function guideHTML() {
 
 <details><summary>The land and the story</summary>
 <ul>
-<li>A day lasts 200 seconds. Plants grow best by daylight, on rich soil. Overgraze it and it needs a rest. The top of the dish runs cooler than the bottom.</li>
+<li>A day lasts 200 seconds. Plants grow in meadows, best by daylight and on rich soil. A full patch sends its seed elsewhere, and whatever nobody eats withers back into the ground. Overgraze the soil and it needs a rest. The top of the dish runs cooler than the bottom.</li>
 <li><b>The creatures</b> lists every kind, living and gone, with a family tree and records. Rename any kind you like.</li>
 <li><b>The story</b> is the dish's diary: firsts, feuds, dynasties, obituaries and the year in review.</li>
 </ul></details>
@@ -280,6 +280,7 @@ export function aboutHTML() {
 <li>A rebuilt Workshop, new body plans and family crests.</li>
 <li>Seven dish shapes, and something in every world that exists nowhere else.</li>
 <li>Director mode. Sit back.</li>
+<li>Food that spreads into meadows, and hunters that can hold their own.</li>
 </ul>
 <h4>Credits</h4>
 <ul>

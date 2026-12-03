@@ -41,7 +41,9 @@ function temperOf(m) {
 export const ecoKin = (m, o) => o.sp === m.sp || A.relOf(m, o) > 0 || (m.homer && o.homer && m.diet < 0.35 && o.diet < 0.35) || !!(m.home && o.home && m.home[0] === o.home[0] && m.home[1] === o.home[1]);
 const scares = (m, o) => !o.para && o.diet > 0.55 && m.diet < 0.45 && !m.para && o.r > m.r * 0.75 && !ecoKin(m, o);
 const rare = m => m.para || m.brood || m.diet >= 0.5;
-export const ecoReady = (w, m) => m.age > m.matureAge && m.e >= Math.min(m.thr, m.cap * (rare(m) ? 0.52 : 0.72)) && !(m.carry > (m.homer ? 1 : 0)) && w.t - (m.bred || -999) > (m.para ? 14 : m.brood ? 18 : m.diet > 0.65 ? 38 : 11) && !(m.para && (w.paraShare || 0) >= (w.mire ? 0.17 : 0.11)) && !(m.brood && (w.broodShare || 0) >= 0.12);
+export const PARA = { most: 0.09, mire: 0.2 };       // the largest share of the dish that parasites will breed up to
+export const BROOD = { hunt: 26, thief: 0.08 };      // seconds a hunter waits between young; the largest share egg thieves breed up to
+export const ecoReady = (w, m) => m.age > m.matureAge && m.e >= Math.min(m.thr, m.cap * (rare(m) ? 0.52 : 0.72)) && !(m.carry > (m.homer ? 1 : 0)) && w.t - (m.bred || -999) > (m.para ? 14 : m.brood ? 18 : m.diet > 0.65 ? BROOD.hunt : 11) && !(m.para && (w.paraShare || 0) >= (w.mire ? PARA.mire : PARA.most)) && !(m.brood && (w.broodShare || 0) >= BROOD.thief);
 // two creatures can have young together if they live the same way; different kinds can too, and their young take the best of both
 export const ecoPair = (m, o) => m.para === o.para && m.brood === o.brood && (m.sp === o.sp || m.para || m.brood || (m.diet >= 0.5 && o.diet >= 0.5) || (m.diet < 0.4 && o.diet < 0.4) || (Math.abs(m.diet - o.diet) < 0.18 && Math.abs(m.r - o.r) < 3));
 export const roleOf = m => (m.para ? 'Parasite' : m.brood ? 'Egg thief' : ROLES[m.tier]);
@@ -407,8 +409,8 @@ export function ecoRest(w, m, i) {
   return 0;
 }
 export function ecoCanBreed(w, m) {
-  if (m.para) return (w.paraShare || 0) < 0.1 && w.t - (m.bred || -999) > 28;
-  if (m.brood) return (w.broodShare || 0) < 0.1 && w.t - (m.bred || -999) > 35;
+  if (m.para) return (w.paraShare || 0) < (w.mire ? PARA.mire : PARA.most) + 0.01 && w.t - (m.bred || -999) > 28;
+  if (m.brood) return (w.broodShare || 0) < BROOD.thief - 0.02 && w.t - (m.bred || -999) > 35;
   const t = myTown(w, m);                    // a creature with a home carries its young there, unless it cannot make it in time
   if (!t || dist2(m, t) < Math.max(175, t.r + 75) ** 2) { m.wait = 0; return true; }
   if (!m.wait || w.t - m.wait > 130) m.wait = w.t;
