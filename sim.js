@@ -52,6 +52,7 @@ const OUT_ID = 500;                      // output node ids are 500..512, hidden
 export const IN_NAMES = Object.keys(IN).map(s => s.toLowerCase());
 export const OUT_NAMES = Object.keys(OUT).map(s => s.toLowerCase());
 const MAXH = 48, MAXC = 420;
+const EVEN = 180;      // the brain size where chance alone adds and drops wiring equally often. Beyond it, only brains that earn their keep stay big
 
 // ---------- body genes ----------
 export const B = {
@@ -227,7 +228,7 @@ function mutateG(g) {
     c.splice(i, 1);
     c.push({ k: ckey(old.s, id), s: old.s, d: id, w: 1 }, { k: ckey(id, old.d), s: id, d: old.d, w: old.w });
   }
-  if (rand() < 0.04 * bs && c.length > 4) c.splice((rand() * c.length) | 0, 1);  // remove connection
+  if (rand() < 0.17 * bs * c.length / EVEN && c.length > 4) c.splice((rand() * c.length) | 0, 1);  // remove connection: the more wiring there is, the more there is to lose
   if (g.h.length) {                                       // prune hidden nodes that lost all their links
     const used = new Set(); for (const x of c) { used.add(x.s); used.add(x.d); }
     g.h = g.h.filter(h => used.has(h));
@@ -241,9 +242,9 @@ function cross(ga, gb) {
   for (const c of ga.c) {
     seen.add(c.k); const o = mb.get(c.k);
     if (o) out.push({ k: c.k, s: c.s, d: c.d, w: rand() < 0.5 ? c.w : o.w });
-    else if (rand() < 0.65) out.push({ k: c.k, s: c.s, d: c.d, w: c.w });
+    else if (rand() < 0.5) out.push({ k: c.k, s: c.s, d: c.d, w: c.w });      // half of what only one parent has: a child is no bigger than its parents just for having two
   }
-  for (const c of gb.c) if (!seen.has(c.k) && rand() < 0.65) out.push({ k: c.k, s: c.s, d: c.d, w: c.w });
+  for (const c of gb.c) if (!seen.has(c.k) && rand() < 0.5) out.push({ k: c.k, s: c.s, d: c.d, w: c.w });
   if (out.length > MAXC) out.length = MAXC;
   const hs = new Set(); for (const c of out) { if (c.s >= 1000) hs.add(c.s); if (c.d >= 1000) hs.add(c.d); }
   let h = [...hs], c2 = out;

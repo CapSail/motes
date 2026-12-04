@@ -221,3 +221,14 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Checked: no dead dish in 64 runs x 1 h, 24 x 3 h and 12 partway to 10 h (2 to 9 hours reached). At 1 h, per dish: population 118 ± 30, tribes 22.5 ± 5, towns 9.5 ± 2, biggest town 25 ± 8 (peaks to 35 ± 13), per hour 2.7 move-ins, 2.0 wars, 4.2 partings, with wide spread. Ten rule tests pass; killers dropped into a dish last and the dish lives; both challenges lost when left alone at the app's own step. Phone-size menu check in the preview, no console errors; not tried on a real phone.
 - Open: tribes still thin out on long runs (it predates the town fix). A full 10-hour run of 12 dishes was started after publishing; see the next note.
 - Ten hours, 12 dishes, 3.5 rules: none died. Against the pre-houses rules on the 10 shared seeds, hours 5-10: tribes 6.8 -> 6.9 (thinning NOT fixed; 24 in hour 1), population 72 -> 73 (about 120 in hour 1), towns 4.3 -> 7.3, and town counts differ more between dishes (spread 1.0 -> 3.3).
+
+## 2026-12-03: Motes 3.6, why tribes thinned out, and the fix
+
+- Cause: brains keep growing. `cross` keeps 65% of wiring only one parent has (children come out bigger), and `mutateG` adds more than it drops. Average went about 175 -> 300 connections in 4 h. Big brains cost more to feed, and `dist` measures wiring as a fraction, so new tribes almost stop forming (about 29 per 15 min early, under 2 by hour 4).
+- Candidate fix (sim.js): in `cross` use 0.5 instead of 0.65 (both lines); in `mutateG` drop a connection with probability `0.17 * bs * c.length / 180` instead of `0.04 * bs`.
+- Measured, live 3.5 -> candidate: 1 h (64 dishes) creatures 118 -> 151, tribes 22 -> 39; 3 h (24) 105 -> 151, 12 -> 27; hours 7.5-10 (12) 69 -> 103, 6.8 -> 11.3; biggest town grows too. No dead dish. Trade-off: fewer pure plant eaters late on (40% -> 16%), more mixed eaters. Tribes still decline, more slowly.
+- Cap okayed publishing. Applied (`EVEN` in sim.js). Ten rule tests pass; saved 3.5 dishes carry on fine under it.
+- Challenges unchanged (step 0.05, 6 variants): winter seed 20 untouched 0/6, helped 6/6; keepers seed 9 untouched 1/6, cared for 6/6.
+- Day 1 seed stays 130 (among the liveliest of 65 under the new rules; about 350 creatures around minute 15-30, then about 170).
+- Evolved worlds regrown: A is seed 531 (melting pot), B is seed 448 (restless country), both 75 sim-minutes.
+- Hunters dropped into dishes (`killer-test`): 36 seeds each way, one dish died under 3.6 (seed 110) and none under 3.5; at 30 minutes the median dish with hunters in it held 128 creatures under 3.6 against 94 (24-seed batch). Welcome card rewritten for 3.6. Not tried on a real phone.

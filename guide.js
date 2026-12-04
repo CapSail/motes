@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '3.5';
+export const VERSION = '3.6';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -254,7 +254,7 @@ export function guideHTML() {
 </ul></details>
 
 <details><summary>Brains</summary>
-<p>Real little neural networks. Senses go in, actions come out, and the wiring in between is inherited, mixed and mutated. It can grow new neurons. Smarter costs more to run, so it has to earn its keep. Founders start with a few instincts. The rest they work out.</p>
+<p>Real little neural networks. Senses go in, actions come out, and the wiring in between is inherited, mixed and mutated. It can grow new neurons. Smarter costs more to run, so extra wiring has to earn its keep or it gets dropped along the way. Founders start with a few instincts. The rest they work out.</p>
 <details><summary>Every sense</summary><ul>${IN_NAMES.map(k => li(SENSE, IN_LABEL, k)).join('')}</ul></details>
 <details><summary>Every action</summary><ul>${OUT_NAMES.map(k => li(ACTION, OUT_LABEL, k)).join('')}</ul></details></details>
 
