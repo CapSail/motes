@@ -236,3 +236,4 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 ## 2026-12-03: anonymous play counter
 
 - Asked for through the PM chat; Cap okayed publishing it here, with the About line updated. Code is `..pp_plays\ping.js` with APP = 'motes', at the end of `ui.js`: one +1 per device per day, no IDs or personal data, never on localhost, fails silently, uses only the `p.motes` storage key.
+- Later the same day Cap chose not to mention the counter in the app: the About page says nothing on the subject (and the old "no tracking" wording stays gone). README keeps the technical note. Cache `motes-v3.6.2`.
