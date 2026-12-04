@@ -235,5 +235,11 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 
 ## 2026-12-03: anonymous play counter
 
-- Asked for through the PM chat; Cap okayed publishing it here, with the About line updated. Code is `..pp_plays\ping.js` with APP = 'motes', at the end of `ui.js`: one +1 per device per day, no IDs or personal data, never on localhost, fails silently, uses only the `p.motes` storage key.
+- Asked for through the PM chat; Cap okayed publishing it here, with the About line updated. Code is `..\app_plays\ping.js` with APP = 'motes', at the end of `ui.js`: one +1 per device per day, no IDs or personal data, never on localhost, fails silently, uses only the `p.motes` storage key.
 - Later the same day Cap chose not to mention the counter in the app: the About page says nothing on the subject (and the old "no tracking" wording stays gone). README keeps the technical note. Cache `motes-v3.6.2`.
+
+## 2026-12-03: Motes 3.67.3, every dish starts over
+
+- Cap asked for this version number, a reset of all dishes, a full menu check and a publish.
+- `WORLD_VER` bumped: each device drops its saved dish (starred creatures and journals in it too) once and opens a fresh Day 1. Workshop creatures stay. No rule changes since 3.6.
+- Checked in the preview at phone size: the reset (old save dropped, Workshop kept), every menu page and tab, the guide, the tour, all twelve worlds, creature panel, journals, tools, view layers, director, Workshop save and drop. No bad text or console errors. Dish file download and load not clicked; not tried on a real phone.

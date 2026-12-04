@@ -1,4 +1,4 @@
-const V = 'motes-v3.6.2';
+const V = 'motes-v3.67.3';
 const FILES = ['./', 'index.html', 'ui.js', 'sim.js', 'guide.js', 'founders.js', 'journal.js', 'eco.js', 'presets.js', 'workshop.js', 'features.js', 'director.js', 'names.js', 'hooks.js', 'customs.js', 'houses.js', 'houses-ui.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

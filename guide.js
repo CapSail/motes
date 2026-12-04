@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '3.6';
+export const VERSION = '3.67.3';
 export const RELEASED = 'December 2026';
 
 const SENSE = {

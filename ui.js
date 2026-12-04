@@ -28,8 +28,8 @@ let catching = null;
 
 // ---------- boot ----------
 let firstRun = false, restarted = false;
-// Bump this when a new version should start every dish over (the old dishes were made under old body and wall rules). Each device restarts once.
-const WORLD_VER = '3-2026-12-03', VERKEY = 'motes.worldVer';
+// Bump this when a new version should start every dish over. Each device drops its saved dish once; Workshop creatures stay.
+const WORLD_VER = '3.67.3-2026-12-03', VERKEY = 'motes.worldVer';
 function load() {
   try {
     if (localStorage.getItem(VERKEY) !== WORLD_VER) {
@@ -268,7 +268,7 @@ function welcome3() {
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">New: tribes stick around. Long-running dishes now keep far more of them, and more creatures too. Families around a town still take in friends, move in together or go to war, and found colonies, each dish by its own customs.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button><div class="dim" style="max-width:320px">Your dish carries on either way and picks up the change on its own.</div>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Every dish starts over with this version, so yours is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Tribes now stick around: long-running dishes keep far more of them, and more creatures too. Families around a town take in friends, move in together or go to war, and found colonies, each dish by its own customs.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
