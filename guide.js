@@ -306,5 +306,5 @@ export function aboutHTML() {
 <li>The growing brains owe a debt to NEAT, the method by Kenneth Stanley and Risto Miikkulainen.</li>
 </ul>
 <h4>Under the hood</h4>
-<p>Plain web code. No libraries, accounts, ads or tracking. Every creature and stone is drawn live, it works offline once installed, and your dish never leaves your device.</p>`;
+<p>Plain web code. No libraries, accounts or ads. Every creature and stone is drawn live, and it works offline once installed. It sends one anonymous daily count so I know it gets played, and your dish never leaves your device.</p>`;
 }

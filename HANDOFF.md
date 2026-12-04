@@ -232,3 +232,7 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Day 1 seed stays 130 (among the liveliest of 65 under the new rules; about 350 creatures around minute 15-30, then about 170).
 - Evolved worlds regrown: A is seed 531 (melting pot), B is seed 448 (restless country), both 75 sim-minutes.
 - Hunters dropped into dishes (`killer-test`): 36 seeds each way, one dish died under 3.6 (seed 110) and none under 3.5; at 30 minutes the median dish with hunters in it held 128 creatures under 3.6 against 94 (24-seed batch). Welcome card rewritten for 3.6. Not tried on a real phone.
+
+## 2026-12-03: anonymous play counter
+
+- Asked for through the PM chat; Cap okayed publishing it here, with the About line updated. Code is `..pp_plays\ping.js` with APP = 'motes', at the end of `ui.js`: one +1 per device per day, no IDs or personal data, never on localhost, fails silently, uses only the `p.motes` storage key.

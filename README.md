@@ -2,7 +2,7 @@
 
 A living dish that fits in your pocket. Tiny creatures eat, court, carry their eggs, build towns, pick fights and change over the generations. You are the weather, the gardener and the very large hand.
 
-Runs in any browser, installs to a phone home screen as an app, works offline, and on a computer too. Plain JavaScript: no build step, no libraries, no accounts, no tracking.
+Runs in any browser, installs to a phone home screen as an app, works offline, and on a computer too. Plain JavaScript: no build step, no libraries, no accounts. It sends one anonymous open count per device per day (the end of `ui.js`, nothing personal, never on localhost), and dishes stay on the device.
 
 **Play:** https://capsail.github.io/motes/
 
