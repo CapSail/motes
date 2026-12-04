@@ -48,7 +48,7 @@ function named(w, people) {
   for (const part of [m => last(m.name), m => String(m.name).split(' ')[0]]) for (const m of people) if (m && !used.has(part(m))) return part(m);
   return last(people[0] && people[0].name);
 }
-const note = (w, text, x, y, title) => { if (w.noLog) return; A.log(w, text, 'house'); if (title) w.news = { t: w.t, x, y, title, text }; };
+const note = (w, text, x, y, title, v) => { if (w.noLog) return; A.log(w, text, 'house'); if (title) w.news = { t: w.t, x, y, title, text, v }; };
 const tell = (w, list, text, key) => { for (const m of list) if (m.fav) A.jAdd(w, m, 'world', text, key, 60); };
 const membersOf = (w, h) => w.motes.filter(m => m.hs === h.id && !m.dead);
 
@@ -136,7 +136,7 @@ export function declare(w, a, b) {
   for (const [x, y] of [[a, b], [b, a]]) { x.war = y.id; x.warEnd = w.t + HOUSE.war; x.start = Math.max(1, x.pop); for (const m of w.motes) if (m.hs === x.id) m.foeHs = y.id; }
   w.counters.wars = (w.counters.wars || 0) + 1;
   const t = heart(w, a) || heart(w, b);
-  note(w, `War: ${houseName(a)} and ${houseName(b)} are fighting over the same ground.`, t ? t.x : 0, t ? t.y : 0, 'WAR');
+  note(w, `War: ${houseName(a)} and ${houseName(b)} are fighting over the same ground.`, t ? t.x : 0, t ? t.y : 0, 'WAR', { h: houseName(a), i: houseName(b), ids: [a.id, b.id] });
   tell(w, membersOf(w, a), `Went to war against ${houseName(b)}.`, 'war'); tell(w, membersOf(w, b), `Went to war against ${houseName(a)}.`, 'war');
 }
 function endWar(w, a, b) {
@@ -155,7 +155,7 @@ function judge(w, a, b) {
   if (lose.pop && A.rand() < warm * 0.75) {
     const was = houseName(lose), name = houseName(win);
     merge(w, win, lose, win);
-    note(w, `${was} gave up and moved in with ${name}. The winners are being very gracious about it.`, x, y, 'SURRENDER');
+    note(w, `${was} gave up and moved in with ${name}. The winners are being very gracious about it.`, x, y, 'SURRENDER', { h: name, i: was, ids: [win.id] });
     return;
   }
   const gone = membersOf(w, lose), old = heart(w, lose);
@@ -163,8 +163,8 @@ function judge(w, a, b) {
   if (gone.length >= 3 && to) {
     for (const town of lose.towns.slice()) abandon(w, town);
     lose.towns = []; setOut(w, lose, gone, to, old);
-    note(w, `${houseName(lose)} lost the ground to ${houseName(win)} and packed up to start over somewhere else.`, x, y, 'DRIVEN OUT');
-  } else note(w, `${houseName(win)} saw off ${houseName(lose)}. The survivors are keeping their heads down.`, x, y, 'THE DUST SETTLES');
+    note(w, `${houseName(lose)} lost the ground to ${houseName(win)} and packed up to start over somewhere else.`, x, y, 'DRIVEN OUT', { h: houseName(win), i: houseName(lose), ids: [win.id, lose.id] });
+  } else note(w, `${houseName(win)} saw off ${houseName(lose)}. The survivors are keeping their heads down.`, x, y, 'THE DUST SETTLES', { h: houseName(win), i: houseName(lose), ids: [win.id, lose.id] });
   tell(w, membersOf(w, win), `Won the war against ${houseName(lose)}.`, 'won'); tell(w, gone, `Lost the war against ${houseName(win)}.`, 'lost');
 }
 
@@ -204,7 +204,7 @@ export function split(w, h) {
   child.pop = f.list.length; h.pop -= child.pop; setOut(w, child, f.list, to, from);
   w.truce.set(pair(h.id, child.id), w.t + HOUSE.truce * 1.5);
   w.counters.splits = (w.counters.splits || 0) + 1;
-  note(w, `${child.pop} of ${houseName(h)} struck out on their own. Say hello to ${houseName(child)}.`, from ? from.x : 0, from ? from.y : 0, 'A PARTING OF WAYS');
+  note(w, `${child.pop} of ${houseName(h)} struck out on their own. Say hello to ${houseName(child)}.`, from ? from.x : 0, from ? from.y : 0, 'A PARTING OF WAYS', { h: houseName(child), i: houseName(h), n: child.pop, ids: [child.id, h.id] });
   tell(w, f.list, `Left ${houseName(h)} to help start ${houseName(child)}.`, 'split');
   return child;
 }
@@ -221,7 +221,7 @@ function settleDown(w, h) {
     const t = ecoTown(w, i, h.id); w.st[i] = 3; w.hp[i] = 255; w.own[i] = h.id; w.stCount++; w.nNest = (w.nNest || 0) + 1;
     h.trek = null; h.towns = [t]; h.born = w.t;
     for (const m of list) if (m.homer) { m.home = [t.x, t.y]; m.hr = t.r; }
-    note(w, `${houseName(h)} put down roots: a new colony.`, t.x, t.y, 'NEW GROUND');
+    note(w, `${houseName(h)} put down roots: a new colony.`, t.x, t.y, 'NEW GROUND', { h: houseName(h), ids: [h.id] });
     return;
   }
   if (late) h.trek = null;
@@ -282,7 +282,7 @@ function step(w, dt) {
     w.press.delete(key);
     if (feel(w, a, b) + (A.rand() - 0.5) * 0.7 > 0) {
       const one = houseName(a), two = houseName(b), S = merge(w, a, b), t = heart(w, S);
-      note(w, `${one} and ${two} moved in together. Meet ${houseName(S)}: one town, a lot more names on the door.`, t ? t.x : 0, t ? t.y : 0, 'UNDER ONE ROOF');
+      note(w, `${one} and ${two} moved in together. Meet ${houseName(S)}: one town, a lot more names on the door.`, t ? t.x : 0, t ? t.y : 0, 'UNDER ONE ROOF', { h: one, i: two, ids: [S.id] });
     } else if (a.pop >= 3 && b.pop >= 3) declare(w, a, b);
     else w.truce.set(key, w.t + HOUSE.truce / 2);
   }

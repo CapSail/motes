@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '3.67.3';
+export const VERSION = '3.92';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -133,9 +133,9 @@ export function guideHTML() {
 <details><summary>Your controls</summary>
 <h4>Top of the screen</h4>
 <ul>
-<li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts.</li>
+<li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts. The clapperboard shows up at 1×.</li>
 <li><b>Eye</b>: what the dish shows. Every layer switches on by itself, so run all three smells at once if you like. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too.</li>
-<li><b>Clapperboard</b>: director mode. The camera finds the drama (a catch, a raid, a friend picking a parasite off a friend, a fever in a crowded house), tells you what you are looking at and slows time for the big moments. Touch the dish to take the camera back.</li>
+<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between houses, a brand new tribe, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
 <li><b>Menu</b>: everything else.</li>
 </ul>
 <h4>Bottom of the screen</h4>
@@ -274,7 +274,7 @@ export function guideHTML() {
 
 <details><summary>Things to try</summary>
 <ul>
-<li>Turn on director mode, set the speed to 3× and put your feet up.</li>
+<li>Turn on director mode and put your feet up.</li>
 <li>Follow a Lurker. Be patient.</li>
 <li>Drop some freeloaders on a Book Club and watch the friends get to work.</li>
 <li>Start Two Kingdoms and pick a side.</li>

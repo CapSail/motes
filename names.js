@@ -19,3 +19,6 @@ export function tribe(name, cap) {
   if (NOUNS.some(k => n === k || n.endsWith(' ' + k))) n = plural(n);
   return (cap ? 'The ' : 'the ') + n + ' tribe';
 }
+// short forms, for captions: "Anxious Quinoa Dad" is a "Quinoa Dad", and together they are the "Quinoa Dads". Names a player made up stay whole.
+export const kindOf = name => { const n = String(name || 'stranger').trim(); return NOUNS.find(k => n === k || n.endsWith(' ' + k)) || n; };
+export const nick = name => { const n = String(name || 'unknown').trim().replace(/^the\s+/i, '').replace(/\s+tribe$/i, ''), k = NOUNS.find(k => n === k || n.endsWith(' ' + k)); return k ? plural(k) : n + ' tribe'; };

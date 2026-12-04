@@ -37,7 +37,7 @@ Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning ga
 Challenges: **The Long Winter** (60 alive after day 6) and **Guard the Keepers** (60 of the line alive until day 5 against three hunter waves).
 
 ## What you can do
-- **Director mode:** the camera finds the drama, narrates it and slows time for the big moments.
+- **Director mode:** the camera finds the drama, rings and names who it means, follows each story to its ending and slows time for the big moments.
 - **Build, climate and powers:** food, forever walls, farms, nests, granaries, heat, cold, poison, three smells, plague, smite, meteor, new life and weather.
 - **View layers:** switch each smell, heat, poison, soil, borders, icons and ripples on or off.
 - **Workshop:** build a creature with a live portrait (way of life, temperament, egg habit, body plan, crest, colours, arms, parts, super powers) and drop in up to twelve. Yours arrive immortal.
@@ -67,7 +67,10 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 | `customs.js` | what makes each dish its own |
 | `presets.js` | preset worlds and challenges |
 | `features.js` | the things only one world has, monarchs, newcomers |
-| `director.js` | director mode |
+| `director.js` | director mode: camera, flights, pacing (numbers in `SHOT`) |
+| `director-scenes.js` | what the director can film, and how each story is followed |
+| `director-lines.js` | everything the director says |
+| `director-draw.js` | the rings, name tags, arrows and endings it draws on the dish |
 | `workshop.js` | Mote Workshop |
 | `journal.js` | immortal journals |
 | `names.js` | tribe titles and how they read in a sentence |

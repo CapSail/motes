@@ -22,7 +22,7 @@ const cv = $('c'); let ctx = cv.getContext('2d');      // (let: the Workshop bor
 const SAVE = 'motes.save.v1', SAVED_AT = 'motes.savedAt';
 let w, selId = 0, follow = false, tool = 'look', brush = 40, speed = 1, paused = false, menuTab = 'species';
 const cam = { x: 0, y: 0, z: 0.6 };
-const director = makeDirector({ world: () => w, cam, S, isMonarch, onChange: on => $('bFilm').classList.toggle('on', on) });
+const director = makeDirector({ world: () => w, cam, S, isMonarch, onChange: on => $('bFilm').classList.toggle('on', on), ghost: m => drawSquiggle(m, 0) });
 let W = 0, H = 0, dpr = 1;
 let catching = null;
 
@@ -229,19 +229,21 @@ function viewSheet() {
 $('bView').onclick = () => { if (sheetFor === 'view') closeSheet(); else viewSheet(); };
 syncDock();
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
-$('bSpeed').onclick = () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : speed === 8 ? 0.4 : 1; $('bSpeed').textContent = speed + '×'; showHint('', speed === 0.4 ? 'Slow motion (0.4×)' : speed === 1 ? 'Normal speed' : 'Fast forward ' + speed + '×'); };
+// director mode is a 1× thing: the clapperboard only shows at normal speed, and changing speed hands the camera back
+function setSpeed(v) { speed = v; $('bSpeed').textContent = v + '×'; $('bFilm').style.visibility = v === 1 ? '' : 'hidden'; if (v !== 1) director.stop(); }
+$('bSpeed').onclick = () => { const filming = director.on; setSpeed(speed === 1 ? 3 : speed === 3 ? 8 : speed === 8 ? 0.4 : 1); showHint('', (speed === 0.4 ? 'Slow motion (0.4×)' : speed === 1 ? 'Normal speed' : 'Fast forward ' + speed + '×') + (filming ? '. Director mode runs at 1×.' : '')); };
 $('bMenu').onclick = () => { director.stop(); menuTab = 'home'; openMenu(); };
 $('bFilm').onclick = () => {
   if (director.on) { director.stop(); showHint('', 'The camera is yours again.'); return; }
-  if (w.steer) stopSteer(); setTool('look'); selId = 0; follow = false; camGoal = null; insp.style.display = 'none'; updChip();
-  paused = false; $('bPause').textContent = '⏸'; showHint('', 'Director mode. Sit back. Touch the dish to take the camera back.'); director.start();
+  if (w.steer) stopSteer(); setTool('look'); selId = 0; follow = false; camGoal = null; spot = 0; insp.style.display = 'none'; updChip();
+  paused = false; $('bPause').textContent = '⏸'; showHint('', 'Director mode. Touch the dish to stop.'); director.start();
 };
 // ---------- first-time tour: dims the screen, circles one control at a time and says what it is ----------
 const TOUR = [
   { sel: '#dock [data-g="look"]', title: 'Look', text: 'Drag to move, pinch to zoom, tap anyone to meet them.' },
   { sel: '#dock', title: 'Your hands', text: 'Build, Climate and Powers. Every tool says what it does.' },
   { sel: '#top', title: 'Time and view', text: 'Pause, speed, and the eye, which picks what the dish shows.' },
-  { sel: '#bFilm', title: 'Director mode', text: 'The camera finds the drama and narrates it. All you do is watch.' },
+  { sel: '#bFilm', title: 'Director mode', text: 'At 1× speed, the camera finds the drama and narrates it. All you do is watch.' },
   { sel: '#bMenu', title: 'Menu', text: 'Worlds, the Workshop, your creatures, their story and the guide.' },
 ];
 const tourEl = document.createElement('div');
@@ -249,6 +251,7 @@ tourEl.style.cssText = 'position:fixed;inset:0;z-index:60;display:none';
 document.body.appendChild(tourEl);
 function startTour(i = 0) {
   if ($('over').style.display === 'flex' || menu.style.display === 'flex') { setTimeout(() => startTour(i), 1200); return; }
+  if (i === 0 && speed !== 1) setSpeed(1);                                       // so the clapperboard is there to be shown
   if (i >= TOUR.length) { tourEl.style.display = 'none'; try { localStorage.setItem('motes.tour', '1'); } catch (_) {} return; }
   const st = TOUR[i], el = document.querySelector(st.sel); if (!el) { startTour(i + 1); return; }
   const r = el.getBoundingClientRect(), pad = 6, low = r.top > innerHeight / 2;
@@ -268,7 +271,7 @@ function welcome3() {
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Every dish starts over with this version, so yours is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Tribes now stick around: long-running dishes keep far more of them, and more creatures too. Families around a town take in friends, move in together or go to war, and found colonies, each dish by its own customs.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Director mode grew up. It follows a story until you see how it ends, rings and names exactly who it is talking about, keeps it short, and has far more to say. Tap the clapperboard, up top at 1× speed.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
@@ -1817,6 +1820,7 @@ function draw() {
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
   if (w.steer && w.steer.on && !w.steer.stick) { ctx.strokeStyle = 'rgba(236,228,200,0.8)'; ctx.lineWidth = 1.6 / cam.z + 0.4; ctx.beginPath(); ctx.arc(w.steer.x, w.steer.y, 7 + Math.sin(performance.now() / 130) * 1.5, 0, 7); ctx.stroke(); }
   if (layers.land) drawHouses(ctx, w, cam);      // names over towns, war lines, parties on the road
+  director.draw(ctx);                            // who the camera is talking about
   const sm = selected();
   if (sm) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 / cam.z + 0.5; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r + 5, 0, 7); ctx.stroke();
@@ -1896,7 +1900,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 maybeCatchUp(bootAway);
-window.__motes = { get w() { return w; }, S, cam, catchUp: maybeCatchUp, setTool: t => setTool(t) };
+window.__motes = { get w() { return w; }, S, cam, director, catchUp: maybeCatchUp, setTool: t => setTool(t) };
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 

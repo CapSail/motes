@@ -243,3 +243,12 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Cap asked for this version number, a reset of all dishes, a full menu check and a publish.
 - `WORLD_VER` bumped: each device drops its saved dish (starred creatures and journals in it too) once and opens a fresh Day 1. Workshop creatures stay. No rule changes since 3.6.
 - Checked in the preview at phone size: the reset (old save dropped, Workshop kept), every menu page and tab, the guide, the tour, all twelve worlds, creature panel, journals, tools, view layers, director, Workshop save and drop. No bad text or console errors. Dish file download and load not clicked; not tried on a real phone.
+
+## 2026-12-04: Motes 3.92, director mode rebuilt
+
+- Cap's ask: much more director mode, more caption variants, shorter captions, tribe names only when they matter, and shots that visibly show what they describe.
+- Why shots missed: many moments last about half a second of dish time while the camera took about a second to arrive, nothing marked who was meant, and the speed button could run action at 8x.
+- Now: the world nearly stops during the flight; live scenes (chase, raid, hatching, courtship, leech, hunger, wall break, carry, trek) are watched to an ending; rings, name tags, arrows, dimming, ghosts and bursts show who is who; director mode is only offered at 1x (the clapperboard hides at other speeds, changing speed ends it).
+- Lag: scene search uses a grid and runs twice a second; on 225-creature dishes it averages 0.5 ms and the director about 0.02 ms a frame on this PC, against 4.5 ms for one world step. The dimming is one pre-painted picture, and it switches itself off if the frame rate drops under about 34.
+- Split in four files: `director.js` (camera, pacing, `SHOT`), `director-scenes.js` (finders and watchers), `director-lines.js` (`SAY`), `director-draw.js`. To add a moment: a `SAY` entry and a finder. `w.news` in houses.js now carries names and house ids. No sim rule changes, no dish reset.
+- Test: `node scripts/director-test.mjs` (add `-v` to read every caption). 8 dishes x 8 min: 447 scenes, 32 kinds, subject on screen after arrival 100%, captions average 29 letters, longest 61. Checked by eye in the preview at phone size (chase, stolen kill, courtship, new town, war declared, war party); not tried on a real phone.
