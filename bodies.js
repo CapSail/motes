@@ -327,11 +327,35 @@ export function bodyShadow(k) {
   const p = plan(k.m.style);
   if (p.shadow) p.shadow(k); else { const w = p.wide; outline(k, t => w(t) * 1.28, p.nose, p.tip); }
 }
+// what makes a body look like flesh instead of a cut-out: a rim that falls into shadow, a soft rounded back,
+// creases between the segments and mottled skin. Matte on purpose: no shine. Mottling is fixed per creature
+const MOTTLE = Array.from({ length: 64 }, (_, i) => { const r = v => { const x = Math.sin(i * 127.1 + v * 311.7) * 43758.5453; return x - Math.floor(x); }; return [r(1), r(2) * 2 - 1, r(3), r(4)]; });
+function flesh(k) {
+  const p = plan(k.m.style); if (!p.wide || p.shadow) return;
+  const { c, m, n, PX, PY, PA, PR } = k;
+  c.save(); outline(k, p.wide, p.nose, p.tip); c.clip(); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(8,6,10,0.16)'; c.lineWidth = m.r * 0.85; c.stroke(); c.lineWidth = m.r * 0.38; c.stroke();
+  const s = -Math.sin(PA[0]) * LX + Math.cos(PA[0]) * LY < 0 ? -1 : 1;          // which flank faces the light
+  const ridge = (off, wd, col) => { c.strokeStyle = col; c.lineWidth = m.r * wd; c.beginPath(); for (let i = 0; i < n; i++) { const x = PX[i] - Math.sin(PA[i]) * PR[i] * off * s, y = PY[i] + Math.cos(PA[i]) * PR[i] * off * s; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); };
+  ridge(0.22, 0.95, 'rgba(255,244,222,0.08)'); ridge(0.3, 0.46, 'rgba(255,244,222,0.11)');
+  if (k.fine) {
+    c.strokeStyle = 'rgba(12,8,12,0.28)'; c.lineWidth = Math.max(0.35, m.r * 0.07); c.beginPath();
+    for (let i = 1; i < n; i++) { const a = PA[i], x = PX[i], y = PY[i], sx = -Math.sin(a) * PR[i] * 1.2, sy = Math.cos(a) * PR[i] * 1.2, bx = Math.cos(a) * PR[i] * 0.42, by = Math.sin(a) * PR[i] * 0.42; c.moveTo(x + sx - bx, y + sy - by); c.quadraticCurveTo(x + bx, y + by, x - sx - bx, y - sy - by); }
+    c.stroke();
+    for (const dark of [true, false]) {
+      c.fillStyle = dark ? 'rgba(14,9,6,0.24)' : 'rgba(255,238,205,0.2)'; c.beginPath();
+      for (let q = dark ? 0 : 1; q < 11 * n && q < 56; q += 2) { const d = MOTTLE[(q + m.id * 7) & 63], i = Math.min(n - 1, (d[0] * n) | 0), along = (d[2] - 0.5) * PR[i] * 0.9; dot(c, PX[i] - Math.sin(PA[i]) * PR[i] * d[1] * 0.85 + Math.cos(PA[i]) * along, PY[i] + Math.cos(PA[i]) * PR[i] * d[1] * 0.85 + Math.sin(PA[i]) * along, PR[i] * (0.05 + d[3] * d[3] * 0.15)); }
+      c.fill();
+    }
+  }
+  c.restore();
+}
 export function drawBodyPlan(k) {
   const { c, m, n, PR } = k, T = tones(k), role = dietRole(m);
   if (role === HUNTER && k.detail) barbs(k);
   if (role === LEAF && tierOf(m) === 0 && k.detail) petals(k, T);
   plan(m.style).draw(k, T);
+  if (k.fine) flesh(k);
   if (k.fine && m.glow > 0.45 && m.style !== 10 && m.style !== 11) spine(k, k.pal(m.accent, -20, 0.45), Math.max(0.5, m.r * 0.18));        // some are a bit see-through: you can make out the gut
   if (k.hairy && m.armor > 0.4 && m.style < 10) { c.fillStyle = '#d3cab0'; c.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const p = at(k, i, 0, s * 0.74); dot(c, p[0], p[1], PR[i] * (0.07 + m.armor * 0.08)); } c.fill(); }
 }

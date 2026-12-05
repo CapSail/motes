@@ -278,3 +278,5 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Starter `starter/city.json` (Worlds, The Big City): seed 256 grown 72 sim-minutes with ambition 1 by `scripts/grow-city.mjs`. Opens zoomed on the metropolis.
 - `VERSION` is "5" (Cap's OK), `sw.js` is `motes-v5` and lists `city.js`. The welcome screen announces the cities. No dish reset.
 - Tests: ext 64 seeds 1 h and 24 seeds 3 h, 0 extinct. seed-long 130 and 7 end about where the published game does. wall, solid, events, immortal, journal and director tests pass. Winter, keepers and kingdoms presets match the published code exactly over 600 s. Drawing, phone-sized on this PC, ms per frame, Big City vs evolved world A: close 27 vs 12, mid 14 vs 6, whole 1 vs 2. Not tried on a real phone.
+
+- Lifelike skin pass (`flesh` in bodies.js): shaded rim, soft back ridge, segment creases, mottling. Close zoom only. Committed, not yet published; not timed.
