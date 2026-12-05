@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '4';
+export const VERSION = '5';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -135,7 +135,7 @@ export function guideHTML() {
 <ul>
 <li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts. The clapperboard shows up at 1×.</li>
 <li><b>Eye</b>: what the dish shows. Every layer switches on by itself. Smells sit as a faint haze so the creatures stay in front; switch on <b>Strong smells</b>, or pick up a smell brush, to see them bold. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too. Hairs, thorns and finer details show up as you zoom in.</li>
-<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between houses, a brand new tribe, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
+<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between houses, a city having a big day, a brand new tribe, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
 <li><b>Menu</b>: everything else.</li>
 </ul>
 <h4>Bottom of the screen</h4>
@@ -146,10 +146,11 @@ export function guideHTML() {
 </ul>
 <h4>Reading a creature</h4>
 <ul>
-<li>Its panel says what it is doing, how it feels, which tribe it belongs to, what it lives on and how it gets along. <b>More details</b> opens its genes, family and brain.</li>
+<li>Its panel says what it is doing, how it feels, which tribe it belongs to, what it lives on, how it gets along and, in a big town, what job it holds. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
 <li>Its <b>looks</b> tell you how it eats. Vegan Hippies and Sunbathers are chubby and cute, with shiny eyes and bobbled feelers (Sunbathers wear petals). Buffet Regulars look shrewd. Grill Masters are dark, barbed and fanged, and Hostile CEOs are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
 <li>Zoom in and a little icon over a head flags the urgent things: hurt, poisoned, sick, hungry or courting. Zoom right in for the rest: hunting, stealing, sharing, building and sticking together. The one you tapped shows all of its own.</li>
+<li>A colored <b>sash</b> behind the head means it works for its town. See <b>Big towns and city life</b>.</li>
 <li>Tap a creature and lines reach out: green to its best friend, red to its worst rival, gold to its closest family.</li>
 </ul></details>
 
@@ -168,7 +169,7 @@ export function guideHTML() {
 <li><b>Family does not bite family</b>, and a tribe does not hold grudges against itself.</li>
 <li><b>Everyone has a way of doing things.</b> A <b>Group Chat</b> (hive mind) moves and panics as one. A <b>Book Club</b> (herd) guards its own. A <b>Black Friday Crowd</b> (horde) swarms strangers. A <b>Bowling League</b> (pack hunters) fans out and surrounds. A <b>Lurker</b> lies dead still, then pounces. An <b>Introvert</b> goes it alone.</li>
 <li><b>Friends pick parasites off each other</b>, and sometimes eat them. Group Chats and Book Clubs help their own tribe, family and friends. A Bowling League only helps its own team. Nobody else bothers.</li>
-<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes, six for towns where houses have moved in together.</li>
+<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes, six for towns where houses have moved in together. Cities go further still.</li>
 <li><b>No family is guaranteed the crown.</b> One that outgrows the rest becomes the biggest target: parasites and egg thieves find it first, and crowd fever can break out in it. In Two Kingdoms the two crowns are measured against each other.</li>
 <li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next hungry stranger. Fields and stone that nobody tends crumble.</li>
 <li><b>Neighbors</b> are chosen on merit. Peaceful grazers drift together and do each other good, which draws the borders. Anything frightening gets room.</li>
@@ -184,6 +185,18 @@ export function guideHTML() {
 <li><b>Big or restless houses split</b>, and the ones who leave walk off to found a colony.</li>
 <li><b>Every dish has its own customs</b>: some lean to moving in, some to fighting, some to scattering. See them under <b>Houses</b>, change them under <b>Dish and saving</b>.</li>
 <li>Challenges and Two Kingdoms have their own quarrels, so houses sit those out.</li>
+</ul></details>
+
+<details><summary>Big towns and city life</summary>
+<ul>
+<li>Once a town has about two dozen residents, its tribes take on <b>jobs</b>. Every tribe of a decent size runs one, and the smaller ones pitch in.</li>
+<li><b style="color:#e0a83e">Public Works</b> patches the walls. <b style="color:#74c45c">Garden Club</b> keeps the town fields. <b style="color:#d8554a">Neighborhood Watch</b> walks the beat and runs off trouble. <b style="color:#58a6e4">Grocery Run</b> carries food to hungry neighbors. <b style="color:#dc8cc6">Daycare</b> feeds the little ones and keeps the nest eggs warm.</li>
+<li><b>Tribes worry about their part.</b> It builds when their job is going badly, and faster in a city where they are outnumbered or the walls have no room to grow. Worried workers try harder. Zoom right in and a thought bubble flags them.</li>
+<li>When worry boils over, a tribe may <b>swap jobs</b> with a calmer one, or <b>walk out</b> and found a house of its own.</li>
+<li>Now and then a peaceful colony catches the building bug and sets out to put up a <b>city</b>: walls far out, avenues, a square with a monument and flags. The homeless and the small town crowd move in. A boomtown can grow into a city and then a metropolis.</li>
+<li>It does not happen often, and not every dream lasts. A city that empties out gives up, and one that is wiped out falls.</li>
+<li>How often depends on the dish's <b>ambition</b>, with a slider under <b>Dish and saving</b>. <b>Houses</b> lists the big towns, who does what and who is losing sleep.</li>
+<li>Challenges and Two Kingdoms sit this out too.</li>
 </ul></details>
 
 <details><summary>Trouble makers</summary>
@@ -225,6 +238,7 @@ export function guideHTML() {
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
 <li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 60 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
+<li><b>The Big City</b> opens on day 22 with a metropolis and two more cities already standing, and ambition turned all the way up.</li>
 <li><b>Evolved worlds</b> start twenty-three days in, with towns and houses already there. <b>Day 1</b> starts clean.</li>
 <li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>
@@ -284,6 +298,7 @@ export function guideHTML() {
 <li>Start Two Kingdoms and pick a side.</li>
 <li>Drop Porch Pirates next to a big town and watch the walls.</li>
 <li>Slide your dish's customs all the way to fighting, or all the way to colonies, and come back tomorrow.</li>
+<li>Open <b>The Big City</b>, star somebody on Daycare and read how it is going.</li>
 <li>Open <b>Houses</b>, tap one at war and turn the director on.</li>
 <li>Steer an immortal straight through somebody's gate. Or through the wall.</li>
 <li>Beat both challenges. Then do it without Smite.</li>
@@ -300,6 +315,7 @@ export function aboutHTML() {
 <li>Friends who pick parasites off each other.</li>
 <li>Towns that grow with their residents, and no guaranteed winner.</li>
 <li>Houses that take in friends, move in together, go to war and send out colonies, in customs that differ from dish to dish.</li>
+<li>Towns with big ideas: now and then a city goes up, and its tribes take on jobs, worry about them and sometimes quit.</li>
 <li>Every creature with a human name, every tribe with a title to match.</li>
 <li>Looks you can read: cute leaf eaters, frightening hunters, and arms that reach where their owner is headed.</li>
 <li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>

@@ -14,14 +14,15 @@ const grad = { addColorStop() {} };
 const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => grad : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : k in t ? t[k] : () => {}), set: (t, k, v) => { if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('bad ' + String(k)); t[k] = v; return true; } });
 
 const args = process.argv.slice(2), verbose = args.includes('-v'), nums = args.filter(a => a !== '-v');
-const minutes = +(nums[0] || 6), seeds = nums.length > 1 ? nums.slice(1) : ['130', '1', '2', '3', '531w', '448w', 'winter', 'kingdoms'];
+const minutes = +(nums[0] || 6), seeds = nums.length > 1 ? nums.slice(1) : ['130', '1', '2', '3', '531w', '448w', 'cityw', 'winter', 'kingdoms'];
 const kinds = new Map(), lines = new Map(), ends = new Map(), problems = [];
 let scenes = 0, frames = 0, seenFrames = 0, bFrames = 0, bSeen = 0, longest = '', total = 0, said = 0;
 const strip = s => s.replace(/<[^>]+>/g, '');
 
 for (const seed of seeds) {
   let w;
-  if (seed === '531w' || seed === '448w') w = S.deserialize(readFileSync(new URL(`../starter/${seed === '531w' ? 'dish' : 'world2'}.json`, import.meta.url), 'utf8'));
+  const kept = { '531w': 'dish', '448w': 'world2', cityw: 'city' }[seed];
+  if (kept) w = S.deserialize(readFileSync(new URL(`../starter/${kept}.json`, import.meta.url), 'utf8'));
   else if (/^\d+$/.test(seed)) w = S.freshCustoms(S.createWorld(+seed));
   else w = S.freshCustoms((await import('../presets.js')).presetWorld(seed));
   const cam = { x: 0, y: 0, z: 0.5 };

@@ -31,8 +31,13 @@ Runs in any browser, installs to a phone home screen as an app, works offline, a
 - Every dish rolls its own **customs** (`customs.js`): how warm neighbours are, how restless, and what the local stomach favors. Some dishes grow a few big mixed towns, others scatter small colonies. Both customs about houses have sliders under Menu, Dish and saving.
 - Houses sit out the two challenges and Two Kingdoms.
 
+### Big towns and cities
+- A town with about two dozen residents hands out **jobs** by tribe: Public Works, Garden Club, Neighborhood Watch, Grocery Run and Daycare. Workers wear a colored sash and the work costs them energy (`city.js`).
+- Tribes **worry** when their job goes badly; boiled over, they swap jobs or walk out and found a house.
+- Now and then a colony sets out to build a **city** (boomtown, city, metropolis) with wider walls, avenues, a monument and flags. Each dish has an **ambition** custom, with a slider under Menu, Dish and saving.
+
 ### Worlds
-Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning gates and a vault), Two Kingdoms (castles, mountains, monarchs), Hunting Grounds (tall grass), Parasite Bloom (mire and salt springs), two evolved worlds and Day 1. What a world comes with cannot be erased. Seven dish shapes.
+Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning gates and a vault), Two Kingdoms (castles, mountains, monarchs), Hunting Grounds (tall grass), Parasite Bloom (mire and salt springs), The Big City (a grown world with a metropolis standing, `scripts/grow-city.mjs`), two evolved worlds and Day 1. What a world comes with cannot be erased. Seven dish shapes.
 
 Challenges: **The Long Winter** (60 alive after day 6) and **Guard the Keepers** (60 of the line alive until day 5 against three hunter waves).
 
@@ -64,7 +69,8 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 | `eco.js` | food chain roles, eggs, parasites, packs, homes, smells, soil |
 | `hooks.js` | the plug board: how a rule system joins the engine |
 | `houses.js` | houses: taking in, merging, war, splits, colonies (numbers in `HOUSE`) |
-| `houses-ui.js` | everything about houses that you can see |
+| `houses-ui.js` | everything about houses and cities that you can see |
+| `city.js` | big towns: city dreams, jobs, worry, walkouts (numbers in `CITY`) |
 | `customs.js` | what makes each dish its own |
 | `presets.js` | preset worlds and challenges |
 | `features.js` | the things only one world has, monarchs, newcomers |
@@ -77,7 +83,7 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 | `workshop.js` | Mote Workshop |
 | `journal.js` | immortal journals |
 | `names.js` | tribe titles and how they read in a sentence |
-| `founders.js`, `starter/` | evolved founding brains and the two evolved worlds |
+| `founders.js`, `starter/` | evolved founding brains and the grown worlds |
 | `ui.js`, `index.html` | drawing, controls and menus |
 | `guide.js` | How it works, About and credits, install steps |
 | `sw.js`, `manifest.webmanifest` | offline app |

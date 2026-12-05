@@ -73,7 +73,11 @@ const cellXY = i => [(i % A.GN + 0.5) * A.CELL - A.R, (Math.floor(i / A.GN) + 0.
 const angd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const gateWidth = t => Math.min(0.52, 32 / t.r);
 const gapOf = (x, y) => (Math.abs(Math.round(x * 7 + y * 13)) % 63) / 10;
-const GROW = [0, 9, 20, 36, 42, 54], SIZES = [[46, 3], [58, 6], [72, 9], [86, 13], [100, 13], [114, 13]];     // the last two are for towns where houses have moved in together
+const GROW = [0, 9, 20, 36, 42, 54], SIZES = [[46, 3], [58, 6], [72, 9], [86, 13], [100, 13], [114, 13], [148, 19], [196, 25]];     // 4 and 5 are for towns where houses have moved in together, 6 and 7 for cities (city.js)
+const CITY_GROW = [0, 8, 13, 17, 22, 29, 42, 58];      // a town with big plans builds ahead of its numbers
+export const CITY_R = [114, 148, 196];
+// a city keeps its nests in the middle and in four neighborhoods around it
+const DISTRICTS = [[6, 0], [7, 0], [6, 1], [-6, 0], [-7, 0], [-6, -1], [0, 6], [0, 7], [-1, 6], [0, -6], [0, -7], [1, -6]];
 export function ecoTown(w, i, ln, r, g, cap, k) {
   const [x, y] = cellXY(i), t = { i, x, y, ln, r: r || TOWN.r, g: g === undefined ? gapOf(x, y) : g, cap: cap || TOWN.nests, k: k || 0, slots: null };
   (w.towns || (w.towns = [])).push(t); return t;
@@ -103,8 +107,9 @@ export function townSlots(w, t) {                       // the cells its wall be
   t.set = set; return (t.slots = out);
 }
 const slotTown = (w, i) => { if (w.towns) for (const t of w.towns) { townSlots(w, t); if (t.set.has(i)) return t; } return null; };
-const spot = (t, k) => (Math.floor(t.i / A.GN) + SPOTS[k][1]) * A.GN + (t.i % A.GN) + SPOTS[k][0];
-const heartTown = (w, i) => { if (w.towns) for (const t of w.towns) for (let k = 0; k < SPOTS.length; k++) if (spot(t, k) === i) return t; return null; };
+const ALL_SPOTS = SPOTS.concat(DISTRICTS), spotCount = t => (t.city ? ALL_SPOTS.length : SPOTS.length);
+const spot = (t, k) => (Math.floor(t.i / A.GN) + ALL_SPOTS[k][1]) * A.GN + (t.i % A.GN) + ALL_SPOTS[k][0];
+const heartTown = (w, i) => { if (w.towns) for (const t of w.towns) for (let k = 0; k < spotCount(t); k++) if (spot(t, k) === i) return t; return null; };
 export function canFound(w, x, y, ln) {
   const apart = w.spread ? w.spread.apart : TOWN.apart;
   const T = w.towns || (w.towns = []); if (T.length >= (w.spread ? w.spread.max : TOWN.max) || x * x + y * y > (A.R - TOWN.r - 26) ** 2) return false;
@@ -127,17 +132,18 @@ function wallSpot(w, t, m) {                          // the nearest gap or dama
 }
 function nestSpot(w, t) {                             // a worn nest to mend, or the next free place in the cluster
   let n = 0, free = -1;
-  for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (w.st[i] === 3 && w.own[i] === t.ln) { n++; if (w.hp[i] < 130) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
+  for (let k = 0; k < spotCount(t); k++) { const i = spot(t, k); if (w.st[i] === 3 && w.own[i] === t.ln) { n++; if (w.hp[i] < 130) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
   return n < t.cap ? free : -1;
 }
 const YARD = [[2, 1], [-2, -1], [-1, 2], [1, -2], [2, -1], [-2, 1], [1, 2], [-1, -2], [3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2], [2, -2], [-2, 2],   // inside the ring, around the nests
-  [4, 0], [-4, 0], [0, 4], [0, -4], [3, 2], [-3, -2], [2, -3], [-2, 3], [4, 2], [-4, -2]];                                                        // room that only big towns have
-const yards = t => (t.r >= 100 ? YARD.length : 16);
+  [4, 0], [-4, 0], [0, 4], [0, -4], [3, 2], [-3, -2], [2, -3], [-2, 3], [4, 2], [-4, -2],                                                         // room that only big towns have
+  [5, 3], [-5, -3], [3, -5], [-3, 5], [6, 4], [-6, -4], [4, -6], [-4, 6], [8, 1], [-8, -1], [1, -8], [-1, 8], [5, 5], [-5, -5], [5, -5], [-5, 5]];   // and cities
+const yards = t => (t.r >= 140 ? YARD.length : t.r >= 100 ? 26 : 16);
 const yardCell = (t, k) => (Math.floor(t.i / A.GN) + YARD[k][1]) * A.GN + (t.i % A.GN) + YARD[k][0];
 function yardSpot(w, t) {                              // the town's own fields: mend one, or sow the next
   if (t.k) return -1; let n = 0, free = -1;
   for (let k = 0; k < yards(t); k++) { const i = yardCell(t, k); if (w.st[i] === 2 && w.own[i] === t.ln) { n++; if (w.hp[i] < 110) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
-  return n < (t.r >= 100 ? 14 : 8) ? free : -1;
+  return n < (t.r >= 140 ? 24 : t.r >= 100 ? 14 : 8) ? free : -1;
 }
 // where a creature's own wish to build is allowed to land: walls go on its town's ring, nests go tight together
 export function ecoSite(w, m, type, ti) {
@@ -159,7 +165,8 @@ export function ecoRaise(w, i, ln, r, g, cap, nests, hp, k) {
 }
 export const ecoOurs = (w, m, ln) => { const t = myTown(w, m); return !!t && t.ln === ln; };
 
-export const townNests = (w, t) => SPOTS.map((_, k) => spot(t, k)).filter(i => w.st[i] === 3 && w.own[i] === t.ln);
+export const townYards = t => Array.from({ length: yards(t) }, (_, k) => yardCell(t, k));
+export const townNests = (w, t) => ALL_SPOTS.slice(0, spotCount(t)).map((_, k) => spot(t, k)).filter(i => w.st[i] === 3 && w.own[i] === t.ln);
 
 // ---------- packs ----------
 export const sees = (w, a, b) => A.clearPath(w, a.x, a.y, b.x, b.y);      // nothing is sensed or reached through a wall
@@ -293,7 +300,7 @@ export function ecoReflex(w, m, idx, ch, sh) {
       const d = Math.sqrt(dist2(m, t));
       if (m.seek) { if (d > 14) homeward(m, ch, sh, t, d, 1.7, 0.5); }
       else if (d < t.r + 8 && hunger > 0.42 && w.light >= 0.25 && m.inp[A.IN.FOODDENS] < 0.45) { const ga = gateNear(m, t); toward(m, ch, sh, t.x + Math.cos(ga) * (t.r + 40), t.y + Math.sin(ga) * (t.r + 40), 1.2, 0.5); }
-      else if (w.light < 0.35 && hunger < 0.55 && d > (t.big ? t.r - 16 - (m.id % 5) * 9 : 30)) homeward(m, ch, sh, t, d, 0.9, 0.25);      // a fed creature sleeps at home; a hungry one forages. Big towns have room, so nobody has to pile into the middle
+      else if (w.light < 0.35 && hunger < 0.55 && d > (t.big || t.city ? t.r - 16 - (m.id % 5) * (t.city ? 20 : 9) : 30)) homeward(m, ch, sh, t, d, 0.9, 0.25);      // a fed creature sleeps at home; a hungry one forages. Big towns have room, so nobody has to pile into the middle
       else if (hunger < 0.35 && m.social > 0.45 && d > Math.min(t.r * 2.8, 250)) homeward(m, ch, sh, t, d, 0.55, 0.14);
     }
   }
@@ -395,7 +402,7 @@ export function ecoAct(w, m, tgt, o, dtt, idx) {
       }
     }
     if (t && m.cdB <= 0 && dist2(m, t) < (t.r + 60) ** 2 && A.rand() < 0.8 * dtt) {
-      const i = (w.walls || 0) < TOWN.walls + (w.nBig || 0) * TOWN.bigWalls ? wallSpot(w, t, m) : -1;
+      const i = (w.walls || 0) < TOWN.walls + (w.nBig || 0) * TOWN.bigWalls + (w.nCity || 0) * 110 ? wallSpot(w, t, m) : -1;
       const f = i < 0 ? yardSpot(w, t) : -1;
       if (i >= 0) stone(w, m, t, i);
       else if (f >= 0 && m.e > m.cap * 0.68 && A.rand() < 0.65) { if (w.st[f] === 2) { w.hp[f] = Math.min(250, w.hp[f] + 90); m.e -= 3; } else { w.st[f] = 2; w.hp[f] = 220; w.own[f] = t.ln; m.e -= 8; w.stCount++; w.counters.built++; A.milestone(w, 'yard', `${m.name} sowed a field inside the town walls.`); } m.cdB = 4; }
@@ -479,7 +486,7 @@ export function layEgg(w, c, pa, pb) {
 }
 function setDown(w, e, bearer) {                       // the carrier reaches the nests: the egg goes in among them
   const t = myTown(w, bearer); if (!t || dist2(bearer, t) > 1500) return false;
-  const held = []; for (let q = 0; q < SPOTS.length; q++) { const i = spot(t, q); if (w.st[i] === 3) held.push(i); }
+  const held = []; for (let q = 0; q < spotCount(t); q++) { const i = spot(t, q); if (w.st[i] === 3) held.push(i); }
   if (!held.length) return false;
   const [x, y] = cellXY(held[(A.rand() * held.length) | 0]); e.x = x + (A.rand() - 0.5) * 12; e.y = y + (A.rand() - 0.5) * 12;
   e.k = 3; e.c = 0; e.nest = true; e.m.home = [t.x, t.y]; e.m.hr = t.r; w.counters.nested = (w.counters.nested || 0) + 1;
@@ -571,7 +578,7 @@ export function ecoLand(w, dt) {
   }
   w.nNest = nests;
   // a town stands while one of its nests does; its ground belongs to it, and while someone calls it home it lasts
-  const towns = w.towns = (w.towns || []).filter(t => { for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (st[i] === 3 && own[i] === t.ln) return true; } return false; });
+  const towns = w.towns = (w.towns || []).filter(t => { for (let k = 0; k < spotCount(t); k++) { const i = spot(t, k); if (st[i] === 3 && own[i] === t.ln) return true; } return false; });
   for (const t of towns) {
     const gx = t.i % GN, gy = (t.i / GN) | 0, k = Math.ceil(t.r / A.CELL);
     for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++) { if (dx * dx + dy * dy > k * k + 1) continue; const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < GN && y < GN) terr[y * GN + x] = t.ln; }
@@ -585,7 +592,7 @@ export function ecoLand(w, dt) {
   }
   for (const t of towns) {                             // a bigger pack builds a bigger town (castles are already as big as they get)
     if (t.k) continue;
-    let tier = t.tier || 0; const top = t.big ? 5 : 3; while (tier < top && t.pop >= GROW[tier + 1] + 2) tier++; while (tier > 0 && t.pop < GROW[tier] - 3) tier--;
+    let tier = t.tier || 0; const top = t.city ? t.city.top : t.big ? 5 : 3, need = t.city ? CITY_GROW : GROW; while (tier < top && t.pop >= need[tier + 1] + 2) tier++; while (tier > 0 && (tier > top || t.pop < (t.city ? need[tier] * 0.45 : need[tier] - 3))) tier--;      // city walls hold through lean nights
     if (tier === (t.tier || 0) && t.r === SIZES[tier][0]) continue;
     const old = townSlots(w, t); t.tier = tier; t.r = SIZES[tier][0]; t.cap = SIZES[tier][1]; t.slots = null; townSlots(w, t);
     for (const i of old) if (!t.set.has(i) && st[i] === 1 && own[i] === t.ln && w.hp[i] < 255) w.hp[i] = Math.min(w.hp[i], 10);     // the old inner ring comes down
@@ -593,7 +600,7 @@ export function ecoLand(w, dt) {
   for (const t of towns) { let n = 0; t.sp = 0; if (t.kinds) for (const [sp, k] of t.kinds) if (k > n) { n = k; t.sp = sp; } t.kinds = null; }
   w.nBig = towns.reduce((n, t) => n + (t.r >= 100 ? 1 : 0), 0);
   const lived = w.lived || (w.lived = new Set()); lived.clear();
-  for (const t of towns) if (t.pop) { for (let k = 0; k < SPOTS.length; k++) { const i = spot(t, k); if (st[i] === 3) lived.add(i); } for (const i of townSlots(w, t)) if (st[i] === 1 && own[i] === t.ln) lived.add(i); if (!t.k) for (let k = 0; k < yards(t); k++) { const i = yardCell(t, k); if (st[i] === 2 && own[i] === t.ln) lived.add(i); } }
+  for (const t of towns) if (t.pop) { for (let k = 0; k < spotCount(t); k++) { const i = spot(t, k); if (st[i] === 3) lived.add(i); } for (const i of townSlots(w, t)) if (st[i] === 1 && own[i] === t.ln) lived.add(i); if (!t.k) for (let k = 0; k < yards(t); k++) { const i = yardCell(t, k); if (st[i] === 2 && own[i] === t.ln) lived.add(i); } }
   hooks.land(w);
 }
 export function ecoSave(w, enc) {

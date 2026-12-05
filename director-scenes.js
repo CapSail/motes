@@ -8,6 +8,7 @@
 // watch(w, scene) returns nothing, or { say, vars, ... } with beat: true (new line, carry on) or done: true (the ending).
 import { nick, kindOf } from './names.js';
 import { houseName } from './houses.js';
+import { JOBS, CITY, cityName, jobOf } from './city.js';
 
 export const TONE = { gold: '#ffd35a', danger: '#ff6a55', love: '#ff8fc4', friend: '#63e39a', sick: '#c3d64a', egg: '#f6ecd2', calm: '#9fc7ff', war: '#ff8a3d' };
 const first = m => String(m.name).split(' ')[0];
@@ -202,6 +203,8 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
       const i = S.cidx(m.actX, m.actY);
       if (i >= 0 && w.st[i] === 1 && w.own[i] && w.own[i] !== m.ln) add(68 + star, 'breakin', 'k' + m.id, { group: 'wall', a: m, b: { x: m.actX, y: m.actY, r: 4 }, cell: i, vars: { a: first(m) }, tone: 'war', zoom: 2.6, arrow: true, urgent: true, live: true, end: 10, watch: watchWall });
     }
+    // somebody doing their bit for a big town
+    if (m.job && w.t - (m.jobT === undefined ? -9 : m.jobT) < 0.6) { const j = jobOf(w, m); if (j) add(36 + star + (j.t.city ? 10 : 0) + (j.rec.w >= CITY.worried ? 10 : 0), 'worker', 'j' + m.id, { group: 'job', a: m, vars: { a: first(m), c: cityName(w, j.t), x: JOBS[m.job].name }, tone: 'friend', zoom: 2.5 }); }
     if (m.carry && m.seek && !m.para && m.home) { const e = w.eggs.find(e => e.c === m.id && e.k === 0); if (e) add(38 + star, 'carry', 'y' + m.id, { group: 'egg', a: m, b: { x: m.home[0], y: m.home[1], r: 6 }, egg: e, vars: { a: first(m) }, tone: 'egg', zoom: 2.3, arrow: true, live: true, end: 11, watch: watchCarry }); }
     if (!m.fav && !m.para && m.e < m.cap * 0.13) best('hungry', m.kids + 1, m);
     if (m.photo > 0.6 && w.light > 0.95 && m.v < m.maxSp * 0.35) best('sun', m.photo, m);
@@ -247,6 +250,19 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
       add(118 - (w.t - n.t) * 2.5, kind, 'nw' + Math.floor(n.t), s);
     }
   }
+  // town news (city.js writes it)
+  if (w.news && w.t - w.news.t < 16) {
+    const n = w.news, v = n.v || {};
+    const kind = { 'BIG PLANS': 'bigplans', 'A CITY': 'cityup', METROPOLIS: 'metro', WALKOUT: 'walkout', 'JOB SWAP': 'jobswap', FRETTING: 'fretting', 'DREAM OVER': 'dreamover', 'CITY FALLS': 'cityfalls' }[n.title];
+    if (kind) {
+      const t = (w.towns || []).find(t => t.i === v.town), who = v.who ? get(v.who) : null, tone = /walkout|cityfalls/.test(kind) ? 'war' : kind === 'fretting' ? 'sick' : 'gold';
+      const s = { group: 'city', a: { x: n.x, y: n.y }, area: 120, vars: v, tone, zoom: 1.35, burst: { x: n.x, y: n.y } };
+      if (kind === 'fretting') { if (who) Object.assign(s, { a: who, area: 0, zoom: 2.4, burst: null, vars: Object.assign({ a: first(who) }, v) }); }
+      else if (t && kind !== 'cityfalls') Object.assign(s, { a: t, town: true, area: 0 });
+      if (kind !== 'fretting' || who) add((kind === 'jobswap' || kind === 'fretting' ? 84 : 116) - (w.t - n.t) * 2.5, kind, 'cn' + Math.floor(n.t), s);
+    }
+  }
+  for (const t of w.towns || []) if (t.city && t.pop) add(44 + Math.min(18, t.pop / 5), 'skyline', 'sy' + t.i, { group: 'town', a: t, town: true, vars: { c: t.city.name, n: t.pop }, tone: 'gold', zoom: 1.3 });
   if (w.houses) for (const h of w.houses.values()) {
     if (h.war && h.id < h.war) {
       const o = w.houses.get(h.war); if (!o) continue;
@@ -256,7 +272,7 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
       if (pa) add(50 + (d < 90 ? 14 : 0), 'standoff', 'wr' + h.id, { group: 'war', a: pa, b: pb, extra: A_.concat(B_).filter(m => m !== pa && m !== pb && gap(m, pa) < 120).slice(0, 14), vars: Object.assign(names(pa, pb), { h: houseName(h), i: houseName(o), n: h.pop + o.pop }), tone: 'war', zoom: 2 });
     } else if (h.trek && h.pop) { const m = folkOf(h.id)[0]; if (m) add(52, 'trek', 'tk' + h.id, { group: 'house', a: m, house: h, vars: { h: houseName(h), n: h.pop }, tone: 'calm', zoom: 1.9, live: true, end: 12, watch: watchTrek }); }
   }
-  for (const t of w.towns || []) if (t.pop >= 8 && !t.k) {
+  for (const t of w.towns || []) if (t.pop >= 8 && !t.k && !t.city) {
     const h = houseAt(t), sp = w.species.get(t.sp); if (!h && !sp) continue;
     add(22 + Math.min(20, t.pop), 'town', 'w' + t.i, { a: t, town: true, say: h ? 'town' : 'wildtown', vars: { h: h ? houseName(h) : '', t: sp ? nick(sp.name) : '', n: t.pop }, tone: 'calm', zoom: 1.7 });
   }

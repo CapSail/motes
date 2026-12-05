@@ -8,7 +8,8 @@ import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
 import { drawFace } from './faces.js';
-import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, townHue } from './houses-ui.js';
+import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
+import { JOBS, CITY, jobOf } from './city.js';
 import { guideHTML, aboutHTML, VERSION, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
 // Install help: which device is this, are we already installed, and can the browser offer a one-tap install?
 const UA = navigator.userAgent;
@@ -50,6 +51,8 @@ async function loadStarter(name) {
   try {
     const r = await fetch('starter/' + name + '.json'); if (!r.ok) throw new Error('no starter');
     setWorld(S.deserialize(await r.text())); localStorage.setItem(SAVED_AT, String(Date.now())); save();
+    const big = name === 'city' && (w.towns || []).filter(t => t.city).sort((a, b) => b.pop - a.pop)[0];
+    if (big) { cam.x = big.x; cam.y = big.y; cam.z = Math.min(W, H) / (2 * big.r + 130); }        // open looking at the city
     return true;
   } catch (e) { return false; }
 }
@@ -273,7 +276,7 @@ function welcome3() {
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Everybody got a makeover, and now you can tell who is who: leaf eaters are cute, the ones that eat anything look shifty, and hunters are the stuff of nightmares. The dish is calmer too. Zoom in, if you dare.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Some colonies have caught the building bug. Now and then one puts up a whole city, where the tribes take on jobs, fret over doing them right and sometimes quit. Can't wait for one? Open Worlds and pick The Big City.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
@@ -554,13 +557,13 @@ function renderInsp(force) {
   <div class="btns" style="grid-template-columns:1fr 1fr"><button data-a="rename">Rename</button><button data-a="brain" class="${showBrain ? 'on' : ''}">Show brain</button></div>${showBrain ? mindHTML(m) : ''}` : '';
   ib.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0"><span class="dot" style="background:${pal(m.hue, 4)}"></span>${esc(m.name)} ${m.fav ? '★' : ''}</h3><button data-a="close" style="width:50px;padding:0;font-size:20px" aria-label="Close">${follow ? '▾' : '✕'}</button></div>
   <div class="btns"><button data-a="follow" class="${follow ? 'on' : ''}">Follow</button><button data-a="fav">${m.fav ? '★ Immortal' : '☆ Star'}</button><button data-a="feed">Feed</button><button data-a="clone">Clone</button></div>${m.fav ? '<button data-a="steer" style="width:100%;margin-top:8px;min-height:50px">Take control</button><button data-a="journal" style="width:100%;margin-top:8px;min-height:46px">Read the journal</button>' : ''}
-  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && NICK[m.temper] !== roleOf(m) ? ' · ' + (NICK[m.temper] || m.temper) : ''}${m.home ? ' · has a home' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} kids</div>
+  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && NICK[m.temper] !== roleOf(m) ? ' · ' + (NICK[m.temper] || m.temper) : ''}${m.home ? ' · has a home' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} ${m.kids === 1 ? 'kid' : 'kids'}</div>
   ${houseLine(w, m, esc)}
   <div style="margin-top:8px;line-height:1.5"><b>Doing:</b> ${esc(cap[0])}<br><b>Feeling:</b> ${esc(cap[1])}</div>
   <div class="bars" style="margin-top:6px">${bar('energy', m.e, m.cap)}</div>
   <button data-a="more" style="width:100%;margin-top:8px;min-height:44px">${showMore ? '▴ Fewer details' : '▾ More details'}</button>${more}`;
 }
-function armsLabel(m) { const n = m.arms === 2 ? 'two pairs of ' : ''; return n + S.TOOLS[m.tool] + (m.tool <= 2 ? ' (weapon)' : ' (gathering tool)'); }
+function armsLabel(m) { const two = m.arms === 2; return (two ? 'two pairs of ' : '') + S.TOOLS[m.tool] + (two ? 's' : '') + (m.tool <= 2 ? (two ? ' (weapons)' : ' (weapon)') : (two ? ' (gathering tools)' : ' (gathering tool)')); }
 function socialText(m) {
   const fam = [], fr = [], gr = [];
   for (const o of w.motes) { if (o === m) continue; const r = S.relOf(m, o); if (r > 0) fam.push(`${esc(o.name)} (${r === 1 ? (o.id === m.pa || o.id === m.pb ? 'parent' : 'child') : 'sibling'})`); }
@@ -641,10 +644,10 @@ function drawBrain() {
 // ---------- menu ----------
 const menu = $('menu'), mbody = $('mbody');
 const PAGES = [
-  ['worlds', 'Worlds', 'A garden, a war or a fresh Day 1'],
+  ['worlds', 'Worlds', 'A garden, a war or a big city'],
   ['workshop', 'Workshop', 'Build a creature of your own'],
   ['species', 'The creatures', 'Who is winning, and who is gone'],
-  ['houses', 'Houses', 'Who moved in, who is feuding'],
+  ['houses', 'Houses', 'Big towns, jobs and feuds'],
   ['diary', 'The story', 'Firsts, feuds and farewells'],
   ['journals', 'Immortal journals', 'Your favorites, in full'],
   ['guide', 'How it works', 'The rules of the dish'],
@@ -781,12 +784,13 @@ function renderMenu() {
     const card = ([id, , name, desc]) => `<button class="jrow" data-world="${id}"><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     mbody.innerHTML = '<div class="dim">Starting a world replaces this dish, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
+      '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'Twenty-two days in, and the dish has caught the building bug. A metropolis with enormous walls, avenues and flags, two more cities elsewhere, and tribes with jobs to worry about.') +
       '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: houses moved in together and the biggest towns are a mix of tribes.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small houses and colonies all over the dish, and not all of them get along.') +
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A dish nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.world) { if (confirm('Erase this dish and start this world?')) startWorld(b.dataset.world); }
-      else if (b.dataset.evo) { if (confirm('Replace this dish with this evolved world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
+      else if (b.dataset.evo) { if (confirm('Replace this dish with this grown world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
       else if (b.dataset.day1) { if (confirm('Erase this dish and start a Day 1 dish?')) { setWorld(S.freshCustoms(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
     };
   } else if (menuTab === 'workshop') {
@@ -943,6 +947,7 @@ function glyphFor(m, now) {
   else if (m.cdB > 1.5) g = '🔨';
   else if (m.e < m.cap * 0.22) g = '🍽️';
   else if (m.pod && m.id < m.pod) g = '🤝';
+  else if (m.job && (m.id + (now / 5000 | 0)) % 4 === 0) { const j = jobOf(w, m); if (j && j.own && j.rec.w >= CITY.worried) g = '💭'; }
   if (g !== m._gl && now - (m._glT || 0) > 700) { m._gl = g; m._glT = now; }
   return m._gl || '';
 }
@@ -965,12 +970,14 @@ function captionFor(m) {
   else if (m.lurk) doing = 'Lying in wait';
   else if (w.t - (m.courtT === undefined ? -9 : m.courtT) < 0.6) doing = 'Courting a mate';
   else if (m.sick > 0) doing = 'Fighting off a sickness';
+  else if (m.job && w.t - (m.jobT === undefined ? -9 : m.jobT) < 2) doing = JOBS[m.job].doing;
   else if (m.v < m.maxSp * 0.1) doing = 'Resting';
   else doing = 'Wandering';
   let feeling, bf = null, bs = 0.3;
   for (const [id, sc] of m.fr) { const f = w.byId.get(id); if (f && sc > bs && Math.hypot(f.x - m.x, f.y - m.y) < 200) { bs = sc; bf = f; } }
   if (m.e < m.cap * 0.25) feeling = m.mem[2] > 0.05 ? 'Hungry, heading for food it remembers' : 'Hungry, searching for food';
   else if (m.mem[5] > 0.05) feeling = 'Wary: avoiding where it got hurt';
+  else if (jobOf(w, m) && jobOf(w, m).own && jobOf(w, m).rec.w >= CITY.worried) feeling = 'Worried: ' + JOBS[m.job].worry;
   else if (m.pod && w.byId.get(m.pod)) feeling = 'Sticking close to ' + sn(w.byId.get(m.pod).name);
   else if (bf) feeling = 'Happy near its friend ' + sn(bf.name);
   else if (m.crowd > 8) feeling = 'Feels crowded';
@@ -1353,6 +1360,7 @@ function drawSquiggle(m, dtv) {
     ctx.fill();
   }
   drawBodyPlan(kit(m, n));
+  if (m.job && cam.z >= 0.7) drawSash(m, n);
   if (m.sting || m.camo || m.jet) drawParts(m, n);
   if (hairy && m.ant > 0) {                                // thin curved feelers; some are forked
     ctx.strokeStyle = pal(m.hue, shade(m) + 14); ctx.lineWidth = Math.max(0.45, m.r * 0.09); ctx.lineCap = 'round'; ctx.beginPath();
@@ -1366,6 +1374,13 @@ function drawSquiggle(m, dtv) {
   }
   if (fine) drawCrest(m, n);
   face(m);
+}
+// a town worker wears its job's colour as a sash just behind the head
+function drawSash(m, n) {
+  if (n < 2) return;
+  const a = PA[0], x = PX[0] * 0.3 + PX[1] * 0.7, y = PY[0] * 0.3 + PY[1] * 0.7, r = PR[1], sx = -Math.sin(a) * r * 0.86, sy = Math.cos(a) * r * 0.86, bx = Math.cos(a) * r * 0.34, by = Math.sin(a) * r * 0.34;
+  ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + sx, y + sy); ctx.quadraticCurveTo(x + bx, y + by, x - sx, y - sy);
+  ctx.strokeStyle = 'rgba(10,10,8,0.75)'; ctx.lineWidth = Math.max(1.4, r * 0.46); ctx.stroke(); ctx.strokeStyle = JOBS[m.job].color; ctx.lineWidth = Math.max(0.9, r * 0.28); ctx.stroke(); ctx.lineCap = 'butt';
 }
 // walls are pebbles, farms are tilled soil with sprouts, nests are woven rings, granaries are clay pots
 function drawTile(t, x, y, h, stored) {
@@ -1589,7 +1604,7 @@ function draw() {
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
   if (w.realms) drawLands(w.realms);
   drawGround();
-  if (layers.land) drawBorders();
+  if (layers.land) { drawBorders(); drawCities(ctx, w); }
   ctx.restore();
   ctx.strokeStyle = '#39433c'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(170,180,160,0.2)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
   // structures
@@ -1605,6 +1620,7 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   if (w.realms) drawKeeps(w.realms);
+  if (layers.land) drawLandmarks(ctx, w);
   drawFood();
   drawEggs(false);
   // motes

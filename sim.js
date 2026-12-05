@@ -15,6 +15,7 @@ import { featInit, featStep } from './features.js';
 import { hooks } from './hooks.js';
 import { rollCustoms, OLD_GUT } from './customs.js';
 import { housesInit } from './houses.js';
+import { cityInit } from './city.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
@@ -1783,4 +1784,4 @@ export function spawnDesign(w, x, y, d, n = 3) {
 }
 featInit({ R, CELL, GN, rand, cidx, solidAt, clearPath, spawnFood, log, clearWalls, milestone, spawn: spawnDesign, fix: fixCell, unfix: unfixCell, stone: (w, x, y, r) => { paint(w, 'wall', x, y, r, 1); for (let i = 0; i < w.st.length; i++) if (w.st[i] === 1 && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= r) fixCell(w, i); } });
 const ECO_API = ({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, clearPath, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });
-ecoInit(ECO_API); housesInit(ECO_API);
+ecoInit(ECO_API); housesInit(ECO_API); cityInit(ECO_API);

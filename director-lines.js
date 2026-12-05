@@ -73,6 +73,17 @@ export const SAY = {
   town: [['HOME', 'TOWN LIFE', 'THE NEIGHBORHOOD'], ['{h}: {n} under one roof.', '{n} call this place home.', 'A busy day at {h}.', '{h}, population {n}.']],
   wildtown: [['HOME', 'TOWN LIFE'], ['A {t} town, {n} strong.', '{n} {t} call this home.']],
   founded: [['GROUNDBREAKING', 'A NEW TOWN', 'FIRST STONE'], ['{h} claims a spot.', 'A town is born: {h}.', '{h} starts building.']],
+  // ---------- big towns (short takes on the town news) ----------
+  bigplans: [['BIG PLANS', 'CIVIC PRIDE', 'THE BUILDING BUG'], ['{h} wants a city. Meet {c}.', 'Walls going up: {c} or bust.', '{h} is thinking big.', 'First came the plans for {c}.']],
+  cityup: [['IT’S A CITY', 'OFFICIAL'], ['{c} is a real city now.', 'Welcome to {c}, population {n}.', '{c} made it to the big leagues.']],
+  metro: [['METROPOLIS', 'THE BIG TIME'], ['{c}: {n} strong behind enormous walls.', 'Just look at the size of {c}.', 'Nobody builds like {c}.']],
+  walkout: [['WALKOUT', 'I QUIT', 'STORMING OUT'], ['The {t} are done with {c}.', 'The {t} walk. Say hello to {h}.', '{c} just lost its {t}.', 'Take this job, say the {t}.']],
+  jobswap: [['JOB SWAP', 'REORG', 'NEW DUTIES'], ['The {t} move to {x} in {c}.', 'New job for the {t}: {x}.', '{c} shuffles the chores: {t} get {x}.']],
+  fretting: [['LOSING SLEEP', 'CIVIC STRESS', 'WORRIED SICK'], ['{a} cannot let it go: {x}.', 'In {c}, {x}. {a} has noticed.', '{a} and the {t} are fretting over {c}.', 'Somebody tell {a} it will be fine.']],
+  dreamover: [['SHELVED', 'DREAM OVER'], ['{c} is just a town again.', 'The big plans for {c} are off.']],
+  cityfalls: [['CITY FALLS', 'END OF AN ERA'], ['{c} is gone.', 'Grass gets {c} by the weekend.']],
+  skyline: [['DOWNTOWN', 'CITY LIFE', 'RUSH HOUR', 'THE SKYLINE'], ['{c}: {n} residents.', '{n} neighbors, one {c}.', 'A busy day in {c}.', '{c} never really sleeps.', 'Everybody has a job in {c}.']],
+  worker: [['ON THE CLOCK', 'DOING THEIR PART', 'CIVIL SERVICE'], ['{a}, {x}, reporting for duty.', '{c} runs on folks like {a}.', '{a} puts in a shift with {x}.', 'Another day on {x} for {a}.']],
   // ---------- the dish ----------
   newtribe: [['A NEW TRIBE', 'SOMETHING NEW', 'EVOLUTION'], ['Meet the {t}. {a} is one.', 'The {t} just became a thing.', '{a} starts something: the {t}.']],
   elder: [['THE ELDER', 'OLD TIMER', 'SEEN IT ALL'], ['{a}: {n} days old, {k} kids.', '{a} has outlived nearly everyone.', 'Respect your elders. This is {a}.']],

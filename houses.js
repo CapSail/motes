@@ -113,6 +113,8 @@ export function merge(w, a, b, host) {
   for (const ln of J.lns) { if (!S.lns.includes(ln)) S.lns.push(ln); w.lnHouse.set(ln, S.id); }
   if (main) {
     main.big = true;
+    const dreamer = main.city ? null : J.towns.find(t => t !== main && t.city && Math.hypot(t.x - main.x, t.y - main.y) <= 420);
+    if (dreamer) { main.city = dreamer.city; dreamer.city = null; }       // the big plans move with the household
     for (const t of J.towns.slice()) {
       if (t === main || Math.hypot(t.x - main.x, t.y - main.y) > 420) { if (t !== main) S.towns.push(t); continue; }       // a far colony stays standing, under the same roof
       for (const e of w.eggs) if (e.nest && Math.hypot(e.x - t.x, e.y - t.y) < t.r) { e.x = main.x + (e.x - t.x) * 0.2; e.y = main.y + (e.y - t.y) * 0.2; e.k = 0; e.nest = false; e.age = 0; e.c = e.pa; }
@@ -198,6 +200,11 @@ function faction(w, h, list) {                                // who would go: a
 export function split(w, h) {
   const list = membersOf(w, h); if (list.length < HOUSE.splitMin * 2) return null;
   const f = faction(w, h, list); if (f.list.length < HOUSE.splitMin || list.length - f.list.length < HOUSE.splitMin) return null;
+  return leave(w, h, f);
+}
+// a chosen party walks out (a tribe fed up with its job in a big town, see city.js)
+export function walkOut(w, h, party) { return party.length < HOUSE.splitMin ? null : leave(w, h, { ln: 0, list: party }); }
+function leave(w, h, f) {
   const from = heart(w, h), ln = f.ln || w.nextId++, to = pickSpot(w, ln, from); if (!to) return null;
   if (f.ln) h.lns = h.lns.filter(x => x !== ln); else for (const m of f.list) m.ln = ln;
   const child = found(w, ln, named(w, f.list), h.id); child.quiet = h.quiet = w.t + HOUSE.settle; h.born = w.t;

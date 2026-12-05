@@ -1,5 +1,5 @@
-const V = 'motes-v4.1';
-const FILES = ['./', 'index.html', 'ui.js', 'sim.js', 'guide.js', 'founders.js', 'journal.js', 'eco.js', 'presets.js', 'workshop.js', 'features.js', 'director.js', 'director-scenes.js', 'director-lines.js', 'director-draw.js', 'bodies.js', 'faces.js', 'names.js', 'hooks.js', 'customs.js', 'houses.js', 'houses-ui.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const V = 'motes-v5';
+const FILES = ['./', 'index.html', 'ui.js', 'sim.js', 'guide.js', 'founders.js', 'journal.js', 'eco.js', 'presets.js', 'workshop.js', 'features.js', 'director.js', 'director-scenes.js', 'director-lines.js', 'director-draw.js', 'bodies.js', 'faces.js', 'names.js', 'hooks.js', 'customs.js', 'houses.js', 'houses-ui.js', 'city.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // network first (always revalidated, so a new version is never mixed with old files); the cache is the fallback when offline or the network is slow

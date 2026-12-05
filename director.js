@@ -19,8 +19,8 @@ export const SHOT = {
   close: 0.84,        // how tight the camera sits, against the zoom each scene asks for
 };
 // news that keeps coming: no sooner than this many seconds apart (unless nothing else is going on)
-const RARE = { newtribe: 80, founded: 80, elder: 90, giant: 120, deep: 120, parent: 100, hunter: 90, wide: 50, sun: 90, realm: 60, town: 40 };
-const CALM = new Set(['town', 'portrait', 'sky', 'place', 'love', 'friend']);
+const RARE = { worker: 45, skyline: 55, fretting: 60, jobswap: 70, newtribe: 80, founded: 80, elder: 90, giant: 120, deep: 120, parent: 100, hunter: 90, wide: 50, sun: 90, realm: 60, town: 40 };
+const CALM = new Set(['town', 'portrait', 'sky', 'place', 'love', 'friend', 'job']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
