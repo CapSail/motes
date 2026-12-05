@@ -804,6 +804,7 @@ function renderMenu() {
     mbody.onclick = null;
     mbody.innerHTML = `<h4 class="msec">Dish settings</h4>
     <label class="wk">Most creatures at once <b id="vMax">${w.maxPop}</b><input id="sMax" type="range" min="100" max="1200" step="50" value="${w.maxPop}"></label>
+    ${matchMedia('(pointer:coarse)').matches ? '<p class="dim">A phone goes back to 450 at most the next time the app opens.</p>' : ''}
     <label class="wk">Food supply <b id="vFert">${w.fert}</b><input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"></label>
     <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events and newcomers</label>
     <p class="dim">Surprise weather, plague, meteors and crowd fever, plus fresh trouble wandering in when the hunters, parasites or egg thieves run thin.</p>

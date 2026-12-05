@@ -149,7 +149,8 @@ export function guideHTML() {
 <li>Its panel says what it is doing, how it feels, which tribe it belongs to, what it lives on and how it gets along. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
 <li>Its <b>looks</b> tell you how it eats. Vegan Hippies and Sunbathers are chubby and cute, with shiny eyes and bobbled feelers (Sunbathers wear petals). Buffet Regulars look shrewd. Grill Masters are dark, barbed and fanged, and Hostile CEOs are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
-<li>The small face floating over a head is its mood. Gold lines show family.</li>
+<li>Zoom in and a little icon over a head flags the urgent things: hurt, poisoned, sick, hungry or courting. Zoom right in for the rest: hunting, stealing, sharing, building and sticking together. The one you tapped shows all of its own.</li>
+<li>Tap a creature and lines reach out: green to its best friend, red to its worst rival, gold to its closest family.</li>
 </ul></details>
 
 <details><summary>Eating, mating and eggs</summary>
@@ -249,7 +250,7 @@ export function guideHTML() {
 <ul>
 <li><b>Twelve looks</b>: caterpillar, minnow, trilobite, clear microbe, arrowback, leaf glider, beetle, jellyfish, manta ray and shell snail, plus the freeloader and the masked porch pirate. Colors, markings, eyes and jaws run in families. Diet decides whether they come out soft or sharp.</li>
 <li>Shape is a bargain. Long bodies are fast and turn badly. Thick ones store more. Legs help the turning and add drag. Armor saves your hide and costs dinner.</li>
-<li><b>Arms</b> carry weapons (claws, spear, club) or gathering hands (pincers, scoop, rake).</li>
+<li><b>Arms</b> carry weapons (claws, spear, club) or gathering hands (pincers, scoop, rake). They go where their owner is headed: paddling along, reaching for what is ahead, jabbing in a fight and stuffing food in its mouth.</li>
 <li><b>Extras</b> that evolution can pick up: a stinger, camouflage and a speed boost.</li>
 <li>Families wear their own crests, so you can tell whose side someone is on.</li>
 <li>Meat eaters digest plants poorly and the other way around. Sun drinkers need decent soil underneath.</li>
@@ -277,6 +278,7 @@ export function guideHTML() {
 <details><summary>Things to try</summary>
 <ul>
 <li>Turn on director mode and put your feet up.</li>
+<li>Zoom right in on a Grill Master. Then find a Vegan Hippie to recover.</li>
 <li>Follow a Lurker. Be patient.</li>
 <li>Drop some freeloaders on a Book Club and watch the friends get to work.</li>
 <li>Start Two Kingdoms and pick a side.</li>

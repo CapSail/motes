@@ -263,3 +263,7 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Fix: an unclaimed placed nest gave off blue "taken" smell, which covered it and pushed creatures away. Only claimed nests smell now. A dish without placed nests runs exactly as 3.92 did (4000 steps compared on Day 1 and Evolved world A).
 - Also fixed: the creature panel text said "undefined" for beetle, jellyfish and manta bodies.
 - No dish reset. Drawing speed on this PC, phone-sized, 237 creatures, ms per frame, 4 vs 3.92: close 39 vs 41, mid 20 vs 19, whole dish 9 vs 9. Director test clean. Not tried on a real phone.
+
+### Menu check after Motes 4 (published)
+- Cap asked for every menu item to be checked against the code and the update published. All pages, workshop tabs, tool sheets, the tour and the creature panel opened at phone size: no errors, no side scrolling.
+- Fixed: guide still called the icons over heads a face/mood and said gold lines show family (icons are urgent only until close zoom; lines are green friend, red rival, gold family). Arms text now says what arms do. Workshop Looks and Appetite now say diet decides the looks. Dish settings tells phone players the creature cap returns to 450. sw cache motes-v4.1; app version stays 4.
