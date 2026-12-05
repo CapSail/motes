@@ -1497,7 +1497,7 @@ export function feedMote(m) { m.e = m.cap; }
 const PRIME = 0.3;   // how far through life an immortal ever feels
 // who they were on the day they were starred
 function portrait(w, m) {
-  const sp = w.species.get(m.sp), PLAN = ['ringed worm', 'smooth slug', 'plated crawler', 'see-through microbe', 'bristle worm', 'flatworm', 'drinking sack', 'long-snouted body', 'shelled body'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
+  const sp = w.species.get(m.sp), PLAN = ['caterpillar', 'minnow', 'trilobite', 'clear microbe', 'arrowback', 'leaf glider', 'drinking sack', 'masked body', 'shell snail', 'beetle', 'jellyfish', 'manta ray'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
   const word = (v, lo, mid, hi) => (v < 0.34 ? lo : v < 0.67 ? mid : hi), b = m.g.b;
   const lines = [`${sp ? tribe(sp.name, true) : 'Tribe unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
     `Body: a ${word(b[B.SIZE], 'small', 'middling', 'large')} ${PLAN[m.style]} with ${m.segs} segments and ${EYES[m.eyes]}; ${word(b[B.SPEED], 'slow', 'steady', 'fast')}, with ${word(b[B.SENSE], 'short', 'fair', 'far')} sight.`,

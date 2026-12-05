@@ -566,7 +566,7 @@ export function ecoLand(w, dt) {
     if (st[i] === 0) { if (own[i]) own[i] = 0; continue; }
     if (st[i] !== 3) continue;
     nests++; const gx = i % GN, gy = (i / GN) | 0, ln = own[i];
-    w.chem[2][i] = Math.min(3, w.chem[2][i] + 0.5 * dt);
+    if (ln) w.chem[2][i] = Math.min(3, w.chem[2][i] + 0.5 * dt);     // only a claimed nest says "taken"; one you placed is free to anyone
     if (ln) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { if (dx * dx + dy * dy > 18) continue; const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < GN && y < GN) terr[y * GN + x] = ln; }
   }
   w.nNest = nests;

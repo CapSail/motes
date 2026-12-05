@@ -47,7 +47,7 @@ const BRAINS = [['grazer', 'Vegan Hippie', 'seeks plants, flees danger'], ['hunt
 const ROLES = [['normal', 'Taxpayer', 'finds food, mates, raises young'], ['parasite', 'Freeloader', 'a parasite: drinks from bigger bodies, eggs ride on hosts'], ['brood', 'Porch Pirate', 'an egg thief: lives on scraps, raids when hungry']];
 const PACKS = [['auto', 'Let nature decide', 'comes from appetite and sociability'], ...['Hivemind', 'Herd', 'Horde', 'Pack hunter', 'Ambusher', 'Loner'].map(k => [k, NICK[k], TEMPERS[k]])];
 const EGGS = [['auto', 'Let nature decide', 'plant eaters nest, hunters carry'], ['nest', 'Nest keeper', 'lays in a nest, builds a walled town'], ['carry', 'Carrier', 'keeps the egg on its back until it hatches']];
-const PLANS = [[0, 'Ringed worm'], [1, 'Smooth slug'], [2, 'Plated crawler'], [3, 'Clear microbe'], [4, 'Bristle worm'], [5, 'Flatworm'], [9, 'Beetle'], [10, 'Jellyfish'], [11, 'Manta ray'], [8, 'Shell snail']];
+const PLANS = [[0, 'Caterpillar'], [1, 'Minnow'], [2, 'Trilobite'], [3, 'Clear microbe'], [4, 'Arrowback'], [5, 'Leaf glider'], [9, 'Beetle'], [10, 'Jellyfish'], [11, 'Manta ray'], [8, 'Shell snail']];
 const EYES = [[0, 'None'], [1, 'One big'], [2, 'Two beads'], [3, 'Spider'], [4, 'Stalks']];
 const CRESTS = [[-1, 'Family’s own'], [0, 'None'], [1, 'Back sail'], [2, 'Horns'], [3, 'Plumes'], [4, 'Collar'], [5, 'Stripes'], [6, 'Brow gem'], [7, 'Tail tuft']];
 const MARKS = [[0, 'Plain'], [1, 'Freckles'], [2, 'Bands'], [3, 'Blotches']];

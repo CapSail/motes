@@ -4,6 +4,19 @@ import { houseOf, housesOn, houseName, bonds } from './houses.js';
 import { customsName, customsText } from './customs.js';
 
 const mainTown = h => h.towns.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0))[0] || null;
+const hueOf = h => Math.round((h.id * 137.508) % 360);
+// the colour of the house a town belongs to (null where no house holds it)
+export function townHue(w, t) {
+  if (!w.houses || !housesOn(w)) return null;
+  for (const h of w.houses.values()) if (h.towns.includes(t)) return hueOf(h);
+  return null;
+}
+function plate(ctx, text, x, y, size, edge, ink) {      // a name on its own little sign, readable over anything
+  const wd = ctx.measureText(text).width + size * 1.1, ht = size * 1.6, r = ht / 2, l = x - wd / 2, t = y - ht / 2;
+  ctx.beginPath(); ctx.moveTo(l + r, t); ctx.arcTo(l + wd, t, l + wd, t + ht, r); ctx.arcTo(l + wd, t + ht, l, t + ht, r); ctx.arcTo(l, t + ht, l, t, r); ctx.arcTo(l, t, l + wd, t, r); ctx.closePath();
+  ctx.fillStyle = 'rgba(8,13,15,0.86)'; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = size / 8; ctx.stroke();
+  ctx.fillStyle = ink; ctx.fillText(text, x, y + size * 0.04);
+}
 export function houseStatus(w, h) {
   if (h.war) { const o = w.houses.get(h.war); return o ? 'at war with ' + houseName(o) : 'at war'; }
   if (h.trek) return 'on the road, looking for new ground';
@@ -36,7 +49,7 @@ export function housesHTML(w, esc, pal) {
     for (const m of members) kinds.set(m.sp, (kinds.get(m.sp) || 0) + 1);
     const top = [...kinds].sort((a, b) => b[1] - a[1])[0], sp = top && w.species.get(top[0]), t = mainTown(h);
     const where = h.trek ? [h.trek.x, h.trek.y] : t ? [t.x, t.y] : null;
-    return `<button class="jrow" ${where ? `data-at="${Math.round(where[0])},${Math.round(where[1])}"` : ''}><span class="dot" style="background:${sp ? pal(sp.hue, 4) : '#667'}"></span><b>${esc(houseName(h))}</b>${h.war ? ' ⚔️' : h.trek ? ' 🧳' : ''}<br><span class="dim">${h.pop} ${h.pop === 1 ? 'member' : 'members'} · ${h.towns.length} ${h.towns.length === 1 ? 'town' : 'towns'} · ${kinds.size} ${kinds.size === 1 ? 'tribe' : 'tribes'} under the roof${sp ? ' · mostly ' + esc(sp.name) : ''}<br>${esc(houseStatus(w, h))}${h.joined ? ' · taken in ' + h.joined + ' other ' + (h.joined === 1 ? 'house' : 'houses') : ''}${h.wins ? ' · wars won ' + h.wins : ''}</span></button>`;
+    return `<button class="jrow" ${where ? `data-at="${Math.round(where[0])},${Math.round(where[1])}"` : ''}><span class="dot" style="background:hsl(${hueOf(h)},46%,58%)"></span><b>${esc(houseName(h))}</b>${h.war ? ' ⚔️' : h.trek ? ' 🧳' : ''}<br><span class="dim">${h.pop} ${h.pop === 1 ? 'member' : 'members'} · ${h.towns.length} ${h.towns.length === 1 ? 'town' : 'towns'} · ${kinds.size} ${kinds.size === 1 ? 'tribe' : 'tribes'} under the roof${sp ? ' · mostly ' + esc(sp.name) : ''}<br>${esc(houseStatus(w, h))}${h.joined ? ' · taken in ' + h.joined + ' other ' + (h.joined === 1 ? 'house' : 'houses') : ''}${h.wins ? ' · wars won ' + h.wins : ''}</span></button>`;
   }).join('');
   return `<div class="row"><b>${esc(customsName(c))}.</b> <span class="dim">${esc(customsText(c))}</span></div>
     <div class="dim">So far: ${tally(w.counters)}.</div>
@@ -79,13 +92,13 @@ export function drawHouses(ctx, w, cam) {
     }
   }
   if (cam.z >= 0.55) {
-    const size = Math.min(22, 11.5 * px); ctx.font = '600 ' + size + 'px system-ui, sans-serif'; ctx.lineWidth = size / 4; ctx.lineJoin = 'round';
+    const size = Math.min(22, 11.5 * px); ctx.font = '600 ' + size + 'px system-ui, sans-serif'; ctx.lineJoin = 'round';
     for (const h of w.houses.values()) {
       const main = mainTown(h);
       for (const t of h.towns) {
         if (t.k || !t.pop) continue;
-        const text = (h.war ? '⚔ ' : '') + (t === main ? houseName(h) : h.name + ' colony'), y = t.y - t.r - 16 - size * 0.7;
-        ctx.strokeStyle = 'rgba(6,10,10,0.8)'; ctx.strokeText(text, t.x, y); ctx.fillStyle = h.war ? '#ff9c8a' : '#e9e2c8'; ctx.fillText(text, t.x, y);
+        const text = (h.war ? '⚔ ' : '') + (t === main ? houseName(h) : h.name + ' colony'), y = t.y - t.r - 16 - size * 0.9;
+        plate(ctx, text, t.x, y, size, h.war ? '#ff8672' : `hsl(${hueOf(h)},46%,62%)`, h.war ? '#ffb4a6' : '#f0ead4');
       }
     }
   }

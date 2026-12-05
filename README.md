@@ -37,9 +37,10 @@ Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning ga
 Challenges: **The Long Winter** (60 alive after day 6) and **Guard the Keepers** (60 of the line alive until day 5 against three hunter waves).
 
 ## What you can do
+- **Faces and bodies:** twelve body plans in family colors, dressed by diet so you can tell who is who: cute leaf eaters, shrewd omnivores, barbed and fanged hunters. Arms reach where their owner is headed (`bodies.js`, `faces.js`; drawing only).
 - **Director mode:** the camera finds the drama, rings and names who it means, follows each story to its ending and slows time for the big moments.
 - **Build, climate and powers:** food, forever walls, farms, nests, granaries, heat, cold, poison, three smells, plague, smite, meteor, new life and weather.
-- **View layers:** switch each smell, heat, poison, soil, borders, icons and ripples on or off.
+- **View layers:** switch each smell, heat, poison, soil, borders, icons and ripples on or off. Smells are a faint haze unless Strong smells is on or a smell brush is in hand.
 - **Workshop:** build a creature with a live portrait (way of life, temperament, egg habit, body plan, crest, colours, arms, parts, super powers) and drop in up to twelve. Yours arrive immortal.
 - **Immortals:** star a creature, read its journal, steer it, and ram your way through creature-built walls.
 - Dishes save on the device, jump to now when you return with a report of what you missed, and export to another device.
@@ -71,6 +72,8 @@ node serve.mjs 5200      # then open http://127.0.0.1:5200
 | `director-scenes.js` | what the director can film, and how each story is followed |
 | `director-lines.js` | everything the director says |
 | `director-draw.js` | the rings, name tags, arrows and endings it draws on the dish |
+| `bodies.js` | what each body plan looks like: outline, colors, patterns and far-off silhouette |
+| `faces.js` | heads by diet: eyes, feelers and family jaws |
 | `workshop.js` | Mote Workshop |
 | `journal.js` | immortal journals |
 | `names.js` | tribe titles and how they read in a sentence |

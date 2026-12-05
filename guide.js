@@ -1,6 +1,6 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '3.92';
+export const VERSION = '4';
 export const RELEASED = 'December 2026';
 
 const SENSE = {
@@ -134,7 +134,7 @@ export function guideHTML() {
 <h4>Top of the screen</h4>
 <ul>
 <li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts. The clapperboard shows up at 1×.</li>
-<li><b>Eye</b>: what the dish shows. Every layer switches on by itself, so run all three smells at once if you like. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too.</li>
+<li><b>Eye</b>: what the dish shows. Every layer switches on by itself. Smells sit as a faint haze so the creatures stay in front; switch on <b>Strong smells</b>, or pick up a smell brush, to see them bold. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too. Hairs, thorns and finer details show up as you zoom in.</li>
 <li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between houses, a brand new tribe, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
 <li><b>Menu</b>: everything else.</li>
 </ul>
@@ -148,6 +148,7 @@ export function guideHTML() {
 <ul>
 <li>Its panel says what it is doing, how it feels, which tribe it belongs to, what it lives on and how it gets along. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
+<li>Its <b>looks</b> tell you how it eats. Vegan Hippies and Sunbathers are chubby and cute, with shiny eyes and bobbled feelers (Sunbathers wear petals). Buffet Regulars look shrewd. Grill Masters are dark, barbed and fanged, and Hostile CEOs are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
 <li>The small face floating over a head is its mood. Gold lines show family.</li>
 </ul></details>
 
@@ -246,6 +247,7 @@ export function guideHTML() {
 
 <details><summary>Bodies</summary>
 <ul>
+<li><b>Twelve looks</b>: caterpillar, minnow, trilobite, clear microbe, arrowback, leaf glider, beetle, jellyfish, manta ray and shell snail, plus the freeloader and the masked porch pirate. Colors, markings, eyes and jaws run in families. Diet decides whether they come out soft or sharp.</li>
 <li>Shape is a bargain. Long bodies are fast and turn badly. Thick ones store more. Legs help the turning and add drag. Armor saves your hide and costs dinner.</li>
 <li><b>Arms</b> carry weapons (claws, spear, club) or gathering hands (pincers, scoop, rake).</li>
 <li><b>Extras</b> that evolution can pick up: a stinger, camouflage and a speed boost.</li>
@@ -297,6 +299,7 @@ export function aboutHTML() {
 <li>Towns that grow with their residents, and no guaranteed winner.</li>
 <li>Houses that take in friends, move in together, go to war and send out colonies, in customs that differ from dish to dish.</li>
 <li>Every creature with a human name, every tribe with a title to match.</li>
+<li>Looks you can read: cute leaf eaters, frightening hunters, and arms that reach where their owner is headed.</li>
 <li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>
 <li>Director mode. Sit back.</li>
 </ul>

@@ -6,7 +6,9 @@ import { PRESETS, CHALLENGES, presetWorld, challengeState, challengeTick } from 
 import { renderWorkshop } from './workshop.js';
 import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
-import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses } from './houses-ui.js';
+import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
+import { drawFace } from './faces.js';
+import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, townHue } from './houses-ui.js';
 import { guideHTML, aboutHTML, VERSION, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
 // Install help: which device is this, are we already installed, and can the browser offer a one-tap install?
 const UA = navigator.userAgent;
@@ -218,13 +220,13 @@ let hintT = 0;
 function showHint(t, text) { hintEl.textContent = text || HINTS[t] || ''; hintEl.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { hintEl.style.opacity = 0; }, 5000); }
 // What the dish shows: every layer switches on and off by itself, and the choice is remembered on this device.
 const dotI = c => `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:${c}"></span>`;
-const LAYERS = [['a', dotI('#e0524a') + 'Red smell'], ['b', dotI('#58c46a') + 'Green smell'], ['c', dotI('#4d8be0') + 'Blue smell'], ['heat', 'Heat and cold'], ['tox', 'Poison'], ['ground', 'Ground tint'], ['soil', 'Soil map'], ['land', 'Town borders'], ['icons', 'Mood icons'], ['ripple', 'Smell ripples']];
-const LAYER0 = { a: true, b: true, c: true, heat: true, tox: true, ground: true, soil: false, land: true, icons: true, ripple: false };
+const LAYERS = [['a', dotI('#e0524a') + 'Red smell'], ['b', dotI('#58c46a') + 'Green smell'], ['c', dotI('#4d8be0') + 'Blue smell'], ['heat', 'Heat and cold'], ['tox', 'Poison'], ['ground', 'Ground tint'], ['bold', 'Strong smells'], ['soil', 'Soil map'], ['land', 'Town borders'], ['icons', 'Mood icons'], ['ripple', 'Smell ripples']];
+const LAYER0 = { a: true, b: true, c: true, heat: true, tox: true, ground: true, bold: false, soil: false, land: true, icons: true, ripple: false };
 let layers = Object.assign({}, LAYER0);
 try { Object.assign(layers, JSON.parse(localStorage.getItem('motes.layers') || '{}')); } catch (_) {}
 function saveLayers() { try { localStorage.setItem('motes.layers', JSON.stringify(layers)); } catch (_) {} ovT = 0; }
 function viewSheet() {
-  openSheet('<h4>What the dish shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders ring each family’s home ground. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
+  openSheet('<h4>What the dish shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
 }
 $('bView').onclick = () => { if (sheetFor === 'view') closeSheet(); else viewSheet(); };
 syncDock();
@@ -271,7 +273,7 @@ function welcome3() {
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Director mode grew up. It follows a story until you see how it ends, rings and names exactly who it is talking about, keeps it short, and has far more to say. Tap the clapperboard, up top at 1× speed.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Everybody got a makeover, and now you can tell who is who: leaf eaters are cute, the ones that eat anything look shifty, and hunters are the stuff of nightmares. The dish is calmer too. Zoom in, if you dare.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
@@ -912,15 +914,17 @@ function updOverlay() {
   const d = oimg.data;
   // each switched-on layer is mixed into one picture, so any combination reads together
   const CC = [[255, 70, 70], [70, 255, 110], [90, 140, 255]], on = [layers.a, layers.b, layers.c];
+  // smells are a faint haze so the creatures stay in front; full strength on request, or while a smell brush is in hand
+  const loud = layers.bold || tool.startsWith('chem'), haze = v => { const x = Math.min(1, v * 1.1); return loud ? x * 210 : x * x * 82; };
   for (let i = 0; i < GN * GN; i++) {
     let r = 0, g = 0, b = 0, a = 0;
     const add = (c, al) => { if (al < 4) return; const t = a + al; r = (r * a + c[0] * al) / t; g = (g * a + c[1] * al) / t; b = (b * a + c[2] * al) / t; a = Math.min(235, t); };
-    for (let k = 0; k < 3; k++) if (on[k]) add(CC[k], Math.min(1, w.chem[k][i] * 1.1) * 210);
+    for (let k = 0; k < 3; k++) if (on[k]) add(CC[k], haze(w.chem[k][i]));
     if (layers.heat) { const h = w.heat[i]; if (h > 0.03) add([255, 130, 30], Math.min(1, h) * 190); else if (h < -0.03) add([80, 170, 255], Math.min(1, -h) * 190); }
     if (layers.tox) add([180, 60, 255], Math.min(1, w.tox[i] * 1.3) * 230);
     if (w.st[i] !== 255) {
       if (layers.soil) { const n = Math.max(0, Math.min(1, w.nut[i])); add([Math.round(170 * (1 - n) + 40 * n), Math.round(95 * (1 - n) + 200 * n), 40], 130); }
-      else if (layers.ground) { const n = w.nut[i]; if (n > 0.98) add([46, 104, 44], Math.min(72, (n - 0.98) * 170)); else if (n < 0.45) add([122, 90, 54], Math.min(80, (0.45 - n) * 220)); }
+      else if (layers.ground) { const n = w.nut[i]; if (n > 0.98) add([46, 104, 44], Math.min(42, (n - 0.98) * 100)); else if (n < 0.45) add([122, 90, 54], Math.min(48, (0.45 - n) * 130)); }
     }
     d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = a;
   }
@@ -1062,54 +1066,72 @@ function morsel(x, y, isMeat, seed) {
   for (let k = 0; k < 3; k++) { const b = a + k * 2.094, c = Math.cos(b), s = Math.sin(b), tx = x + c * 3.2, ty = y + s * 3.2, mx = x + c * 1.6, my = y + s * 1.6; ctx.moveTo(x, y); ctx.quadraticCurveTo(mx - s * 1.3, my + c * 1.3, tx, ty); ctx.quadraticCurveTo(mx + s * 1.3, my - c * 1.3, x, y); }
   ctx.fill();
 }
-// arms do their job. Resting: they twitch and flex their fingers. Eating: reach, snatch, stuff it in the mouth. Fighting: jab and grab.
+// arms do their job, and they do it where the creature is headed. Swimming: held out front, paddling in time with its
+// speed and leaning into its turns. Going for something ahead: both reach for it. Biting: they jab in turn.
+// Eating: one snatches the food and stuffs it in the mouth. Nothing behind or off to the side is reached for.
+const wrapA = a => ((a % 6.2832) + 9.4248) % 6.2832 - 3.1416, clampN = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
 function drawArms(m, n, dtv) {
   FLESH = pal(m.hue, shade(m) - 3); SKIN = pal(m.hue, shade(m) - 26); SHINE = pal(m.hue, shade(m) + 17); FINE = cam.z >= 0.85;
   const L1 = m.r * (0.72 + 0.48 * m.armLen), L2 = m.r * (0.68 + 0.56 * m.armLen);
   const hs = m.r * (0.64 + 0.34 * m.armLen);
+  const base = m.h, ch = Math.cos(base), sh = Math.sin(base), mouthX = m.x + ch * m.r * 1.02, mouthY = m.y + sh * m.r * 1.02;
+  const speed = Math.min(1, (m.v || 0) / (m.maxSp || 1));
+  // how hard it is turning right now: the arms swing that way
+  if (dtv > 0) { const turn = m.h0 === undefined ? 0 : clampN(wrapA(m.h - m.h0) / dtv / 2.5, -1, 1); m.lean = (m.lean || 0) + (turn - (m.lean || 0)) * Math.min(1, dtv * 5); m.h0 = m.h; }
+  // what its mind is on: food it is closing in on, or a victim it means to bite. Only what lies ahead counts.
   const fresh = m.aimK > 0 && w.t - m.aimT < 1.2;
-  let rel = 0;
-  if (fresh) { const ang = Math.atan2(m.aimY - m.y, m.aimX - m.x); m.aa = m.aa === undefined ? ang : angLerp(m.aa, ang, Math.min(1, dtv * 12)); rel = ((m.aa - m.h + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; }
-  const reach = fresh && Math.abs(rel) < 2.2 ? 1 : 0;                    // cannot reach what is behind it
-  m.ak = (m.ak || 0) + (reach - (m.ak || 0)) * Math.min(1, dtv * 9);
+  let goal = 0, rel = 0, far = 0;
+  if (fresh) {
+    const dx = m.aimX - m.x, dy = m.aimY - m.y; far = Math.hypot(dx, dy); rel = wrapA(Math.atan2(dy, dx) - base);
+    if (far < m.r + (L1 + L2) * 2.2) goal = clampN((1.15 - Math.abs(rel)) / 0.5, 0, 1);
+  }
+  const step = Math.min(1, dtv * (goal > (m.ak || 0) ? 5 : 3.2));
+  m.ak = (m.ak || 0) + (goal - (m.ak || 0)) * step;
+  m.ar = (m.ar || 0) + ((goal ? clampN(rel, -0.85, 0.85) : 0) - (m.ar || 0)) * Math.min(1, dtv * 6);        // kept relative to the body, so a turn carries the reach with it
+  if (goal) m.ad = far;
   const k = m.ak, striking = fresh && m.aimK === 2, t = w.t - m.actT, eating = m.actK === 1 && t < 0.9;
-  const ch = Math.cos(m.h), sh = Math.sin(m.h), mouthX = m.x + ch * m.r * 1.02, mouthY = m.y + sh * m.r * 1.02;
+  if (eating && m.eT !== m.actT) {                                          // note where the food lay, as seen from the body, and take it with the nearer arm
+    const dx = m.actX - m.x, dy = m.actY - m.y, d = Math.hypot(dx, dy) || 1, ang = clampN(wrapA(Math.atan2(dy, dx) - base), -1.25, 1.25);
+    m.eT = m.actT; m.eF = Math.cos(ang) * d; m.eS = Math.sin(ang) * d; m.es = ang < 0 ? -1 : 1;
+  }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (let pr = m.arms - 1; pr >= 0; pr--) {
-    const si = Math.min(n - 1, pr), sc = pr ? 0.8 : 1, base = m.h;
+    const si = Math.min(n - 1, pr), sc = pr ? 0.8 : 1, full = (L1 + L2) * sc;
     for (const side of [-1, 1]) {
       // the shoulder sits inside the flank, so the arm swells out of the body
       const sa = base + side * 1.35, sx = PX[si] + Math.cos(sa) * PR[si] * 0.52, sy = PY[si] + Math.sin(sa) * PR[si] * 0.52;
-      const tw = m.ph * 1.15 + side * 1.9 + pr * 2.6 + m.id, wig = Math.sin(tw * 2.3) * 0.7 + Math.sin(tw * 5.1) * 0.3;   // restless, uneven twitching
-      const rd = (L1 + L2) * sc * 0.66, ra = base + side * (0.62 + 0.2 * Math.sin(tw) + 0.07 * Math.sin(tw * 4.7));
-      let tx = sx + Math.cos(ra) * rd, ty = sy + Math.sin(ra) * rd, curl = 0.34 + 0.26 * Math.sin(tw * 1.7), pel = false;
-      if (k > 0.01) {                                                                    // reach toward what it is working on
-        let ax = m.aimX, ay = m.aimY;
-        if (striking) { const ph = Math.sin(m.ph * 6 + pr * 1.7 + (side > 0 ? 1.6 : 0)), f = 0.74 + 0.26 * Math.max(0, ph); ax = sx + (ax - sx) * f; ay = sy + (ay - sy) * f; curl = curl * (1 - k) + k * (ph > 0.3 ? 0.9 : 0.05); }
-        else curl = curl * (1 - k) + k * (0.08 + 0.2 * Math.max(0, Math.sin(tw * 6)));     // fingers splay and flutter as they close in
-        ax += -Math.sin(base) * side * hs * 0.75; ay += Math.cos(base) * side * hs * 0.75;      // the two hands close in from either side, not on top of each other
+      const stroke = Math.sin(m.ph * 0.55 + (side > 0 ? 0 : 3.1416) + pr * 1.6), idle = Math.sin(w.t * 1.5 + m.id + side * 1.9 + pr * 2.6);
+      const ra = base + side * (0.52 + pr * 0.34 + 0.2 * speed * stroke + 0.07 * idle) + m.lean * 0.4, rd = full * (0.66 + 0.13 * speed * stroke);
+      let tx = sx + Math.cos(ra) * rd, ty = sy + Math.sin(ra) * rd, curl = 0.4 + 0.16 * idle, pel = false;
+      if (k > 0.01) {                                                                    // reach ahead for it, one hand either side
+        const aim = base + m.ar, jab = striking ? Math.max(0, Math.sin(w.t * 11 + m.id + (side > 0 ? 3.1416 : 0) + pr * 1.7)) : 0;
+        const d = clampN(m.ad || 0, m.r * 1.6, m.r + full + hs * 0.6) * (striking ? 0.72 + 0.28 * jab : 1);
+        const ax = m.x + Math.cos(aim) * d - Math.sin(aim) * side * hs * 0.6, ay = m.y + Math.sin(aim) * d + Math.cos(aim) * side * hs * 0.6;
         tx += (ax - tx) * k; ty += (ay - ty) * k;
+        curl += ((striking ? (jab > 0.5 ? 0.9 : 0.08) : 0.12) - curl) * k;
       }
-      if (eating && pr === 0 && side === m.actS) {                                       // snatch the food and stuff it in the mouth
+      if (eating && pr === 0 && side === m.es) {                                         // snatch the food and stuff it in the mouth
+        const fx = m.x + ch * m.eF - sh * m.eS, fy = m.y + sh * m.eF + ch * m.eS;
         let gx, gy;
-        if (t < 0.3) { gx = m.actX; gy = m.actY; }
-        else if (t < 0.7) { const e = ease((t - 0.3) / 0.4); gx = m.actX + (mouthX - m.actX) * e; gy = m.actY + (mouthY - m.actY) * e; }
+        if (t < 0.3) { gx = fx; gy = fy; }
+        else if (t < 0.7) { const e = ease((t - 0.3) / 0.4); gx = fx + (mouthX - fx) * e; gy = fy + (mouthY - fy) * e; }
         else { const e = ease((t - 0.7) / 0.2); gx = mouthX + (tx - mouthX) * e; gy = mouthY + (ty - mouthY) * e; }
-        const bl = ease(t / 0.12); tx += (gx - tx) * bl; ty += (gy - ty) * bl;
+        const bl = ease(t / 0.14); tx += (gx - tx) * bl; ty += (gy - ty) * bl;
         curl = t < 0.22 ? 0 : t < 0.72 ? 1 : 0.2; pel = t < 0.72;
       }
-      const [ex, ey, hx, hy] = ik(sx, sy, tx, ty, L1 * sc, L2 * sc, side), a2 = Math.atan2(hy - ey, hx - ex);
-      const th = m.r * 0.57 * sc;
+      const [ex, ey, hx, hy] = ik(sx, sy, tx, ty, L1 * sc, L2 * sc, side);
+      const a2 = pel ? Math.atan2(hy - ey, hx - ex) : angLerp(Math.atan2(hy - ey, hx - ex), base + m.ar * k, 0.55);          // hands face the way it is going
+      const th = m.r * 0.57 * sc, fa = Math.atan2(hy - ey, hx - ex);
       if (FINE) {
         const a1 = Math.atan2(ey - sy, ex - sx), bulge = [(sx + ex) / 2 - Math.sin(a1) * side * th * 0.16, (sy + ey) / 2 + Math.cos(a1) * side * th * 0.16];
         taper([[sx, sy], bulge, [ex, ey], [(ex + hx) / 2, (ey + hy) / 2], [hx, hy]], [th * 1.15, th * 0.74, th * 0.66, th * 0.34, th * 0.42], FLESH, SKIN);
         ctx.strokeStyle = SHINE; ctx.lineWidth = th * 0.12; ctx.globalAlpha *= 0.55; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(bulge[0], bulge[1], ex, ey); ctx.lineTo(hx, hy); ctx.stroke(); ctx.globalAlpha /= 0.55;
         ctx.strokeStyle = SKIN; ctx.lineWidth = Math.max(0.35, th * 0.1); ctx.beginPath();                       // creases at the wrist and forearm
-        for (const f of [0.42, 0.72, 0.9]) { const cx2 = ex + (hx - ex) * f, cy2 = ey + (hy - ey) * f, hw = th * 0.2; ctx.moveTo(cx2 - Math.sin(a2) * hw, cy2 + Math.cos(a2) * hw); ctx.lineTo(cx2 + Math.sin(a2) * hw, cy2 - Math.cos(a2) * hw); }
+        for (const f of [0.42, 0.72, 0.9]) { const cx2 = ex + (hx - ex) * f, cy2 = ey + (hy - ey) * f, hw = th * 0.2; ctx.moveTo(cx2 - Math.sin(fa) * hw, cy2 + Math.cos(fa) * hw); ctx.lineTo(cx2 + Math.sin(fa) * hw, cy2 - Math.cos(fa) * hw); }
         ctx.stroke();
         horn(ex, ey, Math.atan2(ey - (sy + hy) / 2, ex - (sx + hx) / 2), th * 0.62, side * 0.5, th * 0.34);       // a little spur on the elbow
       } else { ctx.strokeStyle = FLESH; ctx.lineWidth = th * 0.6; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke(); }
-      drawHand(m.tool, hx, hy, a2, hs * sc, side, curl, wig);
+      drawHand(m.tool, hx, hy, a2, hs * sc, side, curl, idle * 0.6);
       if (pel) {                                                                          // the pellet: dragged in from where it lay, then carried in the fingers
         const off = hs * sc * 0.75, px = hx + Math.cos(a2) * off, py = hy + Math.sin(a2) * off, e = ease(t / 0.3);
         const qx = t < 0.3 ? m.actX + (px - m.actX) * e : px, qy = t < 0.3 ? m.actY + (py - m.actY) * e : py;
@@ -1165,37 +1187,6 @@ function drawParts(m, n) {
     }
   }
 }
-// the mouth: a hinged pair of jaws. Snaps rapidly when biting, opens to take food, shows teeth on meat-eaters.
-function drawMouth(m) {
-  const t = w.t - m.actT, bit = m.o && m.o[S.OUT.BITE] > 0.3;
-  let open = 0;
-  if (bit) open = 0.55 + 0.45 * Math.sin(w.t * 16 + m.id * 1.3);
-  if (m.actK === 1 && t < 0.9) open = Math.max(open, Math.max(0, 1 - Math.abs(t - (m.arms ? 0.72 : 0.3)) / 0.2));
-  if (m.actK >= 2 && t < 0.25) open = Math.max(open, 1 - t * 2);
-  const ch = Math.cos(m.h), sh = Math.sin(m.h);
-  if (m.arms === 0 && m.actK === 1 && t < 0.32) {                                         // no arms: the pellet slurps straight in
-    const e = ease(t / 0.3); morsel(m.actX + (m.x + ch * m.r * 0.95 - m.actX) * e, m.actY + (m.y + sh * m.r * 0.95 - m.actY) * e, m.actF, m.id);
-  }
-  if (open < 0.08 || m.style === 6 || m.style === 10) return;
-  if (m.style === 7) {                                     // the egg thief eats through the tip of its snout
-    const sw2 = Math.sin(m.ph * 0.9 + m.id) * 0.22, a = at(m.x, m.y, m.h, m.r * 0.5), b = at(a[0], a[1], m.h + sw2 * 0.4, m.r * 0.95), c = at(b[0], b[1], m.h + sw2, m.r * 0.8);
-    ctx.fillStyle = '#4a0d1a'; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(0.4, m.r * (0.05 + 0.12 * open)), 0, 7); ctx.fill(); return;
-  }
-  const r = m.r, hx = m.x + ch * r * 0.45, hy = m.y + sh * r * 0.45, ang = 0.12 + 0.6 * open, jl = r * 0.78;
-  const ua = m.h + ang, la = m.h - ang, ux = hx + Math.cos(ua) * jl, uy = hy + Math.sin(ua) * jl, lx = hx + Math.cos(la) * jl, ly = hy + Math.sin(la) * jl;
-  ctx.fillStyle = '#4a0d1a'; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ux, uy); ctx.lineTo(lx, ly); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = pal(m.hue, shade(m) - 24); ctx.lineWidth = Math.max(0.9, r * 0.2); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(ux, uy); ctx.lineTo(hx, hy); ctx.lineTo(lx, ly); ctx.stroke();
-  if (m.diet > 0.2 || bit) {
-    ctx.fillStyle = '#fff'; ctx.beginPath();
-    for (const [a, sgn] of [[ua, -1], [la, 1]]) for (const f of [0.5, 0.75, 1]) {
-      const bx = hx + Math.cos(a) * jl * f, by = hy + Math.sin(a) * jl * f, tw = r * 0.09;
-      ctx.moveTo(bx - Math.cos(a) * tw, by - Math.sin(a) * tw); ctx.lineTo(bx + Math.cos(a) * tw, by + Math.sin(a) * tw);
-      ctx.lineTo(bx + Math.cos(m.h + sgn * 1.5708) * r * 0.22, by + Math.sin(m.h + sgn * 1.5708) * r * 0.22); ctx.closePath();
-    }
-    ctx.fill();
-  }
-}
 // what a bite looks like on the victim: a flash, tooth marks that face the biter, and a red burst when it is killed
 function drawBiteFx() {
   ctx.lineCap = 'round';
@@ -1215,15 +1206,15 @@ function drawBiteFx() {
   }
 }
 // ---------- looks ----------
-// A muted, natural palette (pond life, not neon). The hue gene slides along it, so relatives look related.
-const PAL = [[10, 42, 47], [26, 40, 50], [42, 40, 48], [60, 28, 40], [88, 23, 41], [138, 19, 39], [174, 25, 41], [204, 23, 47], [230, 19, 52], [284, 17, 45], [332, 25, 46], [34, 17, 63]];
+// Clear, natural colors (reef and meadow, nothing neon). The hue gene slides along them, so relatives look related.
+const PAL = [[6, 60, 54], [22, 66, 55], [42, 64, 53], [58, 46, 47], [100, 36, 48], [148, 37, 46], [176, 47, 46], [202, 52, 55], [228, 45, 63], [272, 35, 59], [328, 47, 60], [38, 36, 73]];
 function toneOf(h01) {
   const x = ((h01 % 1) + 1) % 1 * PAL.length, i = Math.floor(x), f = x - i, a = PAL[i % PAL.length], b = PAL[(i + 1) % PAL.length];
   const dh = ((b[0] - a[0] + 540) % 360) - 180;
   return [(a[0] + dh * f + 360) % 360, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 function pal(h01, dl = 0, al = 1) { const t = toneOf(h01), l = Math.max(8, Math.min(86, t[2] + dl)); return al < 1 ? `hsla(${t[0] | 0},${t[1] | 0}%,${l | 0}%,${al})` : `hsl(${t[0] | 0},${t[1] | 0}%,${l | 0}%)`; }
-const shade = m => (m.diet > 0.6 ? -9 : m.diet > 0.3 ? -4 : 0);        // meat-eaters run darker
+const shade = m => { const r = dietRole(m); return r === HUNTER ? -18 : r === LEAF ? 8 : -3; };       // hunters run dark, leaf eaters soft and bright
 // the outline of the whole body as one smooth shape; wid(i) widens or narrows it segment by segment
 function hull(n, wid, ruffle, ph) {
   const L = [], R2 = [];
@@ -1243,184 +1234,15 @@ function hull(n, wid, ruffle, ph) {
 }
 const side = (i, s, k) => [PX[i] - Math.sin(PA[i]) * PR[i] * k * s, PY[i] + Math.cos(PA[i]) * PR[i] * k * s];
 function dot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); }
-function creases(n, col, lw, k) {
-  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-  for (let i = 1; i < n; i++) { const a = side(i, 1, k), b = side(i, -1, k), mx = (PX[i] + PX[i - 1]) / 2, my = (PY[i] + PY[i - 1]) / 2; ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(mx * 2 - PX[i], my * 2 - PY[i], b[0], b[1]); }
-  ctx.stroke();
-}
-function spineLine(n, col, lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(PX[0], PY[0]); for (let i = 1; i < n; i++) ctx.lineTo(PX[i], PY[i]); ctx.stroke(); }
-// skin markings: 1 freckles, 2 crosswise bands, 3 lopsided blotches
-function markings(m, n, sh0) {
-  if (!m.pat) return;
-  const mark = pal(m.accent, -14 + sh0, 0.62), pale = pal(m.accent, 20, 0.5);
-  if (m.pat === 1) {
-    ctx.fillStyle = mark; ctx.beginPath();
-    for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const a = (m.id * 7 + i * 13 + q * 29) % 63 / 10, d = PR[i] * (0.2 + ((m.id + i * 5 + q * 3) % 7) / 13); dot(PX[i] + Math.cos(a) * d, PY[i] + Math.sin(a) * d, PR[i] * (0.09 + (q & 1) * 0.06)); }
-    ctx.fill();
-  } else if (m.pat === 2) {
-    ctx.strokeStyle = mark; ctx.lineCap = 'butt'; ctx.beginPath(); let wmax = 1;
-    for (let i = 1; i < n; i += 2) { const a = side(i, 1, 0.78), b = side(i, -1, 0.78); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); wmax = Math.max(wmax, PR[i] * 0.45); }
-    ctx.lineWidth = wmax; ctx.stroke();
-  } else {
-    for (let i = 0; i < n; i++) { const s = (i + m.id) & 1 ? 1 : -1, c = side(i, s, 0.34); ctx.fillStyle = (i + m.id) % 3 ? mark : pale; ctx.beginPath(); ctx.ellipse(c[0], c[1], PR[i] * 0.5, PR[i] * 0.34, PA[i] + s * 0.5, 0, 7); ctx.fill(); }
-  }
-}
 // one light, from the upper left, for everything in the dish
 const LX = -0.58, LY = -0.81;
-const WIDE = [0.98, 1.0, 1.12, 1.14, 0.9, 1.22, 1.05, 0.9, 1.0, 0.9, 0.55, 0.75];
-function drawShadow(m, n) {                              // each creature floats a little above the floor of the dish
-  const dx = m.r * 0.34, dy = m.r * 0.52;
-  ctx.translate(dx, dy); hull(n, WIDE[m.style] * 1.02, 0, 0); ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fill(); ctx.translate(-dx, -dy);
-}
-// rounds the body: a broad shade along the side away from the light, a thin sheen along the side facing it
-function volume(m, n) {
-  const w0 = WIDE[m.style];
-  const track = (k, from, to) => {
-    ctx.beginPath(); let px = 0, py = 0;
-    for (let i = from; i < to; i++) {
-      const nx = -Math.sin(PA[i]), ny = Math.cos(PA[i]), d = (nx * LX + ny * LY) * k * PR[i] * w0, x = PX[i] + nx * d, y = PY[i] + ny * d;
-      if (i === from) ctx.moveTo(x, y); else ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
-      px = x; py = y;
-    }
-    ctx.lineTo(px, py);
-  };
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  track(-0.62, 0, n); ctx.strokeStyle = 'rgba(8,6,10,0.27)'; ctx.lineWidth = m.r * 0.6 * w0; ctx.stroke();
-  track(0.5, 0, Math.max(2, n - 1)); ctx.strokeStyle = pal(m.hue, shade(m) + 27, 0.36); ctx.lineWidth = m.r * 0.34; ctx.stroke();
-  if (cam.z >= 1.3) {                                      // wet glints
-    ctx.fillStyle = 'rgba(244,240,225,0.5)'; ctx.beginPath();
-    for (let i = 0; i < n; i += 2) { const nx = -Math.sin(PA[i]), ny = Math.cos(PA[i]), d = (nx * LX + ny * LY) * 0.6 * PR[i] * w0; dot(PX[i] + nx * d, PY[i] + ny * d, Math.max(0.35, PR[i] * 0.085)); if ((m.id + i) % 3 === 0) dot(PX[i] + nx * d * 0.6 + Math.cos(PA[i]) * PR[i] * 0.4, PY[i] + ny * d * 0.6 + Math.sin(PA[i]) * PR[i] * 0.4, Math.max(0.25, PR[i] * 0.05)); }
-    ctx.fill();
-  }
-}
-// every body plan has its own head
-function drawHead(m, fine) {
-  if (m.style === 10) return;                            // the bell is the head
-  if (m.style === 6) {                                   // parasite: a ringed sucker mouth
-    const r = m.r, x = m.x + Math.cos(m.h) * r * 0.55, y = m.y + Math.sin(m.h) * r * 0.55;
-    ctx.fillStyle = pal(m.hue, shade(m) - 4); ctx.beginPath(); ctx.arc(x, y, r * 0.78, 0, 7); ctx.fill(); ctx.strokeStyle = pal(m.hue, shade(m) - 26); ctx.lineWidth = Math.max(0.5, r * 0.14); ctx.stroke();
-    if (fine) { const fx0 = x + Math.cos(m.h) * r * 0.5, fy = y + Math.sin(m.h) * r * 0.5; ctx.fillStyle = '#3a0f14'; ctx.beginPath(); ctx.arc(fx0, fy, r * 0.34, 0, 7); ctx.fill(); ctx.fillStyle = '#e8dcc4'; ctx.beginPath(); for (let q = 0; q < 7; q++) { const a = q * 0.9 + m.ph * 0.2; dot(fx0 + Math.cos(a) * r * 0.3, fy + Math.sin(a) * r * 0.3, Math.max(0.3, r * 0.08)); } ctx.fill(); }
-    return;
-  }
-  if (m.style === 7) {                                   // egg thief: a long probing snout
-    const r = m.r, sw2 = Math.sin(m.ph * 0.9 + m.id) * 0.22;
-    const a = at(m.x, m.y, m.h, r * 0.5), b = at(a[0], a[1], m.h + sw2 * 0.4, r * 0.95), c = at(b[0], b[1], m.h + sw2, r * 0.8);
-    FINE = fine; taper([a, b, c], [r * 0.85, r * 0.42, r * 0.2], pal(m.hue, shade(m) + 3), pal(m.hue, shade(m) - 26));
-    ctx.fillStyle = '#d9b9a8'; ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(0.6, r * 0.15), 0, 7); ctx.fill();
-    ctx.fillStyle = pal(m.hue, shade(m) + 5); ctx.strokeStyle = pal(m.hue, shade(m) - 24); ctx.lineWidth = Math.max(0.5, r * 0.1); ctx.beginPath(); ctx.ellipse(m.x + Math.cos(m.h) * r * 0.1, m.y + Math.sin(m.h) * r * 0.1, r * 0.82, r * 0.74, m.h, 0, 7); ctx.fill(); ctx.stroke();
-    return;
-  }
-  const r = m.r, ch = Math.cos(m.h), sh = Math.sin(m.h), sh0 = shade(m);
-  const P = (f, l) => [m.x + ch * f * r - sh * l * r, m.y + sh * f * r + ch * l * r];
-  const M = (f, l) => { const p = P(f, l); ctx.moveTo(p[0], p[1]); };
-  const Q = (a, b, c, d) => { const p = P(a, b), q = P(c, d); ctx.quadraticCurveTo(p[0], p[1], q[0], q[1]); };
-  const dark = pal(m.hue, sh0 - 24), face = pal(m.hue, sh0 + 5), brow = pal(m.hue, sh0 - 9);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // what pokes out in front: fangs on meat-eaters, soft feeding palps on the rest (hidden while the jaws are working)
-  const busy = (m.o && m.o[S.OUT.BITE] > 0.3) || w.t - m.actT < 0.9;
-  if (fine && !busy) {
-    if (m.diet > 0.45) {
-      const gape = 0.12 + 0.07 * Math.sin(m.ph * 0.9 + m.id);
-      for (const s of [1, -1]) { const root = P(0.58, s * 0.5), a = P(0.98, s * 0.5), b = P(1.34, s * (0.34 + gape)), c = P(1.3, s * (0.02 + gape * 0.4)); taper([root, a, b], [r * 0.42, r * 0.32, r * 0.22], pal(m.hue, sh0 - 12), dark); taper([b, [(b[0] + c[0]) / 2 + ch * r * 0.08, (b[1] + c[1]) / 2 + sh * r * 0.08], c], [r * 0.22, r * 0.13, 0.1], '#d9cfb6', '#3a201c'); }
-    } else {
-      ctx.strokeStyle = pal(m.hue, sh0 + 16); ctx.lineWidth = Math.max(0.5, r * 0.13); ctx.beginPath();
-      for (const s of [1, -1]) { const t = Math.sin(m.ph * 2.1 + s + m.id) * 0.13; M(0.78, s * 0.24); Q(1.25, s * (0.34 + t), 1.28, s * (0.1 + t)); }
-      ctx.stroke();
-    }
-  }
-  const st = m.style;
-  ctx.beginPath();
-  if (st === 5) { M(1.34, 0); Q(0.95, 0.34, 0.6, 0.62); Q(0.5, 1.42, 0.05, 1.5); Q(0.06, 0.95, -0.5, 0.78); Q(-0.75, 0, -0.5, -0.78); Q(0.06, -0.95, 0.05, -1.5); Q(0.5, -1.42, 0.6, -0.62); Q(0.95, -0.34, 1.34, 0); }        // spade head with side lobes
-  else if (st === 2) { M(1.12, 0.16); Q(1.08, 1.0, 0.16, 1.2); Q(-0.5, 1.34, -0.66, 1.02); Q(-0.12, 0.5, -0.2, 0); Q(-0.12, -0.5, -0.66, -1.02); Q(-0.5, -1.34, 0.16, -1.2); Q(1.08, -1.0, 1.12, -0.16); Q(0.9, 0, 1.12, 0.16); } // half-moon shield with swept horns
-  else if (st === 1 || st === 9) { M(1.18, 0); Q(1.16, 0.78, 0.4, 0.98); Q(-0.46, 1.06, -0.56, 0); Q(-0.46, -1.06, 0.4, -0.98); Q(1.16, -0.78, 1.18, 0); }                                                                              // soft round snout
-  else if (st === 4) { M(1.06, 0); Q(1.1, 0.5, 0.62, 0.86); Q(0.08, 1.2, -0.46, 0.76); Q(-0.7, 0, -0.46, -0.76); Q(0.08, -1.2, 0.62, -0.86); Q(1.1, -0.5, 1.06, 0); }
-  else { M(1.12, 0.22); Q(1.0, 0.92, 0.28, 1.02); Q(-0.52, 1.0, -0.54, 0); Q(-0.52, -1.0, 0.28, -1.02); Q(1.0, -0.92, 1.12, -0.22); Q(0.86, 0, 1.12, 0.22); }                                                              // notched worm head
-  if (st === 3) {                                          // the see-through one just has a thicker leading membrane
-    ctx.beginPath(); M(0.1, 1.08); Q(1.5, 0.9, 1.42, 0); Q(1.5, -0.9, 0.1, -1.08); ctx.strokeStyle = pal(m.hue, sh0 + 12, 0.85); ctx.lineWidth = Math.max(0.7, r * 0.2); ctx.stroke(); return;
-  }
-  ctx.fillStyle = face; ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = Math.max(0.5, r * 0.1); ctx.stroke();
-  if (!fine) return;
-  // a darker mask across the brow, and light catching the crown
-  ctx.fillStyle = pal(m.accent, sh0 - 20, 0.5); ctx.beginPath(); M(0.72, 0); Q(0.62, 0.66, 0.1, 0.78); Q(0.26, 0.2, -0.16, 0); Q(0.26, -0.2, 0.1, -0.78); Q(0.62, -0.66, 0.72, 0); ctx.fill();
-  const lx = m.x + LX * r * 0.42, ly = m.y + LY * r * 0.42;
-  ctx.fillStyle = pal(m.hue, sh0 + 28, 0.34); ctx.beginPath(); ctx.ellipse(lx, ly, r * 0.42, r * 0.24, Math.atan2(LY, LX) + 1.5708, 0, 7); ctx.fill();
-  ctx.strokeStyle = brow; ctx.lineWidth = Math.max(0.4, r * 0.07); ctx.beginPath(); M(-0.12, 0); Q(0.3, 0.02, 0.62, 0); ctx.stroke();
-  if (st === 4) { ctx.strokeStyle = pal(m.hue, sh0 + 22, 0.9); ctx.lineWidth = Math.max(0.3, r * 0.05); ctx.beginPath(); for (const s of [1, -1]) for (let q = 0; q < 3; q++) { M(0.72 - q * 0.1, s * (0.6 + q * 0.14)); Q(1.3 - q * 0.2, s * (1.0 + q * 0.3), 1.45 - q * 0.45 + Math.sin(m.ph + q) * 0.08, s * (1.35 + q * 0.28)); } ctx.stroke(); }
-}
-
-// six body plans
-function drawBody(m, n, fine) {
-  const sh0 = shade(m), base = pal(m.hue, sh0), dark = pal(m.hue, sh0 - 23), lite = pal(m.hue, sh0 + 15), r = m.r;
-  const edge = Math.max(0.5, r * (m.armor > 0.4 ? 0.13 + m.armor * 0.12 : 0.1)), edgeCol = m.armor > 0.4 ? pal(m.hue, sh0 - 30) : dark;
-  const st = m.style;
-  const skin = (wid, fill, ruffle) => { hull(n, wid, ruffle, m.ph * 0.9); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = edgeCol; ctx.lineWidth = edge; ctx.lineJoin = 'round'; ctx.stroke(); };
-  if (st === 6) {                                        // parasite: a swollen drinking sack with grabbing hooks
-    if (fine) { ctx.strokeStyle = pal(m.hue, sh0 - 24); ctx.lineWidth = Math.max(0.5, r * 0.18); ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < Math.min(3, n); i++) for (const s of [1, -1]) { const a = side(i, s, 0.8), b = side(i, s, 1.75), k = Math.sin(m.ph * 2 + i) * r * 0.15; ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(b[0], b[1], b[0] + Math.cos(m.h) * (r * 0.55 + k), b[1] + Math.sin(m.h) * (r * 0.55 + k)); } ctx.stroke(); }
-    skin(1.08, pal(m.hue, sh0 - 3));
-    const k = Math.min(n - 1, Math.max(1, n >> 1)), full = Math.max(0, Math.min(1, m.e / m.cap));
-    ctx.fillStyle = `rgba(142,36,44,${0.25 + 0.55 * full})`; ctx.beginPath(); ctx.ellipse(PX[k], PY[k], PR[k] * (0.7 + 0.5 * full), PR[k] * (0.55 + 0.4 * full), PA[k], 0, 7); ctx.fill();
-    if (fine) creases(n, pal(m.hue, sh0 - 22), Math.max(0.35, r * 0.09), 0.95);
-  } else if (st === 7) {                                 // egg thief: lean, with a pouch for what it steals
-    skin(0.86, base);
-    const k = Math.min(n - 1, Math.max(1, n >> 1));
-    ctx.fillStyle = pal(m.accent, 10, 0.9); ctx.strokeStyle = dark; ctx.lineWidth = edge; ctx.beginPath(); ctx.ellipse(PX[k], PY[k], PR[k] * 1.25, PR[k] * 1.35, PA[k], 0, 7); ctx.fill(); ctx.stroke();
-    if (fine) { ctx.fillStyle = 'rgba(232,224,200,0.85)'; for (let q = 0; q < 3; q++) { const a = PA[k] + q * 2.1; ctx.beginPath(); ctx.ellipse(PX[k] + Math.cos(a) * PR[k] * 0.52, PY[k] + Math.sin(a) * PR[k] * 0.52, PR[k] * 0.34, PR[k] * 0.26, a, 0, 7); ctx.fill(); } spineLine(n, pal(m.hue, sh0 - 14, 0.6), Math.max(0.4, r * 0.14)); }
-  } else if (st === 8) {                                 // shelled homebody: a coiled shell on its back
-    skin(0.98, base); if (fine) creases(n, dark, Math.max(0.4, r * 0.11), 0.92);
-    const k = Math.min(n - 1, 1), x = PX[k], y = PY[k], R2 = r * 1.22, bx = Math.cos(PA[k]), by = Math.sin(PA[k]);
-    ctx.fillStyle = pal(m.accent, sh0 - 6); ctx.strokeStyle = pal(m.accent, sh0 - 28); ctx.lineWidth = Math.max(0.7, r * 0.16); ctx.beginPath(); ctx.arc(x, y, R2, 0, 7); ctx.fill(); ctx.stroke();
-    if (fine) {
-      ctx.strokeStyle = pal(m.accent, sh0 - 22, 0.75); ctx.lineWidth = Math.max(0.4, r * 0.09); ctx.beginPath();
-      for (const q of [0.66, 0.34]) { const cx = x + bx * R2 * (1 - q) * 0.45, cy = y + by * R2 * (1 - q) * 0.45; ctx.moveTo(cx + R2 * q, cy); ctx.arc(cx, cy, R2 * q, 0, 7); }
-      ctx.stroke(); ctx.fillStyle = pal(m.accent, 24, 0.45); ctx.beginPath(); ctx.ellipse(x + LX * R2 * 0.45, y + LY * R2 * 0.45, R2 * 0.36, R2 * 0.2, Math.atan2(LY, LX) + 1.57, 0, 7); ctx.fill();
-    }
-  } else if (st === 9) {                                 // beetle: two glossy wing cases over a dark body
-    skin(0.82, pal(m.hue, sh0 - 12)); if (fine) creases(n, dark, Math.max(0.4, r * 0.1), 0.8);
-    const j = Math.min(n - 1, 3), mx = (PX[0] + PX[j]) / 2, my = (PY[0] + PY[j]) / 2, a = j ? Math.atan2(PY[0] - PY[j], PX[0] - PX[j]) : m.h, L = Math.hypot(PX[0] - PX[j], PY[0] - PY[j]) / 2 + r * 0.55;
-    const cx = mx - Math.cos(a) * r * 0.35, cy = my - Math.sin(a) * r * 0.35;
-    for (const s of [1, -1]) { const ex = cx - Math.sin(a) * s * r * 0.46, ey = cy + Math.cos(a) * s * r * 0.46; ctx.fillStyle = base; ctx.strokeStyle = edgeCol; ctx.lineWidth = edge; ctx.beginPath(); ctx.ellipse(ex, ey, L, r * 0.62, a + s * 0.12, 0, 7); ctx.fill(); ctx.stroke(); if (fine) { ctx.fillStyle = pal(m.hue, sh0 + 28, 0.42); ctx.beginPath(); ctx.ellipse(ex + LX * r * 0.24, ey + LY * r * 0.24, L * 0.46, r * 0.14, a, 0, 7); ctx.fill(); if (m.pat) { ctx.fillStyle = pal(m.accent, 4, 0.9); ctx.beginPath(); dot(ex - Math.cos(a) * L * 0.4, ey - Math.sin(a) * L * 0.4, r * 0.18); if (m.pat > 1) dot(ex + Math.cos(a) * L * 0.32, ey + Math.sin(a) * L * 0.32, r * 0.14); ctx.fill(); } } }
-  } else if (st === 10) {                                // jellyfish: a pulsing bell trailing soft threads
-    const back = m.h + Math.PI, R2 = r * 1.28 * (1 + 0.07 * Math.sin(m.ph * 1.5 + m.id)), len = r * (1.8 + m.segs * 0.32);
-    ctx.strokeStyle = pal(m.hue, sh0 + 12, 0.7); ctx.lineWidth = Math.max(0.5, r * 0.15); ctx.lineCap = 'round'; ctx.beginPath();
-    for (let q = -2; q <= 2; q++) { if (!fine && q & 1) continue; const sx = m.x + Math.cos(back + q * 0.42) * R2 * 0.75, sy = m.y + Math.sin(back + q * 0.42) * R2 * 0.75, w1 = Math.sin(m.ph * 1.3 + q * 1.9) * r * 0.55, L = len * (1 - Math.abs(q) * 0.13); ctx.moveTo(sx, sy); ctx.bezierCurveTo(sx + Math.cos(back) * L * 0.35 - Math.sin(back) * w1, sy + Math.sin(back) * L * 0.35 + Math.cos(back) * w1, sx + Math.cos(back) * L * 0.7 + Math.sin(back) * w1, sy + Math.sin(back) * L * 0.7 - Math.cos(back) * w1, sx + Math.cos(back + q * 0.14) * L, sy + Math.sin(back + q * 0.14) * L); }
-    ctx.stroke();
-    ctx.fillStyle = pal(m.hue, sh0 + 12, 0.62); ctx.strokeStyle = pal(m.hue, sh0 + 26, 0.95); ctx.lineWidth = Math.max(0.6, r * 0.13); ctx.beginPath(); ctx.ellipse(m.x, m.y, R2 * 0.94, R2 * 1.06, m.h, 0, 7); ctx.fill(); ctx.stroke();
-    if (fine) { ctx.fillStyle = pal(m.accent, 2, 0.75); ctx.beginPath(); for (let q = 0; q < 4; q++) { const a = m.h + q * 1.571 + 0.785; dot(m.x + Math.cos(a) * r * 0.4, m.y + Math.sin(a) * r * 0.4, r * 0.21); } ctx.fill(); }
-  } else if (st === 11) {                                // manta: broad wings that beat slowly
-    const j = Math.min(n - 1, 3), flap = Math.sin(m.ph * 0.9 + m.id) * 0.28;
-    ctx.fillStyle = pal(m.hue, sh0 - 5); ctx.strokeStyle = edgeCol; ctx.lineWidth = edge; ctx.lineJoin = 'round';
-    for (const s of [1, -1]) { const f = side(0, s, 0.6), b = side(j, s, 0.4), tipx = m.x - Math.sin(m.h) * s * r * (2.35 - flap) - Math.cos(m.h) * r * (0.75 + flap), tipy = m.y + Math.cos(m.h) * s * r * (2.35 - flap) - Math.sin(m.h) * r * (0.75 + flap); ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.quadraticCurveTo(f[0] - Math.sin(m.h) * s * r * 1.5, f[1] + Math.cos(m.h) * s * r * 1.5, tipx, tipy); ctx.quadraticCurveTo(b[0] - Math.sin(m.h) * s * r * 0.5, b[1] + Math.cos(m.h) * s * r * 0.5, b[0], b[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); if (fine) { ctx.fillStyle = pal(m.accent, 8, 0.75); ctx.beginPath(); dot((f[0] + tipx) / 2, (f[1] + tipy) / 2, r * 0.22); ctx.fill(); ctx.fillStyle = pal(m.hue, sh0 - 5); } }
-    skin(0.72, base); if (fine) { spineLine(n, dark, Math.max(0.4, r * 0.12)); markings(m, n, sh0); }
-  } else if (st === 2) {                                 // plated crawler: overlapping shields, tail first
-    if (fine) { ctx.strokeStyle = dark; ctx.lineWidth = Math.max(0.5, r * 0.11); ctx.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const a = side(i, s, 0.8), b = side(i, s, 1.38); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0] + Math.cos(PA[i]) * PR[i] * 0.4, b[1] + Math.sin(PA[i]) * PR[i] * 0.4); } ctx.stroke(); }
-    ctx.lineWidth = edge; ctx.strokeStyle = edgeCol;
-    for (let i = n - 1; i >= 0; i--) { ctx.fillStyle = i & 1 ? pal(m.hue, sh0 - 6) : base; ctx.beginPath(); ctx.ellipse(PX[i], PY[i], PR[i] * 0.86, PR[i] * 1.14, PA[i], 0, 7); ctx.fill(); ctx.stroke(); }
-    if (fine) { markings(m, n, sh0); spineLine(n, lite, Math.max(0.5, r * 0.09)); }
-  } else if (st === 3) {                                 // see-through microbe: a membrane full of little organs
-    skin(1.14, pal(m.hue, sh0 + 6, 0.42));
-    if (fine) {
-      ctx.fillStyle = pal(m.accent, -16, 0.85); ctx.beginPath(); const ni = Math.min(1, n - 1); dot(PX[ni], PY[ni], PR[ni] * 0.42); ctx.fill();
-      ctx.strokeStyle = pal(m.accent, 18, 0.8); ctx.lineWidth = Math.max(0.4, r * 0.07); ctx.beginPath();
-      for (let i = 0; i < n; i++) for (let q = 0; q < 2; q++) { const a = (m.id + i * 11 + q * 31) % 63 / 10 + m.ph * 0.07, d = PR[i] * (0.35 + q * 0.25); dot(PX[i] + Math.cos(a) * d, PY[i] + Math.sin(a) * d, PR[i] * (0.12 + ((i + q + m.id) % 3) * 0.05)); }
-      ctx.stroke(); markings(m, n, sh0);
-    }
-  } else if (st === 4) {                                 // bristle worm
-    if (fine) { ctx.strokeStyle = pal(m.hue, sh0 + 18, 0.85); ctx.lineWidth = Math.max(0.35, r * 0.06); ctx.beginPath(); for (let i = 0; i < n; i++) for (const s of [1, -1]) for (let q = -1; q <= 1; q++) { const a = side(i, s, 0.7), ang = PA[i] + s * (1.45 + q * 0.38) + Math.sin(m.ph * 1.6 + i + q) * 0.2, L = PR[i] * 0.95; ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + Math.cos(ang) * L, a[1] + Math.sin(ang) * L); } ctx.stroke(); }
-    skin(0.86, base); if (fine) { creases(n, dark, Math.max(0.4, r * 0.1), 0.8); markings(m, n, sh0); }
-  } else if (st === 5) {                                 // flatworm: broad, thin, with a rippling edge and veins
-    skin(1.24, pal(m.hue, sh0 + 3, 0.9), 0.14);
-    if (fine) { markings(m, n, sh0); spineLine(n, dark, Math.max(0.4, r * 0.1)); ctx.strokeStyle = pal(m.hue, sh0 - 16, 0.55); ctx.lineWidth = Math.max(0.35, r * 0.06); ctx.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const b = side(i, s, 0.95); ctx.moveTo(PX[i - 1], PY[i - 1]); ctx.quadraticCurveTo(PX[i], PY[i], b[0], b[1]); } ctx.stroke(); }
-  } else if (st === 1) {                                 // smooth slug with a dark back stripe
-    skin(1.0, base); if (fine) { spineLine(n, pal(m.hue, sh0 - 12, 0.75), Math.max(0.8, r * 0.46)); markings(m, n, sh0); spineLine(Math.max(2, n - 1), pal(m.hue, sh0 + 22, 0.45), Math.max(0.35, r * 0.07)); }
-  } else {                                               // ringed worm
-    skin(0.98, base); if (fine) { markings(m, n, sh0); creases(n, dark, Math.max(0.5, r * 0.13), 0.94); spineLine(n, pal(m.hue, sh0 + 16, 0.4), Math.max(0.5, r * 0.2)); }
-  }
-  if (fine && m.glow > 0.45) {                           // some are a bit see-through: you can make out the gut
-    ctx.strokeStyle = pal(m.accent, -20, 0.5); ctx.lineWidth = Math.max(0.5, r * 0.2); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(PX[0], PY[0]);
-    for (let i = 1; i < n; i++) { const c = side(i, (i & 1 ? 1 : -1), 0.22); ctx.lineTo(c[0], c[1]); } ctx.stroke();
-  }
-  if (fine) volume(m, n);
-  if (fine && m.armor > 0.4) { ctx.fillStyle = '#b9b09a'; ctx.beginPath(); for (let i = 0; i < n; i++) for (const s of [1, -1]) { const c = side(i, s, st === 5 ? 0.9 : 0.68); dot(c[0], c[1], PR[i] * (0.07 + m.armor * 0.08)); } ctx.fill(); }
+const HAIRY = 2, STONEWORK = 1.35;     // creature fuzz is drawn from HAIRY in, pebbled walls and detailed tiles from STONEWORK in
+const URGENT = new Set(['💢', '☠️', '🤢', '🍽️', '❤️']), ALL_ICONS = 2.2;   // further out than this, only the icons that matter
+const KIT = { c: null, m: null, n: 0, PX, PY, PA, PR, pal, sh: 0, t: 0, detail: false, fine: false, hairy: false };      // what bodies.js is handed
+function kit(m, n) { KIT.c = ctx; KIT.m = m; KIT.n = n; KIT.sh = shade(m); KIT.t = w.t; KIT.detail = cam.z >= 0.6; KIT.fine = cam.z >= 0.95; KIT.hairy = cam.z >= HAIRY; return KIT; }
+function drawShadow(m, n) {                              // a dark cushion under each creature, so it stands clear of the floor and of its neighbours
+  const dx = m.r * 0.22, dy = m.r * 0.36;
+  ctx.translate(dx, dy); bodyShadow(kit(m, n)); ctx.fillStyle = 'rgba(0,0,0,0.44)'; ctx.fill(); ctx.translate(-dx, -dy);
 }
 // every family wears its own crest, so relatives can be picked out of a crowd at a glance
 const crestOf = m => (m.g.look && m.g.look.crest !== undefined ? m.g.look.crest : m.sp ? (m.sp * 5 + 2) % 8 : 0);
@@ -1454,36 +1276,22 @@ function drawTail(m, n) {
     ctx.beginPath(); ctx.moveTo(x, y); const e = at(x, y, a, len * 1.35); ctx.lineTo(e[0], e[1]); ctx.stroke();
   }
 }
-// eyes: none (sense pits), one big eye, two beads, a spider cluster, or short stalks. They look at things, and they blink.
-const IRIS = ['#b98a34', '#8c9a4a', '#6f93a0', '#a35a3c', '#9b8bb0', '#c4b58e'];
-function drawEyes(m) {
-  const ch = Math.cos(m.h), sh = Math.sin(m.h), r = m.r, hx = m.x + ch * r * 0.36, hy = m.y + sh * r * 0.36, hunter = m.diet > 0.55;
-  const P = (f, l) => [hx + ch * f * r - sh * l * r, hy + sh * f * r + ch * l * r];
-  // where it is looking
-  let gx = ch, gy = sh;
-  if (m.aimK > 0 && w.t - m.aimT < 1.2) { const dx = m.aimX - m.x, dy = m.aimY - m.y, d = Math.hypot(dx, dy) || 1; gx = dx / d; gy = dy / d; }
-  const beat = (w.t + (m.id % 53) * 0.37) % (3.2 + (m.id % 7) * 0.55), shut = m.sick > 0 ? 0.55 : beat < 0.14 ? 1 : m.hurt > 0.4 ? 0.6 : 0;
-  const lid = pal(m.hue, shade(m) - 6), rim = pal(m.hue, shade(m) - 28), iris = hunter ? '#c08a2c' : IRIS[(m.accent * 6) | 0];
-  const eye = (p, er) => {
-    ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(p[0], p[1], er * 1.18, 0, 7); ctx.fill();
-    if (shut >= 1) { ctx.fillStyle = lid; ctx.beginPath(); ctx.arc(p[0], p[1], er, 0, 7); ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = Math.max(0.35, er * 0.28); ctx.beginPath(); ctx.moveTo(p[0] + sh * er, p[1] - ch * er); ctx.lineTo(p[0] - sh * er, p[1] + ch * er); ctx.stroke(); return; }
-    if (cam.z < 1.15) { ctx.fillStyle = hunter ? iris : '#120e0d'; ctx.beginPath(); ctx.arc(p[0], p[1], er, 0, 7); ctx.fill(); return; }
-    ctx.fillStyle = iris; ctx.beginPath(); ctx.arc(p[0], p[1], er, 0, 7); ctx.fill();
-    const qx = p[0] + gx * er * 0.3, qy = p[1] + gy * er * 0.3;
-    ctx.fillStyle = '#0d0908'; ctx.beginPath(); if (hunter) ctx.ellipse(qx, qy, er * 0.72, er * 0.24, m.h, 0, 7); else ctx.arc(qx, qy, er * 0.6, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(248,244,230,0.9)'; ctx.beginPath(); dot(p[0] + LX * er * 0.46, p[1] + LY * er * 0.46, er * 0.2); dot(p[0] - LX * er * 0.4, p[1] - LY * er * 0.4, er * 0.09); ctx.fill();
-    if (shut > 0) { ctx.fillStyle = lid; ctx.beginPath(); ctx.arc(p[0], p[1], er * 1.02, m.h - shut * 2.2, m.h + shut * 2.2); ctx.closePath(); ctx.fill(); }          // heavy lids when hurt or sick
-  };
-  if (m.eyes === 1) eye(P(0.18, 0), r * 0.4);
-  else if (m.eyes === 2) { eye(P(0.14, 0.44), r * 0.25); eye(P(0.14, -0.44), r * 0.25); }
-  else if (m.eyes === 3) { for (const [f, l, s] of [[0.3, 0.21, 0.17], [0.3, -0.21, 0.17], [0.05, 0.52, 0.13], [0.05, -0.52, 0.13], [0.56, 0, 0.1]]) eye(P(f, l), r * s); }
-  else if (m.eyes === 4) { for (const s of [1, -1]) { const a = P(0, s * 0.46), b = P(0.86 + Math.sin(m.ph + s) * 0.12, s * 0.86); taper([a, [(a[0] + b[0]) / 2 + ch * r * 0.14, (a[1] + b[1]) / 2 + sh * r * 0.14], b], [r * 0.34, r * 0.2, r * 0.22], pal(m.hue, shade(m) - 2), rim); eye(b, r * 0.23); } }
-  else { ctx.fillStyle = rim; ctx.beginPath(); for (const s of [1, -1]) { const p = P(0.34, s * 0.3); dot(p[0], p[1], r * 0.1); } ctx.fill(); ctx.strokeStyle = pal(m.hue, shade(m) + 20, 0.8); ctx.lineWidth = Math.max(0.35, r * 0.06); ctx.beginPath(); for (const s of [1, -1]) { const p = P(0.34, s * 0.3); ctx.moveTo(p[0] + r * 0.17, p[1]); ctx.arc(p[0], p[1], r * 0.17, 0, 7); } ctx.stroke(); }
+// the face on top of it all, and what the jaws are doing (faces.js draws it)
+const FACE = { c: null, m: null, t: 0, z: 1, skin: '#000', open: 0 };
+function face(m) {
+  const t = w.t - m.actT; let open = 0;
+  if (m.o && m.o[S.OUT.BITE] > 0.3) open = 0.55 + 0.45 * Math.sin(w.t * 16 + m.id * 1.3);
+  if (m.actK === 1 && t < 0.9) open = Math.max(open, Math.max(0, 1 - Math.abs(t - (m.arms ? 0.72 : 0.3)) / 0.2));
+  if (m.actK >= 2 && t < 0.25) open = Math.max(open, 1 - t * 2);
+  if (m.arms === 0 && m.actK === 1 && t < 0.32) {                                         // no arms: the pellet slurps straight in
+    const e = ease(t / 0.3); morsel(m.actX + (m.x + Math.cos(m.h) * m.r * 0.95 - m.actX) * e, m.actY + (m.y + Math.sin(m.h) * m.r * 0.95 - m.actY) * e, m.actF, m.id);
+  }
+  FACE.c = ctx; FACE.m = m; FACE.t = w.t; FACE.z = cam.z; FACE.skin = pal(m.hue, shade(m) - 6); FACE.open = open;
+  drawFace(FACE);
 }
 function drawSquiggle(m, dtv) {
-  if (cam.z < 0.32) {                                     // far away: one cheap stroke that still shows how long and thick it is
-    const L = m.r * (0.55 * m.segs * m.lenF);
-    ctx.strokeStyle = pal(m.hue, shade(m)); ctx.lineCap = 'round'; ctx.lineWidth = m.r * 1.5; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - Math.cos(m.h) * L, m.y - Math.sin(m.h) * L); ctx.stroke(); return;
+  if (cam.z < 0.32) {                                     // far away: a small flat silhouette of its body plan
+    drawFarPlan(ctx, m, pal(m.hue, shade(m) + 6)); return;
   }
   m.ph += dtv * (1.5 + m.wfreq * 9) * (0.25 + m.v / m.maxSp);
   const n = m.segs, segLen = m.r * 0.8 * m.lenF;
@@ -1504,21 +1312,22 @@ function drawSquiggle(m, dtv) {
     }
     for (let i = 0; i < n - 1; i++) PA[i] = Math.atan2(PY[i + 1] - PY[i], PX[i + 1] - PX[i]);
     PA[n - 1] = n > 1 ? PA[n - 2] : m.h + Math.PI;
-    const mv = Math.min(1, m.v / (m.maxSp || 1));
+    const mv = Math.min(1, m.v / (m.maxSp || 1)), role = dietRole(m), thin = role === HUNTER ? 0.9 : role === LEAF ? 0.34 : 0.7, plump = role === LEAF ? 1.07 : 1;       // hunters come to a point, leaf eaters stay chubby
     for (let i = 0; i < n; i++) {
       const t = n > 1 ? i / (n - 1) : 0;
-      PR[i] = m.r * (1 - m.taper * 0.72 * t) * (1 + 0.04 * Math.sin(w.t * 2.1 + m.id - i * 0.75));       // a slow breath running down the body
+      PR[i] = m.r * (1 - m.taper * thin * t) * plump * (1 + 0.04 * Math.sin(w.t * 2.1 + m.id - i * 0.75));       // a slow breath running down the body
       const off = Math.sin(m.ph - i * 0.9) * m.wamp * 0.55 * PR[i] * (0.25 + 0.75 * mv) * t;   // a wave that runs down the body while swimming
       PX[i] -= Math.sin(PA[i]) * off; PY[i] += Math.cos(PA[i]) * off;
     }
   }
   const fine = cam.z >= 0.95;                           // the fine detail only once you are close enough to see it
-  if (fine) drawShadow(m, n);
+  const hairy = cam.z >= HAIRY;                         // and the fuzz (hairs, thorns, little legs) only close up
+  drawShadow(m, n);
   if (m.arms > 0) drawArms(m, n, dtv);
   if (m.limbs > 0) {
     const len = m.r * (0.65 + m.limbLen * 1.35), thick = Math.max(0.9, m.r * 0.3);
     FLESH = pal(m.hue, shade(m) - 9); SKIN = pal(m.hue, shade(m) - 27); FINE = cam.z >= 0.85;
-    for (let k = 0; k < m.limbs; k++) {
+    for (let k = 0; k < m.limbs && (hairy || len * cam.z >= 18); k++) {
       const i = Math.min(n - 1, 1 + Math.floor(k * (n - 1) / m.limbs));
       for (const s of [-1, 1]) {
         const sw2 = Math.sin(m.ph * 1.3 + i * 1.4 + (s > 0 ? 1.6 : 0)), ang = PA[i] + s * (1.5 + sw2 * 0.35);
@@ -1528,13 +1337,13 @@ function drawSquiggle(m, dtv) {
     }
   }
   if (m.sting) drawStinger(m, n, cam.z >= 0.95);
-  else if (m.fin > 0.15 && m.style !== 6 && m.style !== 10) drawTail(m, n);
-  if (fine && m.frill > 0.35) {                           // a fine ruffled hem along both flanks
+  else if (m.fin > 0.15 && !hasOwnTail(m.style)) drawTail(m, n);
+  if (hairy && m.frill > 0.35) {                           // a fine ruffled hem along both flanks
     ctx.strokeStyle = pal(m.accent, 4, 0.75); ctx.lineWidth = Math.max(0.5, m.r * 0.11); ctx.beginPath();
     for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = side(i, s, 1.06), b = side(i, s, 1.2 + m.frill * 0.55 + Math.sin(m.ph * 1.4 + i * 1.7 + s) * 0.2), c = Math.cos(PA[i]) * PR[i] * 0.5, d = Math.sin(PA[i]) * PR[i] * 0.5; ctx.moveTo(a[0] - c, a[1] - d); ctx.quadraticCurveTo(b[0], b[1], a[0] + c, a[1] + d); }
     ctx.stroke();
   }
-  if (m.spikes > 0) {                                     // thorns (1: tail only, 2: every other segment, 3: all)
+  if (hairy && m.spikes > 0) {                            // thorns (1: tail only, 2: every other segment, 3: all)
     ctx.fillStyle = pal(m.hue, shade(m) - 28); ctx.beginPath();
     for (let i = m.spikes === 1 ? n - 1 : 1; i < n; i += m.spikes === 2 ? 2 : 1) {
       for (const s of [-1, 1]) { const an = PA[i] + s * 1.5708, bx = PX[i] + Math.cos(an) * PR[i] * 0.75, by = PY[i] + Math.sin(an) * PR[i] * 0.75, L = PR[i] * (0.55 + m.spikes * 0.2), w2 = PR[i] * 0.26;
@@ -1542,9 +1351,9 @@ function drawSquiggle(m, dtv) {
     }
     ctx.fill();
   }
-  drawBody(m, n, fine);
+  drawBodyPlan(kit(m, n));
   if (m.sting || m.camo || m.jet) drawParts(m, n);
-  if (fine && m.ant > 0) {                                // thin curved feelers; some are forked
+  if (hairy && m.ant > 0) {                                // thin curved feelers; some are forked
     ctx.strokeStyle = pal(m.hue, shade(m) + 14); ctx.lineWidth = Math.max(0.45, m.r * 0.09); ctx.lineCap = 'round'; ctx.beginPath();
     for (let k = 0; k < m.ant; k++) {
       const s = m.ant === 1 ? (m.id & 1 ? 1 : -1) : (k / (m.ant - 1) - 0.5) * 2, ang = m.h + s * 0.62 + Math.sin(m.ph * 0.8 + k) * 0.2, L = m.r * 2;
@@ -1554,15 +1363,18 @@ function drawSquiggle(m, dtv) {
     }
     ctx.stroke();
   }
-  drawHead(m, fine);
   if (fine) drawCrest(m, n);
-  drawEyes(m);
-  drawMouth(m);
+  face(m);
 }
 // walls are pebbles, farms are tilled soil with sprouts, nests are woven rings, granaries are clay pots
 function drawTile(t, x, y, h, stored) {
   const c = CELL;
-  if (cam.z < 0.5) { ctx.fillStyle = STC[t]; ctx.fillRect(x + 0.5, y + 0.5, c - 1, c - 1); return; }
+  if (cam.z < STONEWORK) {                               // from further off: walls join into clean lines, the rest sits quietly inside
+    if (t === 1) { ctx.fillStyle = '#6c6e66'; ctx.fillRect(x - 0.2, y - 0.2, c + 0.4, c + 0.4); if (cam.z >= 0.5) { ctx.fillStyle = 'rgba(220,220,200,0.2)'; ctx.fillRect(x, y, c, 2.2); } return; }
+    if (t === 2) { ctx.fillStyle = 'rgba(92,74,48,0.6)'; ctx.fillRect(x + 0.8, y + 0.8, c - 1.6, c - 1.6); if (cam.z >= 0.75) { ctx.fillStyle = 'rgba(138,164,96,0.8)'; ctx.fillRect(x + 4, y + 4, 2.4, 2.4); ctx.fillRect(x + c - 6.4, y + c - 6.4, 2.4, 2.4); } return; }
+    if (t === 3) { ctx.strokeStyle = 'rgba(176,142,96,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + c / 2, y + c / 2, c * 0.32, 0, 7); ctx.stroke(); return; }
+    ctx.fillStyle = STC[t]; ctx.beginPath(); ctx.arc(x + c / 2, y + c / 2, c * 0.42, 0, 7); ctx.fill(); return;
+  }
   if (t === 1) {
     const j = k => ((h * (k + 3)) % 7) / 7 * 2.6;
     ctx.fillStyle = h % 3 === 0 ? '#575a55' : h % 3 === 1 ? '#63625a' : '#4f5453';
@@ -1703,8 +1515,9 @@ function drawBorders() {
     if (t.k) continue;
     const sp = w.species.get(t.sp), live = t.pop > 0 && sp;
     ctx.beginPath(); ctx.arc(t.x, t.y, t.r + 16, 0, 7);
-    if (live) { ctx.fillStyle = pal(sp.hue, 6, 0.08); ctx.fill(); }
-    ctx.strokeStyle = live ? pal(sp.hue, 12, 0.6) : 'rgba(150,150,140,0.3)'; ctx.lineWidth = 2.2; ctx.setLineDash(live ? [] : [5, 7]); ctx.stroke(); ctx.setLineDash([]);
+    const hue = live ? townHue(w, t) : null;                // one gentle floor colour per house, so its colonies match
+    if (live) { ctx.fillStyle = hue === null ? pal(sp.hue, 4, 0.2) : `hsla(${hue},34%,34%,0.34)`; ctx.fill(); }
+    ctx.strokeStyle = !live ? 'rgba(150,150,140,0.3)' : hue === null ? pal(sp.hue, 12, 0.6) : `hsla(${hue},44%,66%,0.6)`; ctx.lineWidth = 2.2; ctx.setLineDash(live ? [] : [5, 7]); ctx.stroke(); ctx.setLineDash([]);
   }
 }
 function drawCrack(x, y, i, hp, hit) {
@@ -1766,11 +1579,11 @@ function draw() {
   if (shake > 0.02) { ctx.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 14 * shake); shake *= 0.9; }
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
   // dish: darker at night
-  const lum = Math.round(14 + 14 * w.light);
+  const lum = Math.round(10 + 12 * w.light);
   const glass = glassPath(w.shape || 'circle');
-  ctx.fillStyle = `rgb(${lum + 1},${lum + 5},${lum + 4})`; ctx.fill(glass, 'evenodd');
+  ctx.fillStyle = `rgb(${lum},${lum + 4},${lum + 5})`; ctx.fill(glass, 'evenodd');
   ctx.save(); ctx.clip(glass, 'evenodd');
-  ctx.drawImage(floorArt || (floorArt = dishFloor()), -R, -R, R * 2, R * 2);
+  ctx.globalAlpha = 0.55; ctx.drawImage(floorArt || (floorArt = dishFloor()), -R, -R, R * 2, R * 2); ctx.globalAlpha = 1;
   if (performance.now() - ovT > 200) { updOverlay(); ovT = performance.now(); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
   if (w.realms) drawLands(w.realms);
@@ -1785,7 +1598,9 @@ function draw() {
     const t = w.st[gy * GN + gx]; if (t === 0 || t === 255) continue;
     const own = w.realms && t === 1 ? w.own[gy * GN + gx] : 0, s = own && w.realms.sides.find(s => s && s.ln === own);
     if (s) drawRampart(gx, gy, s.color); else drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx]);
-    if (t === 1 && cam.z >= 0.8) { const i = gy * GN + gx, hp = w.hp[i], hit = w.crack && w.crack[0] === i && w.t - w.crack[1] < 0.5; if (hp < 130 || (hit && hp < 255)) drawCrack(gx * CELL - R, gy * CELL - R, i, hp, hit); }
+    if (t === 1 && cam.z >= 0.8) { const i = gy * GN + gx, hp = w.hp[i], hit = w.crack && w.crack[0] === i && w.t - w.crack[1] < 0.5;
+      if ((hp < 130 && cam.z >= STONEWORK) || (hit && hp < 255)) drawCrack(gx * CELL - R, gy * CELL - R, i, hp, hit);
+      else if (hp < 130) { ctx.fillStyle = 'rgba(6,8,6,0.4)'; ctx.fillRect(gx * CELL - R, gy * CELL - R, CELL, CELL); } }      // from further off a weak stone just looks darker
   }
   ctx.globalAlpha = 1;
   if (w.realms) drawKeeps(w.realms);
@@ -1808,7 +1623,8 @@ function draw() {
     }
     if (m.sick > 0) { ctx.fillStyle = 'rgba(176,196,74,0.85)'; ctx.beginPath(); for (let q = 0; q < 6; q++) { const a = q * 1.05 + m.id + nowMs / 900, d = m.r * (0.5 + (q % 3) * 0.45); dot(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, m.r * 0.17); } ctx.fill(); }
     if (cam.z >= 0.45) {
-      const gl = showG ? glyphFor(m, nowMs) : '';
+      let gl = showG ? glyphFor(m, nowMs) : '';
+      if (m.id !== selId && cam.z < ALL_ICONS && !URGENT.has(gl)) gl = '';
       const sz = Math.max(8, m.r * 1.1);
       if (m.fav) { ctx.font = sz + 'px sans-serif'; ctx.fillStyle = '#ffe14d'; ctx.fillText('★', m.x - (gl ? sz * 0.7 : 0), m.y - m.r * 2.3 - 2); }
       if (gl) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.72; ctx.font = sz + 'px sans-serif'; ctx.fillText(gl, m.x + (m.fav ? sz * 0.5 : 0), m.y - m.r * 2.1 - 2); ctx.globalAlpha = ga; }
