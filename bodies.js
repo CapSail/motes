@@ -1,6 +1,6 @@
 // Body plans: what each kind of creature looks like. Drawing only, nothing here changes how anything lives.
 // ui.js lays out the spine (PX, PY, PR, PA: head first, PA pointing tailward) and hands it over in a small kit:
-//   { c: canvas, m: creature, n: segments, PX, PY, PA, PR, pal, sh: shade, t: clock, detail, fine, hairy }
+//   { c: canvas, m: creature, n: segments, PX, PY, PA, PR, pal, sh: shade, t: clock, detail, fine, hairy, film }
 // To add or change a body, edit its entry in PLANS: the outline (wide, nose, tip) and draw().
 // On top of the plan, what a creature eats decides how it looks (dietRole), so anyone can tell who is who.
 const LX = -0.58, LY = -0.81;                    // one light, from the upper left: the far side of a body is a step darker
@@ -333,14 +333,13 @@ const MOTTLE = Array.from({ length: 64 }, (_, i) => { const r = v => { const x =
 function flesh(k) {
   const p = plan(k.m.style); if (!p.wide || p.shadow) return;
   const { c, m, n, PX, PY, PA, PR } = k;
-  c.save(); outline(k, p.wide, p.nose, p.tip); c.clip(); c.lineCap = 'round'; c.lineJoin = 'round';
-  c.strokeStyle = 'rgba(8,6,10,0.16)'; c.lineWidth = m.r * 0.85; c.stroke(); c.lineWidth = m.r * 0.38; c.stroke();
+  c.lineCap = 'round'; c.lineJoin = 'round';                       // no clipping or wide rim strokes: those made close shots drag
   const s = -Math.sin(PA[0]) * LX + Math.cos(PA[0]) * LY < 0 ? -1 : 1;          // which flank faces the light
   const ridge = (off, wd, col) => { c.strokeStyle = col; c.lineWidth = m.r * wd; c.beginPath(); for (let i = 0; i < n; i++) { const x = PX[i] - Math.sin(PA[i]) * PR[i] * off * s, y = PY[i] + Math.cos(PA[i]) * PR[i] * off * s; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); };
-  ridge(0.22, 0.95, 'rgba(255,244,222,0.08)'); ridge(0.3, 0.46, 'rgba(255,244,222,0.11)');
+  ridge(0.24, 0.42, 'rgba(255,244,222,0.15)');
   if (k.fine) {
     c.strokeStyle = 'rgba(12,8,12,0.28)'; c.lineWidth = Math.max(0.35, m.r * 0.07); c.beginPath();
-    for (let i = 1; i < n; i++) { const a = PA[i], x = PX[i], y = PY[i], sx = -Math.sin(a) * PR[i] * 1.2, sy = Math.cos(a) * PR[i] * 1.2, bx = Math.cos(a) * PR[i] * 0.42, by = Math.sin(a) * PR[i] * 0.42; c.moveTo(x + sx - bx, y + sy - by); c.quadraticCurveTo(x + bx, y + by, x - sx - bx, y - sy - by); }
+    for (let i = 1; i < n; i++) { const a = PA[i], x = PX[i], y = PY[i], sx = -Math.sin(a) * PR[i] * 0.82, sy = Math.cos(a) * PR[i] * 0.82, bx = Math.cos(a) * PR[i] * 0.42, by = Math.sin(a) * PR[i] * 0.42; c.moveTo(x + sx - bx, y + sy - by); c.quadraticCurveTo(x + bx, y + by, x - sx - bx, y - sy - by); }
     c.stroke();
     for (const dark of [true, false]) {
       c.fillStyle = dark ? 'rgba(14,9,6,0.24)' : 'rgba(255,238,205,0.2)'; c.beginPath();
@@ -348,14 +347,13 @@ function flesh(k) {
       c.fill();
     }
   }
-  c.restore();
 }
 export function drawBodyPlan(k) {
   const { c, m, n, PR } = k, T = tones(k), role = dietRole(m);
   if (role === HUNTER && k.detail) barbs(k);
   if (role === LEAF && tierOf(m) === 0 && k.detail) petals(k, T);
   plan(m.style).draw(k, T);
-  if (k.hairy) flesh(k);                       // only when a handful fill the screen, so it never costs a busy dish anything
+  if (k.hairy && !k.film) flesh(k);            // only for a close look by hand: director mode needs every millisecond
   if (k.fine && m.glow > 0.45 && m.style !== 10 && m.style !== 11) spine(k, k.pal(m.accent, -20, 0.45), Math.max(0.5, m.r * 0.18));        // some are a bit see-through: you can make out the gut
   if (k.hairy && m.armor > 0.4 && m.style < 10) { c.fillStyle = '#d3cab0'; c.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const p = at(k, i, 0, s * 0.74); dot(c, p[0], p[1], PR[i] * (0.07 + m.armor * 0.08)); } c.fill(); }
 }

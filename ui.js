@@ -1246,8 +1246,8 @@ function dot(x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); }
 const LX = -0.58, LY = -0.81;
 const HAIRY = 2, STONEWORK = 1.35;     // creature fuzz is drawn from HAIRY in, pebbled walls and detailed tiles from STONEWORK in
 const URGENT = new Set(['💢', '☠️', '🤢', '🍽️', '❤️']), ALL_ICONS = 2.2;   // further out than this, only the icons that matter
-const KIT = { c: null, m: null, n: 0, PX, PY, PA, PR, pal, sh: 0, t: 0, detail: false, fine: false, hairy: false };      // what bodies.js is handed
-function kit(m, n) { KIT.c = ctx; KIT.m = m; KIT.n = n; KIT.sh = shade(m); KIT.t = w.t; KIT.detail = cam.z >= 0.6; KIT.fine = cam.z >= 0.95; KIT.hairy = cam.z >= HAIRY; return KIT; }
+const KIT = { c: null, m: null, n: 0, PX, PY, PA, PR, pal, sh: 0, t: 0, detail: false, fine: false, hairy: false, film: false };      // what bodies.js is handed
+function kit(m, n) { KIT.c = ctx; KIT.m = m; KIT.n = n; KIT.sh = shade(m); KIT.t = w.t; KIT.detail = cam.z >= 0.6; KIT.fine = cam.z >= 0.95; KIT.hairy = cam.z >= HAIRY; KIT.film = director.on; return KIT; }
 function drawShadow(m, n) {                              // a dark cushion under each creature, so it stands clear of the floor and of its neighbours
   const dx = m.r * 0.22, dy = m.r * 0.36;
   ctx.translate(dx, dy); bodyShadow(kit(m, n)); ctx.fillStyle = 'rgba(0,0,0,0.44)'; ctx.fill(); ctx.translate(-dx, -dy);

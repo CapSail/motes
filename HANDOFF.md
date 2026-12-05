@@ -281,3 +281,7 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 
 - Lifelike skin pass (`flesh` in bodies.js): shaded rim, soft back ridge, segment creases, mottling. Close zoom only. Committed, not yet published; not timed.
 - Animal build (`build` in ui.js): head, pinched neck, deep chest, tapering tail on every body plan, by segment radius. The skin pass now draws only from HAIRY zoom, so no lag.
+
+## 2026-12-05: director lag fix
+
+The close-up skin (clip plus wide rim strokes) cost about 25% of draw time at director zooms (preview, dpr 2: 33.0 ms with, 26.4 ms without). `flesh` no longer clips or draws rim strokes (about 12% now, by hand only) and is skipped while director mode is on (`KIT.film`). Not measured on a phone.
