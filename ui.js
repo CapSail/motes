@@ -9,6 +9,7 @@ import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
 import { drawFace } from './faces.js';
 import { drawWater } from './water.js';
+import { rim, wallKnot, mossBed } from './nests.js';
 import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
 import { JOBS, CITY, jobOf } from './city.js';
 import { guideHTML, aboutHTML, VERSION, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
@@ -1392,8 +1393,10 @@ function build(i, n) {
   return b[i];
 }
 // walls are pebbles, farms are tilled soil with sprouts, nests are woven rings, granaries are clay pots
-function drawTile(t, x, y, h, stored) {
+function drawTile(t, x, y, h, stored, woven) {
   const c = CELL;
+  if (woven && t === 1) { wallKnot(ctx, x, y, c, h, cam.z >= STONEWORK); return; }
+  if (woven && t === 2) { mossBed(ctx, x, y, c, h, cam.z >= STONEWORK); return; }
   if (cam.z < STONEWORK) {                               // from further off: walls join into clean lines, the rest sits quietly inside
     if (t === 1) { ctx.fillStyle = '#6c6e66'; ctx.fillRect(x - 0.2, y - 0.2, c + 0.4, c + 0.4); if (cam.z >= 0.5) { ctx.fillStyle = 'rgba(220,220,200,0.2)'; ctx.fillRect(x, y, c, 2.2); } return; }
     if (t === 2) { ctx.fillStyle = 'rgba(92,74,48,0.6)'; ctx.fillRect(x + 0.8, y + 0.8, c - 1.6, c - 1.6); if (cam.z >= 0.75) { ctx.fillStyle = 'rgba(138,164,96,0.8)'; ctx.fillRect(x + 4, y + 4, 2.4, 2.4); ctx.fillRect(x + c - 6.4, y + c - 6.4, 2.4, 2.4); } return; }
@@ -1536,13 +1539,16 @@ function glassPath(id) {
 // each town's home ground, ringed in its family's colour (grey and dashed once nobody lives there)
 function drawBorders() {
   if (!w.towns) return;
+  const hw = W / 2 / cam.z, hh = H / 2 / cam.z, near = cam.z >= 0.5;
   for (const t of w.towns) {
-    if (t.k) continue;
-    const sp = w.species.get(t.sp), live = t.pop > 0 && sp;
-    ctx.beginPath(); ctx.arc(t.x, t.y, t.r + 16, 0, 7);
-    const hue = live ? townHue(w, t) : null;                // one gentle floor colour per house, so its colonies match
-    if (live) { ctx.fillStyle = hue === null ? pal(sp.hue, 4, 0.2) : `hsla(${hue},34%,34%,0.34)`; ctx.fill(); }
-    ctx.strokeStyle = !live ? 'rgba(150,150,140,0.3)' : hue === null ? pal(sp.hue, 12, 0.6) : `hsla(${hue},44%,66%,0.6)`; ctx.lineWidth = 2.2; ctx.setLineDash(live ? [] : [5, 7]); ctx.stroke(); ctx.setLineDash([]);
+    if (t.k || Math.abs(t.x - cam.x) > hw + t.r + 40 || Math.abs(t.y - cam.y) > hh + t.r + 40) continue;
+    const sp = w.species.get(t.sp), live = t.pop > 0 && sp, hue = live ? townHue(w, t) : null, R0 = t.r + 16;
+    if (live) {                                            // the hollow of the nest: bedding, tinted by whose it is
+      disc(t.x, t.y, R0, 'rgba(112,88,54,0.2)');
+      disc(t.x, t.y, R0 * 0.82, hue === null ? pal(sp.hue, 4, 0.12) : `hsla(${hue},34%,34%,0.2)`);
+      disc(t.x, t.y, R0 * 0.55, 'rgba(30,20,12,0.18)');
+    }
+    rim(ctx, t.x, t.y, R0, t.i, !live ? '' : hue === null ? pal(sp.hue, 12, 0.85) : `hsla(${hue},50%,62%,0.85)`, live, near);
   }
 }
 function drawCrack(x, y, i, hp, hit) {
@@ -1622,7 +1628,7 @@ function draw() {
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const t = w.st[gy * GN + gx]; if (t === 0 || t === 255) continue;
     const own = w.realms && t === 1 ? w.own[gy * GN + gx] : 0, s = own && w.realms.sides.find(s => s && s.ln === own);
-    if (s) drawRampart(gx, gy, s.color); else drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx]);
+    if (s) drawRampart(gx, gy, s.color); else drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx], !w.realms && w.own[gy * GN + gx] > 0);
     if (t === 1 && cam.z >= 0.8) { const i = gy * GN + gx, hp = w.hp[i], hit = w.crack && w.crack[0] === i && w.t - w.crack[1] < 0.5;
       if ((hp < 130 && cam.z >= STONEWORK) || (hit && hp < 255)) drawCrack(gx * CELL - R, gy * CELL - R, i, hp, hit);
       else if (hp < 130) { ctx.fillStyle = 'rgba(6,8,6,0.4)'; ctx.fillRect(gx * CELL - R, gy * CELL - R, CELL, CELL); } }      // from further off a weak stone just looks darker

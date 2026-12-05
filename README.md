@@ -34,7 +34,7 @@ Runs in any browser, installs to a phone home screen as an app, works offline, a
 ### Big towns and cities
 - A town with about two dozen residents hands out **jobs** by tribe: Public Works, Garden Club, Neighborhood Watch, Grocery Run and Daycare. Workers wear a colored sash and the work costs them energy (`city.js`).
 - Tribes **worry** when their job goes badly; boiled over, they swap jobs or walk out and found a house.
-- Now and then a colony sets out to build a **city** (boomtown, city, metropolis) with wider walls, avenues, a monument and flags. Each dish has an **ambition** custom, with a slider under Menu, Dish and saving.
+- Now and then a colony sets out to build a **city** (boomtown, city, metropolis) with wider walls, worn trails, a great central clutch and feathers. Each dish has an **ambition** custom, with a slider under Menu, Dish and saving.
 
 ### Worlds
 Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning gates and a vault), Two Kingdoms (castles, mountains, monarchs), Hunting Grounds (tall grass), Parasite Bloom (mire and salt springs), The Big City (a grown world with a metropolis standing, `scripts/grow-city.mjs`), two evolved worlds and Day 1. What a world comes with cannot be erased. Seven dish shapes.

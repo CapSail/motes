@@ -193,7 +193,7 @@ export function guideHTML() {
 <li><b style="color:#e0a83e">Public Works</b> patches the walls. <b style="color:#74c45c">Garden Club</b> keeps the town fields. <b style="color:#d8554a">Neighborhood Watch</b> walks the beat and runs off trouble. <b style="color:#58a6e4">Grocery Run</b> carries food to hungry neighbors. <b style="color:#dc8cc6">Daycare</b> feeds the little ones and keeps the nest eggs warm.</li>
 <li><b>Tribes worry about their part.</b> It builds when their job is going badly, and faster in a city where they are outnumbered or the walls have no room to grow. Worried workers try harder. Zoom right in and a thought bubble flags them.</li>
 <li>When worry boils over, a tribe may <b>swap jobs</b> with a calmer one, or <b>walk out</b> and found a house of its own.</li>
-<li>Now and then a peaceful colony catches the building bug and sets out to put up a <b>city</b>: walls far out, avenues, a square with a monument and flags. The homeless and the small town crowd move in. A boomtown can grow into a city and then a metropolis.</li>
+<li>Now and then a peaceful colony catches the building bug and sets out to put up a <b>city</b>: a woven wall far out, worn trails, a great clutch in the middle and feathers all round. The homeless and the small town crowd move in. A boomtown can grow into a city and then a metropolis.</li>
 <li>It does not happen often, and not every dream lasts. A city that empties out gives up, and one that is wiped out falls.</li>
 <li>How often depends on the dish's <b>ambition</b>, with a slider under <b>Dish and saving</b>. <b>Houses</b> lists the big towns, who does what and who is losing sleep.</li>
 <li>Challenges and Two Kingdoms sit this out too.</li>

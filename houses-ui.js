@@ -1,3 +1,4 @@
+import { rim, weave, feather } from './nests.js';
 import { swimOf, SWIMMER } from './water.js';
 // Everything about houses that you can see: names over towns, war lines, parties on the road, the Houses page,
 // the line on a creature's panel and the dish's customs. The rules themselves are in houses.js.
@@ -118,14 +119,12 @@ export function drawCities(ctx, w) {
     if (!t.city) continue;
     const { hue, big, metro, spokes, turn, sq } = plan(w, t);
     ctx.save(); ctx.translate(t.x, t.y);
-    disc(ctx, 0, 0, t.r + 14, `hsla(${hue},26%,46%,0.1)`);
-    ctx.lineCap = 'round'; ctx.beginPath();
-    for (let k = 0; k < spokes; k++) { const a = turn + k / spokes * 6.283; ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.lineTo(Math.cos(a) * (t.r + 12), Math.sin(a) * (t.r + 12)); }
-    for (const q of metro ? [0.42, 0.72] : big ? [0.55] : [0.5]) { ctx.moveTo(t.r * q, 0); ctx.arc(0, 0, t.r * q, 0, 6.283); }
-    ctx.strokeStyle = 'rgba(186,170,132,0.26)'; ctx.lineWidth = metro ? 11 : 9; ctx.stroke();
-    ctx.setLineDash([5, 9]); ctx.strokeStyle = 'rgba(244,232,196,0.3)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
-    disc(ctx, 0, 0, sq, 'rgba(158,150,128,0.5)'); ctx.strokeStyle = 'rgba(236,224,188,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, sq, 0, 6.283); ctx.moveTo(sq * 0.68, 0); ctx.arc(0, 0, sq * 0.68, 0, 6.283);
-    for (let k = 0; k < 16; k++) { const a = k * 0.3927; ctx.moveTo(Math.cos(a) * sq * 0.68, Math.sin(a) * sq * 0.68); ctx.lineTo(Math.cos(a) * sq, Math.sin(a) * sq); } ctx.stroke();
+    disc(ctx, 0, 0, t.r + 14, `hsla(${hue},26%,40%,0.1)`);
+    ctx.lineCap = 'round'; ctx.beginPath();                       // trails worn from the middle out, none of them straight
+    for (let k = 0; k < spokes; k++) { const a = turn + k / spokes * 6.283, b = a + (k % 2 ? 0.34 : -0.3); ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.quadraticCurveTo(Math.cos(b) * t.r * 0.62, Math.sin(b) * t.r * 0.62, Math.cos(a + 0.08) * (t.r + 12), Math.sin(a + 0.08) * (t.r + 12)); }
+    ctx.strokeStyle = 'rgba(158,132,92,0.24)'; ctx.lineWidth = metro ? 12 : 9; ctx.stroke();
+    (metro ? [0.4, 0.7] : [0.52]).forEach((q, n) => rim(ctx, 0, 0, t.r * q, t.i + 40 + n, `hsla(${hue},46%,60%,0.7)`, true, false));   // nests within the nest
+    disc(ctx, 0, 0, sq, 'rgba(46,32,20,0.55)'); rim(ctx, 0, 0, sq, t.i + 70, `hsla(${hue},52%,62%,0.9)`, true, true);
     ctx.restore();
   }
 }
@@ -136,17 +135,18 @@ export function drawLandmarks(ctx, w) {
     if (!t.city) continue;
     const { hue, big, metro, spokes, turn, sq } = plan(w, t);
     ctx.save(); ctx.translate(t.x, t.y);
-    disc(ctx, 4, 5, sq * 0.42, 'rgba(0,0,0,0.36)'); disc(ctx, 0, 0, sq * 0.42, '#8c8a7e'); disc(ctx, 0, 0, sq * 0.31, big ? '#6f9ca4' : '#4c4a40');
-    if (metro) {                                           // a tall stone column, seen from above and a little to one side
-      ctx.fillStyle = '#c4bfac'; ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(-3.5, -40); ctx.lineTo(3.5, -40); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#8f8a7a'; ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(0, -40); ctx.lineTo(3.5, -40); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();
-      disc(ctx, 0, -45, 6.5, `hsl(${hue},58%,62%)`); disc(ctx, -2, -47, 2.2, '#fff4d8');
-    } else if (big) { disc(ctx, 0, 0, 5.5, '#cfc9b4'); disc(ctx, 0, -2, 2.8, '#e8f4f4'); } else { disc(ctx, 0, 0, 4.5, `hsl(${hue},46%,52%)`); }
-    const wave = Math.sin(performance.now() / 280 + t.i) * 2.2;
-    for (let k = 0; k < spokes; k++) {
-      const a = turn + k / spokes * 6.283 + 0.07, x = Math.cos(a) * (t.r + 14), y = Math.sin(a) * (t.r + 14);
-      ctx.strokeStyle = '#cfc7ae'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 20); ctx.stroke();
-      ctx.fillStyle = `hsl(${hue},54%,56%)`; ctx.beginPath(); ctx.moveTo(x, y - 20); ctx.lineTo(x + 13, y - 16.5 + wave); ctx.lineTo(x, y - 12); ctx.closePath(); ctx.fill();
+    const core = metro ? 22 : big ? 18 : 14;                      // the great clutch in the middle
+    disc(ctx, 4, 5, core, 'rgba(0,0,0,0.34)'); disc(ctx, 0, 0, core, '#5a4228'); weave(ctx, 0, 0, core, t.i + 5, 34, 14, 2.4, '#a07c4e', 3); weave(ctx, 0, 0, core - 2, t.i + 6, 22, 10, 1.2, '#dcc190', 3);
+    const eggs = metro ? 5 : big ? 4 : 3;
+    for (let k = 0; k < eggs; k++) {
+      const a = turn + k / eggs * 6.283, x = Math.cos(a) * core * 0.36, y = Math.sin(a) * core * 0.36;
+      ctx.fillStyle = `hsl(${hue},38%,78%)`; ctx.beginPath(); ctx.ellipse(x, y, core * 0.3, core * 0.22, a, 0, 7); ctx.fill();
+      ctx.strokeStyle = `hsl(${hue},34%,44%)`; ctx.lineWidth = 1; ctx.stroke(); disc(ctx, x - 1.5, y - 1.5, 1.4, 'rgba(255,255,255,0.7)');
+    }
+    const wave = Math.sin(performance.now() / 420 + t.i) * 0.12;
+    for (let k = 0; k < spokes; k++) {                            // feathers stuck round the rim
+      const a = turn + k / spokes * 6.283 + 0.07, x = Math.cos(a) * (t.r + 15), y = Math.sin(a) * (t.r + 15);
+      feather(ctx, x, y, -1.72 + wave + (k % 3 - 1) * 0.22, metro ? 30 : 24, `hsl(${hue},54%,56%)`);
     }
     ctx.restore();
   }
