@@ -1,3 +1,4 @@
+import { swimOf, SWIMMER } from './water.js';
 // Everything about houses that you can see: names over towns, war lines, parties on the road, the Houses page,
 // the line on a creature's panel and the dish's customs. The rules themselves are in houses.js.
 import { houseOf, housesOn, houseName, bonds } from './houses.js';
@@ -39,11 +40,12 @@ function jobLine(w, m, esc) {
   return `<div style="margin-top:4px">${dot(j.job.color)} ${esc(j.job.name)} in <b>${esc(cityName(w, j.t))}</b> <span class="dim">· ${esc(tail)}</span></div>`;
 }
 // one line for a creature's panel, plus its town job if it has one
+const waterLine = (w, m) => (w.nWater ? `<div class="dim" style="margin-top:4px">${swimOf(m) >= SWIMMER ? (m.wet ? '💧 Swimming, and good at it.' : '💧 A born swimmer.') : m.wet ? '💧 Wading: slow and tiring.' : '💧 Not much of a swimmer.'}</div>` : '');
 export function houseLine(w, m, esc) {
   const h = houseOf(w, m);
-  if (h) return `<div style="margin-top:6px"><b>${esc(houseName(h))}</b> <span class="dim">· ${h.pop} members · ${esc(houseStatus(w, h))}</span></div>` + jobLine(w, m, esc);
-  if (!housesOn(w)) return '';
-  return `<div class="dim" style="margin-top:6px">${bonds(m) ? 'No house yet.' : 'Not the house sort.'}</div>` + jobLine(w, m, esc);
+  if (h) return `<div style="margin-top:6px"><b>${esc(houseName(h))}</b> <span class="dim">· ${h.pop} members · ${esc(houseStatus(w, h))}</span></div>` + jobLine(w, m, esc) + waterLine(w, m);
+  if (!housesOn(w)) return waterLine(w, m);
+  return `<div class="dim" style="margin-top:6px">${bonds(m) ? 'No house yet.' : 'Not the house sort.'}</div>` + jobLine(w, m, esc) + waterLine(w, m);
 }
 
 // the big towns, who does what in each and who is losing sleep over it

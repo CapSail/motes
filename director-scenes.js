@@ -6,6 +6,7 @@
 //   urgent   time all but stops while the camera flies over, so the moment is still there on arrival
 //   live     it is still happening: hold on it until `watch` gives an ending
 // watch(w, scene) returns nothing, or { say, vars, ... } with beat: true (new line, carry on) or done: true (the ending).
+import { swimOf, SWIMMER } from './water.js';
 import { nick, kindOf } from './names.js';
 import { houseName } from './houses.js';
 import { JOBS, CITY, cityName, jobOf } from './city.js';
@@ -204,6 +205,7 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
       if (i >= 0 && w.st[i] === 1 && w.own[i] && w.own[i] !== m.ln) add(68 + star, 'breakin', 'k' + m.id, { group: 'wall', a: m, b: { x: m.actX, y: m.actY, r: 4 }, cell: i, vars: { a: first(m) }, tone: 'war', zoom: 2.6, arrow: true, urgent: true, live: true, end: 10, watch: watchWall });
     }
     // somebody doing their bit for a big town
+    if (m.wet) { const sw = swimOf(m); if (sw >= SWIMMER) add(50 + star, 'swim', 'sm' + m.id, { group: 'water', a: m, vars: { a: first(m) }, tone: 'calm', zoom: 2.3 }); else if (m.e < m.cap * 0.4) add(45 + star, 'wade', 'wd' + m.id, { group: 'water', a: m, vars: { a: first(m) }, tone: 'war', zoom: 2.4 }); }
     if (m.job && w.t - (m.jobT === undefined ? -9 : m.jobT) < 0.6) { const j = jobOf(w, m); if (j) add(36 + star + (j.t.city ? 10 : 0) + (j.rec.w >= CITY.worried ? 10 : 0), 'worker', 'j' + m.id, { group: 'job', a: m, vars: { a: first(m), c: cityName(w, j.t), x: JOBS[m.job].name }, tone: 'friend', zoom: 2.5 }); }
     if (m.carry && m.seek && !m.para && m.home) { const e = w.eggs.find(e => e.c === m.id && e.k === 0); if (e) add(38 + star, 'carry', 'y' + m.id, { group: 'egg', a: m, b: { x: m.home[0], y: m.home[1], r: 6 }, egg: e, vars: { a: first(m) }, tone: 'egg', zoom: 2.3, arrow: true, live: true, end: 11, watch: watchCarry }); }
     if (!m.fav && !m.para && m.e < m.cap * 0.13) best('hungry', m.kids + 1, m);

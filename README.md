@@ -104,3 +104,7 @@ Tests are headless scripts in `scripts/`: `eco-test`, `challenge-test`, `solid-t
 Built by Cappy for his family. The growing brains are inspired by NEAT, by Kenneth Stanley and Risto Miikkulainen.
 
 Development history: `HANDOFF.md`.
+
+## Water
+
+Pour it with the Build tool, or start **The Lagoon** from Worlds. Sleek finned bodies swim; everyone else wades. The code is in `water.js`.

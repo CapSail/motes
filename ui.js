@@ -8,6 +8,7 @@ import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
 import { drawFace } from './faces.js';
+import { drawWater } from './water.js';
 import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
 import { JOBS, CITY, jobOf } from './city.js';
 import { guideHTML, aboutHTML, VERSION, installHTML, senseText, actionText, hasSign, IN_LABEL, OUT_LABEL } from './guide.js';
@@ -129,12 +130,13 @@ function showAway(away, r) {
 
 // ---------- tools: a dock of big buttons, a sheet of tiles that explain themselves, and a strip for the active tool ----------
 const TOOLINFO = {
+  water: ['💧', 'Water', 'Pour ponds and rivers. Sleek bodies swim, the rest wade.'],
   food: ['🍃', 'Food', 'Scatter plants. The hungry will find them.'],
   wall: ['🧱', 'Wall', 'Forever stone. Nothing walks, sees or smells through it.'],
   farm: ['🌱', 'Farm', 'Ground that keeps growing food, even in a crowded dish.'],
   nest: ['🪺', 'Nest', 'Heals whoever rests here and gives newborns a head start.'],
   granary: ['🏺', 'Granary', 'A pantry. The smart ones learn to save.'],
-  erase: ['🧹', 'Erase', 'Clears structures, food, smells, heat and poison. World landmarks stay.'],
+  erase: ['🧹', 'Erase', 'Clears structures, water, food, smells, heat and poison. World landmarks stay.'],
   heat: ['🔥', 'Heat', 'Warm ground. Some love it. Too much drains them.'],
   cold: ['❄️', 'Cold', 'Chilly ground. Same deal, other direction.'],
   toxin: ['☠️', 'Poison', 'A purple cloud everything runs from. It fades slowly.'],
@@ -151,14 +153,14 @@ const EVTILES = [['bloom', '🌸', 'Food bloom', 'Good times, briefly.'], ['cold
 const EVMSG = { bloom: 'A food bloom has begun.', cold: 'A cold snap is coming.', heat: 'A heatwave is coming.', iceage: 'An ice age has begun. Good luck to them.', drought: 'A drought has begun.' };
 const GROUPS = [
   ['look', '👆', 'Look', null, ''],
-  ['build', '🌱', 'Build', ['food', 'wall', 'farm', 'nest', 'granary', 'erase'], 'Build'],
+  ['build', '🌱', 'Build', ['food', 'water', 'wall', 'farm', 'nest', 'granary', 'erase'], 'Build'],
   ['climate', '🌡️', 'Climate', ['heat', 'cold', 'toxin', 'chemA', 'chemB', 'chemC'], 'Weather and smells'],
   ['powers', '⚡', 'Powers', ['plague', 'smite', 'meteor', 'spark'], 'Powers'],
 ];
 const dock = $('dock'), sheet = $('sheet'), strip = $('strip');
 let sheetFor = '';
 const fx = [];            // short-lived rings that show where a power just hit
-const UNDOABLE = new Set(['food', 'wall', 'farm', 'nest', 'granary', 'erase', 'heat', 'cold', 'toxin', 'chemA', 'chemB', 'chemC']);
+const UNDOABLE = new Set(['food', 'water', 'wall', 'farm', 'nest', 'granary', 'erase', 'heat', 'cold', 'toxin', 'chemA', 'chemB', 'chemC']);
 const undoStack = []; let lastUndoAt = 0;
 let camGoal = null;
 const undoPill = document.createElement('button');
@@ -1610,7 +1612,7 @@ function draw() {
   if (performance.now() - ovT > 200) { updOverlay(); ovT = performance.now(); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
   if (w.realms) drawLands(w.realms);
-  drawGround();
+  drawWater(ctx, w); drawGround();
   if (layers.land) { drawBorders(); drawCities(ctx, w); }
   ctx.restore();
   ctx.strokeStyle = '#39433c'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(170,180,160,0.2)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
@@ -1684,7 +1686,7 @@ function draw() {
     if (sm.pod) { const po = w.byId.get(sm.pod); if (po) { ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 2.2 / cam.z + 0.6; ctx.beginPath(); ctx.moveTo(sm.x, sm.y); ctx.lineTo(po.x, po.y); ctx.stroke(); } }
   }
   if (painting && tool !== 'look') {
-    const tc = { toxin: '#c6f', heat: '#fa4', cold: '#8cf', chemA: '#f55', chemB: '#5f7', chemC: '#58f' }[tool];
+    const tc = { water: '#4bd', toxin: '#c6f', heat: '#fa4', cold: '#8cf', chemA: '#f55', chemB: '#5f7', chemC: '#58f' }[tool];
     if (tc) { ctx.fillStyle = tc; ctx.globalAlpha = 0.18; ctx.beginPath(); ctx.arc(painting.x, painting.y, BR(), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     ctx.strokeStyle = tc || '#fff8'; ctx.lineWidth = 1.5 / cam.z; ctx.beginPath(); ctx.arc(painting.x, painting.y, BR(), 0, 7); ctx.stroke();
   }

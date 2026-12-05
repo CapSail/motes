@@ -14,7 +14,7 @@ const grad = { addColorStop() {} };
 const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => grad : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : k in t ? t[k] : () => {}), set: (t, k, v) => { if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('bad ' + String(k)); t[k] = v; return true; } });
 
 const args = process.argv.slice(2), verbose = args.includes('-v'), nums = args.filter(a => a !== '-v');
-const minutes = +(nums[0] || 6), seeds = nums.length > 1 ? nums.slice(1) : ['130', '1', '2', '3', '531w', '448w', 'cityw', 'winter', 'kingdoms'];
+const minutes = +(nums[0] || 6), seeds = nums.length > 1 ? nums.slice(1) : ['130', '1', '2', '3', '531w', '448w', 'cityw', 'lagoon', 'winter', 'kingdoms'];
 const kinds = new Map(), lines = new Map(), ends = new Map(), problems = [];
 let scenes = 0, frames = 0, seenFrames = 0, bFrames = 0, bSeen = 0, longest = '', total = 0, said = 0;
 const strip = s => s.replace(/<[^>]+>/g, '');

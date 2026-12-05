@@ -285,3 +285,12 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 ## 2026-12-05: director lag fix
 
 The close-up skin (clip plus wide rim strokes) cost about 25% of draw time at director zooms (preview, dpr 2: 33.0 ms with, 26.4 ms without). `flesh` no longer clips or draws rim strokes (about 12% now, by hand only) and is skipped while director mode is on (`KIT.film`). Not measured on a phone.
+
+## 2026-12-05: water and The Lagoon, published
+
+- `water.js` (new, plugged through hooks): water is a per-cell field `w.water`, painted with the Build tool, erased, undone and saved (`out.water` as runs). A dry dish is untouched: two seeds stepped 3000 times matched the previous build exactly.
+- `swimOf(m)` = 0.3 fin + 0.7 taper - 0.08 per limb pair; `SWIMMER` 0.85. Swimmers glide and spend little; waders slow, tire and turn back. Water washes parasites off and grows greens.
+- World `lagoon` in presets.js (seed 3 via `CHALLENGE_SEED`): ring lake, island, three rivers with fords, three schools of swimmers.
+- Director shots `swim` and `wade`; guide section "Water"; creature panel line.
+- Tests: Lagoon, 16 dishes 1 sim-hour (step 0.2) none extinct; seeds 0-6 for 3 sim-hours none extinct; app step 0.05 for 30 sim-min on seeds 0,1,3,5,7,14,15 all alive. Swimmer share ends anywhere from about 6% to 93%. wall, solid, events and director tests pass. Checked in the preview at phone size; not tried on a real phone, frame time not measured.
+- Menu version is still 5 and there is no new welcome note.

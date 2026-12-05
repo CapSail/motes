@@ -199,6 +199,14 @@ export function guideHTML() {
 <li>Challenges and Two Kingdoms sit this out too.</li>
 </ul></details>
 
+<details><summary>Water</summary>
+<ul>
+<li><b>Swimmers and waders.</b> A tapered body with a good tail fin makes a swimmer: quick and easy in the water. Everyone else wades, slow and tiring, and soon heads back to the bank. Legs do not help.</li>
+<li>The water grows its own <b>greens</b>, and swimmers get the best of them.</li>
+<li><b>Parasites lose their grip</b> in it. A good soak gets rid of a passenger.</li>
+<li>Tap a creature to see how it takes to water. <b>Erase</b> drains it.</li>
+</ul></details>
+
 <details><summary>Trouble makers</summary>
 <ul>
 <li><b>Freeloaders</b> (parasites) latch onto bigger bodies and drink. Between hosts they get by on scraps. They court like anyone else, and their eggs ride along on the host.</li>
@@ -210,6 +218,7 @@ export function guideHTML() {
 <details><summary>Your hands: building, weather and powers</summary>
 <h4>Build</h4>
 <ul>
+<li><b>Water</b> pours ponds and rivers onto any dish. See <b>Water</b>.</li>
 <li><b>Food</b>, <b>walls</b>, <b>farms</b>, <b>nests</b> and <b>granaries</b>. What you build stays until you erase it. Your walls are forever as far as the creatures are concerned.</li>
 <li><b>A line is a line.</b> Nothing sees, smells, bites or squeezes through a wall, not even a single row of stones drawn on the slant.</li>
 <li><b>Erase</b> clears your work and theirs. It will not touch what a world came with. Those castles are staying.</li>
@@ -226,8 +235,9 @@ export function guideHTML() {
 </ul></details>
 
 <details><summary>Worlds, challenges and dish shape</summary>
-<p>Each preset world has something no other world has, and it cannot be erased.</p>
+<p>Each preset world has something of its own. The Lagoon has its water. In the others it is a landmark that cannot be erased.</p>
 <ul>
+<li><b>The Lagoon</b>: a water world, with a ring lake, three rivers, an island and schools of born swimmers.</li>
 <li><b>Rich Garden</b>: the World Tree, dropping golden fruit.</li>
 <li><b>Barrens and Oases</b>: a dust devil that wrecks your afternoon and leaves good soil behind.</li>
 <li><b>Stone Maze</b>: gates that keep turning around a vault of golden fruit.</li>

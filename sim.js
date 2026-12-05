@@ -16,6 +16,7 @@ import { hooks } from './hooks.js';
 import { rollCustoms, OLD_GUT } from './customs.js';
 import { housesInit } from './houses.js';
 import { cityInit } from './city.js';
+import { setWater, copyWater, putWater } from './water.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
@@ -548,7 +549,7 @@ function wildSpot(w) {
 }
 // each plant keeps for its own length of time, fixed by where it grew, so a meadow never dies off all at once
 const plantLife = f => GROW.life * (0.65 + 0.7 * (Math.abs(f.x * 12.9898 + f.y * 78.233) % 1));
-function spawnFood(w, x, y, k, e) {
+export function spawnFood(w, x, y, k, e) {
   if (w.food.length >= w.foodMax + 600) return null;
   if (x === null) { const p = wildSpot(w); if (!p) return null; x = p[0]; y = p[1]; }
   if (x * x + y * y > (R - 6) * (R - 6)) return null;
@@ -1430,7 +1431,8 @@ export function paint(w, tool, x, y, rad, dt) {
         if (w.st[i] === 0) w.stCount = (w.stCount || 0) + 1;
         w.st[i] = t; w.hp[i] = 255; w.own[i] = 0; break;
       }
-      case 'erase': if (isFixed(w, i)) w.refused = (w.refused || 0) + 1; else if (w.st[i] > 0 && w.st[i] < 255) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; } w.tox[i] = 0; w.heat[i] = 0; for (let k = 0; k < 3; k++) w.chem[k][i] = 0; break;
+      case 'water': setWater(w, i, true); break;
+      case 'erase': setWater(w, i, false); if (isFixed(w, i)) w.refused = (w.refused || 0) + 1; else if (w.st[i] > 0 && w.st[i] < 255) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; } w.tox[i] = 0; w.heat[i] = 0; for (let k = 0; k < 3; k++) w.chem[k][i] = 0; break;
       case 'chemA': w.chem[0][i] = Math.min(3, w.chem[0][i] + 3 * dt * f); break;
       case 'chemB': w.chem[1][i] = Math.min(3, w.chem[1][i] + 3 * dt * f); break;
       case 'chemC': w.chem[2][i] = Math.min(3, w.chem[2][i] + 3 * dt * f); break;
@@ -1448,11 +1450,11 @@ export function paint(w, tool, x, y, rad, dt) {
 }
 // undo support for the player's brush tools: a copy of every painted field, the structures and the food
 export function snapshotFields(w) {
-  return { st: w.st.slice(), hp: w.hp.slice(), store: w.store.slice(), heat: w.heat.slice(), tox: w.tox.slice(), chem: w.chem.map(c => c.slice()), stCount: w.stCount, fixed: w.fixed ? [...w.fixed.keys()] : null,
+  return { water: copyWater(w), st: w.st.slice(), hp: w.hp.slice(), store: w.store.slice(), heat: w.heat.slice(), tox: w.tox.slice(), chem: w.chem.map(c => c.slice()), stCount: w.stCount, fixed: w.fixed ? [...w.fixed.keys()] : null,
     food: w.food.filter(f => !f.dead).map(f => ({ x: f.x, y: f.y, k: f.k, e: f.e, dead: false, age: f.age })) };
 }
 export function restoreFields(w, sn) {
-  w.st.set(sn.st); w.hp.set(sn.hp); w.store.set(sn.store); w.heat.set(sn.heat); w.tox.set(sn.tox); sn.chem.forEach((c, k) => w.chem[k].set(c));
+  putWater(w, sn.water); w.st.set(sn.st); w.hp.set(sn.hp); w.store.set(sn.store); w.heat.set(sn.heat); w.tox.set(sn.tox); sn.chem.forEach((c, k) => w.chem[k].set(c));
   if (sn.fixed) for (const i of sn.fixed) if (!isFixed(w, i)) { w.st[i] = 0; w.hp[i] = 0; }      // the maze turned since: leave no ghost walls
   mend(w); recount(w); w.food.length = 0; for (const f of sn.food) w.food.push({ x: f.x, y: f.y, k: f.k, e: f.e, dead: false, age: f.age });
 }

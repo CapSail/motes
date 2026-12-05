@@ -37,6 +37,8 @@ export const SAY = {
   gotegg: [['AN EGG!', 'IT’S OFFICIAL', 'BABY NEWS'], ['{a} and {b} made an egg.', 'Congratulations, {a} and {b}.', 'One egg, two proud parents.']],
   nodate: [['JUST FRIENDS', 'NOT TODAY', 'AWKWARD'], ['{b} drifts off.', 'No spark for {a} and {b}.', 'Maybe next time, {a}.']],
   groom: [['GOT YOUR BACK', 'WHAT FRIENDS DO', 'SPA DAY'], ['{a} yanks a parasite off {b}.', '{a} saves {b} an itch.', '{b} owes {a} one.']],
+  swim: [['LAP SWIM', 'POOL DAY', 'WATER FEATURE'], ['{a} was built for this.', 'No effort at all from {a}.', '{a} takes the wet way round.']],
+  wade: [['DEEP END', 'NO LIFEGUARD', 'BAD SHORTCUT'], ['{a} regrets the shortcut.', '{a} is learning what swimming is.', '{a} wants dry land, soon.']],
   groomeat: [['FREE SNACK', 'GOT YOUR BACK'], ['{a} picks a parasite off {b} and eats it.', '{a} cleans {b} up. Delicious.', 'Pest removal with benefits, by {a}.']],
   share: [['SHARING', 'PASS THE PLATE', 'KINDNESS'], ['{a} is feeding {b}.', '{a} shares with {b}.', 'Dinner is on {a}.', '{a} will not let {b} go hungry.']],
   pickpocket: [['PICKPOCKET', 'SIPHON', 'RUDE'], ['{a} is draining {b}.', '{a} helps themself to {b}’s energy.', '{b} is being robbed by {a}.']],

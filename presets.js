@@ -2,8 +2,10 @@
 import * as S from './sim.js';
 import { tweakSoil, ecoLand, ecoRaise } from './eco.js';
 import { featSetup } from './features.js';
+import { setWater, wetAt } from './water.js';
 
 export const PRESETS = [
+  ['lagoon', '🌊', 'The Lagoon', 'A water world: a big lake, three rivers and an island. Sleek finned bodies swim; everyone else wades.'],
   ['garden', '🌷', 'Rich Garden', 'Deep soil, easy living and a World Tree dropping golden fruit. Big families, big towns.'],
   ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground, five green oases and a dust devil with no manners.'],
   ['maze', '🌀', 'Stone Maze', 'Rings of stone with gates that keep moving. Golden fruit waits in the vault.'],
@@ -16,7 +18,7 @@ export const CHALLENGES = [
   ['keepers', '🛡️', 'Challenge B: Guard the Keepers', 'Your walled family against three waves of hunters. Keep 60 of the line alive to the end of day 5. Keep them fed.'],
 ];
 const D = S.DAY;
-const CHALLENGE_SEED = { winter: 20, keepers: 9 };   // judged at the app's own 0.05 step: usually lost if left alone, winnable with a player's help
+const CHALLENGE_SEED = { winter: 20, keepers: 9, lagoon: 3 };   // judged at the app's own 0.05 step: usually lost if left alone, winnable with a player's help
 function homestead(w, cx, cy, family, r = 62, g = 0.4, cap = 5, nests = 4) {
   const ln = family[0].ln || family[0].id, t = ecoRaise(w, S.cidx(cx, cy), ln, r, g, cap, nests, 240);
   family.forEach((m, k) => { const a = k * 2.4, d = 24 + Math.sqrt((k + 0.5) / family.length) * (r - 38); m.ln = ln; m.x = t.x + Math.cos(a) * d; m.y = t.y + Math.sin(a) * d; m.home = [t.x, t.y]; m.hr = r; m.g.b[S.B.BOND] = Math.max(0.78, m.g.b[S.B.BOND]); S.derive(m); });
@@ -76,7 +78,26 @@ function twoKingdoms(w) {
 }
 const families = w => { const f = new Map(); for (const m of w.motes) { if (!f.has(m.sp)) f.set(m.sp, []); f.get(m.sp).push(m); } return [...f.values()].filter(a => !a[0].para && !a[0].brood).sort((a, b) => b.length - a.length); };
 function drop(w, design, x, y, n) { return S.spawnDesign(w, x, y, design, n); }
+// The Lagoon: a ring lake round an island, and three rivers running out to the glass, each with a dry ford
+function lagoon(w) {
+  for (let i = 0; i < S.GN * S.GN; i++) {
+    const x = cellX(i % S.GN), y = cellX(Math.floor(i / S.GN)), r = Math.hypot(x, y), a = Math.atan2(y, x);
+    const lake = r < S.R * (0.5 + 0.06 * Math.sin(3 * a) + 0.04 * Math.sin(7 * a + 1)) && r > S.R * (0.16 + 0.025 * Math.sin(4 * a));
+    const river = r > S.R * 0.4 && !(r > S.R * 0.68 && r < S.R * 0.8) && [0.5, 2.6, 4.7].some(t => { const d = a - t - 0.13 * Math.sin(r / 55 + t); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * r < 27; });
+    if (lake || river) setWater(w, i, true);
+  }
+  w.motes.forEach((m, k) => {                      // the founders start with dry feet
+    for (let n = 0; n < 40 && wetAt(w, m.x, m.y); n++) { const a = k * 0.7 + n * 0.37, r = S.R * (0.64 + (k % 5) * 0.045); m.x = Math.cos(a) * r; m.y = Math.sin(a) * r; }
+  });
+  for (const a of [1.5, 3.6, 5.7]) {               // and three schools of born swimmers start in the lake
+    const before = w.motes.length; drop(w, KINDS.swimmer, Math.cos(a) * S.R * 0.33, Math.sin(a) * S.R * 0.33, 7);
+    for (const m of w.motes.slice(before)) { m.g.b[S.B.TAPER] = 0.95; S.derive(m); }
+  }
+  for (let k = 0; k < 16; k++) { const a = k * 0.39; S.paint(w, 'food', Math.cos(a) * S.R * 0.33, Math.sin(a) * S.R * 0.33, 60, 0.12); }
+  for (let k = 0; k < 6; k++) S.paint(w, 'food', Math.cos(k) * 45, Math.sin(k) * 45, 45, 0.12);
+}
 export const KINDS = {
+  swimmer: { brain: 'grazer', diet: 0.07, size: 0.42, speed: 0.55, bond: 0.75, arms: 0, fin: 1, limbs: 0, segs: 0.55, len: 0.75 },
   grazer: { brain: 'grazer', diet: 0.05, size: 0.45, speed: 0.45, bond: 0.8, arms: 1, tool: 3 },
   hunter: { brain: 'hunter', diet: 0.74, size: 0.6, speed: 0.7, bond: 0.75, arms: 1, tool: 0 },
   apex: { brain: 'hunter', diet: 0.95, size: 0.95, speed: 0.7, bond: 0.6, arms: 2, tool: 2, armor: 0.6, energy: 0.9 },
@@ -88,6 +109,7 @@ export function presetWorld(id, seed) {
   if (id === 'winter' || id === 'keepers' || id === 'kingdoms') S.setCustoms(w, { gut: 3 });      // balanced as they are
   const at = (r, a) => [Math.cos(a) * S.R * r, Math.sin(a) * S.R * r];
   if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.4; }
+  else if (id === 'lagoon') { tweakSoil(w, 'rich'); w.nut.set(w.base); lagoon(w); }
   else if (id === 'barrens') { tweakSoil(w, 'barren'); w.nut.set(w.base); w.food.length = 0; const oases = [[0, 0], [-0.55, -0.35], [0.55, -0.3], [-0.35, 0.55], [0.45, 0.5]]; w.motes.forEach((m, i) => { const [ox, oy] = oases[i % 5]; m.x = ox * S.R + ((i * 37) % 60) - 30; m.y = oy * S.R + ((i * 53) % 60) - 30; }); for (const [ox, oy] of oases) for (let k = 0; k < 14; k++) S.paint(w, 'food', ox * S.R, oy * S.R, 60, 0.1); }
   else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.15; twoKingdoms(w); S.clearWalls(w); }
   else if (id === 'hunting') { tweakSoil(w, 'rich'); w.nut.set(w.base); drop(w, KINDS.hunter, ...at(0.5, 0.4), 4); drop(w, KINDS.hunter, ...at(0.5, 2.8), 4); drop(w, KINDS.apex, ...at(0.65, 4.6), 2); drop(w, KINDS.thief, ...at(0.45, 5.6), 5); }
