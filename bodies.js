@@ -355,7 +355,7 @@ export function drawBodyPlan(k) {
   if (role === HUNTER && k.detail) barbs(k);
   if (role === LEAF && tierOf(m) === 0 && k.detail) petals(k, T);
   plan(m.style).draw(k, T);
-  if (k.fine) flesh(k);
+  if (k.hairy) flesh(k);                       // only when a handful fill the screen, so it never costs a busy dish anything
   if (k.fine && m.glow > 0.45 && m.style !== 10 && m.style !== 11) spine(k, k.pal(m.accent, -20, 0.45), Math.max(0.5, m.r * 0.18));        // some are a bit see-through: you can make out the gut
   if (k.hairy && m.armor > 0.4 && m.style < 10) { c.fillStyle = '#d3cab0'; c.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const p = at(k, i, 0, s * 0.74); dot(c, p[0], p[1], PR[i] * (0.07 + m.armor * 0.08)); } c.fill(); }
 }

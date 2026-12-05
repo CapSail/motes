@@ -280,3 +280,4 @@ Cap called it a finished product. Guide, tool tips, README and this log were aud
 - Tests: ext 64 seeds 1 h and 24 seeds 3 h, 0 extinct. seed-long 130 and 7 end about where the published game does. wall, solid, events, immortal, journal and director tests pass. Winter, keepers and kingdoms presets match the published code exactly over 600 s. Drawing, phone-sized on this PC, ms per frame, Big City vs evolved world A: close 27 vs 12, mid 14 vs 6, whole 1 vs 2. Not tried on a real phone.
 
 - Lifelike skin pass (`flesh` in bodies.js): shaded rim, soft back ridge, segment creases, mottling. Close zoom only. Committed, not yet published; not timed.
+- Animal build (`build` in ui.js): head, pinched neck, deep chest, tapering tail on every body plan, by segment radius. The skin pass now draws only from HAIRY zoom, so no lag.

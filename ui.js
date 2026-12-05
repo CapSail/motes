@@ -1323,7 +1323,7 @@ function drawSquiggle(m, dtv) {
     const mv = Math.min(1, m.v / (m.maxSp || 1)), role = dietRole(m), thin = role === HUNTER ? 0.9 : role === LEAF ? 0.34 : 0.7, plump = role === LEAF ? 1.07 : 1;       // hunters come to a point, leaf eaters stay chubby
     for (let i = 0; i < n; i++) {
       const t = n > 1 ? i / (n - 1) : 0;
-      PR[i] = m.r * (1 - m.taper * thin * t) * plump * (1 + 0.04 * Math.sin(w.t * 2.1 + m.id - i * 0.75));       // a slow breath running down the body
+      PR[i] = m.r * build(i, n) * (1 - m.taper * thin * 0.75 * t) * plump * (1 + 0.04 * Math.sin(w.t * 2.1 + m.id - i * 0.75));       // a slow breath running down the body
       const off = Math.sin(m.ph - i * 0.9) * m.wamp * 0.55 * PR[i] * (0.25 + 0.75 * mv) * t;   // a wave that runs down the body while swimming
       PX[i] -= Math.sin(PA[i]) * off; PY[i] += Math.cos(PA[i]) * off;
     }
@@ -1381,6 +1381,13 @@ function drawSash(m, n) {
   const a = PA[0], x = PX[0] * 0.3 + PX[1] * 0.7, y = PY[0] * 0.3 + PY[1] * 0.7, r = PR[1], sx = -Math.sin(a) * r * 0.86, sy = Math.cos(a) * r * 0.86, bx = Math.cos(a) * r * 0.34, by = Math.sin(a) * r * 0.34;
   ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + sx, y + sy); ctx.quadraticCurveTo(x + bx, y + by, x - sx, y - sy);
   ctx.strokeStyle = 'rgba(10,10,8,0.75)'; ctx.lineWidth = Math.max(1.4, r * 0.46); ctx.stroke(); ctx.strokeStyle = JOBS[m.job].color; ctx.lineWidth = Math.max(0.9, r * 0.28); ctx.stroke(); ctx.lineCap = 'butt';
+}
+// an animal's build, laid over every body plan: a head, a pinched neck, a deep chest, then hips running out into a tail
+const BUILD = new Map();
+function build(i, n) {
+  let b = BUILD.get(n);
+  if (!b) { b = n < 3 ? [1.02, 0.86] : n === 3 ? [0.98, 1.2, 0.66] : Array.from({ length: n }, (_, k) => { if (k === 0) return 0.98; if (k === 1) return 0.76; const t = (k - 2) / (n - 3); return 1.26 - 0.7 * Math.pow(t, 1.25) + (k === n - 2 && n > 5 ? 0.08 : 0); }); BUILD.set(n, b); }
+  return b[i];
 }
 // walls are pebbles, farms are tilled soil with sprouts, nests are woven rings, granaries are clay pots
 function drawTile(t, x, y, h, stored) {
