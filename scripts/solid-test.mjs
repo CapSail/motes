@@ -15,7 +15,7 @@ for (const dt of [0.2, 0.05]) {
 }
 // 2. two creatures in a crowd: no overlap
 {
-  const w = S.createWorld(5); w.events = false; w.noLog = true; for (let t = 0; t < 600; t++) S.step(w, 0.2);
+  const w = S.createWorld(5); w.events = false; w.noLog = true; for (let t = 0; t < 2400; t++) S.step(w, 0.05);   // the speed the app runs at
   let worst = 0, pairs = 0, over = 0; const ms = w.motes;
   for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) { const a = ms[i], b = ms[j]; const d = Math.hypot(a.x - b.x, a.y - b.y), need = (a.r + b.r) * 0.95; pairs++; if ((a.o[S.OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[S.OUT.BITE] > 0.3 && b.bt === a.id)) continue;   /* a biter may close on its victim */ if (a.latch === b.id || b.latch === a.id) continue;   /* and a parasite clings */ if (d < need * 0.8) { over++; worst = Math.max(worst, need - d); } }
   ok('crowd: almost no deep overlaps (newborns are still being pushed out)', over / pairs < 0.001, `${over} overlapping pairs of ${pairs}, worst ${worst.toFixed(2)}`);
@@ -23,6 +23,7 @@ for (const dt of [0.2, 0.05]) {
 // 3. a pile forced onto one spot spreads out
 {
   const w = S.createWorld(7); w.events = false; w.noLog = true;
+  for (let i = 0; i < w.st.length; i++) if (w.st[i] !== 255) w.st[i] = 0;   // room to spread: in solid earth there is nowhere to go
   const ms = w.motes.slice(0, 8); for (const m of ms) { m.x = 10 + Math.random(); m.y = 10 + Math.random(); m.o[S.OUT.BITE] = 0; m.bt = 0; }
   for (let t = 0; t < 40; t++) S.step(w, 0.05);
   let minD = 1e9; for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) minD = Math.min(minD, Math.hypot(ms[i].x - ms[j].x, ms[i].y - ms[j].y) / (ms[i].r + ms[j].r));

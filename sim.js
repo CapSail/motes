@@ -762,7 +762,7 @@ export function step(w, dt) {
         if ((a.o[OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[OUT.BITE] > 0.3 && b.bt === a.id) || a.latch === b.id || b.latch === a.id) continue;
         let d = Math.sqrt(d2), ux, uy;
         if (d < 0.01) { const t = rand() * 6.283; ux = Math.cos(t); uy = Math.sin(t); d = 0; } else { ux = dx / d; uy = dy / d; }
-        const push = (rr - d) * 0.55, ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
+        const push = (rr - d) * (w.hill && d < rr * 0.5 ? 0.8 : 0.55), ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
         const rA = Math.min(a.r * 0.9, 10), rB = Math.min(b.r * 0.9, 10);
         const ax = a.x - ux * push * fa, ay = a.y - uy * push * fa, bx = b.x + ux * push * fb, by = b.y + uy * push * fb;
         if (wallScore(w, ax, ay, rA) <= wallScore(w, a.x, a.y, rA) && clearPath(w, a.x, a.y, ax, ay) && (ax * ax + ay * ay) < (R - a.r - 2) * (R - a.r - 2)) { a.x = ax; a.y = ay; }

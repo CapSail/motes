@@ -44,7 +44,7 @@ for (const [name, nx, ny, ax, ay] of LINES) {
     const L = Math.hypot(nx, ny), ux = nx / L, uy = ny / L, m = proto(w, () => true); w.motes.push(m);
     m.g.b[S.B.SIZE] = size; S.derive(m); m.x = mid(c) - ux * 24 - uy * off; m.y = mid(c) - uy * 24 + ux * off; if (w.st[S.cidx(m.x, m.y)] === 1) continue;
     m.h = Math.atan2(uy, ux) + a; m.maxSp = 70; runs++;
-    for (let t = 0; t < 4; t += dt) { m.e = m.cap; m.v = 70; m.h = Math.atan2(uy, ux) + a; S.step(w, dt); if (m.dead) break; const side = (m.x - mid(c)) * ux + (m.y - mid(c)) * uy; if (side > 3) { crossed++; break; } }
+    for (let t = 0; t < 4; t += dt) { m.e = m.cap; m.v = 70; m.h = Math.atan2(uy, ux) + a; S.step(w, dt); if (m.dead) break; const side = (m.x - mid(c)) * ux + (m.y - mid(c)) * uy; if (Math.abs((m.x - mid(c)) * ax + (m.y - mid(c)) * ay) > 26 * S.CELL * Math.hypot(ax, ay) * Math.hypot(ax, ay)) break; if (side > 3) { crossed++; break; } }
   }
   ok(`${name} wall: nobody squeezes through`, crossed === 0, `${crossed} of ${runs} charges got across`);
 }

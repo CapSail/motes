@@ -360,7 +360,8 @@ function weather(w, dt) {
 // loose leaves and scraps drop until something holds them
 // Nothing stays buried. Food, eggs or a newborn that ends up inside earth or rock is eased out to the nearest open cell.
 function unbury(w, o) {
-  const i = cidx(o.x, o.y); if (i < 0 || !solid(w, i)) return;
+  const i = cidx(o.x, o.y); if (i < 0) return; if (!solid(w, i)) { o.sx = o.x; o.sy = o.y; return; }
+  if (o.sx !== undefined && Math.hypot(o.sx - o.x, o.sy - o.y) < CELL * 3 && !solid(w, cidx(o.sx, o.sy))) { o.x = o.sx; o.y = o.sy; return; }   // back the way it came, never out the far side of a wall
   const cx = i % GN, cy = Math.floor(i / GN);
   for (let r = 1; r <= 5; r++) {
     let best = -1, bd = Infinity;
@@ -368,7 +369,7 @@ function unbury(w, o) {
       const j = (cy + dy) * GN + cx + dx; if (cx + dx < 0 || cx + dx >= GN || cy + dy < 0 || cy + dy >= GN || !openCell(w, j)) continue;
       const [x, y] = at(j), d = (x - o.x) ** 2 + (y - o.y) ** 2; if (d < bd) { bd = d; best = j; }
     }
-    if (best >= 0) { [o.x, o.y] = at(best); return; }
+    if (best >= 0) { const [x, y] = at(best); o.x = x + (rand() - 0.5) * CELL * 0.6; o.y = y + (rand() - 0.5) * CELL * 0.6; return; }   // not all onto one dot
   }
 }
 
@@ -389,6 +390,7 @@ function gravity(w, dt) {
 
 function step(w, dt) {
   if (!w.hill) return;
+  for (const m of w.motes) { const i = cidx(m.x, m.y); if (i >= 0 && !solid(w, i)) { m.sx = m.x; m.sy = m.y; } }
   weather(w, dt); gravity(w, dt); digging(w, dt); hauling(w, dt);
 }
 
