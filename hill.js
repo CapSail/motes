@@ -3,7 +3,7 @@
 import { steer } from './hill-paths.js';
 import { plug } from './hooks.js';
 import { SOIL, GX0, GY0, COLS, ROWS, GROUND_ROW, LEFT, RIGHT, GROUND, N, SOFT, openCell, findShafts, openList, at, solid } from './hill-shape.js';
-import { CELL, GN, cidx, spawnFood, rand } from './sim.js';
+import { R, CELL, GN, cidx, spawnFood, rand } from './sim.js';
 import { setWater, addWater } from './water.js';
 export * from './hill-shape.js';
 export * from './hill-paths.js';
@@ -148,8 +148,10 @@ function gravity(w, dt) {
   for (const e of w.eggs) unbury(w, e);
   for (const m of w.motes) unbury(w, m);
   for (const f of w.food) unbury(w, f);
-  for (const f of w.food) if (f.k === 0 && !f.dead) { const i = cidx(f.x, f.y); if (i >= 0 && w.water[i]) { f.soak = (f.soak || 0) + 0.25; if (f.soak >= 2) f.dead = true; } else f.soak = 0; }   // land plants drown; only algae lives under water
 }
+
+// is there open air from here straight down to water?
+const overWater = (w, i) => { for (let j = i + GN; openCell(w, j); j += GN) if (w.water[j]) return true; return false; };
 
 // loose food falls a little every step, so it is seen to fall
 function fall(w, dt) {
@@ -158,7 +160,9 @@ function fall(w, dt) {
     if (f.y < GROUND - 16) { const to = Math.min(GROUND - 6, f.y + 96 * dt), j = cidx(f.x, to); if (j >= 0 && !solid(w, j)) f.y = to; continue; }   // it settles on a boulder, not inside it
     if (f.y < GROUND) continue;
     const i = cidx(f.x, f.y); if (i < 0) continue;
-    if (openCell(w, i + GN) && !w.water[i + GN] && !solid(w, i - 1) && !solid(w, i + 1)) f.y += 42 * dt;      // nests and farms do not hold it up: it drops until something walkable catches it
+    if (w.water[i]) continue;                                                 // in the water it sinks at the water's pace
+    if (openCell(w, i + GN)) { if ((!solid(w, i - 1) && !solid(w, i + 1)) || overWater(w, i)) f.y += 42 * dt; }   // nests and farms do not hold it up, and nothing hangs over water
+    else { const bed = (Math.floor((f.y + R) / CELL) + 1) * CELL - R - 3; if (f.y < bed) f.y = Math.min(bed, f.y + 42 * dt); }   // and it lies on the floor, not above it
   }
 }
 

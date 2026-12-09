@@ -1484,7 +1484,7 @@ export function paint(w, tool, x, y, rad, dt) {
     }
   }
   if (tool === 'wall') { clearWalls(w); w.walls = Math.max(1, w.walls || 0); }
-  if (tool === 'food') { const n = Math.max(1, Math.round(30 * dt * (rad / 40))); for (let i = 0; i < n; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * rad; const fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d; spawnFood(w, fx, fy, wetAt(w, fx, fy) ? ALGAE : 0, 18); } }
+  if (tool === 'food') { const n = Math.max(1, Math.round(30 * dt * (rad / 40))); for (let i = 0; i < n; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * rad; const fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d; const f = spawnFood(w, fx, fy, wetAt(w, fx, fy) ? ALGAE : 0, 18); if (f && f.k === ALGAE) f.sink = true; } }
   if (tool === 'erase') { for (const f of w.food) if (Math.hypot(f.x - x, f.y - y) < rad) f.dead = true; }
   if (tool === 'smite' || tool === 'plague') {
     for (const m of w.motes) if (!m.dead && Math.hypot(m.x - x, m.y - y) < rad) {

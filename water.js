@@ -131,7 +131,7 @@ function step(w, dt) {
       if (w.st[i] === 0) { const [x, y] = spot(i); spawnFood(w, x + ((n * 5) % 11) - 5, y + ((n * 3) % 11) - 5, ALGAE, 26); }
     }
   }
-  floats(w, dt);
+  sinks(w, dt);
   for (const m of w.motes) {
     if (m.dead) continue;
     if (!wetAt(w, m.x, m.y)) { m.wet = false; m.dryX = m.x; m.dryY = m.y; continue; }
@@ -165,12 +165,17 @@ function step(w, dt) {
     }
   }
 }
-// leaves and scraps float to the top and ride the current
-function floats(w, dt) {
+// What lands in the water goes under. Leaves soak through into something a swimmer can graze, scraps sink as they are,
+// and both ride the current on the way down.
+function sinks(w, dt) {
   for (const f of w.food) {
-    if (f.dead || f.k === ALGAE) continue;
+    if (f.dead) continue;
     const i = cidx(f.x, f.y); if (i < 0 || !w.water[i]) continue;
-    if (w.water[i - GN]) f.y -= 22 * dt;
+    if (f.k !== ALGAE) { if (f.k === 0) f.k = ALGAE; f.sink = true; }
+    if (!f.sink) continue;
+    const bed = (Math.floor((f.y + R) / CELL) + 1) * CELL - R - 3;
+    if (w.water[i + GN]) f.y += 18 * dt;
+    else if (f.y < bed) f.y = Math.min(bed, f.y + 18 * dt);
     const push = w.vx[i] * 40 * dt; if (push && w.water[cidx(f.x + push, f.y)]) f.x += push;
   }
 }
