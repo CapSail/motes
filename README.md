@@ -1,12 +1,12 @@
-# Motes 3
+# Motes 2.2.0
 
-A living dish that fits in your pocket. Tiny creatures eat, court, carry their eggs, build towns, pick fights and change over the generations. You are the weather, the gardener and the very large hand.
+A living ant hill that fits in your pocket, seen from the side. Alien underground creatures dig, climb, eat, court, carry their eggs, line their nests, pick fights and change over the generations, with weather on the meadow above and real water running down the shafts. You are the weather, the gardener and the very large hand.
 
-Runs in any browser, installs to a phone home screen as an app, works offline, and on a computer too. Plain JavaScript: no build step, no libraries, no accounts. It sends one anonymous open count per device per day (the end of `ui.js`, nothing personal, never on localhost), and dishes stay on the device.
+Runs in any browser, installs to a phone home screen as an app, works offline, and on a computer too. Plain JavaScript: no build step, no libraries, no accounts. It sends one anonymous open count per device per day (the end of `ui.js`, nothing personal, never on localhost), and hills stay on the device.
 
 **Play:** https://capsail.github.io/motes/
 
-## What is in the dish
+## What is in the hill
 
 ### Life and evolution
 - Every creature has an **evolving brain**, a small recurrent neural net (NEAT style) that grows and rewires itself, and a **body grown from genes**.

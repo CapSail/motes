@@ -306,3 +306,21 @@ Cap wants towns to look like nests, not towns or cities. `nests.js`: woven twig 
 - The Lagoon starts with three schools with variable gills. Visible gill slits and the creature panel show the trait. Workshop gills are under Looks.
 - Version 6 starts a fresh dish once on each device. Workshop breeds remain. Built-in starter worlds still load.
 - Worlds use distinct terrain palettes. Nest growth now follows residents, food, cohesion and available space. The largest nests can reach a radius of 242, and lean settlements contract.
+
+## 2026-12-09: 2.2.0, the ant hill rework (branch `hill`)
+
+ChatGPT's Ant Hill release (main) was thrown out as thin; this rebuilds the hill on the full v6.1 engine.
+
+**Cap's rules for it:** side-on hill, weather on top, detailed water. Do not script evolution (no role caps, dominance penalties,
+restocking or handouts). Names are gritty "streets of Ant Hill", American, gangster first. No props or landmark artifacts: one
+living alien anthill. Creatures must be believable underground (no fish, jellyfish or rays), very individual, moving naturally.
+
+**Where things live:** `hill.js` (shape, paths, scent trails, digging, hauling, weather), `hill-art.js`, `hill-life.js`
+(cling, climb, fall; growth on walls; markings; nest lining; living world features), `water.js` (mass-based water with soil
+moisture and an aquifer), `bodies.js` (the twelve underground bodies; legs plant on whatever is being walked on).
+
+**Gotchas:** anything placed at a random point must use open space (`livingSpot`), most points are solid. Food must be able to
+fall past built tiles or nothing can reach it. Wall senses are turned down in the hill or creatures freeze in tunnels.
+
+**Known:** founding hunter packs often die out in the first minutes (big omnivores mob them in narrow tunnels). Starvation with
+food around is a bit higher than in the dish. A long run can still dip hard after a plague.
