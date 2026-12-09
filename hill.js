@@ -344,7 +344,7 @@ function gravity(w, dt) {
     if (f.y < GROUND - 16) { f.y = Math.min(GROUND - 6, f.y + 24); continue; }
     if (f.y < GROUND) continue;
     const i = cidx(f.x, f.y); if (i < 0) continue;
-    if (w.st[i + GN] === 0 && !w.water[i + GN] && w.st[i - 1] === 0 && w.st[i + 1] === 0) f.y += CELL * 0.7;
+    if (openCell(w, i + GN) && !w.water[i + GN] && !solid(w, i - 1) && !solid(w, i + 1)) f.y += CELL * 0.7;      // nests and farms do not hold it up: it drops until something walkable catches it
   }
 }
 
