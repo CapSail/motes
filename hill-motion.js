@@ -17,7 +17,7 @@ function cling(w, dt) {
     let reach = m.r + 9, sx = 0, sy = 0, hits = 0;
     for (const [dx, dy] of DIRS) if (hard(w, m.x + dx * reach, m.y + dy * reach)) { sx += dx; sy += dy; hits++; }
     let adrift = false;
-    if (!hits) {                                        // stepped a little off: feet still find it
+    if (!hits && !(m.fall > 60)) {                      // stepped a little off: feet still find it
       reach = m.r + 24; adrift = true;
       for (const [dx, dy] of DIRS) if (hard(w, m.x + dx * reach, m.y + dy * reach)) { sx += dx; sy += dy; hits++; }
     }
@@ -37,10 +37,11 @@ function cling(w, dt) {
         m.h += Math.atan2(Math.sin(a - m.h), Math.cos(a - m.h)) * Math.min(1, dt * 2.4);
       }
     } else {                                            // nothing at all to hold: down it goes
-      m.gx = 0; m.gy = 1;
+      const ease = Math.min(1, dt * 7); m.gx = (m.gx || 0) * (1 - ease); m.gy = (m.gy === undefined ? 1 : m.gy) + (1 - (m.gy === undefined ? 1 : m.gy)) * ease;
       if (m.jet > 0 && m.jetOn) { m.fall = 0; continue; }                          // a jet holds you up
       m.fall = Math.min(m.fin > 0.7 ? 70 : 210, (m.fall || 0) + 420 * dt);          // wide fins glide
-      const ny = m.y + m.fall * dt;
+      const climb = Math.max(0, -Math.sin(m.h)) * (m.v || 0);                      // legs pedalling at thin air lift nothing
+      const ny = m.y + (m.fall + climb) * dt;
       if (!hard(w, m.x, ny + m.r * 0.85) && !blockedLine(w, m.x, m.y, m.x, ny) && ny < BOTTOM - m.r) m.y = ny; else m.fall = 0;   // however fast, never through a floor
     }
   }

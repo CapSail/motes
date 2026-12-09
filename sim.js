@@ -767,7 +767,7 @@ export function step(w, dt) {
         if ((a.o[OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[OUT.BITE] > 0.3 && b.bt === a.id) || a.latch === b.id || b.latch === a.id) continue;
         let d = Math.sqrt(d2), ux, uy;
         if (d < 0.01) { const t = rand() * 6.283; ux = Math.cos(t); uy = Math.sin(t); d = 0; } else { ux = dx / d; uy = dy / d; }
-        const push = (rr - d) * (w.hill && d < rr * 0.5 ? 0.8 : 0.55), ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
+        const push = (rr - d) * (w.hill ? (d < rr * 0.5 ? 0.9 : 0.7) : 0.55), ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
         const rA = Math.min(a.r * 0.9, 10), rB = Math.min(b.r * 0.9, 10);
         const ax = a.x - ux * push * fa, ay = a.y - uy * push * fa, bx = b.x + ux * push * fb, by = b.y + uy * push * fb;
         if (!shoveTo(w, a, ax, ay, rA) && w.hill) shoveTo(w, a, ax, a.y, rA) || shoveTo(w, a, a.x, ay, rA);      // in a tight tunnel: slide along it
@@ -840,8 +840,8 @@ function body(w, m, dt, tempG) {
   }
   if (hit && w.hill) {                        // in a tunnel you brush a wall every other step: slide along it and carry on
     const dx = nx - m.x, dy = ny - m.y;
-    if (dx * dx + dy * dy > 0.01) { const a = Math.atan2(dy, dx); m.h += Math.atan2(Math.sin(a - m.h), Math.cos(a - m.h)) * 0.6; m.v *= 0.93; }
-    else { m.h += (m.id & 1 ? 1 : -1) * 1.3; m.v *= 0.7; }
+    if (dx * dx + dy * dy > 0.01) { const a = Math.atan2(dy, dx); m.h += Math.atan2(Math.sin(a - m.h), Math.cos(a - m.h)) * 0.45; m.v *= 0.93; }
+    else { m.h += (m.id & 1 ? 1 : -1) * 0.85; m.v *= 0.7; }
   } else if (hit) { m.h += (m.id & 1 ? 1 : -1) * 0.5 * (0.5 + m.turnRate / 6); m.v *= 0.4; }
   if (edge) m.h += 0.5;
   if (solidAt(w, nx, ny)) {                  // a wall was built on top of us: step out (back the way we came if that is clear)
@@ -1660,6 +1660,7 @@ export function deserialize(str) {
   w.patch = null; if (d.food.length && d.food[0].length < 5) thinHeaps(w);
   w.nextId = Math.max(w.nextId, d.nextId);
   w.deadN = 0; sample(w);
+  w.sick = w.motes.filter(m => m.sick > 0).length;      // counted afresh, so a stale number can never stick
   return w;
 }
 

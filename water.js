@@ -223,7 +223,9 @@ export function drawWater(c, w) {
   }
   if (drops.length) {
     c.strokeStyle = '#8fd3ec'; c.lineCap = 'round'; c.globalAlpha = 0.8;
+    c.setLineDash([9, 4]); c.lineDashOffset = -(w.t * 90) % 13;      // the dashes run downward, so a falling stream reads as pouring and not blinking
     for (let n = 0; n < drops.length; n += 3) { const x = drops[n] + CELL / 2 + Math.sin(drops[n + 1] * 0.3 + t) * 1.5, y = drops[n + 1]; c.lineWidth = 2 + drops[n + 2] * 6; c.beginPath(); c.moveTo(x, y + 1); c.lineTo(x, y + CELL - 1); c.stroke(); }
+    c.setLineDash([]);
   }
   if (ice.length) {
     c.globalAlpha = 0.85; c.fillStyle = '#cfeaf5'; c.beginPath(); for (let n = 0; n < ice.length; n += 2) c.rect(ice[n], ice[n + 1], CELL + 0.4, CELL + 0.4); c.fill();

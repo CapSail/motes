@@ -1741,6 +1741,32 @@ function challengeBanner() {
   $('chAgain').onclick = () => { o.style.display = 'none'; startWorld(c.id); };
   $('chOn').onclick = () => { o.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; };
 }
+// The hill moves in steps, 20 a second and far fewer in the director's slow motion. What is on screen glides between the last two.
+let stepFrom = 0;
+const gliding = [];
+function remember() {
+  stepFrom = w.t;
+  for (const L of [w.motes, w.eggs, w.food]) for (const o of L) { o.gpx = o.x; o.gpy = o.y; o.gph = o.h; }
+}
+function glide(a) {
+  gliding.length = 0; if (a >= 1) return;
+  gliding.push(w, w.t, 0, undefined);
+  for (const L of [w.motes, w.eggs, w.food]) for (const o of L) {
+    if (o.gpx === undefined) continue;
+    const dx = o.x - o.gpx, dy = o.y - o.gpy; if (dx * dx + dy * dy > 1600) continue;      // a jump is a jump
+    gliding.push(o, o.x, o.y, o.h); o.x = o.gpx + dx * a; o.y = o.gpy + dy * a;
+    if (o.h !== undefined && o.gph !== undefined) o.h = o.gph + Math.atan2(Math.sin(o.h - o.gph), Math.cos(o.h - o.gph)) * a;
+  }
+  w.t = stepFrom + (w.t - stepFrom) * a;
+}
+function unglide() {
+  for (let i = 0; i < gliding.length; i += 4) {
+    const o = gliding[i];
+    if (!i) { o.t = gliding[1]; continue; }
+    o.x = gliding[i + 1]; o.y = gliding[i + 2]; if (gliding[i + 3] !== undefined) o.h = gliding[i + 3];
+  }
+  gliding.length = 0;
+}
 function frame(now) {
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!fitted || W !== innerWidth || H !== innerHeight) resize();
@@ -1749,11 +1775,12 @@ function frame(now) {
     acc += rdt * speed * director.pace;
     const t0 = performance.now(); let n = 0;
     w.thinkMask = speed > 3 ? 3 : 1;
-    while (acc >= 0.05 && n < 60 && performance.now() - t0 < 13) { S.step(w, 0.05); acc -= 0.05; n++; }
+    while (acc >= 0.05 && n < 60 && performance.now() - t0 < 13) { remember(); S.step(w, 0.05); acc -= 0.05; n++; }
     if (acc > 0.5) acc = 0;
   }
   if (painting && tool !== 'look' && tool !== 'spark' && !catching && performance.now() - committedAt >= GRACE_MS) { S.paint(w, tool, painting.x, painting.y, BR(), Math.max(0.02, rdt)); if (tool === 'erase' || tool === 'food') S.cleanFood(w); }
   if ((w.refused || 0) !== refusedSeen) { refusedSeen = w.refused || 0; if (painting && now - refusedAt > 4000) { refusedAt = now; showHint('', 'That belongs to this world. It stays.'); buzz(15); } }
+  const world = w; glide(paused || menu.style.display === 'flex' ? 1 : Math.min(1, acc / 0.05));
   if (camGoal) { const sm0 = selected(); if (sm0) { camGoal.x = sm0.x; camGoal.y = sm0.y + (H * 0.2) / cam.z; } cam.x += (camGoal.x - cam.x) * 0.18; cam.y += (camGoal.y - cam.y) * 0.18; if (Math.abs(camGoal.x - cam.x) + Math.abs(camGoal.y - cam.y) < 1 || !sm0) camGoal = null; }
   const sm = selected();
   if (follow && sm) { cam.x += (sm.x - cam.x) * 0.15; cam.y += (sm.y - cam.y) * 0.15; }
@@ -1762,7 +1789,7 @@ function frame(now) {
   challengeTick(w);
   challengeBanner();
   steerTick();
-  dtv = rdt; draw();
+  dtv = rdt; try { draw(); } finally { if (w === world) unglide(); else gliding.length = 0; }
   if (now - hudT > 400) {
     hudT = now;
     const s = w.stats, tod = ((w.t % DAY) / DAY), moon = w.light < 0.5 ? '🌙' : '☀️';
