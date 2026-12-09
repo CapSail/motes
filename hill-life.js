@@ -146,23 +146,6 @@ export function drawGrowth(c, w) {
 
 // ---------- legs and markings ----------
 // three or so pairs, stepping against each other, feet reaching for whatever the body is walking on
-export function drawLegs(c, m) {
-  if (m.wet) return;
-  const gx = m.gx || 0, gy = m.gy === undefined ? 1 : m.gy, tx = -gy, ty = gx;
-  const pairs = 2 + Math.round(Math.min(1, m.limbs || 0) * 1.4 + (m.id % 3 === 0 ? 0.6 : 0));
-  const len = m.r * (1.05 + (m.id % 5) * 0.06), air = m.fall > 40 ? 0.45 : 1, phase = (m.walk || 0) * 2.2 + m.id;
-  c.strokeStyle = 'rgba(14,9,8,0.82)'; c.lineWidth = Math.max(0.9, m.r * 0.13); c.lineCap = 'round'; c.lineJoin = 'round';
-  c.beginPath();
-  for (let k = 0; k < pairs; k++) for (let side = 0; side < 2; side++) {
-    const along = (k - (pairs - 1) / 2) * m.r * 0.72 + (side ? 2 : -2);
-    const swing = Math.sin(phase + k * 2.1 + side * Math.PI), lift = Math.max(0, Math.cos(phase + k * 2.1 + side * Math.PI)) * m.r * 0.22;
-    const hx = m.x + tx * along * 0.55, hy = m.y + ty * along * 0.55;
-    const fx = m.x + tx * (along * 1.35 + swing * m.r * 0.4) + gx * (len * air - lift), fy = m.y + ty * (along * 1.35 + swing * m.r * 0.4) + gy * (len * air - lift);
-    const kx = (hx + fx) / 2 + tx * along * 0.4 - gx * m.r * 0.34, ky = (hy + fy) / 2 + ty * along * 0.4 - gy * m.r * 0.34;
-    c.moveTo(hx, hy); c.lineTo(kx, ky); c.lineTo(fx, fy);
-  }
-  c.stroke();
-}
 // no two alike: freckles, a saddle band, a nick from some old fight, a pale blaze, a lucky spot
 export function drawMarkings(c, m) {
   const h = Math.imul(m.id, 2654435761) >>> 0, kind = h % 7, r = m.r, a = m.h;

@@ -24,7 +24,7 @@ const READY = [
   ['Egg Snatcher', 'Breaks walls for eggs', { brain: 'scavenger', role: 'brood', diet: 0.5, size: 0.42, speed: 0.66, arms: 0, hue: 0.13 }],
   ['Bloodsucker', 'Drinks from bigger bodies', { brain: 'scavenger', role: 'parasite', diet: 0.35, size: 0.35, speed: 0.7, bond: 0.2, hue: 0.93, count: 6 }],
   ['Beach Bum', 'Drifts and drinks light', { brain: 'drifter', diet: 0, photo: 0.92, speed: 0.16, size: 0.55, bond: 0.5, temper: 'Loner', style: 10, glow: true, arms: 0, hue: 0.7, accent: 0.5 }],
-  ['Frequent Flyer', 'Wide wings, fast glider', { brain: 'grazer', diet: 0.15, size: 0.62, speed: 0.78, bond: 0.6, temper: 'Herd', style: 11, arms: 0, hue: 0.6, fin: 0.8 }],
+  ['Frequent Flyer', 'Wide wings, drifts down the shafts', { brain: 'grazer', diet: 0.15, size: 0.62, speed: 0.78, bond: 0.6, temper: 'Herd', style: 11, arms: 0, hue: 0.6, fin: 0.8 }],
   ['The Landlord', 'Super powers switched on', { brain: 'hunter', diet: 0.95, size: 0.95, speed: 0.65, sense: 0.8, armor: 0.8, energy: 0.9, temper: 'Loner', habit: 'carry', style: 2, crest: 2, arms: 2, tool: 2, spikes: 3, hue: 0.99, count: 1, superOn: true, super: { size: 2, energy: 3, upkeep: 0.5, bite: 2, life: 4, breaker: true, regen: true } }],
 ];
 // sliders: [key, name, five words from low to high, what it costs or gives]
@@ -47,7 +47,7 @@ const BRAINS = [['grazer', 'Leaf Runner', 'seeks plants, flees danger'], ['hunte
 const ROLES = [['normal', 'Working Stiff', 'finds food, mates, raises young'], ['parasite', 'Leech', 'a parasite: drinks from bigger bodies, eggs ride on hosts'], ['brood', 'Egg Snatcher', 'an egg thief: lives on scraps, raids when hungry']];
 const PACKS = [['auto', 'Let nature decide', 'comes from appetite and sociability'], ...['Hivemind', 'Herd', 'Horde', 'Pack hunter', 'Ambusher', 'Loner'].map(k => [k, NICK[k], TEMPERS[k]])];
 const EGGS = [['auto', 'Let nature decide', 'plant eaters nest, hunters carry'], ['nest', 'Nest keeper', 'lays in a nest, builds a walled town'], ['carry', 'Carrier', 'keeps the egg on its back until it hatches']];
-const PLANS = [[0, 'Caterpillar'], [1, 'Minnow'], [2, 'Trilobite'], [3, 'Clear microbe'], [4, 'Arrowback'], [5, 'Leaf glider'], [9, 'Beetle'], [10, 'Jellyfish'], [11, 'Manta ray'], [8, 'Shell snail']];
+const PLANS = [[0, 'Grub'], [1, 'Silverfish'], [2, 'Woodlouse'], [3, 'Glass springtail'], [4, 'Centipede'], [5, 'Roach'], [9, 'Beetle'], [10, 'Cave spider'], [11, 'Cave moth'], [8, 'Cave snail']];
 const EYES = [[0, 'None'], [1, 'One big'], [2, 'Two beads'], [3, 'Spider'], [4, 'Stalks']];
 const CRESTS = [[-1, 'Family’s own'], [0, 'None'], [1, 'Back sail'], [2, 'Horns'], [3, 'Plumes'], [4, 'Collar'], [5, 'Stripes'], [6, 'Brow gem'], [7, 'Tail tuft']];
 const MARKS = [[0, 'Plain'], [1, 'Freckles'], [2, 'Bands'], [3, 'Blotches']];

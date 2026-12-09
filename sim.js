@@ -1413,7 +1413,7 @@ function sample(w) {
     if (s.count > s.peak) s.peak = s.count;
     if (s.shown === undefined) s.shown = true;           // species from older saves are already known
     if (s.count > 0 && s.count <= 3 && s.shown && s.peak >= 8 && !s.warned) { s.warned = true; if (!w.noLog) log(w, `Only ${s.count} left in ${tribe(s.name)}. Open Menu, The creatures, and tap Help.`, 'event'); } else if (s.count > 8) s.warned = false;
-    if (s.count > 0) { alive++; s.ext = 0; if (!s.shown && s.count >= 3) { s.shown = true; const p = w.species.get(s.par); if (!w.noLog) log(w, `A new tribe: ${tribe(s.name)}` + (p ? `, split from ${tribe(p.name)}.` : '.'), 'species'); } }
+    if (s.count > 0) { alive++; s.ext = 0; if (!s.shown && s.count >= 3) { s.shown = true; const p = w.species.get(s.par); if (!w.noLog) log(w, `A new crew: ${tribe(s.name)}` + (p ? `, split from ${tribe(p.name)}.` : '.'), 'species'); } }
     else if (!s.ext && w.t - s.born > 20) { s.ext = w.t; w.counters.extinct++; if (!w.noLog && s.shown) log(w, `${tribe(s.name, true)} has died out (peak ${s.peak}).`, 'species'); }
   }
   // prune very old extinct species
@@ -1532,7 +1532,7 @@ export function feedMote(m) { m.e = m.cap; }
 const PRIME = 0.3;   // how far through life an immortal ever feels
 // who they were on the day they were starred
 function portrait(w, m) {
-  const sp = w.species.get(m.sp), PLAN = ['caterpillar', 'minnow', 'trilobite', 'clear microbe', 'arrowback', 'leaf glider', 'drinking sack', 'masked body', 'shell snail', 'beetle', 'jellyfish', 'manta ray'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
+  const sp = w.species.get(m.sp), PLAN = ['grub', 'silverfish', 'woodlouse', 'glass springtail', 'centipede', 'roach', 'tick', 'weevil', 'cave snail', 'beetle', 'cave spider', 'cave moth'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
   const word = (v, lo, mid, hi) => (v < 0.34 ? lo : v < 0.67 ? mid : hi), b = m.g.b;
   const lines = [`${sp ? tribe(sp.name, true) : 'Crew unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
     `Body: a ${word(b[B.SIZE], 'small', 'middling', 'large')} ${PLAN[m.style]} with ${m.segs} segments and ${EYES[m.eyes]}; ${word(b[B.SPEED], 'slow', 'steady', 'fast')}, with ${word(b[B.SENSE], 'short', 'fair', 'far')} sight.`,

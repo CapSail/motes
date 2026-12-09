@@ -61,224 +61,280 @@ function freckles(k, col, size, spread, from = 1, to = k.n) { const { c } = k; c
 function bars(k, col, reach, thick, from = 1, step = 2) { const { c, n } = k; c.strokeStyle = col; c.lineCap = 'round'; for (let i = from; i < n; i += step) { const a = at(k, i, -0.15, reach), q = at(k, i, 0.2, 0), b = at(k, i, -0.15, -reach); c.lineWidth = Math.max(0.6, k.PR[i] * thick); c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); c.stroke(); } }
 const oval = (c, x, y, rx, ry, a) => { c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); };
 
-// ---------- the plans ----------
+// ---------- the plans: things that could really live in a hole in the ground ----------
 const PLANS = [];
-
-// 0: caterpillar. A string of round beads.
-PLANS[0] = {
-  wide: () => 1.04, nose: 1.25, tip: 1.05,
-  draw(k, T) {
-    const { c, m, n, PX, PY, PR, pal, sh } = k, other = pal(m.hue, sh - 9);
-    for (let i = n - 1; i >= 0; i--) {
-      const odd = m.pat === 2 ? i & 1 : m.pat === 3 ? i % 3 === 2 : false;
-      c.beginPath(); c.arc(PX[i], PY[i], PR[i] * (i ? 1.02 : 1.14), 0, 7);
-      ink(c, odd ? T.trim : (m.pat < 2 && i & 1 ? other : T.base), T.edge, T.lw);
-      if (k.detail && i) { c.fillStyle = m.pat === 1 ? T.pale : 'rgba(10,6,16,0.2)'; c.beginPath(); dot(c, PX[i], PY[i], PR[i] * (m.pat === 1 ? 0.34 : 0.26)); c.fill(); }
+const gait = m => (m.walk !== undefined ? m.walk * 2.2 : m.ph * 1.2) + m.id;
+// a pair of jointed legs from segment i. On a surface both reach for it, knees cocked, the pair out of step; adrift or
+// swimming they spread to the sides
+function legs(k, i, reach, col, lw, lean = 0, w = 1) {
+  const { c, m, PX, PY, PA, PR } = k, ph = gait(m) + i * 1.9, gx = m.gx || 0, gy = m.gy || 0;
+  const planted = !m.wet && !(m.fall > 40) && (gx || gy);
+  c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+  for (const s of [1, -1]) {
+    const step = ph + (s > 0 ? 0 : Math.PI), sw = Math.sin(step) * 0.4;
+    if (planted) {
+      const R = PR[i], fx = -Math.cos(PA[i]), fy = -Math.sin(PA[i]), x = PX[i], y = PY[i];
+      const down = (w + reach * 0.8 - Math.max(0, Math.cos(step)) * 0.28) * R, along = (lean + sw + s * 0.22) * R;
+      const tx = x + fx * along + gx * down, ty = y + fy * along + gy * down;
+      c.moveTo(x, y); c.lineTo(x + fx * (along * 0.5 + (lean >= 0 ? 0.55 : -0.55) * R) + gx * down * 0.32, y + fy * (along * 0.5 + (lean >= 0 ? 0.55 : -0.55) * R) + gy * down * 0.32); c.lineTo(tx, ty);
+    } else {
+      const a = at(k, i, 0, s * w * 0.7), q = at(k, i, lean * 0.5 + 0.2 + sw * 0.5, s * (w + reach * 0.62)), b = at(k, i, lean + sw - 0.15, s * (w + reach));
+      c.moveTo(a[0], a[1]); c.lineTo(q[0], q[1]); c.lineTo(b[0], b[1]);
     }
+  }
+  c.stroke();
+}
+// a long thin hair from the rear: cerci, bristles, uropods
+function whisk(k, angle, len, col, lw, curl = 0) {
+  const { c, m, n, PX, PY, PA, PR } = k, z = n - 1, a = PA[z] + angle + Math.sin(m.ph * 0.8 + angle * 3) * 0.12;
+  const x = PX[z] + Math.cos(PA[z]) * PR[z] * 0.5, y = PY[z] + Math.sin(PA[z]) * PR[z] * 0.5, L = m.r * len;
+  c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y);
+  c.quadraticCurveTo(x + Math.cos(a) * L * 0.6, y + Math.sin(a) * L * 0.6, x + Math.cos(a + curl) * L, y + Math.sin(a + curl) * L); c.stroke();
+}
+
+// 0: grub. A soft pale larva in rings, with a hard little head capsule and breathing pores down its sides.
+PLANS[0] = {
+  wide: t => 0.92 + Math.sin(t * Math.PI) * 0.3 - t * 0.14, nose: 1.15, tip: 1.2,
+  draw(k, T) {
+    const { c, m, n, PX, PY, PA, PR, pal, sh } = k, soft = pal(m.hue, sh + 15), fold = pal(m.hue, sh + 6);
+    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.45, T.dark, Math.max(0.8, m.r * 0.16), 0.3, 0.9);
+    outline(k, this.wide, this.nose, this.tip); ink(c, soft, T.edge, T.lw);
+    shadeSide(k, 0.13);
+    if (!k.detail) return;
+    c.strokeStyle = fold; c.lineWidth = Math.max(0.5, m.r * 0.13); c.lineCap = 'round'; c.beginPath();
+    for (let i = 1; i < n; i++) { const w = this.wide(i / (n - 1 || 1)) * 0.9, a = at(k, i, 0.55, w), q = at(k, i, 0.28, 0), b = at(k, i, 0.55, -w); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); }
+    c.stroke();
+    c.fillStyle = T.trimDark; c.beginPath(); for (let i = 1; i < n; i++) for (const s of [1, -1]) { const p = at(k, i, 0, s * 0.62); dot(c, p[0], p[1], PR[i] * 0.11); } c.fill();
+    if (m.pat === 1) freckles(k, T.trim, 0.16, 0.3);
+    else if (m.pat === 2) bars(k, pal(m.accent, 6, 0.6), 0.7, 0.3, 1, 2);
+    else if (m.pat === 3) spine(k, pal(m.accent, -6, 0.65), Math.max(0.6, m.r * 0.3));
+    const h = hd(m, 0.25, 0); oval(c, h[0], h[1], m.r * 0.8, m.r * 0.86, m.h); ink(c, T.deep, T.edge, T.lw);
   },
 };
 
-// 1: minnow. A little fish with side fins and a forked tail.
+// 1: silverfish. A flat tapering run of scales with long feelers and three bristles behind.
 PLANS[1] = {
-  wide: t => t < 0.28 ? 0.9 + t * 0.85 : 1.14 - (t - 0.28) * 1.12, nose: 1.75, tip: 0.5, ownTail: true,
+  wide: t => 1.08 - t * 0.66, nose: 1.35, tip: 0.8, ownTail: true,
   draw(k, T) {
-    const { c, m, n, PX, PY, PA, PR } = k, z = n - 1, sw = Math.sin(m.ph * 1.2) * 0.28, back = PA[z] + sw, len = m.r * (1.05 + m.fin * 0.9);
-    const out = (a, d) => [PX[z] + Math.cos(a) * d, PY[z] + Math.sin(a) * d], u = out(back + 0.68, len), v = out(back - 0.68, len), notch = out(back, len * 0.48);
-    c.beginPath(); c.moveTo(PX[z], PY[z]); c.lineTo(u[0], u[1]); c.quadraticCurveTo(notch[0], notch[1], notch[0], notch[1]); c.lineTo(v[0], v[1]); c.closePath(); ink(c, T.trim, T.trimDark, T.lw * 0.8);
-    const j = Math.min(z, 1), flap = Math.sin(m.ph * 1.6 + m.id) * 0.18;
-    for (const s of [1, -1]) { const a = at(k, j, 0.45, s * 0.8), b = at(k, j, -0.95 - flap, s * (2.0 - flap)), d = at(k, j, -0.75, s * 0.7), q = at(k, j, 0.25, s * 1.85); c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); c.lineTo(d[0], d[1]); c.closePath(); ink(c, T.trim, T.trimDark, T.lw * 0.8); }
+    const { c, m, n, pal, sh } = k, hair = Math.max(0.5, m.r * 0.1);
+    for (const [a, L] of [[0, 2.6], [0.5, 2.0], [-0.5, 2.0]]) whisk(k, a, L + m.fin * 0.9, T.dark, hair * 1.3, a * 0.35);
+    if (k.detail) for (let i = 1; i < Math.min(4, n); i++) legs(k, i, 0.7, T.dark, hair * 1.3, -0.35);
     outline(k, this.wide, this.nose, this.tip); ink(c, T.base, T.edge, T.lw);
     shadeSide(k);
     if (!k.detail) return;
-    if (m.pat === 0) { spine(k, T.lite, Math.max(0.8, m.r * 0.5)); spine(k, T.trim, Math.max(0.4, m.r * 0.16)); }
-    else if (m.pat === 1) freckles(k, T.pale, 0.2, 0.46);
-    else if (m.pat === 2) bars(k, T.trimDark, 0.82, 0.4);
-    else for (const i of [1, 3, 5]) if (i < n) { oval(c, PX[i], PY[i], PR[i] * 0.7, PR[i] * 0.62, PA[i]); ink(c, T.trim); }
-    const a = hd(m, -0.05, 0.78), q = hd(m, -0.42, 0), b = hd(m, -0.05, -0.78); c.strokeStyle = T.dark; c.lineWidth = Math.max(0.4, m.r * 0.09); c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); c.stroke();
+    c.strokeStyle = m.pat === 2 ? T.trim : T.lite; c.lineWidth = Math.max(0.4, m.r * 0.09); c.beginPath();
+    for (let i = 1; i < n; i++) { const w = this.wide(i / (n - 1 || 1)), a = at(k, i, 0.25, w * 0.95), q = at(k, i, -0.55, 0), b = at(k, i, 0.25, -w * 0.95); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); }
+    c.stroke();
+    if (m.pat === 1) freckles(k, T.pale, 0.17, 0.42);
+    else if (m.pat === 3) spine(k, pal(m.hue, sh + 24), Math.max(0.6, m.r * 0.26));
   },
 };
 
-// 2: trilobite. A half-moon shield and a stack of swept plates.
+// 2: woodlouse. Overlapping armour plates it can curl into, and two little prongs behind.
 PLANS[2] = {
-  wide: t => 1.25 - t * 0.3, nose: 1.2, tip: 1.1,
+  wide: t => 1.08 + Math.sin(t * Math.PI) * 0.22 - t * 0.2, nose: 1.1, tip: 1.05, ownTail: true,
   draw(k, T) {
     const { c, m, n, PX, PY, PR, PA } = k, z = n - 1;
-    { const a = at(k, z, -0.2, 0.34), b = at(k, z, -1.9, 0), d = at(k, z, -0.2, -0.34); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.closePath(); ink(c, T.deep, T.edge, T.lw * 0.8); }
+    for (const a of [0.42, -0.42]) whisk(k, a, 1.35, T.deep, Math.max(0.8, m.r * 0.22), a * -0.4);
+    if (k.detail) for (let i = 0; i < n; i++) legs(k, i, 0.42, T.dark, Math.max(0.7, m.r * 0.13), 0, this.wide(i / (z || 1)));
+    outline(k, this.wide, this.nose, this.tip); ink(c, T.deep, T.edge, T.lw);
     for (let i = z; i > 0; i--) {
-      const W = 1.3 - (i / z) * 0.28, q = pen(c, (f, l) => at(k, i, f, l));
-      c.beginPath(); q.M(0.6, 0); q.Q(0.55, W * 0.85, 0.05, W); q.L(-0.85, W * 0.96); q.Q(-0.2, W * 0.55, -0.35, 0); q.Q(-0.2, -W * 0.55, -0.85, -W * 0.96); q.L(0.05, -W); q.Q(0.55, -W * 0.85, 0.6, 0);
-      ink(c, m.pat === 3 && i % 3 === 2 ? T.trim : i & 1 ? T.deep : T.base, T.edge, T.lw * 0.85);
-      if (k.detail) { oval(c, PX[i], PY[i], PR[i] * 0.34, PR[i] * 0.42, PA[i]); ink(c, m.pat === 2 && i & 1 ? T.trim : T.lite); if (m.pat === 1) freckles(k, T.pale, 0.15, 0.82, i, i + 1); }
+      const W = this.wide(i / (z || 1)), q = pen(c, (f, l) => at(k, i, f, l));
+      c.beginPath(); q.M(0.62, 0); q.Q(0.55, W * 0.8, -0.1, W * 0.98); q.L(-0.5, W * 0.9); q.Q(-0.1, W * 0.5, -0.14, 0); q.Q(-0.1, -W * 0.5, -0.5, -W * 0.9); q.L(-0.1, -W * 0.98); q.Q(0.55, -W * 0.8, 0.62, 0);
+      ink(c, m.pat === 3 && i % 3 === 2 ? T.trim : i & 1 ? T.base : T.deep, T.edge, T.lw * 0.7);
+      if (!k.detail) continue;
+      if (m.pat === 1) freckles(k, T.pale, 0.14, 0.62, i, i + 1);
+      else if (m.pat === 2) { oval(c, PX[i], PY[i], PR[i] * 0.22, PR[i] * 0.34, PA[i]); ink(c, T.trim); }
     }
-    const q = pen(c, (f, l) => hd(m, f, l));
-    c.beginPath(); q.M(1.18, 0); q.Q(1.12, 1.22, 0.1, 1.42); q.Q(-0.42, 1.52, -1.15, 1.36); q.Q(-0.35, 0.95, -0.42, 0); q.Q(-0.35, -0.95, -1.15, -1.36); q.Q(-0.42, -1.52, 0.1, -1.42); q.Q(1.12, -1.22, 1.18, 0); ink(c, T.base, T.edge, T.lw);
-    if (k.detail) { const p = hd(m, 0.1, 0); oval(c, p[0], p[1], m.r * 0.72, m.r * 0.46, m.h); ink(c, T.lite); }
+    shadeSide(k, 0.1);
+    const h = hd(m, 0.2, 0); oval(c, h[0], h[1], m.r * 0.78, m.r * 1.04, m.h); ink(c, T.base, T.edge, T.lw);
   },
 };
 
-// 3: clear microbe. A membrane full of little colored organs.
+// 3: glass springtail. A see-through cave hopper: you can watch its insides, and the fork it jumps with is folded under the tail.
 PLANS[3] = {
-  wide: t => 1.16 - t * 0.12, nose: 1.3, tip: 1.15,
+  wide: t => 1.12 - t * 0.2, nose: 1.25, tip: 1.1, ownTail: true,
   draw(k, T) {
-    const { c, m, n, PX, PY, PR, pal, sh, t } = k;
-    outline(k, this.wide, this.nose, this.tip); ink(c, pal(m.hue, sh + 8, 0.32), pal(m.hue, sh + 20), Math.max(0.8, m.r * 0.2));
+    const { c, m, n, PX, PY, PR, pal, sh, t } = k, lw = Math.max(0.7, m.r * 0.14);
+    for (const a of [0.2, -0.2]) whisk(k, a, 1.9 + m.fin * 0.5, pal(m.hue, sh + 20), lw, -a * 1.4);
+    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.7, pal(m.hue, sh + 14), lw * 0.8, 0.1);
+    outline(k, this.wide, this.nose, this.tip); ink(c, pal(m.hue, sh + 14, 0.34), pal(m.hue, sh + 24), Math.max(0.8, m.r * 0.18));
     const j = Math.min(n - 1, 1);
-    c.beginPath(); c.arc(PX[j], PY[j], PR[j] * 0.56, 0, 7); ink(c, T.trim, T.trimDark, T.lw * 0.8);
-    c.fillStyle = T.trimDark; c.beginPath(); dot(c, PX[j] + PR[j] * 0.12, PY[j] - PR[j] * 0.1, PR[j] * 0.22); c.fill();
+    c.beginPath(); c.arc(PX[j], PY[j], PR[j] * 0.5, 0, 7); ink(c, T.trim, T.trimDark, T.lw * 0.8);
     if (!k.fine) return;
     const blob = [pal(m.accent + 0.33, 12, 0.9), T.pale, pal(m.hue + 0.5, 6, 0.85)];
     for (let i = 2; i < n; i++) for (let q = 0; q < 2; q++) { const p = at(k, i, ((m.id + i * 3 + q) % 5) / 10 - 0.2, (q ? -1 : 1) * (0.22 + ((m.id + i) % 3) * 0.14) + Math.sin(t * 1.4 + i + q * 2) * 0.05); c.fillStyle = blob[(m.id + i + q * 2) % 3]; c.beginPath(); dot(c, p[0], p[1], PR[i] * (0.18 + ((i + q + m.id) % 3) * 0.07)); c.fill(); }
-    if (m.pat === 2) bars(k, pal(m.hue, sh + 22, 0.55), 0.95, 0.12, 1, 1);
+    spine(k, pal(m.accent, 8, 0.55), Math.max(0.5, m.r * (m.pat === 3 ? 0.26 : 0.12)));
+    if (m.pat === 2) bars(k, pal(m.hue, sh + 24, 0.55), 0.95, 0.12, 1, 1);
     else if (m.pat === 1) freckles(k, T.pale, 0.1, 0.72);
-    else if (m.pat === 3) spine(k, pal(m.accent, 8, 0.55), Math.max(0.5, m.r * 0.18));
   },
 };
 
-// 4: arrowback. Pointed plates stacked like a fir branch.
+// 4: centipede. Flat plates, a pair of legs on every one, hooked fangs in front and two long legs trailing.
 PLANS[4] = {
-  wide: t => 1.0 - t * 0.35, nose: 1.5, tip: 1.2,
+  wide: t => 0.86 - t * 0.2, nose: 1.1, tip: 1.0, ownTail: true,
   draw(k, T) {
-    const { c, m, n } = k, z = n - 1;
-    for (let i = z; i >= 0; i--) {
-      const head = !i, P = head ? (f, l) => hd(m, f, l) : (f, l) => at(k, i, f, l), q = pen(c, P), W = head ? 1.22 : 1.24 - (i / z) * 0.2, nose = head ? 1.55 : 1.0;
-      c.beginPath(); q.M(nose, 0); q.Q(0.5, W * 0.62, -0.68, W); q.Q(-0.28, W * 0.34, -0.3, 0); q.Q(-0.28, -W * 0.34, -0.68, -W); q.Q(0.5, -W * 0.62, nose, 0);
-      const odd = m.pat === 2 ? i & 1 : m.pat === 3 ? i >= z - 1 : false;
-      ink(c, odd ? T.trim : head || !(i & 1) || m.pat > 1 ? T.base : T.deep, T.edge, T.lw * 0.9);
-      if (k.detail && !head) {
-        const a = P(0.72, 0), b = P(-0.12, 0);
-        if (m.pat === 1) { const p = P(0.12, 0); c.fillStyle = T.pale; c.beginPath(); dot(c, p[0], p[1], k.PR[i] * 0.24); c.fill(); }
-        else { c.strokeStyle = odd ? T.trimDark : T.lite; c.lineWidth = Math.max(0.4, k.PR[i] * 0.14); c.lineCap = 'round'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
-      }
+    const { c, m, n, PX, PY, PR, PA } = k, z = n - 1, lw = Math.max(0.8, m.r * 0.17);
+    for (const a of [0.34, -0.34]) whisk(k, a, 2.5 + m.fin * 0.8, T.trim, lw * 1.1, a * -0.5);
+    for (let i = 1; i < n; i++) legs(k, i, 1.05, T.trim, lw, -0.3, 0.85);
+    for (let i = z; i > 0; i--) {
+      oval(c, PX[i], PY[i], PR[i] * 0.74, PR[i] * (0.96 - (i / (z || 1)) * 0.18), PA[i]); ink(c, i & 1 && m.pat !== 3 ? T.deep : T.base, T.edge, T.lw * 0.8);
+      if (k.detail && m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); dot(c, PX[i], PY[i], PR[i] * 0.2); c.fill(); }
+      else if (k.detail && m.pat === 2) { c.strokeStyle = T.trim; c.lineWidth = lw * 0.7; const a = at(k, i, 0, 0.55), b = at(k, i, 0, -0.55); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
     }
+    const q = pen(c, (f, l) => hd(m, f, l));
+    c.strokeStyle = T.trimDark; c.lineWidth = Math.max(1, m.r * 0.26); c.beginPath(); for (const s of [1, -1]) { q.M(0.3, s * 0.72); q.Q(1.4, s * 1.15, 1.62, s * 0.2); } c.stroke();       // the forcipules
+    const h = hd(m, 0.1, 0); oval(c, h[0], h[1], m.r * 0.95, m.r * 1.0, m.h); ink(c, T.base, T.edge, T.lw);
   },
 };
 
-// 5: leaf glider. Broad, flat and veined, with a pointed tip.
+// 5: roach. Broad and flat under leathery wing covers, a shield over the head, two feelers at the back.
 PLANS[5] = {
-  wide: t => 0.78 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.82 - t * 0.3, nose: 1.6, tip: 2.6, ownTail: true,
+  wide: t => 0.82 + Math.sin(Math.min(1, t * 1.1) * Math.PI) * 0.62 - t * 0.2, nose: 1.1, tip: 1.7, ownTail: true,
   draw(k, T) {
-    const { c, m, n, PX, PY, PA, PR } = k, z = n - 1;
-    { const a = Math.cos(PA[z]), b = Math.sin(PA[z]); c.strokeStyle = T.dark; c.lineWidth = Math.max(0.6, m.r * 0.18); c.lineCap = 'round'; c.beginPath(); c.moveTo(PX[z] + a * PR[z] * 1.8, PY[z] + b * PR[z] * 1.8); c.quadraticCurveTo(PX[z] + a * PR[z] * 3, PY[z] + b * PR[z] * 3, PX[z] + a * PR[z] * 3.3 - b * m.r * 0.5, PY[z] + b * PR[z] * 3.3 + a * m.r * 0.5); c.stroke(); }
-    outline(k, this.wide, this.nose, this.tip); ink(c, T.base, m.pat === 0 ? T.trim : T.edge, m.pat === 0 ? Math.max(0.8, m.r * 0.22) : T.lw);
-    if (m.pat === 3) { shadeSide(k, 0); c.fillStyle = T.trim; c.fill(); } else shadeSide(k, 0.14);
-    if (!k.detail) return;
-    spine(k, T.lite, Math.max(0.5, m.r * 0.15));
-    c.strokeStyle = m.pat === 2 ? T.trimDark : T.lite; c.lineWidth = Math.max(0.35, m.r * (m.pat === 2 ? 0.2 : 0.09)); c.lineCap = 'round'; c.beginPath();
-    for (let i = 1; i < n; i++) for (const s of [1, -1]) { const w = this.wide(i / z) * 0.82, b = at(k, i, -0.45, s * w), q = at(k, i, 0.25, s * w * 0.45); c.moveTo(PX[i - 1], PY[i - 1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); }
-    c.stroke();
-    if (m.pat === 1) freckles(k, T.pale, 0.17, 0.78);
+    const { c, m, n, PX, PY, PR, pal, sh } = k, z = n - 1, lw = Math.max(0.7, m.r * 0.14);
+    for (const a of [0.3, -0.3]) whisk(k, a, 1.7, T.dark, lw, a * 0.8);
+    if (k.detail) for (let i = 1; i < Math.min(4, n); i++) legs(k, i, 0.65, T.dark, lw * 1.2, -0.4, this.wide(i / (z || 1)) * 0.85);
+    outline(k, this.wide, this.nose, this.tip); ink(c, T.base, m.pat === 0 ? T.trim : T.edge, m.pat === 0 ? Math.max(0.8, m.r * 0.2) : T.lw);
+    shadeSide(k, 0.15);
+    if (k.detail) {
+      spine(k, T.dark, Math.max(0.5, m.r * 0.11));
+      c.strokeStyle = m.pat === 2 ? T.trimDark : pal(m.hue, sh + 16, 0.75); c.lineWidth = Math.max(0.35, m.r * 0.08); c.lineCap = 'round'; c.beginPath();
+      for (let i = 1; i < n; i++) for (const s of [1, -1]) { const w = this.wide(i / (z || 1)) * 0.8, b = at(k, i, -0.5, s * w), q = at(k, i, 0.3, s * w * 0.4); c.moveTo(PX[i - 1], PY[i - 1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); }
+      c.stroke();
+      if (m.pat === 1) freckles(k, T.pale, 0.16, 0.66);
+      else if (m.pat === 3 && z) { oval(c, PX[z], PY[z], PR[z] * 0.9, PR[z] * 0.8, k.PA[z]); ink(c, pal(m.accent, 2, 0.75)); }
+    }
+    const h = hd(m, -0.15, 0); oval(c, h[0], h[1], m.r * 0.92, m.r * 1.34, m.h); ink(c, T.deep, T.edge, T.lw);
+    if (k.detail) { const p = hd(m, -0.2, 0); oval(c, p[0], p[1], m.r * 0.46, m.r * 0.7, m.h); ink(c, pal(m.accent, -6)); }
   },
 };
 
-// 6: leech. A round drinking sack with hooks; the red inside shows how full it is.
+// 6: tick. A drinking sack on hooked legs; the red inside shows how full it is.
 PLANS[6] = {
   wide: () => 1.1, nose: 1.2, tip: 1.2, ownTail: true,
   draw(k, T) {
     const { c, m, n, PX, PY, PA, PR, pal, sh } = k, j = Math.min(n - 1, Math.max(1, n >> 1)), full = Math.max(0, Math.min(1, m.e / m.cap));
-    if (k.hairy) { c.strokeStyle = T.dark; c.lineWidth = Math.max(0.5, m.r * 0.2); c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < Math.min(3, n); i++) for (const s of [1, -1]) { const a = at(k, i, 0, s * 0.8), q = at(k, i, 0.1, s * 1.7), b = at(k, i, 0.65, s * 1.75); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); } c.stroke(); }
-    outline(k, () => 0.78, 1.1, 0.9); ink(c, T.deep, T.edge, T.lw);
+    for (let i = 0; i < Math.min(4, n); i++) legs(k, i, 0.95, T.dark, Math.max(0.6, m.r * 0.2), 0.45 - i * 0.3, 0.8);
+    outline(k, () => 0.74, 1.1, 0.9); ink(c, T.deep, T.edge, T.lw);
     oval(c, PX[j], PY[j], m.r * (1.2 + full * 0.25), m.r * (1.05 + full * 0.25), PA[j]); ink(c, pal(m.hue, sh + 1), T.edge, T.lw);
     oval(c, PX[j], PY[j], m.r * (0.4 + full * 0.55), m.r * (0.34 + full * 0.48), PA[j]); ink(c, '#a8323c', '#5e1520', T.lw * 0.7);
     const s = hd(m, 0.55, 0); c.beginPath(); c.arc(s[0], s[1], m.r * 0.82, 0, 7); ink(c, T.base, T.edge, T.lw);            // its face and sucker go here
   },
 };
 
-// 7: porch pirate. A masked egg thief with a ringed tail, a long snout and a pouch.
+// 7: egg weevil. A long drilling snout, elbowed feelers and a striped rear where a stolen egg is tucked.
 PLANS[7] = {
   wide: () => 0.84, nose: 1.15, tip: 1.1, ownTail: true,
   draw(k, T) {
-    const { c, m, n, PX, PY, PA, PR, pal } = k, j = Math.min(n - 1, 1);
-    for (let i = n - 1; i > j; i--) { c.beginPath(); c.arc(PX[i], PY[i], PR[i] * 0.74, 0, 7); ink(c, i & 1 ? '#2b2428' : T.lite, T.edge, T.lw * 0.8); }
-    oval(c, PX[j], PY[j], PR[j] * 1.22, PR[j] * 1.12, PA[j]); ink(c, T.base, T.edge, T.lw);
-    if (k.detail) { c.fillStyle = '#efe6cf'; for (let q = 0; q < 3; q++) { const a = PA[j] + q * 2.1; oval(c, PX[j] + Math.cos(a) * PR[j] * 0.42, PY[j] + Math.sin(a) * PR[j] * 0.42, PR[j] * 0.34, PR[j] * 0.26, a); c.fill(); } }
-    const sway = Math.sin(m.ph * 0.9 + m.id) * 0.2, tip = hd(m, 2.1, sway), q = pen(c, (f, l) => hd(m, f, l));
-    c.beginPath(); q.M(2.1, sway); q.Q(1.1, 0.35, 0.75, 0.82); q.Q(-0.55, 1.15, -0.6, 0); q.Q(-0.55, -1.15, 0.75, -0.82); q.Q(1.1, -0.35, 2.1, sway); ink(c, T.base, T.edge, T.lw);
-    c.fillStyle = '#e6bfb0'; c.beginPath(); dot(c, tip[0], tip[1], Math.max(0.6, m.r * 0.18)); c.fill();
+    const { c, m, n, PX, PY, PA, PR, pal, sh } = k, j = Math.min(n - 1, 1), lw = Math.max(0.7, m.r * 0.16);
+    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.9, T.dark, lw, 0.2 - i * 0.35, 0.9);
+    for (let i = n - 1; i > j; i--) { c.beginPath(); c.arc(PX[i], PY[i], PR[i] * 0.76, 0, 7); ink(c, i & 1 ? '#2b2428' : T.lite, T.edge, T.lw * 0.8); }
+    oval(c, PX[j], PY[j], PR[j] * 1.3, PR[j] * 1.14, PA[j]); ink(c, T.base, T.edge, T.lw);
+    if (k.detail) { c.strokeStyle = T.dark; c.lineWidth = Math.max(0.4, m.r * 0.09); c.beginPath(); for (const s of [0.45, 0, -0.45]) { const a = at(k, j, 0.9, s * 0.7), q = at(k, j, 0, s * 1.5), b = at(k, j, -1.0, s * 0.5); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); } c.stroke(); }
+    const sway = Math.sin(m.ph * 0.9 + m.id) * 0.2, q = pen(c, (f, l) => hd(m, f, l));
+    c.strokeStyle = T.deep; c.lineWidth = Math.max(1, m.r * 0.3); c.lineCap = 'round'; c.beginPath(); q.M(0.8, 0); q.Q(1.7, sway * 0.4, 2.45, 0.2 + sway); c.stroke();          // the snout
+    c.strokeStyle = T.dark; c.lineWidth = Math.max(0.4, m.r * 0.1); c.beginPath(); for (const s of [1, -1]) { q.M(1.55, s * 0.12); q.L(1.7, s * 0.85); q.L(2.4, s * (1.05 + sway * s)); } c.stroke();
+    const h = hd(m, 0.2, 0); oval(c, h[0], h[1], m.r * 0.86, m.r * 0.8, m.h); ink(c, pal(m.hue, sh + 1), T.edge, T.lw);
   },
 };
 
-// 8: shell snail. A soft foot under a striped spiral house.
+// 8: cave snail. A soft foot under a banded spiral shell.
 PLANS[8] = {
   wide: t => 0.98 - t * 0.3, nose: 1.4, tip: 1.3,
   draw(k, T) {
-    const { c, m, n, PX, PY, PA } = k;
-    outline(k, this.wide, this.nose, this.tip); ink(c, T.base, T.edge, T.lw);
+    const { c, m, n, PX, PY, PA, pal, sh } = k;
+    outline(k, this.wide, this.nose, this.tip); ink(c, pal(m.hue, sh + 12), T.edge, T.lw);
     const j = Math.min(n - 1, 1), x = PX[j], y = PY[j], R = m.r * 1.34, a = PA[j];
-    c.beginPath(); c.arc(x, y, R, 0, 7); ink(c, T.trim, T.trimDark, Math.max(0.8, m.r * 0.2));
+    c.beginPath(); c.arc(x, y, R, 0, 7); ink(c, T.deep, T.dark, Math.max(0.8, m.r * 0.2));
     if (m.pat === 3) { c.beginPath(); c.arc(x, y, R * 0.92, a - 1.2, a + 1.2); c.closePath(); ink(c, T.pale); }
     // the spiral, one stroke winding in
-    c.strokeStyle = T.trimDark; c.lineWidth = Math.max(0.5, m.r * 0.15); c.lineCap = 'round'; c.beginPath();
+    c.strokeStyle = T.trim; c.lineWidth = Math.max(0.5, m.r * 0.17); c.lineCap = 'round'; c.beginPath();
     for (let q = 0; q <= 26; q++) { const u = q / 26, g = a + 2.4 + u * 11.2, d = R * 0.86 * (1 - u * 0.9), px = x + Math.cos(g) * d, py = y + Math.sin(g) * d; q ? c.lineTo(px, py) : c.moveTo(px, py); }
     c.stroke();
     if (!k.detail) return;
-    if (m.pat === 2) { c.lineWidth = Math.max(0.35, m.r * 0.08); c.beginPath(); for (let q = 0; q < 9; q++) { const g = a + q * 0.698; c.moveTo(x + Math.cos(g) * R * 0.66, y + Math.sin(g) * R * 0.66); c.lineTo(x + Math.cos(g) * R * 0.97, y + Math.sin(g) * R * 0.97); } c.stroke(); }
-    else if (m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); for (let q = 0; q < 7; q++) { const g = a + q * 0.9; dot(c, x + Math.cos(g) * R * 0.76, y + Math.sin(g) * R * 0.76, m.r * 0.14); } c.fill(); }
+    c.strokeStyle = T.dark; c.lineWidth = Math.max(0.35, m.r * 0.07); c.beginPath(); for (let q = 0; q < 11; q++) { const g = a + q * 0.571; c.moveTo(x + Math.cos(g) * R * 0.76, y + Math.sin(g) * R * 0.76); c.lineTo(x + Math.cos(g) * R * 0.97, y + Math.sin(g) * R * 0.97); } c.stroke();
+    if (m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); for (let q = 0; q < 7; q++) { const g = a + q * 0.9; dot(c, x + Math.cos(g) * R * 0.66, y + Math.sin(g) * R * 0.66, m.r * 0.13); } c.fill(); }
   },
 };
 
-// 9: beetle. Two bright wing cases over a dark body.
+// 9: beetle. Two hard wing cases with a dull sheen over a dark body.
 PLANS[9] = {
   wide: t => 0.82 - t * 0.2, nose: 1.2, tip: 1.2,
   draw(k, T) {
     const { c, m, n, PX, PY, PA } = k, j = Math.min(n - 1, 3);
+    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.8, T.dark, Math.max(0.8, m.r * 0.18), 0.35 - i * 0.4, 1.0);
     outline(k, this.wide, this.nose, this.tip); ink(c, T.dark, T.edge, T.lw);
     const mx = (PX[0] + PX[j]) / 2, my = (PY[0] + PY[j]) / 2, a = j ? Math.atan2(PY[0] - PY[j], PX[0] - PX[j]) : m.h, L = Math.hypot(PX[0] - PX[j], PY[0] - PY[j]) / 2 + m.r * 0.62, r = m.r;
     const cx = mx - Math.cos(a) * r * 0.42, cy = my - Math.sin(a) * r * 0.42, P = (u, v) => [cx + Math.cos(a) * u * L - Math.sin(a) * v * r, cy + Math.sin(a) * u * L + Math.cos(a) * v * r], q = pen(c, P);
     for (const s of [1, -1]) {
       c.beginPath(); q.M(0.74, s * 0.05); q.Q(0.82, s * 1.2, -0.05, s * 1.2); q.Q(-0.88, s * 1.12, -1.06, s * 0.08); q.L(0.74, s * 0.05); ink(c, T.base, T.edge, T.lw);
       if (!k.detail) continue;
+      c.strokeStyle = 'rgba(255,240,214,0.28)'; c.lineWidth = Math.max(0.5, r * 0.15); c.lineCap = 'round'; c.beginPath(); q.M(0.5, s * 0.7); q.Q(0.05, s * 0.95, -0.55, s * 0.66); c.stroke();
       c.fillStyle = m.pat === 1 ? '#1d171c' : T.trim; c.beginPath();
       if (m.pat === 1) for (const [u, v, d] of [[0.3, 0.62, 0.22], [-0.2, 0.34, 0.17], [-0.52, 0.68, 0.19]]) { const p = P(u, s * v); dot(c, p[0], p[1], r * d); }
       else if (m.pat === 2) { q.M(0.5, s * 0.42); q.Q(0, s * 0.72, -0.75, s * 0.3); q.Q(0, s * 0.42, 0.5, s * 0.42); }
       else if (m.pat === 3) { q.M(-0.36, s * 0.1); q.Q(-0.28, s * 0.9, -0.46, s * 1.05); q.Q(-0.9, s * 0.8, -1.0, s * 0.1); }
-      else { q.M(0.6, s * 0.08); q.Q(0.66, s * 0.9, 0.3, s * 1.08); q.Q(0.34, s * 0.55, 0.28, s * 0.08); }
       c.fill();
     }
     const h = hd(m, 0.42, 0); oval(c, h[0], h[1], r * 0.62, r * 0.86, m.h); ink(c, T.deep, T.edge, T.lw);
   },
 };
 
-// 10: jellyfish. A scalloped bell with a clover inside, trailing threads.
-const bell = (c, x, y, R, a) => { c.beginPath(); for (let q = 0; q <= 10; q++) { const g = a + q * 0.628, px = x + Math.cos(g) * R, py = y + Math.sin(g) * R; if (!q) c.moveTo(px, py); else c.quadraticCurveTo(x + Math.cos(g - 0.314) * R * 1.2, y + Math.sin(g - 0.314) * R * 1.2, px, py); } c.closePath(); };
+// 10: cave spider. A fat patterned abdomen carried behind, and eight long jointed legs feeling the way.
 PLANS[10] = {
   ownTail: true,
-  shadow(k) { bell(k.c, k.m.x, k.m.y, k.m.r * 1.5, k.m.h); },
+  shadow(k) { const { c, m } = k, a = hd(m, -1.25, 0); c.beginPath(); c.ellipse(a[0], a[1], m.r * 1.6, m.r * 1.4, m.h, 0, 7); },
   draw(k, T) {
-    const { c, m, pal, sh } = k, r = m.r, back = m.h + Math.PI, R = r * 1.26 * (1 + 0.07 * Math.sin(m.ph * 1.5 + m.id)), len = r * (1.8 + m.segs * 0.34);
-    c.strokeStyle = pal(m.hue, sh + 12, 0.8); c.lineWidth = Math.max(0.5, r * 0.17); c.lineCap = 'round';
-    const ends = [];
-    c.beginPath();
-    for (let q = -2; q <= 2; q++) { if (!k.fine && q & 1) continue; const sx = m.x + Math.cos(back + q * 0.42) * R * 0.75, sy = m.y + Math.sin(back + q * 0.42) * R * 0.75, w = Math.sin(m.ph * 1.3 + q * 1.9) * r * 0.55, L = len * (1 - Math.abs(q) * 0.13), ex = sx + Math.cos(back) * L, ey = sy + Math.sin(back) * L;
-      c.moveTo(sx, sy); c.bezierCurveTo(sx + Math.cos(back) * L * 0.35 - Math.sin(back) * w, sy + Math.sin(back) * L * 0.35 + Math.cos(back) * w, sx + Math.cos(back) * L * 0.7 + Math.sin(back) * w, sy + Math.sin(back) * L * 0.7 - Math.cos(back) * w, ex, ey); ends.push([ex, ey]); }
+    const { c, m } = k, r = m.r, ph = gait(m), reach = 1.9 + m.segs * 0.13;
+    c.strokeStyle = T.dark; c.lineWidth = Math.max(0.8, r * 0.2); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+    const tips = [];
+    for (const s of [1, -1]) for (let q = 0; q < 4; q++) {
+      if (!k.fine && q === 1) continue;
+      const sw = Math.sin(ph + q * 1.7 + (s > 0 ? 0 : Math.PI)) * 0.2, base = [1.05, 0.35, -0.4, -1.1][q] + sw;
+      const hip = hd(m, 0.35 - q * 0.22, s * 0.45), knee = hd(m, Math.sin(base) * reach * 0.8 + 0.1, s * Math.cos(base) * reach), foot = hd(m, Math.sin(base * 1.35) * reach * 1.45, s * (Math.cos(base) * reach * 1.12 + 0.35));
+      c.moveTo(hip[0], hip[1]); c.lineTo(knee[0], knee[1]); c.lineTo(foot[0], foot[1]); tips.push(knee);
+    }
     c.stroke();
-    if (k.detail) { c.fillStyle = T.trim; c.beginPath(); for (const [x, y] of ends) dot(c, x, y, r * 0.19); c.fill(); }
-    bell(c, m.x, m.y, R, m.h); ink(c, pal(m.hue, sh + 6, 0.78), pal(m.hue, sh + 22), Math.max(0.6, r * 0.13));
-    c.fillStyle = T.trim; for (let q = 0; q < 4; q++) { const g = m.h + 0.785 + q * 1.571; oval(c, m.x + Math.cos(g) * R * 0.46, m.y + Math.sin(g) * R * 0.46, R * 0.34, R * 0.2, g); c.fill(); }
-    if (!k.detail) return;
-    if (m.pat === 2) { c.strokeStyle = T.pale; c.lineWidth = Math.max(0.4, r * 0.1); c.beginPath(); c.arc(m.x, m.y, R * 0.78, 0, 7); c.stroke(); }
-    else if (m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); for (let q = 0; q < 8; q++) { const g = m.h + q * 0.785; dot(c, m.x + Math.cos(g) * R * 0.8, m.y + Math.sin(g) * R * 0.8, r * 0.11); } c.fill(); }
-    else if (m.pat === 3) { c.fillStyle = T.pale; c.beginPath(); dot(c, m.x, m.y, R * 0.24); c.fill(); }
+    if (k.detail) { c.fillStyle = T.trim; c.beginPath(); for (const [x, y] of tips) dot(c, x, y, r * 0.15); c.fill(); }
+    const a = hd(m, -1.3, 0), puff = 1 + 0.05 * Math.sin(m.ph * 1.2 + m.id);
+    oval(c, a[0], a[1], r * 1.38 * puff, r * 1.14 * puff, m.h); ink(c, T.base, T.edge, T.lw);
+    if (k.detail) {
+      if (m.pat === 2) { c.strokeStyle = T.pale; c.lineWidth = Math.max(0.5, r * 0.13); c.beginPath(); for (const f of [-1.0, -1.5, -2.0]) { const p = hd(m, f - 0.18, 0.62), q = hd(m, f + 0.25, 0), b = hd(m, f - 0.18, -0.62); c.moveTo(p[0], p[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); } c.stroke(); }
+      else if (m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); for (const [f, l] of [[-1.0, 0.45], [-1.0, -0.45], [-1.6, 0.6], [-1.6, -0.6], [-2.0, 0]]) { const p = hd(m, f, l); dot(c, p[0], p[1], r * 0.15); } c.fill(); }
+      else { const q = pen(c, (f, l) => hd(m, f, l)); c.fillStyle = T.trim; c.beginPath(); q.M(-0.5, 0); q.L(-1.2, m.pat ? 0.62 : 0.36); q.L(-2.2, 0); q.L(-1.2, m.pat ? -0.62 : -0.36); c.closePath(); c.fill(); }
+    }
+    const h = hd(m, 0.05, 0); oval(c, h[0], h[1], r * 0.98, r * 0.9, m.h); ink(c, T.deep, T.edge, T.lw);
   },
 };
 
-// 11: manta ray. Broad wings that beat slowly, and a whip of a tail.
-const wings = (c, m, flap, k = 1) => { const q = pen(c, (f, l) => hd(m, f * k, l * k)); c.beginPath(); q.M(1.15, 0); q.Q(1.0, 0.7, 0.45, 1.15); q.Q(0.05, 2.0, -0.75 - flap, 2.55 - flap); q.Q(-0.6, 1.2, -1.45, 0.5); q.Q(-1.75, 0.2, -1.8, 0); q.Q(-1.75, -0.2, -1.45, -0.5); q.Q(-0.6, -1.2, -0.75 - flap, -(2.55 - flap)); q.Q(0.05, -2.0, 0.45, -1.15); q.Q(1.0, -0.7, 1.15, 0); c.closePath(); };
-const beat = m => Math.sin(m.ph * 0.9 + m.id) * 0.3;
+// 11: cave moth. Four dusty wings that beat slowly, a furry body and two feathered feelers.
+const beat = m => Math.sin(m.ph * 0.9 + m.id) * 0.34;
+const wings = (c, m, flap, k = 1.18) => {
+  const q = pen(c, (f, l) => hd(m, f * k, l * k)); c.beginPath();
+  for (const s of [1, -1]) {
+    q.M(0.5, s * 0.3); q.Q(1.35, s * 1.6, 0.55 - flap, s * (2.6 - flap)); q.Q(-0.35 - flap, s * (2.45 - flap), -0.55, s * 0.5); q.L(0.5, s * 0.3);
+    q.M(-0.45, s * 0.35); q.Q(-0.65 - flap * 0.6, s * (1.9 - flap), -1.75 - flap * 0.5, s * (1.45 - flap * 0.5)); q.Q(-2.05, s * 0.55, -1.0, s * 0.2); q.L(-0.45, s * 0.35);
+  }
+};
 PLANS[11] = {
   ownTail: true,
-  shadow(k) { wings(k.c, k.m, beat(k.m), 1.14); },
+  shadow(k) { wings(k.c, k.m, beat(k.m), 1.32); },
   draw(k, T) {
-    const { c, m, n, PX, PY, PA } = k, z = n - 1, r = m.r, flap = beat(m);
-    c.strokeStyle = T.dark; c.lineWidth = Math.max(0.6, r * 0.24); c.lineCap = 'round'; c.beginPath(); c.moveTo(PX[0], PY[0]); for (let i = 1; i < n; i++) c.lineTo(PX[i], PY[i]); c.lineTo(PX[z] + Math.cos(PA[z] + Math.sin(m.ph) * 0.3) * r * 1.5, PY[z] + Math.sin(PA[z] + Math.sin(m.ph) * 0.3) * r * 1.5); c.stroke();
+    const { c, m, n, PX, PY, PR, pal, sh } = k, r = m.r, flap = beat(m);
+    wings(c, m, flap); ink(c, pal(m.hue, sh + 9, 0.9), T.edge, T.lw * 0.8);
+    if (k.detail) {
+      const q = pen(c, (f, l) => hd(m, f, l));
+      c.strokeStyle = pal(m.hue, sh - 14, 0.8); c.lineWidth = Math.max(0.35, r * 0.07); c.beginPath(); for (const s of [1, -1]) for (const [f, l] of [[0.6, 2.1], [0.2, 2.2], [-1.4, 1.2]]) { q.M(0, s * 0.35); q.L(f - flap * 0.6, s * (l - flap)); } c.stroke();
+      if (m.pat !== 0) { c.fillStyle = m.pat === 1 ? T.pale : T.trim; c.beginPath(); for (const s of [1, -1]) { const p = hd(m, 0.4 - flap * 0.6, s * (1.7 - flap * 0.6)); dot(c, p[0], p[1], r * 0.34); } c.fill(); }
+      if (m.pat === 3) { c.fillStyle = T.trimDark; c.beginPath(); for (const s of [1, -1]) { const p = hd(m, 0.4 - flap * 0.6, s * (1.7 - flap * 0.6)); dot(c, p[0], p[1], r * 0.15); } c.fill(); }
+    }
+    for (let i = n - 1; i > 0; i--) { c.beginPath(); c.arc(PX[i], PY[i], PR[i] * (0.62 - i * 0.03), 0, 7); ink(c, i & 1 ? T.deep : T.base, T.edge, T.lw * 0.6); }
     const q = pen(c, (f, l) => hd(m, f, l));
-    c.strokeStyle = T.deep; c.lineWidth = Math.max(0.7, r * 0.24); c.beginPath(); for (const s of [1, -1]) { q.M(0.8, s * 0.46); q.Q(1.55, s * 0.72, 1.68, s * 0.28); } c.stroke();       // the two front curls
-    wings(c, m, flap); ink(c, T.base, T.edge, T.lw);
-    c.fillStyle = T.trim; for (const s of [1, -1]) { c.beginPath(); q.M(-0.75 - flap, s * (2.55 - flap)); q.Q(-0.35, s * 2.0, 0.05, s * 1.72); q.Q(-0.38, s * 1.5, -0.7, s * 1.45); c.closePath(); c.fill(); }
-    if (!k.detail) return;
-    if (m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); for (const s of [1, -1]) { const p = hd(m, -0.12, s * 0.95); dot(c, p[0], p[1], r * 0.3); const o = hd(m, -0.72, s * 0.62); dot(c, o[0], o[1], r * 0.17); } c.fill(); }
-    else if (m.pat === 2) { c.strokeStyle = T.trimDark; c.lineWidth = Math.max(0.5, r * 0.17); c.beginPath(); for (const f of [-0.35, -0.95]) { q.M(f - 0.35, 1.0); q.Q(f + 0.4, 0, f - 0.35, -1.0); } c.stroke(); }
-    else if (m.pat === 3) { c.beginPath(); q.M(0.15, 0); q.Q(-0.5, 0.75, -1.45, 0); q.Q(-0.5, -0.75, 0.15, 0); ink(c, T.trim); }
-    else { c.strokeStyle = T.lite; c.lineWidth = Math.max(0.5, r * 0.14); c.beginPath(); for (const s of [1, -1]) { q.M(-1.2, s * 0.22); q.Q(0.2, s * 0.35, 0.25, s * 1.5); } c.stroke(); }
+    c.strokeStyle = T.dark; c.lineWidth = Math.max(0.5, r * 0.12); c.lineCap = 'round'; c.beginPath();
+    for (const s of [1, -1]) { q.M(0.8, s * 0.35); q.Q(1.7, s * 0.55, 1.9, s * 1.25); if (k.detail) for (const u of [0.35, 0.55, 0.75, 0.95]) { const p = hd(m, 0.8 + u * 1.12, s * (0.35 + u * u * 0.85)), o = hd(m, 0.8 + u * 1.12 + 0.3, s * (0.35 + u * u * 0.85) - s * 0.12); c.moveTo(p[0], p[1]); c.lineTo(o[0], o[1]); } }
+    c.stroke();
+    oval(c, m.x, m.y, r * 1.02, r * 0.92, m.h); ink(c, T.base, T.edge, T.lw);
   },
 };
 
@@ -299,16 +355,19 @@ function barbs(k) {
       for (const s of [1, -1]) { const a = at(k, i, 0.4, s * w * 0.8), q = at(k, i, -0.15, s * w * 1.5 * reach), t = at(k, i, -0.95, s * (w + 0.75) * reach), b = at(k, i, -0.45, s * w * 0.7); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], t[0], t[1]); c.lineTo(b[0], b[1]); }
     }
     const x = PX[z], y = PY[z], back = PA[z], r = m.r;
-    for (const s of [1, -1]) { c.moveTo(x, y); c.lineTo(x + Math.cos(back + s * 0.55) * r * 2.5, y + Math.sin(back + s * 0.55) * r * 2.5); c.lineTo(x + Math.cos(back + s * 0.12) * r * 1.25, y + Math.sin(back + s * 0.12) * r * 1.25); }
+    for (const s of [1, -1]) { const P = (a, d) => [x + Math.cos(back + s * a) * r * d, y + Math.sin(back + s * a) * r * d], o = P(0.9, 1.25), tip = P(0.06, 1.85), inner = P(0.55, 1.05), root = P(0.16, 0.5); c.moveTo(x, y); c.quadraticCurveTo(o[0], o[1], tip[0], tip[1]); c.quadraticCurveTo(inner[0], inner[1], root[0], root[1]); }
   }
   ink(c, '#cdbd9c', '#1b0d10', Math.max(0.5, m.r * 0.1));
 }
-// sun eaters wear a ring of petals
+// the ones that live on light carry a little garden of glowing caps on their backs
 function petals(k, T) {
-  const { c, m } = k;
-  c.beginPath();
-  for (let q = 0; q < 7; q++) { const g = m.h + 1.2 + q * 0.64, x = m.x + Math.cos(g) * m.r * 1.35, y = m.y + Math.sin(g) * m.r * 1.35; c.moveTo(x + Math.cos(g) * m.r * 0.62, y + Math.sin(g) * m.r * 0.62); c.ellipse(x, y, m.r * 0.62, m.r * 0.32, g, 0, 7); }
-  ink(c, '#f1d264', '#8a6a18', Math.max(0.4, m.r * 0.07));
+  const { c, m, n, PX, PY, PA, PR } = k;
+  for (let q = 0; q < 4; q++) {
+    const i = Math.min(n - 1, 1 + (q >> 1)), s = q & 1 ? 1 : -1, g = PA[i] + s * (1.9 - (q >> 1) * 0.45), x = PX[i] + Math.cos(g) * PR[i] * 1.05, y = PY[i] + Math.sin(g) * PR[i] * 1.05, r = m.r * (0.34 + ((m.id + q) % 3) * 0.08);
+    c.strokeStyle = '#d9d2b8'; c.lineWidth = Math.max(0.6, m.r * 0.14); c.beginPath(); c.moveTo(PX[i], PY[i]); c.lineTo(x, y); c.stroke();
+    c.fillStyle = 'rgba(150,255,214,0.22)'; c.beginPath(); c.arc(x, y, r * 1.8, 0, 7); c.fill();
+    c.beginPath(); c.arc(x, y, r, 0, 7); ink(c, q & 1 ? '#7fe3c0' : '#c9f27a', '#2e6a56', Math.max(0.4, m.r * 0.06));
+  }
 }
 // far off, the shape alone says what it is: hunters are barbed darts, leaf eaters round beans, the rest drops
 function farShape(c, P, L, r, role) {

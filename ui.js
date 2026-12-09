@@ -11,7 +11,7 @@ import { drawFace } from './faces.js';
 import { ALGAE, drawWater } from './water.js';
 import { hillPath, fitHill, drawBackdrop, drawEarth, drawSurface, drawBusy, drawWeather, staleEarth } from './hill-art.js';
 import { LAYOUTS } from './hill.js';
-import { drawGrowth, drawLegs, drawMarkings, drawPlaces, drawPlacesOver, drawLining } from './hill-life.js';
+import { drawGrowth, drawMarkings, drawPlaces, drawPlacesOver, drawLining } from './hill-life.js';
 import { rim, wallKnot, mossBed } from './nests.js';
 import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
 import { JOBS, CITY, jobOf } from './city.js';
@@ -379,7 +379,7 @@ function useTool(cx, cy) {                                  // the finger at scr
   if (tool === 'spark') {
     const nm = S.spark(w, wx, wy); painting = null;
     if (!nm) showHint('', S.inDish(wx, wy) ? 'That is a wall. Tap open ground.' : 'Tap inside the hill.');
-    else { const kind = (w.species.get(nm.sp) || {}).name || 'unknown'; fx.push({ x: wx, y: wy, r: 40, c: nm.apex ? '220,90,70' : '225,215,150', t: 0 }); showHint('', nm.apex ? `Killers. Three of ${tribe(kind)}, armed with ${armsLabel(nm)}.` : `A new tribe: ${tribe(kind)}. Switch to Look and meet one.`); sfx('spark'); buzz(nm.apex ? [30, 30, 60] : 15); }
+    else { const kind = (w.species.get(nm.sp) || {}).name || 'unknown'; fx.push({ x: wx, y: wy, r: 40, c: nm.apex ? '220,90,70' : '225,215,150', t: 0 }); showHint('', nm.apex ? `Killers. Three of ${tribe(kind)}, armed with ${armsLabel(nm)}.` : `A new crew: ${tribe(kind)}. Switch to Look and meet one.`); sfx('spark'); buzz(nm.apex ? [30, 30, 60] : 15); }
   }
   if (tool === 'meteor' && !S.inDish(wx, wy)) { painting = null; showHint('', 'Tap inside the hill.'); }
   else if (tool === 'meteor') { const dead = S.meteor(w, wx, wy, 135); painting = null; shake = 1; fx.push({ x: wx, y: wy, r: 135, c: '255,150,60', t: 0 }); showHint('', `Meteor. ${dead} lost. Something will grow back.`); sfx('boom'); buzz([60, 40, 60]); }
@@ -792,7 +792,7 @@ function renderMenu() {
     const list = [...w.species.values()].sort((a, b) => (b.count - a.count) || (a.ext - b.ext));
     mbody.innerHTML = `<div class="dim">Nobody designed these. A new crew appears when a family drifts far enough from its cousins. Tap one to meet a member.</div>` + list.slice(0, 80).map(s => `<div class="row" data-sp="${s.id}"><span class="dot" style="background:${pal(s.hue, s.ext ? -24 : 4)}"></span><b>${esc(s.name)}</b> ${s.ext ? '<span class="dim">extinct day ' + dayOf(s.ext) + '</span>' : (s.count ? `<button data-spot="${s.id}" class="${spot === s.id ? 'on' : ''}" style="padding:1px 9px;margin-left:4px;min-height:36px">Spotlight</button>${s.count <= 3 && s.peak >= 8 ? `<button data-help="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px">Help</button>` : ''}` : '') + `<button data-ren="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px" aria-label="Rename">Rename</button>`}<br><span class="dim">alive ${s.count} · peak ${s.peak} · born day ${dayOf(s.born)}${s.par && w.species.get(s.par) ? ' · from ' + esc(tribe(w.species.get(s.par).name)) : ''}</span></div>`).join('');
     mbody.onclick = e => {
-      const rn = e.target.closest('[data-ren]'); if (rn) { const sp = w.species.get(+rn.dataset.ren); const nn = sp && prompt('Name this tribe (one creature, such as Gym Bro)', sp.name); if (nn) { sp.name = nn.slice(0, 28); renderMenu(); } return; }
+      const rn = e.target.closest('[data-ren]'); if (rn) { const sp = w.species.get(+rn.dataset.ren); const nn = sp && prompt('Name this crew (one creature, such as Gym Bro)', sp.name); if (nn) { sp.name = nn.slice(0, 28); renderMenu(); } return; }
       const hp = e.target.closest('[data-help]'); if (hp) { const n = S.helpSpecies(w, +hp.dataset.help); menu.style.display = 'none'; showHint('', n ? 'You gave the last ' + n + ' a hand: food, a nest and some energy.' : 'There is nobody left to help.'); return; }
       const sb = e.target.closest('[data-spot]'); if (sb) { const id = +sb.dataset.spot; spot = spot === id ? 0 : id; menu.style.display = 'none'; if (spot) { const sp = w.species.get(spot); showHint('spot', `Spotlight on ${tribe(sp.name)}: every one of them is circled. Tap Spotlight again to clear it.`); } return; } const r = e.target.closest('[data-sp]'); if (!r) return; const id = +r.dataset.sp; const ms = w.motes.filter(m => m.sp === id); if (ms.length) { menu.style.display = 'none'; startFollow(ms[(Math.random() * ms.length) | 0]); } };
   } else if (menuTab === 'tree') {
@@ -1261,8 +1261,8 @@ function drawBiteFx() {
   }
 }
 // ---------- looks ----------
-// Clear, natural colors (reef and meadow, nothing neon). The hue gene slides along them, so relatives look related.
-const PAL = [[6, 60, 54], [22, 66, 55], [42, 64, 53], [58, 46, 47], [100, 36, 48], [148, 37, 46], [176, 47, 46], [202, 52, 55], [228, 45, 63], [272, 35, 59], [328, 47, 60], [38, 36, 73]];
+// Colours of things that live in the earth: chitin, amber, moss, slate, plum, grub pink and bone. The hue gene slides along them, so relatives look related.
+const PAL = [[10, 52, 52], [28, 60, 52], [42, 52, 57], [56, 34, 48], [92, 24, 49], [160, 24, 47], [192, 24, 50], [216, 22, 57], [256, 22, 58], [300, 20, 52], [346, 36, 63], [36, 28, 74]];
 function toneOf(h01) {
   const x = ((h01 % 1) + 1) % 1 * PAL.length, i = Math.floor(x), f = x - i, a = PAL[i % PAL.length], b = PAL[(i + 1) % PAL.length];
   const dh = ((b[0] - a[0] + 540) % 360) - 180;
@@ -1314,21 +1314,24 @@ function drawCrest(m, n) {
   else if (c === 6) { const a = P(0.74, 0), b = P(0.36, 0.3), d = P(-0.08, 0), e = P(0.36, -0.3); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(d[0], d[1]); ctx.lineTo(e[0], e[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   else if (c === 7) { const t = n - 1, x = PX[t], y = PY[t], a = PA[t]; ctx.beginPath(); for (const k of [-1, 0, 1]) { const L = PR[t] * (k ? 1.1 : 1.55); dot(x + Math.cos(a + k * 0.7) * L, y + Math.sin(a + k * 0.7) * L, Math.max(0.6, r * 0.24)); } ctx.fill(); }
 }
-// tails: a forked tail, a ribbed fan or a leaf paddle
+// what a fast body trails: pincer cerci, a blade for laying eggs, or three long filaments. All fringed, for rowing through water
 function drawTail(m, n) {
-  const t = n - 1, sh0 = shade(m), len = m.r * (0.7 + m.fin * 1.5), sw = Math.sin(m.ph * 1.2) * 0.22, a = PA[t] + sw, x = PX[t], y = PY[t], kind = (m.style + m.pat + (m.accent > 0.5 ? 1 : 0)) % 3;
+  const t = n - 1, sh0 = shade(m), len = m.r * (0.7 + m.fin * 1.5), sw = Math.sin(m.ph * 1.2) * 0.14, a = PA[t] + sw, x = PX[t], y = PY[t], kind = (m.style + m.pat + (m.accent > 0.5 ? 1 : 0)) % 3;
+  const dark = pal(m.hue, sh0 - 24), body = pal(m.hue, sh0 - 7);
+  FINE = cam.z >= 0.85;
   if (kind === 0) {
-    for (const s of [1, -1]) taper([[x, y], at(x, y, a + s * 0.3, len * 0.65), at(x, y, a + s * 0.62, len * 1.25)], [PR[t] * 0.8, PR[t] * 0.42, 0.1], pal(m.hue, sh0 - 7), pal(m.hue, sh0 - 24));
+    for (const s of [1, -1]) taper([at(x, y, a + s * 0.9, PR[t] * 0.5), at(x, y, a + s * 0.52, len * 0.75), at(x, y, a + s * 0.12, len * 1.2)], [PR[t] * 0.52, PR[t] * 0.34, 0.1], body, dark);
   } else if (kind === 1) {
-    ctx.fillStyle = pal(m.accent, 2, 0.42); ctx.beginPath(); ctx.moveTo(x, y); const tips = [];
-    for (let q = -2; q <= 2; q++) tips.push(at(x, y, a + q * 0.33, len * (1.2 - Math.abs(q) * 0.1)));
-    ctx.lineTo(tips[0][0], tips[0][1]); for (let q = 1; q < 5; q++) { const c = at(x, y, a + (q - 2.5) * 0.33, len * 0.88); ctx.quadraticCurveTo(c[0], c[1], tips[q][0], tips[q][1]); } ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = pal(m.accent, -14, 0.85); ctx.lineWidth = Math.max(0.35, m.r * 0.07); ctx.beginPath(); for (const p of tips) { ctx.moveTo(x, y); ctx.lineTo(p[0], p[1]); } ctx.stroke();
+    taper([[x, y], at(x, y, a, len * 0.7), at(x, y, a + 0.24, len * 1.3), at(x, y, a + 0.5, len * 1.6)], [PR[t] * 0.62, PR[t] * 0.4, PR[t] * 0.22, 0.1], body, dark);
   } else {
-    const mid = at(x, y, a, len * 0.8);
-    ctx.fillStyle = pal(m.hue, sh0 - 5, 0.85); ctx.strokeStyle = pal(m.hue, sh0 - 24); ctx.lineWidth = Math.max(0.4, m.r * 0.08);
-    ctx.beginPath(); ctx.ellipse(mid[0], mid[1], len * 0.72, len * 0.3, a, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y); const e = at(x, y, a, len * 1.35); ctx.lineTo(e[0], e[1]); ctx.stroke();
+    ctx.strokeStyle = dark; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.6, m.r * 0.13); ctx.beginPath();
+    for (const q of [-1, 0, 1]) { const k = at(x, y, a + q * 0.24, len * 0.8), e = at(k[0], k[1], a + q * 0.55, len * (q ? 0.6 : 0.85)); ctx.moveTo(x, y); ctx.quadraticCurveTo(k[0], k[1], e[0], e[1]); }
+    ctx.stroke();
+  }
+  if (cam.z >= 0.95 && m.fin > 0.4) {                      // swimming hairs
+    ctx.strokeStyle = pal(m.accent, 6, 0.8); ctx.lineWidth = Math.max(0.35, m.r * 0.06); ctx.beginPath();
+    for (let q = -4; q <= 4; q++) { const p = at(x, y, a + q * 0.13, len * 0.55), e = at(x, y, a + q * 0.17, len * 1.05); ctx.moveTo(p[0], p[1]); ctx.lineTo(e[0], e[1]); }
+    ctx.stroke();
   }
 }
 // the face on top of it all, and what the jaws are doing (faces.js draws it)
@@ -1342,21 +1345,15 @@ function face(m) {
     const e = ease(t / 0.3); morsel(m.actX + (m.x + Math.cos(m.h) * m.r * 0.95 - m.actX) * e, m.actY + (m.y + Math.sin(m.h) * m.r * 0.95 - m.actY) * e, m.actF, m.id);
   }
   FACE.c = ctx; FACE.m = m; FACE.t = w.t; FACE.z = cam.z; FACE.skin = pal(m.hue, shade(m) - 6); FACE.open = open;
-  if (m.gills >= 0.55 && cam.z >= 0.7) {
+  if (m.gills >= 0.55 && cam.z >= 0.7) {                   // a skin of trapped air along the flanks, the way a water beetle breathes
     ctx.save();
     ctx.translate(m.x, m.y);
     ctx.rotate(m.h);
-    ctx.strokeStyle = m.wet ? '#9ef5dc' : '#d792a9';
-    ctx.lineWidth = Math.max(0.55, m.r * 0.09);
-    ctx.lineCap = 'round';
+    const pulse = m.wet ? Math.sin(w.t * 6 + m.id) * m.r * 0.08 : 0;
+    ctx.fillStyle = m.wet ? 'rgba(214,248,255,0.85)' : 'rgba(196,214,220,0.5)';
     ctx.beginPath();
-    const pulse = m.wet ? Math.sin(w.t * 8 + m.id) * m.r * 0.08 : 0;
-    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
-      const x = (-0.3 - i * 0.17) * m.r;
-      ctx.moveTo(x, side * m.r * 0.51);
-      ctx.lineTo(x - m.r * 0.15, side * (m.r * 0.82 + pulse));
-    }
-    ctx.stroke();
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) dot((-0.35 - i * 0.36) * m.r, s * (m.r * 0.72 + pulse), m.r * (0.17 - i * 0.025));
+    ctx.fill();
     ctx.restore();
   }
   drawFace(FACE);
@@ -1388,7 +1385,7 @@ function drawSquiggle(m, dtv) {
     for (let i = 0; i < n; i++) {
       const t = n > 1 ? i / (n - 1) : 0;
       PR[i] = m.r * build(i, n) * (1 - m.taper * thin * 0.75 * t) * plump * (1 + 0.04 * Math.sin(w.t * 2.1 + m.id - i * 0.75));       // a slow breath running down the body
-      const off = Math.sin(m.ph - i * 0.9) * m.wamp * 0.55 * PR[i] * (0.25 + 0.75 * mv) * t;   // a wave that runs down the body while swimming
+      const off = Math.sin(m.ph - i * 0.9) * m.wamp * (m.wet ? 0.55 : 0.14) * PR[i] * (0.25 + 0.75 * mv) * t;   // a swimmer ripples; a crawler mostly holds its line
       PX[i] -= Math.sin(PA[i]) * off; PY[i] += Math.cos(PA[i]) * off;
     }
   }
@@ -1410,9 +1407,9 @@ function drawSquiggle(m, dtv) {
   }
   if (m.sting) drawStinger(m, n, cam.z >= 0.95);
   else if (m.fin > 0.15 && !hasOwnTail(m.style)) drawTail(m, n);
-  if (hairy && m.frill > 0.35) {                           // a fine ruffled hem along both flanks
-    ctx.strokeStyle = pal(m.accent, 4, 0.75); ctx.lineWidth = Math.max(0.5, m.r * 0.11); ctx.beginPath();
-    for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = side(i, s, 1.06), b = side(i, s, 1.2 + m.frill * 0.55 + Math.sin(m.ph * 1.4 + i * 1.7 + s) * 0.2), c = Math.cos(PA[i]) * PR[i] * 0.5, d = Math.sin(PA[i]) * PR[i] * 0.5; ctx.moveTo(a[0] - c, a[1] - d); ctx.quadraticCurveTo(b[0], b[1], a[0] + c, a[1] + d); }
+  if (hairy && m.frill > 0.35) {                           // stiff feeling-hairs along both flanks
+    ctx.strokeStyle = pal(m.accent, 12, 0.75); ctx.lineWidth = Math.max(0.35, m.r * 0.06); ctx.beginPath();
+    for (const s of [1, -1]) for (let i = 0; i < n; i++) for (let q = -1; q <= 1; q++) { const a = side(i, s, 0.98), out = PR[i] * (0.4 + m.frill * 0.5), g = PA[i] + s * 1.5708 - s * (0.5 - q * 0.35) + Math.sin(m.ph + i + q) * 0.08; ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + Math.cos(g) * out, a[1] + Math.sin(g) * out); }
     ctx.stroke();
   }
   if (hairy && m.spikes > 0) {                            // thorns (1: tail only, 2: every other segment, 3: all)
@@ -1678,8 +1675,7 @@ function draw() {
   for (const m of w.motes) {
     if (m.x < vx0 - 80 || m.x > vx1 + 80 || m.y < vy0 - 80 || m.y > vy1 + 80) continue;     // off screen: nothing to draw (keeps phones smooth)
     if (spot) ctx.globalAlpha = m.sp === spot ? 1 : 0.28; else if (m.lurk && m.id !== selId) ctx.globalAlpha = 0.5;      // lying in wait
-    if (cam.z >= 0.5) drawLegs(ctx, m);
-    drawSquiggle(m, dtv);
+        drawSquiggle(m, dtv);
     if (cam.z >= 0.8) drawMarkings(ctx, m);
     if (spot && m.sp === spot) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / cam.z + 0.5; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 2.2 + 4 + Math.sin(nowMs / 250) * 1.5, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;

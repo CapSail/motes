@@ -12,7 +12,7 @@ const SENSE = {
   mote_f: 'nearest other mote: ahead or behind', mote_s: 'nearest other mote: left or right', mote_p: 'nearest other mote: how close it is',
   mote_size: 'that mote is bigger (+) or smaller (−) than me', mote_kin: '+1 if it is my crew, −1 if not',
   mote_diet: 'that mote is a hunter (+) or a grazer (−)', mote_e: 'how full its energy tank is',
-  kin_f: 'nearest member of my own tribe: ahead or behind', kin_s: 'nearest member of my own tribe: left or right',
+  kin_f: 'nearest member of my own crew: ahead or behind', kin_s: 'nearest member of my own crew: left or right',
   dens: 'how crowded it is around me', kincount: 'how many of my own crew are near',
   wall_l: 'a wall or the hill edge close on my left', wall_f: 'a wall straight ahead', wall_r: 'a wall on my right',
   on_farm: 'standing on a farm', on_nest: 'standing on a nest', on_gran: 'standing on a granary', gran_store: 'how much energy is stored in the granary I stand on',
@@ -166,7 +166,7 @@ export function guideHTML() {
 <ul>
 <li>Its panel says what it is doing, how it feels, which crew it belongs to, what it lives on, how it gets along and, in a big town, what job it holds. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
-<li>Its <b>looks</b> tell you how it eats. Leaf Runners and Stoop Sitters are chubby and cute, with shiny eyes and bobbled feelers (Stoop Sitters wear petals). Hustlers look shrewd. Enforcers are dark, barbed and fanged, and Kingpins are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
+<li>Its <b>looks</b> tell you how it eats. Leaf Runners and Stoop Sitters are chubby and cute, with shiny eyes and bobbled feelers (Stoop Sitters grow glowing fungus caps on their backs). Hustlers look shrewd. Enforcers are dark, barbed and fanged, and Kingpins are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
 <li>Zoom in and a little icon over a head flags the urgent things: hurt, poisoned, sick, hungry or courting. Zoom right in for the rest: hunting, stealing, sharing, building and sticking together. The one you tapped shows all of its own.</li>
 <li>A colored <b>sash</b> behind the head means it works for its town. See <b>Big towns and city life</b>.</li>
 <li>Tap a creature and lines reach out: green to its best friend, red to its worst rival, gold to its closest family.</li>
@@ -292,7 +292,7 @@ export function guideHTML() {
 
 <details><summary>Bodies</summary>
 <ul>
-<li><b>Twelve looks</b>: caterpillar, minnow, trilobite, clear microbe, arrowback, leaf glider, beetle, jellyfish, manta ray and shell snail, plus the leech and the masked porch pirate. Colors, markings, eyes and jaws run in families. Diet decides whether they come out soft or sharp.</li>
+<li><b>Twelve looks</b>, all things that could live in the earth: grub, silverfish, woodlouse, glass springtail, centipede, roach, beetle, cave spider, cave moth and cave snail, plus the tick-like leech and the long-snouted egg weevil. Colors, markings, eyes and jaws run in families. Diet decides whether they come out soft or sharp.</li>
 <li>Shape is a bargain. Long bodies are fast and turn badly. Thick ones store more. Legs help the turning and add drag. Armor saves your hide and costs dinner.</li>
 <li><b>Arms</b> carry weapons (claws, spear, club) or gathering hands (pincers, scoop, rake). They go where their owner is headed: paddling along, reaching for what is ahead, jabbing in a fight and stuffing food in its mouth.</li>
 <li><b>Extras</b> that evolution can pick up: a stinger, camouflage and a speed boost.</li>
