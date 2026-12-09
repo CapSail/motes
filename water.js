@@ -19,7 +19,7 @@ export function initWater(w) {
 }
 const holds = (w, i) => { const s = w.st[i]; return s !== 1 && s !== 255 && s !== SOIL; };       // cells water can be in
 function mask(w, i) {
-  const on = w.mass[i] >= 0.22 && !w.ice[i] ? 1 : 0;
+  const on = Math.round(w.mass[i] * 100) >= 22 && !w.ice[i] ? 1 : 0;
   if (w.water[i] !== on) { w.water[i] = on; w.nWater += on ? 1 : -1; }
 }
 export function setWater(w, i, on) {
@@ -48,7 +48,7 @@ export function putWater(w, sn) {
 }
 function recount(w) {
   w.nWater = 0; w.nIce = 0;
-  for (let i = 0; i < N; i++) { w.water[i] = w.mass[i] >= 0.22 && !w.ice[i] ? 1 : 0; w.nWater += w.water[i]; w.nIce += w.ice[i]; }
+  for (let i = 0; i < N; i++) { w.water[i] = Math.round(w.mass[i] * 100) >= 22 && !w.ice[i] ? 1 : 0; w.nWater += w.water[i]; w.nIce += w.ice[i]; }
   w.waterRev++;
 }
 
@@ -67,11 +67,11 @@ function flow(w) {
     const give = (j, f) => { if (f > rem) f = rem; if (f <= 0) return 0; O[i] -= f; O[j] += f; rem -= f; if (f > 0.02) moving++; return f; };
     const open = j => holds(w, j) && !ice[j];
     const b = i + GN;
-    if (open(b)) { let f = lower(rem + M[b]) - M[b]; if (f > 0.5) f = 0.5 + (f - 0.5) * 0.7; give(b, f); }
+    if (open(b)) { let f = lower(rem + M[b]) - M[b]; if (M[b] > 0.9) f *= 0.5; else if (f > 0.5) f = 0.5 + (f - 0.5) * 0.7; give(b, f); }
     if (rem <= 0.003) continue;
     const first = (w.tick & 1) ? 1 : -1;
-    for (const d of [first, -first]) if (open(i + d)) { const f = give(i + d, (M[i] - M[i + d]) * (d === first ? 0.28 : 0.36)); w.vx[i] += f * d; w.vx[i + d] += f * d * 0.5; }
-    if (rem > 1 && open(i - GN)) give(i - GN, (rem - lower(rem + M[i - GN])) * 0.85);
+    for (const d of [first, -first]) if (open(i + d)) { const f = give(i + d, (M[i] - M[i + d]) * (d === first ? 0.2 : 0.24)); w.vx[i] += f * d; w.vx[i + d] += f * d * 0.5; }
+    if (rem > 1 && open(i - GN)) give(i - GN, (rem - lower(rem + M[i - GN])) * 0.45);   // every cell trades with four others at once: much more than this and the pressure rings up
   }
   for (let gy = Y0; gy <= Y1; gy++) for (let gx = X0; gx <= X1; gx++) { const i = gy * GN + gx; M[i] = O[i] < 0.004 ? 0 : O[i]; mask(w, i); }
   if (moving) w.waterRev++;
