@@ -120,8 +120,9 @@ export function presetWorld(id, seed) {
     w.events = false; w.fert = 0.68; w.challenge = { id, until: 6 * D, need: 60, ice: [1.2 * D, 3.9 * D], done: null };
   } else if (id === 'keepers') {
     w.events = false; tweakSoil(w, 'rich'); w.nut.set(w.base);
-    const [cx, cy] = floorUnder(w, w.rooms[6][0], w.rooms[6][1]);
-    const kin = drop(w, Object.assign({}, KINDS.grazer, { brain: 'grazer', arms: 1, tool: 2, armor: 0.45, size: 0.55, speed: 0.55, bond: 0.95, energy: 0.9, name: 'Keeper' }), cx, cy, 14);
+    const hall = w.rooms[6] || w.rooms[0]; let [cx, cy] = floorUnder(w, hall[0], hall[1]);
+    const keeper = (x, y) => drop(w, Object.assign({}, KINDS.grazer, { brain: 'grazer', arms: 1, tool: 2, armor: 0.45, size: 0.55, speed: 0.55, bond: 0.95, energy: 0.9, name: 'Keeper' }), x, y, 14);
+    let kin = keeper(cx, cy); for (let k = 0; !kin && k < 12; k++) { [cx, cy] = livingSpot(w, true); kin = keeper(cx, cy); }   // the hall's floor can be stopped up with stone
     const fam = w.motes.filter(m => m.sp === kin.sp); w.motes = w.motes.filter(m => m.sp === kin.sp); w.fert = 1.5; homestead(w, cx, cy, fam);
     for (const fx of [-92, -64, -36, 36, 64, 92]) { const [px, py] = floorUnder(w, cx + fx, cy - 40); S.paint(w, 'farm', px, py, 12, 1); }
     S.paint(w, 'food', cx, cy, 60, 1);
