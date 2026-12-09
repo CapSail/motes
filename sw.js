@@ -1,11 +1,15 @@
-const V = 'motes-v6.1-phone';
-const FILES = ['./', 'index.html', 'ui.js', 'sim.js', 'guide.js', 'founders.js', 'journal.js', 'eco.js', 'presets.js', 'workshop.js', 'features.js', 'director.js', 'director-scenes.js', 'director-lines.js', 'director-draw.js', 'bodies.js', 'faces.js', 'names.js', 'hooks.js', 'customs.js', 'houses.js', 'houses-ui.js', 'city.js', 'water.js', 'nests.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('motes-v') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-// network first (always revalidated, so a new version is never mixed with old files); the cache is the fallback when offline or the network is slow
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const fromNet = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r && r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(e.request, copy)); } return r; });
-  const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4500));
-  e.respondWith(Promise.race([fromNet, timeout]).catch(() => caches.match(e.request).then(m => m || fromNet)));
+const VERSION = 'motes-v7-ant-hill';
+const SHELL = ['./', './index.html', './hill.css', './hill-ui.js', './hill.js', './hill-brain.js', './hill-physics.js',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+self.addEventListener('install', event => event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>
+  Promise.all(keys.filter(key => key.startsWith('motes-v') && key !== VERSION).map(key => caches.delete(key)))
+).then(() => self.clients.claim())));
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).catch(() => caches.open(VERSION).then(cache => cache.match('./index.html'))));
+  } else if (SHELL.some(path => new URL(path, self.registration.scope).href === event.request.url)) {
+    event.respondWith(caches.open(VERSION).then(cache => cache.match(event.request)).then(result => result || fetch(event.request)));
+  }
 });
