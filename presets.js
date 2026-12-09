@@ -10,8 +10,8 @@ export const PRESETS = [
   ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground, five green oases and a dust devil with no manners.'],
   ['maze', '🌀', 'Stone Maze', 'Rings of stone with gates that keep moving. Golden fruit waits in the vault.'],
   ['kingdoms', '🏰', 'Two Kingdoms', 'Redmarch and Bluehold. Two castles, a mountain range, three passes and two crowns.'],
-  ['hunting', '🐺', 'Hunting Grounds', 'Vegan Hippies, Grill Masters, Hostile CEOs and Porch Pirates. Watch the tall grass.'],
-  ['swarm', '🦟', 'Parasite Bloom', 'Herds against a cloud of Freeloaders. The salt springs help. The mire does not.'],
+  ['hunting', '🐺', 'Hunting Grounds', 'Leaf Runners, Enforcers, Kingpins and Egg Snatchers. Watch the tall grass.'],
+  ['swarm', '🦟', 'Parasite Bloom', 'Herds against a cloud of Leeches. The salt springs help. The mire does not.'],
 ];
 export const CHALLENGES = [
   ['winter', '❄️', 'Challenge A: The Long Winter', 'Two ice ages and drought are coming. Have 60 alive when day 6 ends. Use anything you like.'],

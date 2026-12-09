@@ -13,8 +13,8 @@ const FRONT = [1.1, 1.12, 1.12, 1.08, 1.42, 1.08, 1.36, 1.94, 1.18, 1.02, 0.62, 
 // the family look, shared by relatives
 const family = (m, k, n) => ((((m.sp || m.ln || m.id) * k + 3) % n) + n) % n;
 // every diet has its own mouth. Numbers are places in JAWS: 0 pincers, 1 long fangs, 2 needle grin, 3 ringed maw,
-// 4 split jaw, 5 feelers, 6 tusk nubs, 7 egg-cracking beak. Eat anything: 5 or 6. Grill Masters: 0, 1, 2 or 4.
-// Hostile CEOs wear pincers around a needle grin. Freeloaders: 3. Porch Pirates: 7. Leaf eaters and Sunbathers: see sweet.
+// 4 split jaw, 5 feelers, 6 tusk nubs, 7 egg-cracking beak. Eat anything: 5 or 6. Enforcers: 0, 1, 2 or 4.
+// Kingpins wear pincers around a needle grin. Leeches: 3. Egg Snatchers: 7. Leaf eaters and Stoop Sitters: see sweet.
 const jawOf = (m, role) => role === LEECH ? 3 : role === THIEF ? 7 : role === HUNTER ? [0, 1, 2, 4][family(m, 5, 4)] : [6, 5, 6][family(m, 5, 3)];
 
 const circle = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
@@ -187,7 +187,7 @@ function sweet(f, F, open) {
     circle(c, x, y, 0.16); fill(c, f.iris, DARK, 0.06);
   }
   if (mid) for (const s of [-1, 1]) { c.beginPath(); c.ellipse(ex + 0.2, s * 0.8, 0.13, 0.19, 0, 0, TAU); fill(c, 'rgba(255,122,140,0.6)'); }
-  // the mouth: a little smile or a little round nibble; Sunbathers have a curled sipping straw instead
+  // the mouth: a little smile or a little round nibble; Stoop Sitters have a curled sipping straw instead
   if (tierOf(m) === 0) {
     const out = open > 0.2;
     for (const [w, col] of [[0.17, DARK], [0.08, '#f2b648']]) {

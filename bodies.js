@@ -6,8 +6,8 @@
 const LX = -0.58, LY = -0.81;                    // one light, from the upper left: the far side of a body is a step darker
 const AX = new Float32Array(12), AY = new Float32Array(12), BX = new Float32Array(12), BY = new Float32Array(12);
 
-// how it looks follows how it makes a living, on the same lines as the titles in the creature panel: Sunbathers and
-// Vegan Hippies are cute, Buffet Regulars look shrewd, Grill Masters are frightening and Hostile CEOs worse
+// how it looks follows how it makes a living, on the same lines as the titles in the creature panel: Stoop Sitters and
+// Leaf Runners are cute, Hustlers look shrewd, Enforcers are frightening and Kingpins worse
 export const LEAF = 0, MIXED = 1, HUNTER = 2, LEECH = 3, THIEF = 4;
 export const tierOf = m => m.tier !== undefined ? m.tier : m.photo > 0.5 ? 0 : m.diet > 0.85 && m.r > 7 ? 4 : m.diet > 0.6 ? 3 : m.diet > 0.25 ? 2 : 1;
 export const dietRole = m => { if (m.para) return LEECH; if (m.brood) return THIEF; const t = tierOf(m); return t >= 3 ? HUNTER : t === 2 ? MIXED : LEAF; };
@@ -170,7 +170,7 @@ PLANS[5] = {
   },
 };
 
-// 6: freeloader. A round drinking sack with hooks; the red inside shows how full it is.
+// 6: leech. A round drinking sack with hooks; the red inside shows how full it is.
 PLANS[6] = {
   wide: () => 1.1, nose: 1.2, tip: 1.2, ownTail: true,
   draw(k, T) {

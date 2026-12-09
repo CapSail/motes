@@ -10,10 +10,10 @@ const SENSE = {
   plant_s: 'plant food: how far to the left (+) or right (−)',
   meat_f: 'meat (corpse bits): ahead or behind', meat_s: 'meat: left or right',
   mote_f: 'nearest other mote: ahead or behind', mote_s: 'nearest other mote: left or right', mote_p: 'nearest other mote: how close it is',
-  mote_size: 'that mote is bigger (+) or smaller (−) than me', mote_kin: '+1 if it is my tribe, −1 if not',
+  mote_size: 'that mote is bigger (+) or smaller (−) than me', mote_kin: '+1 if it is my crew, −1 if not',
   mote_diet: 'that mote is a hunter (+) or a grazer (−)', mote_e: 'how full its energy tank is',
   kin_f: 'nearest member of my own tribe: ahead or behind', kin_s: 'nearest member of my own tribe: left or right',
-  dens: 'how crowded it is around me', kincount: 'how many of my own tribe are near',
+  dens: 'how crowded it is around me', kincount: 'how many of my own crew are near',
   wall_l: 'a wall or the dish edge close on my left', wall_f: 'a wall straight ahead', wall_r: 'a wall on my right',
   on_farm: 'standing on a farm', on_nest: 'standing on a nest', on_gran: 'standing on a granary', gran_store: 'how much energy is stored in the granary I stand on',
   temp: 'too hot (+) or too cold (−) for my body', tox: 'toxin under me', light: 'daylight', sick: 'I am infected',
@@ -28,7 +28,7 @@ const SENSE = {
   friend_f: 'my nearest friend: ahead or behind', friend_s: 'my nearest friend: left or right',
   nut: 'how rich the soil is under me (+ rich, − poor)', mem_food_f: 'remembered food: ahead (+) or behind (−), fading over ~15s', mem_food_s: 'remembered food: left (+) or right (−)', mem_food_t: 'how fresh the food memory is (1 = just seen, 0 = forgotten)',
   mem_foe_f: 'where I last got hurt: ahead or behind', mem_foe_s: 'where I last got hurt: left or right', mem_foe_t: 'how fresh that memory is', mood: 'slow mood: fed and content (+) or hungry (−)',
-  prey_f: 'the nearest creature of another tribe that I could eat: ahead or behind', prey_s: 'that prey: left or right', prey_p: 'that prey: how close',
+  prey_f: 'the nearest creature of another crew that I could eat: ahead or behind', prey_s: 'that prey: left or right', prey_p: 'that prey: how close',
   threat_f: 'the nearest creature that bites and is not tiny: ahead or behind', threat_s: 'that threat: left or right', threat_p: 'that threat: how close',
   fooddens: 'how much food lies all around me (a rich place or a poor one)', crowd_f: 'the middle of the crowd around me: ahead or behind', crowd_s: 'the middle of the crowd: left or right',
   fam_f: 'my nearest relative: ahead or behind', fam_s: 'my nearest relative: left or right', famcount: 'how many relatives are near me',
@@ -39,8 +39,8 @@ export const IN_LABEL = {
   plant_f: ['Plant food behind', 'Plant food ahead'], plant_s: ['Plant food on the right', 'Plant food on the left'],
   meat_f: ['Meat behind', 'Meat ahead'], meat_s: ['Meat on the right', 'Meat on the left'],
   mote_f: ['Creature behind', 'Creature ahead'], mote_s: ['Creature on the right', 'Creature on the left'], mote_p: ['A creature is close'],
-  mote_size: ['Neighbour is smaller', 'Neighbour is bigger'], mote_kin: ['Neighbour is another tribe', 'Neighbour is my tribe'], mote_diet: ['Neighbour eats plants', 'Neighbour eats meat'], mote_e: ['Neighbour is full of energy'],
-  kin_f: ['My tribe behind', 'My tribe ahead'], kin_s: ['My tribe on the right', 'My tribe on the left'], dens: ['Crowded around me'], kincount: ['Many of my tribe near'],
+  mote_size: ['Neighbour is smaller', 'Neighbour is bigger'], mote_kin: ['Neighbour is another crew', 'Neighbour is my crew'], mote_diet: ['Neighbour eats plants', 'Neighbour eats meat'], mote_e: ['Neighbour is full of energy'],
+  kin_f: ['My crew behind', 'My crew ahead'], kin_s: ['My crew on the right', 'My crew on the left'], dens: ['Crowded around me'], kincount: ['Many of my crew near'],
   wall_l: ['Wall on my left'], wall_f: ['Wall ahead'], wall_r: ['Wall on my right'],
   on_farm: ['Standing on a farm'], on_nest: ['Standing on a nest'], on_gran: ['Standing on a granary'], gran_store: ['Granary is stocked'],
   temp: ['Too cold', 'Too hot'], tox: ['Poison here'], light: ['Dark', 'Daylight'], sick: ['I am sick'],
@@ -124,7 +124,7 @@ export function guideHTML() {
 
 <details open><summary>Start here</summary>
 <ul>
-<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own. Each has a human name and belongs to a tribe with a title to match, such as the Retired Vegan Hippies tribe.</li>
+<li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own. Each has a human name and belongs to a crew with a title to match, such as the Retired Leaf Runners crew.</li>
 <li>It takes two to make a child. Children get a mix of both parents, plus the occasional surprise.</li>
 <li>Whoever does well leaves more young. Let it run, come back, and the dish will have moved on without you.</li>
 <li>Tap any creature to meet it. Tap the clapperboard up top to let the dish film itself.</li>
@@ -135,7 +135,7 @@ export function guideHTML() {
 <ul>
 <li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts. The clapperboard shows up at 1×.</li>
 <li><b>Eye</b>: what the dish shows. Every layer switches on by itself. Smells sit as a faint haze so the creatures stay in front; switch on <b>Strong smells</b>, or pick up a smell brush, to see them bold. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too. Hairs, thorns and finer details show up as you zoom in.</li>
-<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between houses, a city having a big day, a brand new tribe, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
+<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between families, a city having a big day, a brand new crew, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
 <li><b>Menu</b>: everything else.</li>
 </ul>
 <h4>Bottom of the screen</h4>
@@ -146,9 +146,9 @@ export function guideHTML() {
 </ul>
 <h4>Reading a creature</h4>
 <ul>
-<li>Its panel says what it is doing, how it feels, which tribe it belongs to, what it lives on, how it gets along and, in a big town, what job it holds. <b>More details</b> opens its genes, family and brain.</li>
+<li>Its panel says what it is doing, how it feels, which crew it belongs to, what it lives on, how it gets along and, in a big town, what job it holds. <b>More details</b> opens its genes, family and brain.</li>
 <li><b>Follow</b> keeps the camera on it. <b>Feed</b> is a kindness. <b>Clone</b> makes a slightly different copy by your hand, the one exception to the two parent rule.</li>
-<li>Its <b>looks</b> tell you how it eats. Vegan Hippies and Sunbathers are chubby and cute, with shiny eyes and bobbled feelers (Sunbathers wear petals). Buffet Regulars look shrewd. Grill Masters are dark, barbed and fanged, and Hostile CEOs are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
+<li>Its <b>looks</b> tell you how it eats. Leaf Runners and Stoop Sitters are chubby and cute, with shiny eyes and bobbled feelers (Stoop Sitters wear petals). Hustlers look shrewd. Enforcers are dark, barbed and fanged, and Kingpins are worse. Every diet has its own mouth. From far off, pills eat leaves, drops eat anything and red-edged darts hunt.</li>
 <li>Zoom in and a little icon over a head flags the urgent things: hurt, poisoned, sick, hungry or courting. Zoom right in for the rest: hunting, stealing, sharing, building and sticking together. The one you tapped shows all of its own.</li>
 <li>A colored <b>sash</b> behind the head means it works for its town. See <b>Big towns and city life</b>.</li>
 <li>Tap a creature and lines reach out: green to its best friend, red to its worst rival, gold to its closest family.</li>
@@ -156,9 +156,9 @@ export function guideHTML() {
 
 <details><summary>Eating, mating and eggs</summary>
 <ul>
-<li><b>The food chain</b> runs from Sunbathers and Vegan Hippies through the Buffet Regulars to Grill Masters and Hostile CEOs. Eating down the chain pays. Picking on your equals does not. Meat eaters are hard to bring down with teeth that were not made for hunting.</li>
+<li><b>The food chain</b> runs from Stoop Sitters and Leaf Runners through the Hustlers to Enforcers and Kingpins. Eating down the chain pays. Picking on your equals does not. Meat eaters are hard to bring down with teeth that were not made for hunting.</li>
 <li><b>Mating</b> is the only way the dish makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
-<li><b>Different tribes can pair up</b> when they live alike and their own tribe is scarce. The child takes the best of both.</li>
+<li><b>Different crews can pair up</b> when they live alike and their own crew is scarce. The child takes the best of both.</li>
 <li><b>Nest keepers</b>, from pure grazers to those that eat a bit of everything, carry the egg home and set it among the nests.</li>
 <li><b>Hunters</b>, the mostly meat crowd, mate on the move and carry the egg on their backs until it hatches.</li>
 <li><b>An egg left out</b> in the open spoils into scraps. An egg in reach of a hungry thief, or of a starving meat eater, is lunch.</li>
@@ -166,36 +166,36 @@ export function guideHTML() {
 
 <details><summary>Families, packs and towns</summary>
 <ul>
-<li><b>Family does not bite family</b>, and a tribe does not hold grudges against itself.</li>
-<li><b>Everyone has a way of doing things.</b> A <b>Group Chat</b> (hive mind) moves and panics as one. A <b>Book Club</b> (herd) guards its own. A <b>Black Friday Crowd</b> (horde) swarms strangers. A <b>Bowling League</b> (pack hunters) fans out and surrounds. A <b>Lurker</b> lies dead still, then pounces. An <b>Introvert</b> goes it alone.</li>
-<li><b>Friends pick parasites off each other</b>, and sometimes eat them. Group Chats and Book Clubs help their own tribe, family and friends. A Bowling League only helps its own team. Nobody else bothers.</li>
-<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes, six for towns where houses have moved in together. Cities go further still.</li>
+<li><b>Family does not bite family</b>, and a crew does not hold grudges against itself.</li>
+<li><b>Everyone has a way of doing things.</b> A <b>Syndicate</b> (hive mind) moves and panics as one. A <b>Street Gang</b> (herd) guards its own. A <b>Riot Mob</b> (horde) swarms strangers. A <b>Hit Squad</b> (pack hunters) fans out and surrounds. A <b>Stalker</b> lies dead still, then pounces. An <b>Lone Wolf</b> goes it alone.</li>
+<li><b>Friends pick parasites off each other</b>, and sometimes eat them. Syndicates and Street Gangs help their own crew, family and friends. A Hit Squad only helps its own team. Nobody else bothers.</li>
+<li><b>Towns</b> are nests packed tight with stone around them, gates, and fields inside. The more creatures call one home, the bigger it grows, in four sizes, six for towns where families have moved in together. Cities go further still.</li>
 <li><b>No family is guaranteed the crown.</b> One that outgrows the rest becomes the biggest target: parasites and egg thieves find it first, and crowd fever can break out in it. In Two Kingdoms the two crowns are measured against each other.</li>
 <li><b>Nothing sits around for free.</b> A nest nobody guards gets wrecked by the next hungry stranger. Fields and stone that nobody tends crumble.</li>
 <li><b>Neighbors</b> are chosen on merit. Peaceful grazers drift together and do each other good, which draws the borders. Anything frightening gets room.</li>
 <li><b>Friends and grudges</b> are earned. Close pairs share food and raise stronger young.</li>
 </ul></details>
 
-<details><summary>Houses</summary>
+<details><summary>Families</summary>
 <ul>
-<li>Every town grows a <b>house</b> around it, named for whoever started it. Group Chats, Book Clubs, Black Friday Crowds and Bowling Leagues feel part of one. Introverts, Lurkers and pests do not.</li>
-<li><b>Friends get taken in</b>, whatever their family or tribe, and warm dishes will even take in a stranger at the door. The well fed put something on the house table for the hungry.</li>
-<li><b>Two houses that crowd each other</b> come to a head. They either <b>move in together</b>, making one bigger and more mixed town, or go to <b>war</b>.</li>
+<li>Every town grows a <b>family</b> around it, named for whoever started it. Syndicates, Street Gangs, Riot Mobs and Hit Squads feel part of one. Lone Wolfs, Stalkers and pests do not.</li>
+<li><b>Friends get taken in</b>, whatever their family or crew, and warm dishes will even take in a stranger at the door. The well fed put something on the family table for the hungry.</li>
+<li><b>Two families that crowd each other</b> come to a head. They either <b>move in together</b>, making one bigger and more mixed town, or go to <b>war</b>.</li>
 <li><b>In a war</b>, some of each side march on the other's town while the rest mind the nests. It ends in a truce, a surrender, or the losers packing up to start again somewhere else.</li>
-<li><b>Big or restless houses split</b>, and the ones who leave walk off to found a colony.</li>
-<li><b>Every dish has its own customs</b>: some lean to moving in, some to fighting, some to scattering. See them under <b>Houses</b>, change them under <b>Dish and saving</b>.</li>
-<li>Challenges and Two Kingdoms have their own quarrels, so houses sit those out.</li>
+<li><b>Big or restless families split</b>, and the ones who leave walk off to found a colony.</li>
+<li><b>Every dish has its own customs</b>: some lean to moving in, some to fighting, some to scattering. See them under <b>Families</b>, change them under <b>Dish and saving</b>.</li>
+<li>Challenges and Two Kingdoms have their own quarrels, so families sit those out.</li>
 </ul></details>
 
 <details><summary>Big towns and city life</summary>
 <ul>
-<li>Once a town has about two dozen residents, its tribes take on <b>jobs</b>. Every tribe of a decent size runs one, and the smaller ones pitch in.</li>
+<li>Once a town has about two dozen residents, its crews take on <b>jobs</b>. Every crew of a decent size runs one, and the smaller ones pitch in.</li>
 <li><b style="color:#e0a83e">Public Works</b> patches the walls. <b style="color:#74c45c">Garden Club</b> keeps the town fields. <b style="color:#d8554a">Neighborhood Watch</b> walks the beat and runs off trouble. <b style="color:#58a6e4">Grocery Run</b> carries food to hungry neighbors. <b style="color:#dc8cc6">Daycare</b> feeds the little ones and keeps the nest eggs warm.</li>
-<li><b>Tribes worry about their part.</b> It builds when their job is going badly, and faster in a city where they are outnumbered or the walls have no room to grow. Worried workers try harder. Zoom right in and a thought bubble flags them.</li>
-<li>When worry boils over, a tribe may <b>swap jobs</b> with a calmer one, or <b>walk out</b> and found a house of its own.</li>
+<li><b>Crews worry about their part.</b> It builds when their job is going badly, and faster in a city where they are outnumbered or the walls have no room to grow. Worried workers try harder. Zoom right in and a thought bubble flags them.</li>
+<li>When worry boils over, a crew may <b>swap jobs</b> with a calmer one, or <b>walk out</b> and found a family of its own.</li>
 <li>A well-fed colony with strong social ties can grow into a <b>city</b>. It extends its woven walls and opens more nests. Some motes move in when they find better conditions than they had at home.</li>
 <li>The dish rim and nearby settlements can hem in a city. Hunger and a falling population can shrink it, and a settlement that empties out is abandoned.</li>
-<li>How often depends on the dish's <b>ambition</b>, with a slider under <b>Dish and saving</b>. <b>Houses</b> lists the big towns, who does what and who is losing sleep.</li>
+<li>How often depends on the dish's <b>ambition</b>, with a slider under <b>Dish and saving</b>. <b>Families</b> lists the big towns, who does what and who is losing sleep.</li>
 <li>Challenges and Two Kingdoms sit this out too.</li>
 </ul></details>
 
@@ -209,8 +209,8 @@ export function guideHTML() {
 
 <details><summary>Trouble makers</summary>
 <ul>
-<li><b>Freeloaders</b> (parasites) latch onto bigger bodies and drink. Between hosts they get by on scraps. They court like anyone else, and their eggs ride along on the host.</li>
-<li><b>Porch Pirates</b> (egg thieves) are lean, long snouted and mostly scraping by on leftovers. One that gets hungry enough will chew through a wall to see what is behind it, take an egg, and leave the rest alone for a while.</li>
+<li><b>Leeches</b> (parasites) latch onto bigger bodies and drink. Between hosts they get by on scraps. They court like anyone else, and their eggs ride along on the host.</li>
+<li><b>Egg Snatchers</b> (egg thieves) are lean, long snouted and mostly scraping by on leftovers. One that gets hungry enough will chew through a wall to see what is behind it, take an egg, and leave the rest alone for a while.</li>
 <li><b>Plague</b> spreads by touch and changes as it goes. Survivors resist it, until it learns.</li>
 <li><b>Newcomers.</b> If the hunters, parasites or thieves run thin, a new party eventually wanders in from the edge. Switching off random events keeps them gone, and stops crowd fever too.</li>
 </ul></details>
@@ -225,7 +225,7 @@ export function guideHTML() {
 </ul>
 <h4>Climate</h4>
 <ul>
-<li><b>Heat</b>, <b>cold</b> and <b>poison</b>. Every tribe has a comfort zone and will move to keep it.</li>
+<li><b>Heat</b>, <b>cold</b> and <b>poison</b>. Every crew has a comfort zone and will move to keep it.</li>
 <li><b>Smells</b> are their language. <b>Red</b> means blood and alarm, <b>green</b> means food this way, <b>blue</b> means this ground is taken.</li>
 </ul>
 <h4>Powers</h4>
@@ -249,7 +249,7 @@ export function guideHTML() {
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
 <li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 60 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
 <li><b>The Big City</b> opens on day 22 with a metropolis and two more settlements already standing.</li>
-<li><b>Evolved worlds</b> start twenty-three days in, with towns and houses already there. <b>Day 1</b> starts clean.</li>
+<li><b>Evolved worlds</b> start twenty-three days in, with towns and families already there. <b>Day 1</b> starts clean.</li>
 <li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>
 
@@ -272,7 +272,7 @@ export function guideHTML() {
 
 <details><summary>Bodies</summary>
 <ul>
-<li><b>Twelve looks</b>: caterpillar, minnow, trilobite, clear microbe, arrowback, leaf glider, beetle, jellyfish, manta ray and shell snail, plus the freeloader and the masked porch pirate. Colors, markings, eyes and jaws run in families. Diet decides whether they come out soft or sharp.</li>
+<li><b>Twelve looks</b>: caterpillar, minnow, trilobite, clear microbe, arrowback, leaf glider, beetle, jellyfish, manta ray and shell snail, plus the leech and the masked porch pirate. Colors, markings, eyes and jaws run in families. Diet decides whether they come out soft or sharp.</li>
 <li>Shape is a bargain. Long bodies are fast and turn badly. Thick ones store more. Legs help the turning and add drag. Armor saves your hide and costs dinner.</li>
 <li><b>Arms</b> carry weapons (claws, spear, club) or gathering hands (pincers, scoop, rake). They go where their owner is headed: paddling along, reaching for what is ahead, jabbing in a fight and stuffing food in its mouth.</li>
 <li><b>Extras</b> that evolution can pick up: a stinger, camouflage and a speed boost.</li>
@@ -288,7 +288,7 @@ export function guideHTML() {
 <details><summary>The land and the story</summary>
 <ul>
 <li>A day lasts 200 seconds. Plants grow in meadows, best by daylight and on rich soil. A full patch sends its seed elsewhere, and whatever nobody eats withers back into the ground. Overgraze the soil and it needs a rest. The top of the dish runs cooler than the bottom.</li>
-<li><b>The creatures</b> lists every tribe, living and gone, with a family tree and records. Rename any tribe you like.</li>
+<li><b>The creatures</b> lists every crew, living and gone, with a family tree and records. Rename any crew you like.</li>
 <li><b>The story</b> is the dish's diary: firsts, feuds, dynasties, obituaries and the year in review.</li>
 </ul></details>
 
@@ -302,14 +302,14 @@ export function guideHTML() {
 <details><summary>Things to try</summary>
 <ul>
 <li>Turn on director mode and put your feet up.</li>
-<li>Zoom right in on a Grill Master. Then find a Vegan Hippie to recover.</li>
-<li>Follow a Lurker. Be patient.</li>
-<li>Drop some freeloaders on a Book Club and watch the friends get to work.</li>
+<li>Zoom right in on an Enforcer. Then find a Leaf Runner to recover.</li>
+<li>Follow a Stalker. Be patient.</li>
+<li>Drop some leeches on a Street Gang and watch the friends get to work.</li>
 <li>Start Two Kingdoms and pick a side.</li>
-<li>Drop Porch Pirates next to a big town and watch the walls.</li>
+<li>Drop Egg Snatchers next to a big town and watch the walls.</li>
 <li>Slide your dish's customs all the way to fighting, or all the way to colonies, and come back tomorrow.</li>
 <li>Open <b>The Big City</b>, star somebody on Daycare and read how it is going.</li>
-<li>Open <b>Houses</b>, tap one at war and turn the director on.</li>
+<li>Open <b>Families</b>, tap one at war and turn the director on.</li>
 <li>Steer an immortal straight through somebody's gate. Or through the wall.</li>
 <li>Beat both challenges. Then do it without Smite.</li>
 </ul></details>`;
@@ -324,9 +324,9 @@ export function aboutHTML() {
 <li>It takes two. Eggs are carried, nested, guarded and stolen.</li>
 <li>Friends who pick parasites off each other.</li>
 <li>Towns that grow with their residents, and no guaranteed winner.</li>
-<li>Houses that take in friends, move in together, go to war and send out colonies, in customs that differ from dish to dish.</li>
-<li>Towns with big ideas: now and then a city goes up, and its tribes take on jobs, worry about them and sometimes quit.</li>
-<li>Every creature with a human name, every tribe with a title to match.</li>
+<li>Families that take in friends, move in together, go to war and send out colonies, in customs that differ from dish to dish.</li>
+<li>Towns with big ideas: now and then a city goes up, and its crews take on jobs, worry about them and sometimes quit.</li>
+<li>Every creature with a human name, every crew with a title to match.</li>
 <li>Looks you can read: cute leaf eaters, frightening hunters, and arms that reach where their owner is headed.</li>
 <li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>
 <li>Director mode. Sit back.</li>

@@ -1,24 +1,24 @@
 // Tribe titles, and the one place that turns a title into words for a sentence.
-// kinds get human titles to match their human names: a little something about them, then what they obviously are
-export const KIND_MOD = ['Retired', 'Part-Time', 'Self-Taught', 'Night-Shift', 'Semi-Pro', 'Aspiring', 'Suburban', 'Freelance', 'Certified', 'Overcaffeinated', 'Reformed', 'Downtown', 'Off-Grid', 'Loud', 'Polite', 'Anxious', 'Undercover', 'Amateur', 'Veteran', 'Discount', 'Deluxe', 'Seasonal', 'Sleepy', 'Competitive', 'Small-Town', 'Weekend', 'Unlicensed', 'Retro', 'Gluten-Free', 'Honorary'];
+// a crew gets a street title: a little something about them, then what they obviously are for a living
+export const KIND_MOD = ['Back-Alley', 'Two-Bit', 'Shady', 'Crooked', 'Dirty', 'Low-Rent', 'Strung-Out', 'Busted', 'Greasy', 'Sleazy', 'Washed-Up', 'Wanted', 'Paroled', 'Backstabbing', 'Cutthroat', 'Gutter', 'East Side', 'West Side', 'South Side', 'Dockside', 'Midnight', 'Bootleg', 'Grimy', 'No-Good', 'Heavy', 'Mean', 'Broke', 'Mouthy', 'Hardboiled', 'Skid Row'];
 export const KIND = {
-  sun: ['Sunbather', 'Tanning Addict', 'Beach Bum', 'Solar Salesman', 'Lawn Chair Dad', 'Poolside Napper', 'Vitamin D Fan', 'Hammock Tester'],
-  plant: ['Vegan Hippie', 'Granola Mom', 'Salad Influencer', 'Kombucha Brewer', 'Tofu Preacher', 'Market Regular', 'Yoga Instructor', 'Plant Parent', 'Smoothie Intern', 'Birdwatcher', 'Quinoa Dad', 'Herbal Tea Snob'],
-  club: ['HOA President', 'Potluck Host', 'PTA Treasurer', 'Block Captain', 'Choir Alto', 'Scout Leader', 'Quilting Champ', 'Bake Sale Boss'],
-  mix: ['Buffet Regular', 'Coupon Clipper', 'Flea Market Dealer', 'Gas Station Chef', 'Yard Sale Shark', 'Leftover Enjoyer', 'Food Truck Critic', 'Sample Collector', 'Snack Accountant', 'Brunch Crasher'],
-  meat: ['Grill Master', 'Brisket Dad', 'Gym Bro', 'Steak Regular', 'Debt Collector', 'Car Salesman', 'Repo Agent', 'Protein Shaker', 'Wing Night Champ', 'Deli Menace'],
-  para: ['Couch Surfer', 'Freeloader', 'Plus One', 'Rent Dodger', 'Fridge Raider', 'Wifi Borrower'],
-  brood: ['Porch Pirate', 'Cookie Bandit', 'Midnight Snacker', 'Package Swiper', 'Pantry Burglar', 'Lunch Thief'],
+  sun: ['Corner Loafer', 'Stoop Sitter', 'Rooftop Lookout', 'Park Bench Bum', 'Sidewalk Drifter', 'Tanning Hustler', 'Porch Squatter', 'Soapbox Preacher'],
+  plant: ['Leaf Runner', 'Moss Pusher', 'Fungus Cook', 'Spore Dealer', 'Salad Smuggler', 'Mulch Mule', 'Mushroom Mule', 'Green Fiend', 'Compost Bootlegger', 'Crumb Runner', 'Sprout Fence', 'Weed Whacker'],
+  club: ['Street Crew Regular', 'Block Boy', 'Social Club Regular', 'Union Goon', 'Racketeer', 'Alley Choirboy', 'Neighborhood Fixer', 'Corner Boy'],
+  mix: ['Pawn Shop Rat', 'Dumpster Diver', 'Hustler', 'Grifter', 'Card Shark', 'Swindler', 'Scrap Peddler', 'Chop Shop Hand', 'Loan Shark', 'Con Artist'],
+  meat: ['Leg Breaker', 'Enforcer', 'Hitter', 'Butcher', 'Cleaver', 'Knuckle Dragger', 'Repo Thug', 'Torpedo', 'Bone Collector', 'Kneecapper'],
+  para: ['Leech', 'Bloodsucker', 'Mooch', 'Freeloader', 'Shakedown Artist', 'Hanger-On'],
+  brood: ['Egg Snatcher', 'Cradle Robber', 'Pickpocket', 'Cat Burglar', 'Egg Thief', 'Porch Pirate'],
 };
 
 const NOUNS = Object.values(KIND).flat();
-const plural = n => (/Salesman$/.test(n) ? n.slice(0, -3) + 'men' : /Thief$/.test(n) ? n.slice(0, -1) + 'ves' : /(s|x|ch|sh)$/.test(n) ? n + 'es' : n + 's');
-// "Anxious Tanning Addict" reads as "the Anxious Tanning Addicts tribe". Names a player made up are left as typed: "the Bowling Night tribe".
+const plural = n => (/-On$/.test(n) ? n.slice(0, -3) + 's-On' : /Thief$/.test(n) ? n.slice(0, -1) + 'ves' : /(s|x|ch|sh)$/.test(n) ? n + 'es' : n + 's');
+// "Anxious Tanning Addict" reads as "the Anxious Tanning Addicts tribe". Names a player made up are left as typed: "the Bowling Night crew".
 export function tribe(name, cap) {
-  let n = String(name || 'unknown').trim().replace(/^the\s+/i, '').replace(/\s+tribe$/i, '');
+  let n = String(name || 'unknown').trim().replace(/^the\s+/i, '').replace(/\s+(?:tribe|crew)$/i, '');
   if (NOUNS.some(k => n === k || n.endsWith(' ' + k))) n = plural(n);
-  return (cap ? 'The ' : 'the ') + n + ' tribe';
+  return (cap ? 'The ' : 'the ') + n + ' crew';
 }
 // short forms, for captions: "Anxious Quinoa Dad" is a "Quinoa Dad", and together they are the "Quinoa Dads". Names a player made up stay whole.
 export const kindOf = name => { const n = String(name || 'stranger').trim(); return NOUNS.find(k => n === k || n.endsWith(' ' + k)) || n; };
-export const nick = name => { const n = String(name || 'unknown').trim().replace(/^the\s+/i, '').replace(/\s+tribe$/i, ''), k = NOUNS.find(k => n === k || n.endsWith(' ' + k)); return k ? plural(k) : n + ' tribe'; };
+export const nick = name => { const n = String(name || 'unknown').trim().replace(/^the\s+/i, '').replace(/\s+(?:tribe|crew)$/i, ''), k = NOUNS.find(k => n === k || n.endsWith(' ' + k)); return k ? plural(k) : n + ' crew'; };

@@ -303,6 +303,6 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
   const sky = (score, kind, key, vars, tone) => add(score, kind, key, { group: 'sky', a: centre, wide: true, vars, tone: tone || 'calm', zoom: whole, end: 5.5 });
   if (mem.weather && w.t - mem.weather.t < 8) sky(100, mem.weather.k, 'wx' + Math.floor(mem.weather.t), {}, /plague|spill|meteor/.test(mem.weather.k) ? 'danger' : 'calm');
   if (mem.sky && w.t - mem.sky.t < 6) sky(58, mem.sky.k, 'sk' + Math.floor(mem.sky.t / 10), {});
-  sky(12, 'wide', 'wide', { n: Math.floor(w.t / S.DAY) + 1, k: w.motes.length, x: w.stats.species + (w.stats.species === 1 ? ' tribe' : ' tribes') });
+  sky(12, 'wide', 'wide', { n: Math.floor(w.t / S.DAY) + 1, k: w.motes.length, x: w.stats.species + (w.stats.species === 1 ? ' crew' : ' crews') });
   return out;
 }

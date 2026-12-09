@@ -121,7 +121,7 @@ function showAway(away, r) {
   const o = $('over'); o.style.display = 'flex'; reportOpen = true;
   const row = (a, b) => `<div class="arow"><span>${a}</span><b>${b}</b></div>`, days = r.simSec / DAY;
   let rows = row('Creatures', `${r.popBefore} → ${r.popAfter}`) + row('Born', r.births) + row('Died', r.deaths + (r.kills ? ` <small>(${r.kills} caught)</small>` : ''))
-    + row('Eggs laid · hatched · eaten', `${r.laid} · ${r.hatched} · ${r.eaten}`) + row('New tribes · died out', `${r.newSp} · ${r.extinct}`)
+    + row('Eggs laid · hatched · eaten', `${r.laid} · ${r.hatched} · ${r.eaten}`) + row('New crews · died out', `${r.newSp} · ${r.extinct}`)
     + row('Nests standing', `${r.nests[0]} → ${r.nests[1]}`) + row('Walls standing', `${r.walls[0]} → ${r.walls[1]}`) + row('Things built', r.built);
   const ch = challengeState(w); if (ch) rows += row(ch.done ? 'Challenge' : 'Challenge: days left', ch.done ? (ch.done === 'won' ? 'won' : 'lost') : ch.left.toFixed(1)) + row('Challenge count (need ' + ch.need + ')', ch.have);
   const favs = r.favs.slice(0, 6).map(f => `<li>★ ${esc(f.name)}: ${f.gone ? 'no longer in the dish' : `${f.kids} new ${f.kids === 1 ? 'child' : 'children'}, ${f.kills} ${f.kills === 1 ? 'catch' : 'catches'}`}</li>`).join('');
@@ -552,7 +552,7 @@ let lastInsp = 0, showBrain = false, showMore = false, inspDown = false, showWir
 insp.addEventListener('pointerdown', () => { inspDown = true; });
 addEventListener('pointerup', () => setTimeout(() => { inspDown = false; }, 80));
 addEventListener('pointercancel', () => { inspDown = false; });
-const dietLabel = d => d < 0.2 ? 'Vegan Hippie' : d < 0.45 ? 'Salad Curious' : d < 0.7 ? 'Buffet Regular' : 'Grill Master';
+const dietLabel = d => d < 0.2 ? 'Leaf Runner' : d < 0.45 ? 'Part-Time Muscle' : d < 0.7 ? 'Hustler' : 'Enforcer';
 function bar(label, v, max = 1) { return `<span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></b></i>`; }
 function renderInsp(force) {
   if (!force && inspDown) return;
@@ -668,7 +668,7 @@ const PAGES = [
   ['worlds', 'Worlds', 'The Lagoon, The Big City and more'],
   ['workshop', 'Workshop', 'Build a creature of your own'],
   ['species', 'The creatures', 'Who is winning, and who is gone'],
-  ['houses', 'Houses', 'Big towns, jobs and feuds'],
+  ['houses', 'Families', 'Big towns, jobs and feuds'],
   ['diary', 'The story', 'Firsts, feuds and farewells'],
   ['journals', 'Immortal journals', 'Your favorites, in full'],
   ['guide', 'How it works', 'The rules of the dish'],
@@ -679,7 +679,7 @@ const PAGES = [
 ];
 const HOME = [['Play', ['worlds', 'workshop']], ['Watch', ['species', 'houses', 'diary', 'journals']], ['Learn', ['guide', 'tour', 'about']], ['This device', ['dish', 'install']]];
 const GROUPPAGES = { life: ['species', 'tree', 'stats'], story: ['diary', 'stars'] };
-const SUBNAMES = { species: 'Tribes', tree: 'Family tree', stats: 'Stats', diary: 'Diary', stars: 'Starred' };
+const SUBNAMES = { species: 'Crews', tree: 'Family tree', stats: 'Stats', diary: 'Diary', stars: 'Starred' };
 // ---------- one immortal's journal ----------
 let jid = 0, jfilter = 'all', jall = false;
 function renderJournal() {
@@ -775,7 +775,7 @@ function renderMenu() {
     mbody.onclick = e => { const b = e.target.closest('[data-at]'); if (!b) return; const [x, y] = b.dataset.at.split(',').map(Number); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; follow = false; camGoal = null; updChip(); cam.x = x; cam.y = y; cam.z = Math.max(cam.z, 1.2); };
   } else if (menuTab === 'species') {
     const list = [...w.species.values()].sort((a, b) => (b.count - a.count) || (a.ext - b.ext));
-    mbody.innerHTML = `<div class="dim">Nobody designed these. A new tribe appears when a family drifts far enough from its cousins. Tap one to meet a member.</div>` + list.slice(0, 80).map(s => `<div class="row" data-sp="${s.id}"><span class="dot" style="background:${pal(s.hue, s.ext ? -24 : 4)}"></span><b>${esc(s.name)}</b> ${s.ext ? '<span class="dim">extinct day ' + dayOf(s.ext) + '</span>' : (s.count ? `<button data-spot="${s.id}" class="${spot === s.id ? 'on' : ''}" style="padding:1px 9px;margin-left:4px;min-height:36px">Spotlight</button>${s.count <= 3 && s.peak >= 8 ? `<button data-help="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px">Help</button>` : ''}` : '') + `<button data-ren="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px" aria-label="Rename">Rename</button>`}<br><span class="dim">alive ${s.count} · peak ${s.peak} · born day ${dayOf(s.born)}${s.par && w.species.get(s.par) ? ' · from ' + esc(tribe(w.species.get(s.par).name)) : ''}</span></div>`).join('');
+    mbody.innerHTML = `<div class="dim">Nobody designed these. A new crew appears when a family drifts far enough from its cousins. Tap one to meet a member.</div>` + list.slice(0, 80).map(s => `<div class="row" data-sp="${s.id}"><span class="dot" style="background:${pal(s.hue, s.ext ? -24 : 4)}"></span><b>${esc(s.name)}</b> ${s.ext ? '<span class="dim">extinct day ' + dayOf(s.ext) + '</span>' : (s.count ? `<button data-spot="${s.id}" class="${spot === s.id ? 'on' : ''}" style="padding:1px 9px;margin-left:4px;min-height:36px">Spotlight</button>${s.count <= 3 && s.peak >= 8 ? `<button data-help="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px">Help</button>` : ''}` : '') + `<button data-ren="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px" aria-label="Rename">Rename</button>`}<br><span class="dim">alive ${s.count} · peak ${s.peak} · born day ${dayOf(s.born)}${s.par && w.species.get(s.par) ? ' · from ' + esc(tribe(w.species.get(s.par).name)) : ''}</span></div>`).join('');
     mbody.onclick = e => {
       const rn = e.target.closest('[data-ren]'); if (rn) { const sp = w.species.get(+rn.dataset.ren); const nn = sp && prompt('Name this tribe (one creature, such as Gym Bro)', sp.name); if (nn) { sp.name = nn.slice(0, 28); renderMenu(); } return; }
       const hp = e.target.closest('[data-help]'); if (hp) { const n = S.helpSpecies(w, +hp.dataset.help); menu.style.display = 'none'; showHint('', n ? 'You gave the last ' + n + ' a hand: food, a nest and some energy.' : 'There is nobody left to help.'); return; }
@@ -783,7 +783,7 @@ function renderMenu() {
   } else if (menuTab === 'tree') {
     renderTree();
   } else if (menuTab === 'diary') {
-    const FILT = [['all', 'Everything'], ['year', 'Years'], ['first', 'Firsts'], ['species', 'Tribes'], ['house', 'Houses'], ['event', 'Events'], ['rival', 'Rivals'], ['life', 'Lives'], ['fav', 'Stars']];
+    const FILT = [['all', 'Everything'], ['year', 'Years'], ['first', 'Firsts'], ['species', 'Crews'], ['house', 'Families'], ['event', 'Events'], ['rival', 'Rivals'], ['life', 'Lives'], ['fav', 'Stars']];
     const rows = S.allLog(w).filter(l => diaryFilter === 'all' || l.kind === diaryFilter).reverse().slice(0, 300);
     mbody.innerHTML = `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">${FILT.map(([k, l]) => `<button data-df="${k}" class="${diaryFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>` +
       (rows.map(l => `<div class="row k-${String(l.kind).replace(/\W/g, '')}"><span class="dim">${stamp(l.t)}</span> ${esc(l.text)}</div>`).join('') || '<div class="dim">Nothing here yet.</div>');
@@ -792,13 +792,13 @@ function renderMenu() {
     mbody.onclick = null;
     const c = w.counters, f = w.fame, st = w.stats;
     const fr = (k, label, unit = '') => f[k] ? `<div class="row">${label}: <b>${esc(f[k].name)}</b> ${Math.round(f[k].val)}${unit} <span class="dim">(${esc((w.species.get(f[k].sp) || { name: '?' }).name)})</span></div>` : '';
-    mbody.innerHTML = `<canvas id="graph" style="width:100%;height:150px;background:#0a0f16;border-radius:6px"></canvas><div class="dim">white: population · blue: tribes ×10 · green: avg brain size ×5</div>
-    <div class="row">Day ${dayOf(w.t)} · population ${st.pop} · tribes alive ${st.species} · food ${st.food} · structures ${st.struct}</div>
+    mbody.innerHTML = `<canvas id="graph" style="width:100%;height:150px;background:#0a0f16;border-radius:6px"></canvas><div class="dim">white: population · blue: crews ×10 · green: avg brain size ×5</div>
+    <div class="row">Day ${dayOf(w.t)} · population ${st.pop} · crews alive ${st.species} · food ${st.food} · structures ${st.struct}</div>
     <div class="row">Average brain: ${(st.conns || 0).toFixed(1)} connections, ${(st.hid || 0).toFixed(2)} hidden neurons · average diet ${(st.diet || 0).toFixed(2)}</div>
-    <div class="row">Births ${c.births} · eggs laid ${c.eggsLaid || 0} · crosses between tribes ${c.hybrids || 0} · deaths ${c.deaths} · kills ${c.kills} · built ${c.built} · torn down ${c.dug}</div>
+    <div class="row">Births ${c.births} · eggs laid ${c.eggsLaid || 0} · crosses between crews ${c.hybrids || 0} · deaths ${c.deaths} · kills ${c.kills} · built ${c.built} · torn down ${c.dug}</div>
     <div class="row">Friendships formed ${c.friends} · grudges ${c.grudges} · energy fed to relatives ${Math.round(c.famGifts)} · devoted-pair children ${c.devoted} · inbred births ${c.inbred}</div>
     ${housesStatsHTML(w)}
-    <div class="row">Energy shared ${Math.round(c.shared)} · stolen ${Math.round(c.stolen)} · hoarded ${Math.round(c.stored)} · tribes born ${c.newSpecies} · extinct ${c.extinct} · plagues ${c.plagues}</div>
+    <div class="row">Energy shared ${Math.round(c.shared)} · stolen ${Math.round(c.stolen)} · hoarded ${Math.round(c.stored)} · crews born ${c.newSpecies} · extinct ${c.extinct} · plagues ${c.plagues}</div>
     <h4>Records</h4>${fr('dynasty', 'Largest family', ' creatures')}${fr('oldest', 'Oldest', 's')}${fr('kids', 'Most children')}${fr('kills', 'Most kills')}${fr('brain', 'Biggest brain')}${fr('gen', 'Deepest generation')}`;
     drawGraph();
   } else if (menuTab === 'worlds') {
@@ -809,7 +809,7 @@ function renderMenu() {
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     mbody.innerHTML = '<div class="dim">Starting a world replaces this dish, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
       '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'An established nest at Day 22. Watch it spread, split or contract as food and families change.') +
-      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: houses moved in together and the biggest towns are a mix of tribes.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small houses and colonies all over the dish, and not all of them get along.') +
+      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: families moved in together and the biggest towns are a mix of crews.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small families and colonies all over the dish, and not all of them get along.') +
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A dish nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -834,8 +834,8 @@ function renderMenu() {
     <label class="wk">Most creatures at once <b id="vMax">${w.maxPop}</b><input id="sMax" type="range" min="100" max="1200" step="50" value="${w.maxPop}"></label>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="dim">A phone goes back to 450 at most the next time the app opens.</p>' : ''}
     <label class="wk">Food supply <b id="vFert">${w.fert}</b><input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"></label>
-    <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events and newcomers</label>
-    <p class="dim">Surprise weather, plague, meteors and crowd fever, plus fresh trouble wandering in when the hunters, parasites or egg thieves run thin.</p>
+    <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events and weather</label>
+    <p class="dim">Surprise weather, plague and meteors. Nothing steps in to save a kind that is losing.</p>
     ${customsSettingsHTML(w)}
     <h4 class="msec">Dish shape</h4>
     <div class="chips" id="shapes">${S.SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" class="${(w.shape || 'circle') === k ? 'on' : ''}"><svg viewBox="-720 -720 1440 1440" width="30" height="30" style="vertical-align:middle;margin-right:8px"><path d="${S.shapeRings(k).map(r => 'M' + r.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join('L') + 'Z').join('')}" fill="#58c08a55" fill-rule="evenodd" stroke="#9fe0bd" stroke-width="60"/></svg>${n}</button>`).join('')}</div>
@@ -886,7 +886,7 @@ function renderTree() {
   const walk = s => { order.push(s); for (const c of (kids.get(s.id) || []).sort((a, b) => a.born - b.born)) walk(c); };
   for (const r of (kids.get(0) || []).sort((a, b) => a.born - b.born)) walk(r);
   const rowH = 20, W2 = Math.max(300, mbody.clientWidth - 24), H2 = order.length * rowH + 30;
-  mbody.innerHTML = '<div class="dim">Every tribe and where it came from, oldest on the left. Solid dots are still alive, and bigger means more of them. Tap a row to meet one.</div><canvas id="tree" style="width:100%;height:' + H2 + 'px;background:#0a0f16;border-radius:6px;margin-top:6px"></canvas>';
+  mbody.innerHTML = '<div class="dim">Every crew and where it came from, oldest on the left. Solid dots are still alive, and bigger means more of them. Tap a row to meet one.</div><canvas id="tree" style="width:100%;height:' + H2 + 'px;background:#0a0f16;border-radius:6px;margin-top:6px"></canvas>';
   const cvT = $('tree'); cvT.width = W2 * dpr; cvT.height = H2 * dpr; const c = cvT.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const t0 = Math.min(0, ...order.map(s => s.born)), t1 = Math.max(w.t, t0 + 1), X = t => 12 + (t - t0) / (t1 - t0) * (W2 - 150), pos = new Map();
   order.forEach((s, i) => pos.set(s.id, [X(s.born), 18 + i * rowH]));
@@ -1828,7 +1828,7 @@ function frame(now) {
     hudT = now;
     const s = w.stats, tod = ((w.t % DAY) / DAY), moon = w.light < 0.5 ? '🌙' : '☀️';
     const dy = Math.floor(w.t / S.YEAR) + 1, dd = Math.floor((w.t % S.YEAR) / DAY) + 1;
-    $('hud').textContent = `${moon} ${dy > 1 ? 'Year ' + dy + ', day ' + dd : 'Day ' + dd} · ${w.motes.length} creatures · ${s.species} ${s.species === 1 ? 'tribe' : 'tribes'}` + (w.sick > 0 ? ` · ${w.sick} sick` : '');
+    $('hud').textContent = `${moon} ${dy > 1 ? 'Year ' + dy + ', day ' + dd : 'Day ' + dd} · ${w.motes.length} creatures · ${s.species} ${s.species === 1 ? 'crew' : 'crews'}` + (w.sick > 0 ? ` · ${w.sick} sick` : '');
     toastFeed();
     if (selId) renderInsp(false);
     if (follow && !selected()) { follow = false; inspHidden = false; renderInsp(true); }

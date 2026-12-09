@@ -1,6 +1,6 @@
 // Everything the director says. Short on purpose: a title and one line.
 // {a} is the one the camera is on, {b} the other one, {g} whoever steps in. Those names are coloured to match the rings on the dish.
-// {n} {k} numbers, {h} {i} house names, {t} a tribe's short name (only where the tribe is the point), {x} a plain word.
+// {n} {k} numbers, {h} {i} house names, {t} a crew's short name (only where the crew is the point), {x} a plain word.
 // To add a line, add it to a list. To add a moment, add an entry here and a finder in director-scenes.js.
 export const SAY = {
   // ---------- hunting ----------
@@ -33,7 +33,7 @@ export const SAY = {
   roadbirth: [['BORN ON THE ROAD'], ['{b} could not wait.']],
   // ---------- love and friends ----------
   court: [['COURTSHIP', 'SPARKS', 'A DATE', 'HELLO THERE'], ['{a} and {b} are getting close.', '{a} is sweet on {b}.', '{a} found {b}. Things are happening.', 'Look at {a} and {b}.']],
-  cross: [['AN UNLIKELY PAIR', 'FORBIDDEN-ISH'], ['{a} and {b}: a {t} and a {x}.', 'Different tribes, same idea: {a} and {b}.', 'The families will talk about {a} and {b}.']],
+  cross: [['AN UNLIKELY PAIR', 'FORBIDDEN-ISH'], ['{a} and {b}: a {t} and a {x}.', 'Different crews, same idea: {a} and {b}.', 'The families will talk about {a} and {b}.']],
   gotegg: [['AN EGG!', 'IT’S OFFICIAL', 'BABY NEWS'], ['{a} and {b} made an egg.', 'Congratulations, {a} and {b}.', 'One egg, two proud parents.']],
   nodate: [['JUST FRIENDS', 'NOT TODAY', 'AWKWARD'], ['{b} drifts off.', 'No spark for {a} and {b}.', 'Maybe next time, {a}.']],
   groom: [['GOT YOUR BACK', 'WHAT FRIENDS DO', 'SPA DAY'], ['{a} yanks a parasite off {b}.', '{a} saves {b} an itch.', '{b} owes {a} one.']],
@@ -62,7 +62,7 @@ export const SAY = {
   devoured: [['EATEN', 'TABLES TURNED', 'OUCH'], ['{g} ate {a}.', '{a} was on {g}’s menu.', 'So long, {a}. Signed, {g}.']],
   // ---------- houses (short takes on the household news) ----------
   war: [['WAR!', 'IT’S ON', 'WAR DECLARED'], ['{h} versus {i}.', '{h} and {i} want the same ground.', 'Gloves off: {h}, {i}.']],
-  merge: [['UNDER ONE ROOF', 'MOVING IN', 'MERGER'], ['{h} and {i} move in together.', 'Two houses, one town: {h} and {i}.', 'Say hello to the new neighbors: {h}, {i}.']],
+  merge: [['UNDER ONE ROOF', 'MOVING IN', 'MERGER'], ['{h} and {i} move in together.', 'Two families, one town: {h} and {i}.', 'Say hello to the new neighbors: {h}, {i}.']],
   surrender: [['SURRENDER', 'WHITE FLAG'], ['{i} gives up and moves in with {h}.', '{h} wins, and gets roommates.']],
   drivenout: [['DRIVEN OUT', 'EVICTED'], ['{i} loses the ground to {h}.', '{i} packs up. {h} stays.']],
   dust: [['THE DUST SETTLES', 'VICTORY'], ['{h} saw off {i}.', '{h} holds the field.']],

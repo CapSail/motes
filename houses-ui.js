@@ -1,6 +1,6 @@
 import { rim, weave, feather } from './nests.js';
 import { swimOf, SWIMMER } from './water.js';
-// Everything about houses that you can see: names over towns, war lines, parties on the road, the Houses page,
+// Everything about houses that you can see: names over towns, war lines, parties on the road, the Families page,
 // the line on a creature's panel and the dish's customs. The rules themselves are in houses.js.
 import { houseOf, housesOn, houseName, bonds } from './houses.js';
 import { customsName, customsText } from './customs.js';
@@ -37,7 +37,7 @@ const dot = c => `<span class="dot" style="background:${c}"></span>`;
 function jobLine(w, m, esc) {
   const j = jobOf(w, m); if (!j) return '';
   const v = mood(j.rec.w);
-  const tail = j.own ? `its tribe is ${FEEL[v]}${v === 'worried' ? ': ' + j.job.worry : ''}` : 'pitching in';
+  const tail = j.own ? `its crew is ${FEEL[v]}${v === 'worried' ? ': ' + j.job.worry : ''}` : 'pitching in';
   return `<div style="margin-top:4px">${dot(j.job.color)} ${esc(j.job.name)} in <b>${esc(cityName(w, j.t))}</b> <span class="dim">· ${esc(tail)}</span></div>`;
 }
 // one line for a creature's panel, plus its town job if it has one
@@ -52,19 +52,19 @@ export function houseLine(w, m, esc) {
   const h = houseOf(w, m);
   if (h) return `<div style="margin-top:6px"><b>${esc(houseName(h))}</b> <span class="dim">· ${h.pop} members · ${esc(houseStatus(w, h))}</span></div>` + jobLine(w, m, esc) + waterLine(w, m);
   if (!housesOn(w)) return waterLine(w, m);
-  return `<div class="dim" style="margin-top:6px">${bonds(m) ? 'No house yet.' : 'Not the house sort.'}</div>` + jobLine(w, m, esc) + waterLine(w, m);
+  return `<div class="dim" style="margin-top:6px">${bonds(m) ? 'No family yet.' : 'Not the family sort.'}</div>` + jobLine(w, m, esc) + waterLine(w, m);
 }
 
 // the big towns, who does what in each and who is losing sleep over it
 function townsHTML(w, esc) {
   const list = (w.towns || []).filter(t => t.city || (t.jobs && t.jobs.size)).sort((a, b) => !!b.city - !!a.city || b.pop - a.pop);
-  if (!list.length) return '<div class="dim" style="margin-top:10px">No big towns right now. Once a town has about two dozen residents its tribes take on jobs, and now and then one decides to build a city.</div>';
+  if (!list.length) return '<div class="dim" style="margin-top:10px">No big towns right now. Once a town has about two dozen residents its crews take on jobs, and now and then one decides to build a city.</div>';
   return '<h4 class="msec">Big towns</h4>' + list.map(t => {
     const all = [...(t.jobs || [])].sort((a, b) => b[1].w - a[1].w), more = all.length - 8;      // the most worried first
     const jobs = all.slice(0, 8).map(([sp, r]) => {
-      const s = w.species.get(sp), v = mood(r.w), name = s ? tribe(s.name).replace(/^the /i, '') : 'a tribe';
+      const s = w.species.get(sp), v = mood(r.w), name = s ? tribe(s.name).replace(/^the /i, '') : 'a crew';
       return `<br>${dot(JOBS[r.j].color)} ${esc(JOBS[r.j].name)}: ${esc(name)} <span class="dim">· ${FEEL[v]}${v === 'worried' ? ', ' + esc(JOBS[r.j].worry) : ''}</span>`;
-    }).join('') + (more > 0 ? `<br><span class="dim">and ${more} more ${more === 1 ? 'tribe' : 'tribes'} getting on with it</span>` : '');
+    }).join('') + (more > 0 ? `<br><span class="dim">and ${more} more ${more === 1 ? 'crew' : 'crews'} getting on with it</span>` : '');
     return `<button class="jrow" data-at="${Math.round(t.x)},${Math.round(t.y)}"><b>${esc(cityName(w, t))}</b> <span class="dim">· ${cityRank(t) || 'Big town'} · ${t.pop} residents</span>${jobs}</button>`;
   }).join('');
 }
@@ -74,32 +74,32 @@ const tally = c => `${c.takenIn || 0} taken in · ${count(c.mergers || 0, 'move 
 
 // the house line on the Stats page
 const townTally = c => `${count(c.dreams || 0, 'big plan', 'big plans')} · ${count(c.cities || 0, 'city', 'cities')} · ${count(c.metros || 0, 'metropolis', 'metropolises')} · ${count(c.swaps || 0, 'job swap', 'job swaps')} · ${count(c.walkouts || 0, 'walkout', 'walkouts')}`;
-export const housesStatsHTML = w => housesOn(w) ? `<div class="row">Houses: ${tally(w.counters)} · energy shared at the house table ${Math.round(w.counters.supper || 0)}</div><div class="row">Big towns: ${townTally(w.counters)} · groceries delivered ${w.counters.delivered || 0} · little ones minded ${w.counters.minded || 0}</div>` : '';
+export const housesStatsHTML = w => housesOn(w) ? `<div class="row">Houses: ${tally(w.counters)} · energy shared at the family table ${Math.round(w.counters.supper || 0)}</div><div class="row">Big towns: ${townTally(w.counters)} · groceries delivered ${w.counters.delivered || 0} · little ones minded ${w.counters.minded || 0}</div>` : '';
 
-// the Houses page. Tapping a house flies the camera to its biggest town (or to where it is headed)
+// the Families page. Tapping a house flies the camera to its biggest town (or to where it is headed)
 export function housesHTML(w, esc, pal) {
-  if (!housesOn(w)) return '<div class="dim">This world has its own quarrel to get on with, so houses sit it out. Try a Day 1 dish, an evolved world or any other preset.</div>';
+  if (!housesOn(w)) return '<div class="dim">This world has its own quarrel to get on with, so families sit it out. Try a Day 1 dish, an evolved world or any other preset.</div>';
   const c = w.customs, list = w.houses ? [...w.houses.values()].filter(h => h.pop).sort((a, b) => b.pop - a.pop) : [];
   const rows = list.map(h => {
     const members = w.motes.filter(m => m.hs === h.id), kinds = new Map();
     for (const m of members) kinds.set(m.sp, (kinds.get(m.sp) || 0) + 1);
     const top = [...kinds].sort((a, b) => b[1] - a[1])[0], sp = top && w.species.get(top[0]), t = mainTown(h);
     const where = h.trek ? [h.trek.x, h.trek.y] : t ? [t.x, t.y] : null;
-    return `<button class="jrow" ${where ? `data-at="${Math.round(where[0])},${Math.round(where[1])}"` : ''}><span class="dot" style="background:hsl(${hueOf(h)},46%,58%)"></span><b>${esc(houseName(h))}</b>${h.war ? ' ⚔️' : h.trek ? ' 🧳' : ''}<br><span class="dim">${h.pop} ${h.pop === 1 ? 'member' : 'members'} · ${h.towns.length} ${h.towns.length === 1 ? 'town' : 'towns'} · ${kinds.size} ${kinds.size === 1 ? 'tribe' : 'tribes'} under the roof${sp ? ' · mostly ' + esc(sp.name) : ''}<br>${esc(houseStatus(w, h))}${h.joined ? ' · taken in ' + h.joined + ' other ' + (h.joined === 1 ? 'house' : 'houses') : ''}${h.wins ? ' · wars won ' + h.wins : ''}</span></button>`;
+    return `<button class="jrow" ${where ? `data-at="${Math.round(where[0])},${Math.round(where[1])}"` : ''}><span class="dot" style="background:hsl(${hueOf(h)},46%,58%)"></span><b>${esc(houseName(h))}</b>${h.war ? ' ⚔️' : h.trek ? ' 🧳' : ''}<br><span class="dim">${h.pop} ${h.pop === 1 ? 'member' : 'members'} · ${h.towns.length} ${h.towns.length === 1 ? 'town' : 'towns'} · ${kinds.size} ${kinds.size === 1 ? 'crew' : 'crews'} under the roof${sp ? ' · mostly ' + esc(sp.name) : ''}<br>${esc(houseStatus(w, h))}${h.joined ? ' · taken in ' + h.joined + ' other ' + (h.joined === 1 ? 'family' : 'families') : ''}${h.wins ? ' · wars won ' + h.wins : ''}</span></button>`;
   }).join('');
   return `<div class="row"><b>${esc(customsName(c))}.</b> <span class="dim">${esc(customsText(c))}</span></div>
     <div class="dim">So far: ${tally(w.counters)}.</div>
     ${townsHTML(w, esc)}
-    <h4 class="msec">Houses</h4>
-    ${rows || '<div class="dim" style="margin-top:10px">No houses yet. One forms when sociable creatures keep a town.</div>'}`;
+    <h4 class="msec">Families</h4>
+    ${rows || '<div class="dim" style="margin-top:10px">No families yet. One forms when sociable creatures keep a town.</div>'}`;
 }
 
 // the two customs you can change, for Dish and saving
 export function customsSettingsHTML(w) {
   if (!housesOn(w)) return '';
   const c = w.customs;
-  return `<h4 class="msec">House customs: <span id="cuName">${customsName(c)}</span></h4>
-    <label class="wk">When houses crowd: <b>fight</b> to <b>move in together</b><input id="sWarm" type="range" min="0" max="1" step="0.02" value="${c.warm}"></label>
+  return `<h4 class="msec">Family customs: <span id="cuName">${customsName(c)}</span></h4>
+    <label class="wk">When families crowd: <b>fight</b> to <b>move in together</b><input id="sWarm" type="range" min="0" max="1" step="0.02" value="${c.warm}"></label>
     <label class="wk">Wanderlust: <b>stay put</b> to <b>found colonies</b><input id="sWander" type="range" min="0" max="1" step="0.02" value="${c.wander}"></label>
     <label class="wk">Ambition: <b>small towns</b> to <b>giant cities</b><input id="sDream" type="range" min="0" max="1" step="0.02" value="${c.dream === undefined ? 0.5 : c.dream}"></label>
     <p class="dim" id="cuText">${customsText(c)}</p>`;

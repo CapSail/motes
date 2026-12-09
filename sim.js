@@ -16,8 +16,9 @@ import { hooks } from './hooks.js';
 import { rollCustoms, OLD_GUT } from './customs.js';
 import { housesInit } from './houses.js';
 import { cityInit } from './city.js';
+import { SOIL, CAPACITY, LAYOUTS, GROUND, bareHill, buryRocks, carve, foodSpot, livingSpot, openSoil, fillSoil, setMark, roomToDig } from './hill.js';
 import { setWater, copyWater, putWater, wetAt, ALGAE, aquaticBite } from './water.js';
-import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING, HUNT } from './eco.js';
+import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PEST, GROOM, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
 export const GN = Math.ceil((2 * R) / CELL);
@@ -116,8 +117,12 @@ const SYL = ['bo', 'zu', 'mi', 'ka', 'lo', 'pi', 'ta', 'ne', 'gu', 'fi', 'ra', '
 // creatures get American names: a first name, and children carry their parent's last name, so families are easy to spot
 const FIRST = ('James Mary Robert Patricia John Jennifer Michael Linda William Elizabeth David Barbara Richard Susan Joseph Jessica Thomas Sarah Charles Karen Christopher Lisa Daniel Nancy Matthew Betty Anthony Sandra Mark Ashley Donald Kimberly Steven Emily Paul Donna Andrew Michelle Joshua Carol Kenneth Amanda Kevin Melissa Brian Deborah George Stephanie Edward Rebecca Ronald Laura Timothy Sharon Jason Cynthia Jeffrey Kathleen Ryan Amy Jacob Angela Gary Shirley Nicholas Anna Eric Brenda Jonathan Pamela Stephen Emma Larry Nicole Justin Helen Scott Samantha Brandon Katherine Benjamin Christine Samuel Debra Frank Rachel Gregory Catherine Raymond Carolyn Alexander Janet Patrick Ruth Jack Maria Dennis Heather Jerry Diane Tyler Virginia Aaron Julie Jose Joyce Adam Victoria Henry Olivia Nathan Kelly Douglas Christina Zachary Lauren Peter Joan Kyle Evelyn Walter Judith Ethan Megan Jeremy Cheryl Harold Andrea Keith Hannah Christian Martha Roger Jacqueline Noah Frances Gerald Gloria Carl Ann Terry Teresa Sean Kathryn Austin Sara Arthur Janice Lawrence Jean Jesse Alice Dylan Madison Bryan Doris Joe Abigail Jordan Julia Billy Judy Bruce Grace Albert Denise Willie Amber Gabriel Marilyn Logan Beverly Alan Danielle Juan Theresa Wayne Sophia Roy Marie Ralph Diana Randy Brittany Eugene Natalie Vincent Isabella Russell Charlotte Elijah Rose Louis Alexis Bobby Kayla Philip Buddy Johnny Maggie Cooper Riley Casey Skyler Jamie Taylor Morgan Cody Hunter Brooke Dakota Tucker Sadie Lucy Hazel Ruby Scout Jax Cash Daisy Piper').split(' ');
 const LAST = ('Smith Johnson Williams Brown Jones Garcia Miller Davis Rodriguez Martinez Hernandez Lopez Gonzalez Wilson Anderson Thomas Taylor Moore Jackson Martin Lee Perez Thompson White Harris Sanchez Clark Ramirez Lewis Robinson Walker Young Allen King Wright Scott Torres Nguyen Hill Flores Green Adams Nelson Baker Hall Rivera Campbell Mitchell Carter Roberts Gomez Phillips Evans Turner Diaz Parker Cruz Edwards Collins Reyes Stewart Morris Morales Murphy Cook Rogers Gutierrez Ortiz Morgan Cooper Peterson Bailey Reed Kelly Howard Ramos Kim Cox Ward Richardson Watson Brooks Chavez Wood James Bennett Gray Mendoza Ruiz Hughes Price Alvarez Castillo Sanders Patel Myers Long Ross Foster Jimenez Powell Jenkins Perry Russell Sullivan Bell Coleman Butler Henderson Barnes Fisher Vasquez Simmons Romero Jordan Patterson Alexander Hamilton Graham Reynolds Griffin Wallace Moreno West Cole Hayes Bryant Herrera Gibson Ellis Tran Medina Aguilar Stevens Murray Ford Castro Marshall Owens Harrison Fernandez McDonald Woods Washington Kennedy Wells Vargas Henry Chen Freeman Webb Tucker Guzman Burns Crawford Olson Simpson Porter Hunter Gordon Mendez Silva Shaw Snyder Mason Dixon Munoz Hunt Hicks Holmes Palmer Wagner Black Robertson Boyd Rose Stone Salazar Fox Warren Mills Meyer Rice Schmidt Garza Daniels Ferguson Nichols Stephens Soto Weaver Ryan Gardner Payne Grant Dunn Kelley Spencer Hawkins Arnold Pierce Vazquez Hansen Peters Santos Hart Bradley Knight Elliott Cunningham Duncan Armstrong Hudson Carroll Lane Riley Andrews Alvarado Ray Delgado Berry Perkins Hoffman Johnston Matthews Pena Richards Contreras Willis Carpenter Lawrence Sandoval Guerrero George Chapman Rios Estrada Ortega Watkins Greene Nunez Wheeler Valdez Harper Burke Larson Santiago Maldonado Morrison Franklin Carlson Austin Dominguez Carr Lawson Jacobs OBrien Lynch Singh Vega Bishop Montgomery Oliver Jensen Harvey Williamson Gilbert Dean Sims Espinoza Howell Li Wong Reid Hanson Le McCoy Garrett Burton Fuller Wang Weber Welch Rojas Lucas Marquez Fields Park Yang Little Banks Padilla Day Walsh Bowman Schultz Luna Fowler Mejia Davidson Acosta Brewer May Holland Juarez Newman Pearson Curtis Cortez Douglas Schneider Joseph Barrett Navarro Figueroa Keller Avila Wade Molina Stanley Hopkins Campos Barnett Bates Chambers Caldwell Beck Lambert Miranda Byrd Craig Ayala Lowe Frazier Powers Neal Leonard Gregory Carrillo Sutton Fleming Rhodes Shelton Schwartz Norris Jennings Watts Duran Walters Cohen McDaniel Moran Parks Steele McBride Bridges Dudley').split(' ');
+// the streets name their own: mob names come up first, everyday American ones fill out the block
+const MOB_FIRST = 'Vinny Sal Tony Frankie Nicky Rocco Vito Carmine Paulie Sonny Mickey Joey Louie Dom Enzo Gino Bruno Angelo Rico Dutch Moe Lucky Bugsy Knuckles Lefty Fingers Ace Spike Tank Brick Switch Razor Slim Snake Duke Butch Rocky Frank Eddie Jimmy Mikey Tommy Johnny Vic Nico Marco Luca Roxy Lola Ginger Dottie Peaches Trixie Mona Bonnie Vivian Dolores Flo Mae Stella Rita Kitty Carla Gina Connie Tess Sadie'.split(' ');
+const MOB_LAST = 'Russo Moretti Romano Marino Greco Bianchi Ferraro DeLuca Esposito Rizzo Caruso Malone Flynn Sullivan Doyle Quinn Gallo Vitale Corelli Knox Stone Mercer Cross Slade Graves Steele Moran Costello Lombardi Falcone Santoro Barone Cavallo Donnelly'.split(' ');
+const pickFrom = (a, b) => { const L = rand() < 0.65 ? a : b; return L[(rand() * L.length) | 0]; };
 export function personName(surname) {
-  return FIRST[(rand() * FIRST.length) | 0] + ' ' + (surname || LAST[(rand() * LAST.length) | 0]);
+  return pickFrom(MOB_FIRST, FIRST) + ' ' + (surname || pickFrom(MOB_LAST, LAST));
 }
 export function lastNameOf(name) { const p = String(name || '').split(' '); return p.length > 1 ? p.slice(1).join(' ') : ''; }
 export function petName() {
@@ -189,6 +194,8 @@ function dist(a, b) {
 // geography: the dish is cooler at the top and warmer at the bottom (a fixed gradient on top of weather and anything you paint)
 export const GEO = 0.32;
 const geoT = y => (GEO * y) / R;
+// weather bites in the open; the earth keeps most of it out
+const airT = (w, y, t) => (w.hill && y > GROUND ? t * 0.35 : t);
 // soil minerals: sunlight alone is not enough. Photosynthesis needs minerals from the soil under you and uses them up; they come back
 // slowly from the ground, from waste when anything eats, and from every body that dies. Eating other creatures needs no soil at all.
 const NUT = { use: 0.03, regen: 0.001, diff: 0.05, excrete: 0.004, body: 0.35, pellet: 0.015 };
@@ -364,13 +371,11 @@ export function createWorld(seed = 1, opts = {}) {
     hash: { mh: new Int32Array(HN * HN), mn: new Int32Array(4096), fh: new Int32Array(HN * HN), fn: new Int32Array(8192) },
     stats: { pop: 0, species: 0 }, tmp: { stCount: 0 },
   };
-  for (let gy = 0; gy < GN; gy++) for (let gx = 0; gx < GN; gx++) {
-    const cx = (gx + 0.5) * CELL - R, cy = (gy + 0.5) * CELL - R;
-    if (Math.hypot(cx, cy) > R - CELL * 0.3) w.st[gy * GN + gx] = 255;
-  }
+  bareHill(w); buryRocks(w, 22); carve(w, opts.layout || 'classic');     // sky and meadow on top, earth below, a hill already begun
+  w.maxPop = CAPACITY; w.foodMax = 760;
   ecoSoil(w, seed * 7919 + 11, true);                          // rich valleys and poor flats, different in every dish
   w.customs = rollCustoms(seed * 31 + 5);                      // and its own customs
-  for (let i = 0; i < 700; i++) spawnFood(w, null, null, 0, 18);
+  for (let i = 0; i < 460; i++) spawnFood(w, null, null, 0, 18);
   // a fresh dish starts from five lineages taken from evolved dishes (smart brains, generation 0), so it survives on any seed;
   // if the pack is missing it falls back to the hand-wired founders
   const usePack = PACK.length >= 8 && !opts.classic;
@@ -398,8 +403,8 @@ export function createWorld(seed = 1, opts = {}) {
       const gg = cloneG(g);
       if (i > 0) mutateG(gg);
       gg.b[B.HUE] = clamp01(hue + (rand() - 0.5) * 0.04);
-      const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 60);
-      const m = makeMote(w, gg, Math.cos(a) * d, Math.sin(a) * d, 0, 0);
+      const [px, py] = livingSpot(w);
+      const m = makeMote(w, gg, px, py, 0, 0);
       m.sp = sp.id; m.e = m.cap * (0.5 + rand() * 0.3); m.age = rand() * m.life * 0.2; m.ln = m.id;
     }
   }
@@ -513,7 +518,7 @@ function assignSpecies(w, c, hint) {
 // Wild plants grow as meadows, not heaps: they like to sprout beside their own kind, but a full patch sends the seed elsewhere,
 // the whole dish has a carrying capacity, and whatever nobody eats withers and goes back into the soil.
 export const BITE = { guard: 0.25, feast: 1.35 };              // how well a hunter fends off teeth that were not made for hunting
-export { PARA, BROOD, PEST, GROOM, KING, HUNT, rollCustoms };
+export { PEST, GROOM, HUNT, rollCustoms };
 export const GROW = { rate: 50, sprout: 0.45, spread: 24, bin: 70, patch: 9, cap: 850, life: 300, rim: 0.8, farm: 4 };
 const patchSide = () => Math.ceil((2 * R) / GROW.bin);
 function patchIdx(x, y) {
@@ -536,6 +541,11 @@ function patchFill(w, x, y) {
 const canSeed = (w, x, y) => x * x + y * y <= (R - 6) * (R - 6) && !solidAt(w, x, y) && !wetAt(w, x, y) && patchFill(w, x, y) < 1;
 function wildSpot(w) {
   if (!w.patch) countPatches(w);
+  if (w.hill) {                                            // meadow on top, fungus down in the galleries
+    let spot = null, thin = 9;
+    for (let k = 0; k < 3; k++) { const p = foodSpot(w); if (!p) continue; const [x, y] = p; if (!canSeed(w, x, y)) continue; const fill = patchFill(w, x, y); if (fill < thin) { thin = fill; spot = [x, y]; } }
+    return spot;
+  }
   if (w.food.length && rand() < GROW.sprout) {            // beside a neighbour, if there is still room in its patch
     const p = w.food[(rand() * w.food.length) | 0], x = p.x + gauss() * GROW.spread, y = p.y + gauss() * GROW.spread;
     if (canSeed(w, x, y)) return [x, y];
@@ -576,7 +586,7 @@ export function cidx(x, y) {
   if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) return -1;
   return gy * GN + gx;
 }
-function solidAt(w, x, y) { const i = cidx(x, y); if (i < 0) return true; const s = w.st[i]; return s === 1 || s === 255; }
+function solidAt(w, x, y) { const i = cidx(x, y); if (i < 0) return true; const s = w.st[i]; return s === 1 || s === 255 || s === SOIL; }
 // how much of a body (a disc of radius rad) is inside walls: 0 = clear
 function wallScore(w, x, y, rad) {
   let sc = solidAt(w, x, y) ? 4 : 0; const k = rad * 0.72;
@@ -586,7 +596,7 @@ function wallScore(w, x, y, rad) {
 }
 // is a wall in the way between two points? (walls block sight, smell, reach and movement)
 // Every cell the line passes through is checked, so nothing slips between two stones that only touch at their corners: a line is a line.
-const solidCell = (w, gx, gy) => { if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) return true; const s = w.st[gy * GN + gx]; return s === 1 || s === 255; };
+const solidCell = (w, gx, gy) => { if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) return true; const s = w.st[gy * GN + gx]; return s === 1 || s === 255 || s === 5; };
 function blockedLine(w, x0, y0, x1, y1) {
   let gx = Math.floor((x0 + R) / CELL), gy = Math.floor((y0 + R) / CELL);
   const dx = x1 - x0, dy = y1 - y0, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
@@ -616,8 +626,8 @@ function yearReview(w) {
   const c = w.counters, s = w.snap || { newSpecies: 0, extinct: 0, births: 0, kills: 0, friends: 0 };
   let top = null; for (const sp of w.species.values()) if (sp.count > 0 && (!top || sp.count > top.count)) top = sp;
   const f = w.fame, bits = [];
-  bits.push(`population ${w.motes.length}, ${w.stats.species} tribes alive`);
-  bits.push(`${c.newSpecies - s.newSpecies} new tribes, ${c.extinct - s.extinct} died out`);
+  bits.push(`population ${w.motes.length}, ${w.stats.species} crews alive`);
+  bits.push(`${c.newSpecies - s.newSpecies} new crews, ${c.extinct - s.extinct} died out`);
   bits.push(`${c.births - s.births} births, ${c.kills - s.kills} kills, ${c.friends - s.friends} friendships`);
   if (top) bits.push(`${tribe(top.name)} leads with ${top.count}`);
   if (f.gen) bits.push(`deepest line: generation ${Math.round(f.gen.val)}`);
@@ -625,7 +635,7 @@ function yearReview(w) {
   w.snap = { newSpecies: c.newSpecies, extinct: c.extinct, births: c.births, kills: c.kills, friends: c.friends };
 }
 const firstName = n => String(n).split(' ')[0];
-const spNameOf = (w, m) => { const s = w.species.get(m.sp); return s ? tribe(s.name, true) : 'A tribe'; };
+const spNameOf = (w, m) => { const s = w.species.get(m.sp); return s ? tribe(s.name, true) : 'A crew'; };
 // a "first" that happens once per dish AND once per species, so every kind gets its own story
 const SPFIRST = {
   kill: (S, f) => `${S} learned to hunt: ${f} made their first kill.`,
@@ -838,7 +848,7 @@ function body(w, m, dt, tempG) {
   if (idx >= 0) {
     const tx = w.tox[idx];
     if (tx > 0.05) { drain += tx * 12 * (1 - m.toxr * 0.9); m.hurt = 1; m.why2 = 'toxin'; }
-    const T = tempG + w.heat[idx] + geoT(m.y), d = Math.abs(T - m.tpref) - m.ttol;
+    const T = airT(w, m.y, tempG) + w.heat[idx] + geoT(m.y), d = Math.abs(T - m.tpref) - m.ttol;
     if (d > 0) { drain += d * 6; m.why2 = T > m.tpref ? 'heat' : 'cold'; }
     if (w.st[idx] === 3 && m.crowd <= 4) { gain += 0.75; drain *= 0.8; }
   }
@@ -848,7 +858,7 @@ function body(w, m, dt, tempG) {
   } else if (m.imm > 0) m.imm -= dt;
   if (m.hurt > 0) m.hurt -= dt * 2;
   gain += ecoRest(w, m, idx);
-  if (m.para) drain *= 0.8 + 5 * Math.max(0, (w.paraShare || 0) - (w.mire ? PARA.mire : PARA.most));   // small and built to wait, but too many of them fight over the same blood
+  if (m.para) drain *= 0.8;                    // small and built to wait
   if (m.g.sup && m.g.sup.regen) { gain += 1.7; m.venom = 0; m.sick = Math.max(0, m.sick - 2 * dt); }
   if (m.para) m.venom = 0;                     // a drinker of other bodies shrugs off their stings
   if (m.venom > 0) { drain += 3 * (1 - m.toxr * 0.7); m.venom -= dt; m.why2 = 'sting'; m.hurt = Math.max(m.hurt, 0.5); }
@@ -858,9 +868,6 @@ function body(w, m, dt, tempG) {
   if (m.age > m.life && !m.fav) kill(w, m, 'old age');          // immortals do not grow old
 }
 
-// negative frequency dependence: the more of your kind there are, the harder it is to find enough to eat (keeps more species alive)
-function rare(w, m) { if (w.challenge && w.challenge.line === m.ln) return 1;   // a lone walled family has nobody else to compete with
-  const sp = w.species.get(m.sp); const share = sp ? sp.count / Math.max(20, w.motes.length) : 0; return clamp(1.25 - 0.85 * share, 0.5, 1.25); }
 function think(w, m, i, dtt) {
   const motes = w.motes, food = w.food, H = w.hash, inp = m.inp;
   inp.fill(0);
@@ -954,7 +961,7 @@ function think(w, m, i, dtt) {
   inp[IN.ON_FARM] = stHere === 2 ? 1 : 0; inp[IN.ON_NEST] = stHere === 3 ? 1 : 0; inp[IN.ON_GRAN] = stHere === 4 ? 1 : 0;
   if (stHere === 4) inp[IN.GRAN_STORE] = Math.min(1, w.store[idx] / 100);
   if (idx >= 0) {
-    inp[IN.TEMP] = clamp((w.tempG + w.heat[idx] + geoT(m.y) - m.tpref) / (m.ttol + 0.3), -1.5, 1.5);
+    inp[IN.TEMP] = clamp((airT(w, m.y, w.tempG) + w.heat[idx] + geoT(m.y) - m.tpref) / (m.ttol + 0.3), -1.5, 1.5);
     inp[IN.TOX] = w.tox[idx];
     for (let k = 0; k < 3; k++) {
       const arr = w.chem[k];
@@ -993,7 +1000,7 @@ function think(w, m, i, dtt) {
     }
     // temperature: head toward the warmth or cold it prefers, shy away from what is too hot or too cold for it
     {
-      const T = w.tempG - m.tpref, hv = w.heat, d = 26;
+      const T = airT(w, m.y, w.tempG) - m.tpref, hv = w.heat, d = 26;
       const f = probe(m.x + ch * d, m.y + sh * d), l = probe(m.x - sh * d, m.y + ch * d), r = probe(m.x + sh * d, m.y - ch * d);
       const bad0 = Math.abs(T + hv[idx] + geoT(m.y));
       const vf = f >= 0 ? Math.abs(T + hv[f] + geoT(m.y + sh * d)) : bad0, vl = l >= 0 ? Math.abs(T + hv[l] + geoT(m.y + ch * d)) : bad0, vr = r >= 0 ? Math.abs(T + hv[r] + geoT(m.y - ch * d)) : bad0;
@@ -1138,10 +1145,10 @@ function think(w, m, i, dtt) {
   // -- eating
   if (m.e < m.cap) {
     if (bp >= 0 && bpd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && m.plantEff > 0.05) {
-      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * (f.k === ALGAE ? 0.5 + m.gills * 0.8 : 1) * m.intake * m.plantEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * (f.k === ALGAE ? 0.5 + m.gills * 0.8 : 1) * m.intake * m.plantEff * m.gatherK * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
     if (bm >= 0 && bmd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && !food[bm].dead && m.meatEff > 0.1) {
-      const f = food[bm]; jEat(w, m, true); ecoGraze(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bm]; jEat(w, m, true); ecoGraze(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
   }
   // -- bite
@@ -1155,8 +1162,8 @@ function think(w, m, i, dtt) {
     if (!tgt.fav && rand() < p) {
       const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt) * (m.diet > HUNT.at && !m.para && !m.brood ? BITE.feast : 1);
       m.e = Math.min(m.cap, m.e + gainE); m.kills++; w.counters.kills++; m.actK = 3;
-      if (m.fav) { jStat(w, m, 'kills'); jAdd(w, m, 'fight', `Hunted down and ate ${tgt.name}${tgt.sp === m.sp ? ', one of its own tribe' : w.species.get(tgt.sp) ? ' of ' + tribe(w.species.get(tgt.sp).name) : ', from another tribe'}.`); }
-      if (kill(w, tgt, 'eaten', m.id)) { milestone2(w, m, 'kill', `First kill: ${m.name} caught ${tgt.name}.`); if (tgt.sp === m.sp) milestone(w, 'cannibal', `Cannibalism! ${m.name} ate one of its own tribe.`); }
+      if (m.fav) { jStat(w, m, 'kills'); jAdd(w, m, 'fight', `Hunted down and ate ${tgt.name}${tgt.sp === m.sp ? ', one of its own crew' : w.species.get(tgt.sp) ? ' of ' + tribe(w.species.get(tgt.sp).name) : ', from another crew'}.`); }
+      if (kill(w, tgt, 'eaten', m.id)) { milestone2(w, m, 'kill', `First kill: ${m.name} caught ${tgt.name}.`); if (tgt.sp === m.sp) milestone(w, 'cannibal', `Cannibalism! ${m.name} ate one of its own crew.`); }
     } else { m.e -= 0.4; tgt.hurt = 1; grudge(w, tgt, m); ecoBitten(w, tgt, m);
       if (tgt.fav && jAdd(w, tgt, 'fight', `Was attacked by ${m.name}${w.species.get(m.sp) ? ' of ' + tribe(w.species.get(m.sp).name) : ''}. Nothing can eat an immortal.`, 'bitby', 150)) { jStat(w, tgt, 'attacked'); if (w.journals && w.journals[tgt.id]) w.journals[tgt.id].day.fights++; }
       if (m.fav) jAdd(w, m, 'fight', `Bit ${tgt.name}.`, 'bite', 400);
@@ -1190,7 +1197,7 @@ function think(w, m, i, dtt) {
         if (ti >= 0) {
           const cur = w.st[ti];
           if (cur === bt && w.hp[ti] < 255 && w.hp[ti] > 0) { w.hp[ti] = Math.min(250, w.hp[ti] + 60); m.e -= cost * 0.4; m.cdB = 2; }
-          else if (cur === 0) {
+          else if (cur === 0 && !(bt === 1 && w.hill && m.y > GROUND - CELL)) {   // a wall below ground would only block the tunnels
             w.st[ti] = bt; w.hp[ti] = 200; m.e -= cost; m.cdB = 3; w.counters.built++; w.stCount++; if (bt === 1) w.walls = (w.walls || 0) + 1;
             ecoBuilt(w, m, ti, bt);
             if (w.steer && w.steer.id === m.id) { w.steer.build = 0; w.steer.did = ['', 'wall', 'farm', 'nest', 'granary'][bt]; }
@@ -1204,11 +1211,15 @@ function think(w, m, i, dtt) {
   }
   if (m.cdD <= 0 && o[OUT.DIG] > 0.5 && idx >= 0) {
     const ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
-    if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || hooks.friendly(m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
+    if (ti >= 0 && w.st[ti] === SOIL) {                    // earth: claws take a bite when there is a reason to
+      if (w.mark[ti] || (m.crowd > 4 && rand() < 0.2 && (w.open || 0) < roomToDig(w)) || (w.steer && w.steer.id === m.id)) {
+        w.hp[ti] = Math.max(0, w.hp[ti] - (w.steer && w.steer.id === m.id ? 60 : 20)); m.e -= 0.5; m.cdD = 1.2;
+        if (!w.hp[ti]) { openSoil(w, ti); w.counters.dug++; if (w.steer && w.steer.id === m.id) { w.steer.dig = false; w.steer.did = 'dug'; } milestone(w, 'dig', `${m.name} broke through into new ground.`); }
+      } else m.cdD = 1;
+    } else if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || hooks.friendly(m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
   }
   // -- reproduction
 }
-const predOk = (w, m) => globalThis.__NOSURV || m.diet <= 0.65 || (w.predShare || 0) < PRED_MAX;      // predators stay a small part of the dish
 
 // ---------- families and friendships ----------
 // relation: parent/child 1, sibling 0.5, otherwise 0. Friendship is each mote's own memory (max 4), strength +1 friend, -1 grudge.
@@ -1273,7 +1284,7 @@ function birth(w, pa, pb, energy, twin) {
   if (pb) milestone(w, 'sex', 'The first mating: two parents, one child, mixed brains.');
   jBirth(w, pa, pb, c);
   if (c.net.nh > 0) milestone(w, 'hidden', `A brain grew a new neuron (${c.name}). Brains are getting more complex.`);
-  if (mixed) { w.counters.hybrids = (w.counters.hybrids || 0) + 1; milestone(w, 'hybrid', `${pa.name} and ${pb.name}, from two different tribes, had young together.`); }
+  if (mixed) { w.counters.hybrids = (w.counters.hybrids || 0) + 1; milestone(w, 'hybrid', `${pa.name} and ${pb.name}, from two different crews, had young together.`); }
   layEgg(w, c, pa, pb);                                         // life starts as an egg: it must survive until it hatches
   if (!twin && pa.g.sup && pa.g.sup.twins) birth(w, pa, pb, asked * 0.9, true);
 }
@@ -1323,7 +1334,7 @@ function structures(w, dt) {
   const crop = w.crop || (w.crop = new Uint8Array(N)); crop.fill(0);
   for (const f of w.food) { const c = cidx(f.x, f.y); if (c >= 0 && !f.dead && f.k === 0 && crop[c] < 250) crop[c]++; }
   for (let i = 0; i < N; i++) {
-    const t = st[i]; if (t === 0 || t === 255) continue;
+    const t = st[i]; if (t === 0 || t === 255 || t === SOIL) continue;     // earth is not a thing that wears out
     count++; if (t === 1 && hp[i] < 255) walls++;                // great stone never wears, and does not use up the wall allowance
     if (hp[i] < 255) {
       wear[i] += w.own[i] && !(w.lived && w.lived.has(i)) ? 2.6 * dt : (t === 1 ? (w.lived && w.lived.has(i) ? 0.1 : 0.22) : t === 3 ? (w.lived && w.lived.has(i) ? 0.12 : 1) : t === 2 ? (w.lived && w.lived.has(i) ? 0.35 : 0.9) : 0.5) * dt;   // stone and lived-in nests last a long time; empty nests and fields fade
@@ -1373,7 +1384,6 @@ function fields(w, dt) {
 export function settle(w, prune) { if (prune) for (const id of [...w.species.keys()]) if (!w.motes.some(m => m.sp === id)) w.species.delete(id); w.hist.length = 0; sample(w); }
 function sample(w) {
   jTick(w);
-  { let c = 0; for (const m of w.motes) if (m.diet > 0.65) c++; w.predShare = c / Math.max(1, w.motes.length); }
   for (const s of w.species.values()) s.count = 0;
   ecoSample(w);
   let sumR = 0, sumDiet = 0, sumC = 0, sumH = 0, sumPhoto = 0, builders = 0;
@@ -1436,15 +1446,19 @@ export function paint(w, tool, x, y, rad, dt) {
       case 'heat': w.heat[i] = Math.min(1.8, w.heat[i] + 3 * dt * (0.4 + 0.6 * f)); break;
       case 'cold': w.heat[i] = Math.max(-1.8, w.heat[i] - 3 * dt * (0.4 + 0.6 * f)); break;
       case 'toxin': w.tox[i] = Math.min(1, w.tox[i] + 2 * dt * f + (dt >= 1 ? 1 : 0)); break;
+      case 'dig': openSoil(w, i); break;
+      case 'soil': fillSoil(w, i); break;
+      case 'mark': setMark(w, i, true); break;
       case 'wall': case 'farm': case 'nest': case 'granary': {
         if (w.st[i] === 255) break;
+        if (w.st[i] === SOIL) { if (tool === 'wall') break; openSoil(w, i); }
         if (isFixed(w, i)) { w.refused = (w.refused || 0) + 1; break; }
         const t = { wall: 1, farm: 2, nest: 3, granary: 4 }[tool];
         if (w.st[i] === 0) w.stCount = (w.stCount || 0) + 1;
         w.st[i] = t; w.hp[i] = 255; w.own[i] = 0; break;
       }
       case 'water': setWater(w, i, true); break;
-      case 'erase': setWater(w, i, false); if (isFixed(w, i)) w.refused = (w.refused || 0) + 1; else if (w.st[i] > 0 && w.st[i] < 255) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; } w.tox[i] = 0; w.heat[i] = 0; for (let k = 0; k < 3; k++) w.chem[k][i] = 0; break;
+      case 'erase': setWater(w, i, false); setMark(w, i, false); if (isFixed(w, i)) w.refused = (w.refused || 0) + 1; else if (w.st[i] > 0 && w.st[i] < 255 && w.st[i] !== SOIL) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; } w.tox[i] = 0; w.heat[i] = 0; for (let k = 0; k < 3; k++) w.chem[k][i] = 0; break;
       case 'chemA': w.chem[0][i] = Math.min(3, w.chem[0][i] + 3 * dt * f); break;
       case 'chemB': w.chem[1][i] = Math.min(3, w.chem[1][i] + 3 * dt * f); break;
       case 'chemC': w.chem[2][i] = Math.min(3, w.chem[2][i] + 3 * dt * f); break;
@@ -1462,11 +1476,11 @@ export function paint(w, tool, x, y, rad, dt) {
 }
 // undo support for the player's brush tools: a copy of every painted field, the structures and the food
 export function snapshotFields(w) {
-  return { water: copyWater(w), st: w.st.slice(), hp: w.hp.slice(), store: w.store.slice(), heat: w.heat.slice(), tox: w.tox.slice(), chem: w.chem.map(c => c.slice()), stCount: w.stCount, fixed: w.fixed ? [...w.fixed.keys()] : null,
+  return { mark: w.mark && w.mark.slice(), water: copyWater(w), st: w.st.slice(), hp: w.hp.slice(), store: w.store.slice(), heat: w.heat.slice(), tox: w.tox.slice(), chem: w.chem.map(c => c.slice()), stCount: w.stCount, fixed: w.fixed ? [...w.fixed.keys()] : null,
     food: w.food.filter(f => !f.dead).map(f => ({ x: f.x, y: f.y, k: f.k, e: f.e, dead: false, age: f.age })) };
 }
 export function restoreFields(w, sn) {
-  putWater(w, sn.water); w.st.set(sn.st); w.hp.set(sn.hp); w.store.set(sn.store); w.heat.set(sn.heat); w.tox.set(sn.tox); sn.chem.forEach((c, k) => w.chem[k].set(c));
+  putWater(w, sn.water); if (sn.mark) { w.mark.set(sn.mark); w.nMark = sn.mark.reduce((n, v) => n + v, 0); w.hillRev++; } w.st.set(sn.st); w.hp.set(sn.hp); w.store.set(sn.store); w.heat.set(sn.heat); w.tox.set(sn.tox); sn.chem.forEach((c, k) => w.chem[k].set(c));
   if (sn.fixed) for (const i of sn.fixed) if (!isFixed(w, i)) { w.st[i] = 0; w.hp[i] = 0; }      // the maze turned since: leave no ghost walls
   mend(w); recount(w); w.food.length = 0; for (const f of sn.food) w.food.push({ x: f.x, y: f.y, k: f.k, e: f.e, dead: false, age: f.age });
 }
@@ -1482,7 +1496,7 @@ function apex(hue) {
   return g;
 }
 export const KILLER_CHANCE = 1 / 7;
-const HUNGRY = 0.72, PRED_MAX = 0.12;
+const HUNGRY = 0.72;
 export function spark(w, x, y, forceKiller) {
   if (!inDish(x, y) || solidAt(w, x, y)) return null;                       // nothing is born outside the dish or inside a wall
   let g; const killer = forceKiller === undefined ? rand() < KILLER_CHANCE : forceKiller;
@@ -1514,7 +1528,7 @@ const PRIME = 0.3;   // how far through life an immortal ever feels
 function portrait(w, m) {
   const sp = w.species.get(m.sp), PLAN = ['caterpillar', 'minnow', 'trilobite', 'clear microbe', 'arrowback', 'leaf glider', 'drinking sack', 'masked body', 'shell snail', 'beetle', 'jellyfish', 'manta ray'], EYES = ['no eyes', 'one big eye', 'two bead eyes', 'a cluster of eyes', 'eyes on stalks'];
   const word = (v, lo, mid, hi) => (v < 0.34 ? lo : v < 0.67 ? mid : hi), b = m.g.b;
-  const lines = [`${sp ? tribe(sp.name, true) : 'Tribe unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
+  const lines = [`${sp ? tribe(sp.name, true) : 'Crew unknown'}. Generation ${m.gen}, aged ${Math.round(m.age)}s at the time.`,
     `Body: a ${word(b[B.SIZE], 'small', 'middling', 'large')} ${PLAN[m.style]} with ${m.segs} segments and ${EYES[m.eyes]}; ${word(b[B.SPEED], 'slow', 'steady', 'fast')}, with ${word(b[B.SENSE], 'short', 'fair', 'far')} sight.`,
     `Appetite: ${m.photo > 0.5 ? 'lives mostly on sunlight' : m.diet > 0.55 ? 'a meat-eater' : m.diet > 0.2 ? 'eats plants and meat' : 'a plant-eater'}${m.armor > 0.4 ? ', and armoured' : ''}.`];
   lines.push(`Way of life: ${roleOf(m)}.`);
@@ -1551,7 +1565,8 @@ export function meteor(w, x, y, rad = 135) {
     if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) continue;
     const d = Math.hypot((gx + 0.5) * CELL - R - x, (gy + 0.5) * CELL - R - y); if (d > rad) continue;
     const i = gy * GN + gx, f = 1 - d / rad;
-    if (w.st[i] > 0 && w.st[i] < 255 && !isFixed(w, i)) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; }
+    if (w.st[i] === SOIL) { if (f > 0.25) openSoil(w, i); }
+    else if (w.st[i] > 0 && w.st[i] < 255 && !isFixed(w, i)) { w.st[i] = 0; w.hp[i] = 0; w.store[i] = 0; w.stCount--; }
     w.heat[i] = Math.min(1.6, w.heat[i] + 1.4 * f + 0.2); w.tox[i] = Math.min(1, w.tox[i] + 0.8 * f);
   }
   for (let q = 0; q < 50; q++) { const a = rand() * 6.283, d = rad * (1 + rand() * 0.5); spawnFood(w, x + Math.cos(a) * d, y + Math.sin(a) * d, 0, 18); }
@@ -1605,7 +1620,7 @@ export function deserialize(str) {
   w.st.set(b64u8(d.st)); w.hp.set(b64u8(d.hp)); w.store.set(f8(b64u8(d.store), 1));
   w.heat.set(f8(b64u8(d.heat), 100, 128)); w.tox.set(f8(b64u8(d.tox), 255)); if (d.nut) w.nut.set(f8(b64u8(d.nut), 170));
   d.chem.forEach((c, k) => w.chem[k].set(f8(b64u8(c), 80)));
-  let sc = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255) sc++;
+  let sc = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255 && w.st[i] !== SOIL) sc++;
   w.stCount = sc; w.walls = w.st.reduce((n, s) => n + (s === 1 ? 1 : 0), 0);
   for (const f of d.food) { const p = { x: f[0], y: f[1], k: f[2], e: f[3], dead: false, age: f[4] || 0 }; if (f[4] === undefined && !p.k) p.age = plantLife(p) * (Math.abs(p.x * 3.17 + p.y * 7.73) % 1) * 0.8; w.food.push(p); }
   for (const s of d.species) w.species.set(s.id, { id: s.id, name: s.name, hue: s.hue, rep: unpackG(s.rep), count: 0, peak: s.peak, born: s.born, ext: s.ext, par: s.par, shown: s.sh === undefined ? true : !!s.sh, warned: !!s.wn });
@@ -1630,16 +1645,16 @@ export function deserialize(str) {
 
 // ---------- permanent structures ----------
 // Whatever a world is built with (castles, mountains, the maze, the World Tree) stays: it cannot be erased, painted over, smashed or worn away.
-export function fixCell(w, i) { if (w.st[i] > 0 && w.st[i] < 255) { (w.fixed || (w.fixed = new Map())).set(i, [w.st[i], w.own[i]]); w.hp[i] = 255; } }
+export function fixCell(w, i) { if (w.st[i] > 0 && w.st[i] < 255 && w.st[i] !== SOIL) { (w.fixed || (w.fixed = new Map())).set(i, [w.st[i], w.own[i]]); w.hp[i] = 255; } }
 export function unfixCell(w, i) { if (w.fixed) w.fixed.delete(i); }
 export const isFixed = (w, i) => !!w.fixed && w.fixed.has(i);
 export function fixBuilt(w) { for (let i = 0; i < w.st.length; i++) fixCell(w, i); }
 function mend(w) { if (!w.fixed) return; for (const [i, [t, own]] of w.fixed) if (w.st[i] !== 255) { w.st[i] = t; w.hp[i] = 255; w.own[i] = own; } }
-const recount = w => { let n = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255) n++; w.stCount = n; };
+const recount = w => { let n = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] > 0 && w.st[i] < 255 && w.st[i] !== SOIL) n++; w.stCount = n; };
 
 // ---------- dish shapes ----------
 // The outline of the glass. Everything outside it is solid rim (the same cells as outside the round dish).
-export const SHAPES = [['circle', 'Round'], ['square', 'Rounded square'], ['hex', 'Hexagon'], ['flower', 'Flower'], ['peanut', 'Twin pools'], ['ring', 'Doughnut'], ['cross', 'Crossroads']];
+export const SHAPES = Object.entries(LAYOUTS).map(([id, l]) => [id, l.name]);
 const shapeCache = {};
 export function shapeRings(id) {
   if (shapeCache[id]) return shapeCache[id];
@@ -1664,23 +1679,9 @@ export function inShape(id, x, y) {
   return inside;
 }
 // change the glass: whatever ends up outside is swept away, and creatures and eggs slide to the nearest open ground
-export function setShape(w, id) {
-  if (!SHAPES.some(s => s[0] === id)) id = 'circle';
-  w.shape = id;
-  const open = [];
-  for (let gy = 0; gy < GN; gy++) for (let gx = 0; gx < GN; gx++) {
-    const i = gy * GN + gx, cx = (gx + 0.5) * CELL - R, cy = (gy + 0.5) * CELL - R;
-    if (Math.hypot(cx, cy) > R - CELL * 0.3 || (id !== 'circle' && !inShape(id, cx, cy))) { w.st[i] = 255; w.hp[i] = 0; w.own[i] = 0; w.store[i] = 0; w.heat[i] = 0; w.tox[i] = 0; for (let k = 0; k < 3; k++) w.chem[k][i] = 0; }
-    else { if (w.st[i] === 255) { w.st[i] = 0; w.hp[i] = 0; const f = w.fixed && w.fixed.get(i); if (f) { w.st[i] = f[0]; w.hp[i] = 255; w.own[i] = f[1]; } } if (Math.hypot(cx, cy) < R - 16) open.push([cx, cy, i]); }
-  }
-  recount(w);
-  const near = (x, y) => { let best = null, bd = 1e12; for (const [cx, cy, i] of open) { if (w.st[i] === 1) continue; const d = (cx - x) ** 2 + (cy - y) ** 2; if (d < bd) { bd = d; best = [cx, cy]; } } return best; };
-  for (const m of w.motes) { if (solidAt(w, m.x, m.y)) { const p = near(m.x, m.y); if (p) { m.x = p[0]; m.y = p[1]; m.v = 0; } } if (m.home && solidAt(w, m.home[0], m.home[1])) m.home = null; }
-  for (const e of w.eggs) if (solidAt(w, e.x, e.y)) { const p = near(e.x, e.y); if (p) { e.x = p[0]; e.y = p[1]; } }
-  for (const f of w.food) if (solidAt(w, f.x, f.y)) f.dead = true;
-  cleanFood(w);
-  if (w.towns) w.towns = w.towns.filter(t => !solidAt(w, t.x, t.y));
-  ecoLand(w, 0);
+export function setShape(w, id) {                          // dig the tunnels of another layout into this hill: earth only opens, nothing is buried
+  if (!w.hill || !LAYOUTS[id]) return;
+  carve(w, id); w.shape = id; recount(w); ecoLand(w, 0);
 }
 
 // ---------- offline catch-up (called by UI in slices) ----------
@@ -1798,5 +1799,5 @@ export function spawnDesign(w, x, y, d, n = 3) {
   return first;
 }
 featInit({ R, CELL, GN, rand, cidx, solidAt, clearPath, spawnFood, log, clearWalls, milestone, spawn: spawnDesign, fix: fixCell, unfix: unfixCell, stone: (w, x, y, r) => { paint(w, 'wall', x, y, r, 1); for (let i = 0; i < w.st.length; i++) if (w.st[i] === 1 && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= r) fixCell(w, i); } });
-const ECO_API = ({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, clearPath, relOf, grudge, milestone, jAdd, inDish, birth, predOk, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });
+const ECO_API = ({ B, IN, OUT, CELL, GN, R, rand, cidx, solidAt, clearPath, relOf, grudge, milestone, jAdd, inDish, birth, kill, bump, infect, log, scrap: (w, x, y, e) => spawnFood(w, x, y, 1, e) });
 ecoInit(ECO_API); housesInit(ECO_API); cityInit(ECO_API);

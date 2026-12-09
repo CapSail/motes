@@ -17,12 +17,12 @@ export function toDesign(x) { const o = Object.assign({}, x); if (o.superOn) o.s
 const TABS = [['start', 'Start'], ['mind', 'Mind'], ['body', 'Body'], ['look', 'Looks'], ['gear', 'Gear'], ['super', 'Super'], ['saved', 'Saved']];
 const READY = [
   ['Granola Family', 'Herd that nests together', { brain: 'grazer', diet: 0.05, size: 0.45, speed: 0.45, bond: 0.7, temper: 'Herd', habit: 'nest', style: 1, crest: 6 }],
-  ['The Group Chat', 'Tiny, quick, one mind', { brain: 'grazer', diet: 0.08, size: 0.18, speed: 0.68, bond: 0.95, breed: 0.85, temper: 'Hivemind', habit: 'nest', style: 9, crest: 5, hue: 0.11, count: 12 }],
-  ['Bowling Night', 'Surrounds prey together', { brain: 'hunter', diet: 0.76, size: 0.56, speed: 0.74, sense: 0.72, bond: 0.86, temper: 'Pack hunter', habit: 'carry', style: 4, crest: 3, tool: 0, hue: 0.03, count: 6 }],
+  ['The Syndicate', 'Tiny, quick, one mind', { brain: 'grazer', diet: 0.08, size: 0.18, speed: 0.68, bond: 0.95, breed: 0.85, temper: 'Hivemind', habit: 'nest', style: 9, crest: 5, hue: 0.11, count: 12 }],
+  ['Saturday Night Hit', 'Surrounds prey together', { brain: 'hunter', diet: 0.76, size: 0.56, speed: 0.74, sense: 0.72, bond: 0.86, temper: 'Pack hunter', habit: 'carry', style: 4, crest: 3, tool: 0, hue: 0.03, count: 6 }],
   ['Quiet Neighbor', 'Lies still, then pounces', { brain: 'hunter', diet: 0.82, size: 0.66, speed: 0.62, bond: 0.15, temper: 'Ambusher', habit: 'carry', style: 5, crest: 1, tool: 1, camo: true, hue: 0.72 }],
   ['HOA President', 'Slow, shelled, builds walls', { brain: 'weaver', diet: 0.1, size: 0.86, speed: 0.24, armor: 0.92, energy: 0.8, bond: 0.8, temper: 'Herd', habit: 'nest', style: 8, arms: 2, tool: 2, hue: 0.45 }],
-  ['Porch Pirate', 'Breaks walls for eggs', { brain: 'scavenger', role: 'brood', diet: 0.5, size: 0.42, speed: 0.66, arms: 0, hue: 0.13 }],
-  ['Couch Surfer', 'Drinks from bigger bodies', { brain: 'scavenger', role: 'parasite', diet: 0.35, size: 0.35, speed: 0.7, bond: 0.2, hue: 0.93, count: 6 }],
+  ['Egg Snatcher', 'Breaks walls for eggs', { brain: 'scavenger', role: 'brood', diet: 0.5, size: 0.42, speed: 0.66, arms: 0, hue: 0.13 }],
+  ['Bloodsucker', 'Drinks from bigger bodies', { brain: 'scavenger', role: 'parasite', diet: 0.35, size: 0.35, speed: 0.7, bond: 0.2, hue: 0.93, count: 6 }],
   ['Beach Bum', 'Drifts and drinks light', { brain: 'drifter', diet: 0, photo: 0.92, speed: 0.16, size: 0.55, bond: 0.5, temper: 'Loner', style: 10, glow: true, arms: 0, hue: 0.7, accent: 0.5 }],
   ['Frequent Flyer', 'Wide wings, fast glider', { brain: 'grazer', diet: 0.15, size: 0.62, speed: 0.78, bond: 0.6, temper: 'Herd', style: 11, arms: 0, hue: 0.6, fin: 0.8 }],
   ['The Landlord', 'Super powers switched on', { brain: 'hunter', diet: 0.95, size: 0.95, speed: 0.65, sense: 0.8, armor: 0.8, energy: 0.9, temper: 'Loner', habit: 'carry', style: 2, crest: 2, arms: 2, tool: 2, spikes: 3, hue: 0.99, count: 1, superOn: true, super: { size: 2, energy: 3, upkeep: 0.5, bite: 2, life: 4, breaker: true, regen: true } }],
@@ -43,8 +43,8 @@ const BODY = [
 const SHAPE_SL = [['segs', 'Body segments', ['stubby', 'short', 'medium', 'long', 'very long']], ['len', 'Stretch', ['compact', 'snug', 'even', 'stretched', 'eel-like']], ['wiggle', 'Wiggle', ['stiff', 'gentle', 'swimmy', 'wavy', 'whipping']], ['fin', 'Tail', ['none', 'nub', 'small', 'full', 'grand']], ['gills', 'Gills', ['none', 'rudimentary', 'shallow water', 'developed', 'deep water'], 'Heritable underwater breathing. Tail and body shape determine swim speed.']];
 const SUPER = [['size', 'Size', 1, 2.5, 0.1, v => '×' + v], ['speed', 'Speed', 1, 2.5, 0.1, v => '×' + v], ['sense', 'Senses', 1, 2.5, 0.1, v => '×' + v], ['energy', 'Energy store', 1, 4, 0.1, v => '×' + v], ['upkeep', 'Hunger (lower is easier)', 0.15, 1, 0.05, v => Math.round(v * 100) + '%'], ['bite', 'Bite strength', 0, 3, 0.1, v => '+' + v], ['armor', 'Extra armour', 0, 1, 0.1, v => '+' + v], ['life', 'Lifespan', 1, 6, 0.5, v => '×' + v]];
 const POWERS = [['regen', 'Regeneration', 'Slowly refills its own energy and shrugs off venom.'], ['breaker', 'Wall breaker', 'Smashes through other families’ walls in a few knocks.'], ['aura', 'Healing aura', 'Family nearby is slowly fed.'], ['cloud', 'Venom cloud', 'Strangers who come close are poisoned.'], ['twins', 'Twin eggs', 'Every mating makes two eggs.'], ['proof', 'Weatherproof', 'Poison, heat and cold barely touch it.']];
-const BRAINS = [['grazer', 'Vegan Hippie', 'seeks plants, flees danger'], ['hunter', 'Grill Master', 'stalks and bites'], ['scavenger', 'Coupon Clipper', 'eats what it finds'], ['weaver', 'Contractor', 'nests, farms, walls'], ['drifter', 'Sunbather', 'drifts and tans'], ['evolved', 'Old Pro', 'a random proven brain']];
-const ROLES = [['normal', 'Taxpayer', 'finds food, mates, raises young'], ['parasite', 'Freeloader', 'a parasite: drinks from bigger bodies, eggs ride on hosts'], ['brood', 'Porch Pirate', 'an egg thief: lives on scraps, raids when hungry']];
+const BRAINS = [['grazer', 'Leaf Runner', 'seeks plants, flees danger'], ['hunter', 'Enforcer', 'stalks and bites'], ['scavenger', 'Grifter', 'eats what it finds'], ['weaver', 'Contractor', 'nests, farms, walls'], ['drifter', 'Stoop Sitter', 'drifts and tans'], ['evolved', 'Old Pro', 'a random proven brain']];
+const ROLES = [['normal', 'Working Stiff', 'finds food, mates, raises young'], ['parasite', 'Leech', 'a parasite: drinks from bigger bodies, eggs ride on hosts'], ['brood', 'Egg Snatcher', 'an egg thief: lives on scraps, raids when hungry']];
 const PACKS = [['auto', 'Let nature decide', 'comes from appetite and sociability'], ...['Hivemind', 'Herd', 'Horde', 'Pack hunter', 'Ambusher', 'Loner'].map(k => [k, NICK[k], TEMPERS[k]])];
 const EGGS = [['auto', 'Let nature decide', 'plant eaters nest, hunters carry'], ['nest', 'Nest keeper', 'lays in a nest, builds a walled town'], ['carry', 'Carrier', 'keeps the egg on its back until it hatches']];
 const PLANS = [[0, 'Caterpillar'], [1, 'Minnow'], [2, 'Trilobite'], [3, 'Clear microbe'], [4, 'Arrowback'], [5, 'Leaf glider'], [9, 'Beetle'], [10, 'Jellyfish'], [11, 'Manta ray'], [8, 'Shell snail']];
@@ -101,7 +101,7 @@ export function renderWorkshop(el, api) {
   const fit = () => {
     const t = d.temper, hunt = t === 'Pack hunter' || t === 'Ambusher'; let note = '';
     if (hunt && d.diet < 0.6) { d.diet = 0.76; note = 'Hunting styles need meat, so its appetite was raised.'; }
-    if (t === 'Horde' && d.diet < 0.3) { d.diet = 0.42; note = 'A Black Friday crowd needs a taste for meat, so its appetite was raised a little.'; }
+    if (t === 'Horde' && d.diet < 0.3) { d.diet = 0.42; note = 'A Riot Mob needs a taste for meat, so its appetite was raised a little.'; }
     if ((t === 'Hivemind' && d.bond < 0.85) || ((t === 'Herd' || t === 'Horde' || t === 'Pack hunter') && d.bond < 0.65)) d.bond = t === 'Hivemind' ? 0.95 : 0.8;
     if ((t === 'Loner' || t === 'Ambusher') && d.bond > 0.35) d.bond = 0.2;
     if (note) api.say(note);

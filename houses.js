@@ -27,7 +27,7 @@ export const housesOn = w => !w.challenge && !w.realms;                         
 const pair = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const last = name => { const p = String(name || '').split(' '); return p[p.length - 1] || 'Nobody'; };
-export const houseName = h => 'House ' + h.name;
+export const houseName = h => h.name + ' Family';
 export const houseOf = (w, m) => (w.houses && m.hs && w.houses.get(m.hs)) || null;
 export const townHouse = (w, t) => (w.houses && w.lnHouse && w.houses.get(w.lnHouse.get(t.ln))) || null;
 
@@ -188,7 +188,7 @@ function setOut(w, h, party, to, from) {
   h.trek = { x: to[0], y: to[1], until: w.t + HOUSE.trek, fx: from ? from.x : to[0], fy: from ? from.y : to[1], fr: from ? from.r : 0, fg: from ? from.g : 0 };
   for (const m of party) { m.home = null; m.hs = h.id; m.foeHs = 0; m.hl = h.lns; }
 }
-function faction(w, h, list) {                                // who would go: a whole family line if the house has several, else a tribe, else some cousins
+function faction(w, h, list) {                                // who would go: a whole family line if the house has several, else a crew, else some cousins
   const groups = key => { const g = new Map(); for (const m of list) { const k = key(m); if (!g.has(k)) g.set(k, []); g.get(k).push(m); } return [...g.entries()].filter(([, l]) => l.length >= HOUSE.splitMin && l.length <= list.length * 0.6); };
   let g = groups(m => m.ln).filter(([ln]) => ln !== h.id);
   if (g.length) { const [ln, l] = g[(A.rand() * g.length) | 0]; return { ln, list: l }; }
@@ -202,7 +202,7 @@ export function split(w, h) {
   const f = faction(w, h, list); if (f.list.length < HOUSE.splitMin || list.length - f.list.length < HOUSE.splitMin) return null;
   return leave(w, h, f);
 }
-// a chosen party walks out (a tribe fed up with its job in a big town, see city.js)
+// a chosen party walks out (a crew fed up with its job in a big town, see city.js)
 export function walkOut(w, h, party) { return party.length < HOUSE.splitMin ? null : leave(w, h, { ln: 0, list: party }); }
 function leave(w, h, f) {
   const from = heart(w, h), ln = f.ln || w.nextId++, to = pickSpot(w, ln, from); if (!to) return null;
@@ -245,8 +245,8 @@ function supper(w) {                                           // at home, the w
   for (const [rich, poor] of tables.values()) {
     if (!rich.length || !poor.length) continue;
     let pot = 0; for (const m of rich) { const a = (m.e - m.cap * 0.65) * share; m.e -= a; pot += a; }
-    for (const m of poor) { const a = Math.min(pot / poor.length * 0.92, m.cap * 0.6 - m.e); if (a > 0) { m.e += a; w.counters.supper = (w.counters.supper || 0) + a; if (m.fav) A.jAdd(w, m, 'friend', 'Was fed at the house table.', 'supper', 600); } }
-    if (rich[0] && poor[0]) A.milestone(w, 'supper', `${rich[0].name} put food on the house table, and ${poor[0].name} ate.`);
+    for (const m of poor) { const a = Math.min(pot / poor.length * 0.92, m.cap * 0.6 - m.e); if (a > 0) { m.e += a; w.counters.supper = (w.counters.supper || 0) + a; if (m.fav) A.jAdd(w, m, 'friend', 'Was fed at the family table.', 'supper', 600); } }
+    if (rich[0] && poor[0]) A.milestone(w, 'supper', `${rich[0].name} put food on the family table, and ${poor[0].name} ate.`);
   }
 }
 function takeIn(w) {                                          // a homeless friend gets offered a place to sleep; warm dishes take in strangers too

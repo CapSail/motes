@@ -1,4 +1,4 @@
-// Big towns. Sustained population, food and social cohesion support larger settlements. In any big town the tribes
+// Big towns. Sustained population, food and social cohesion support larger settlements. In any big town the crews
 // take on jobs, do them, and worry when their part is going badly: they try harder, swap jobs, or walk out.
 // Plugged into the engine through hooks.js. The size tables for cities live with the other town sizes in eco.js.
 import { plug } from './hooks.js';
@@ -19,8 +19,8 @@ export const CITY = {
   full: 120,                      // residents at which a city stops taking newcomers in (births carry it further)
   jobsAt: 24, jobsEnd: 18,       // residents before a town hands out jobs, and when it stops bothering
   worried: 0.6, boil: 1.15,      // how much worry shows, and how much forces something to happen
-  share: 0.065,                  // a tribe needs this slice of a big town to run a job itself
-  patience: 300,                 // seconds between a tribe's big decisions
+  share: 0.065,                  // a crew needs this slice of a big town to run a job itself
+  patience: 300,                 // seconds between a crew's big decisions
   walls: 150,                     // extra stone the dish may hold for each city
 };
 // the five jobs: what the town calls it, what a worker is seen doing, what worries them, and its sash colour
@@ -32,16 +32,16 @@ export const JOBS = {
   daycare: { name: 'Daycare', doing: 'Minding the little ones', worry: 'the little ones need looking after', color: '#dc8cc6' },
 };
 const ORDER = ['works', 'garden', 'watch', 'grocery', 'daycare'];
-const NAMES = ['Greater {n}', '{n} City', 'New {n}', '{n} Heights', '{n} Metro', 'Downtown {n}'];
+const NAMES = ['Little {n}', '{n} Row', '{n} Flats', '{n} Alley', 'Lower {n}', '{n} Yards'];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cellXY = i => [(i % A.GN + 0.5) * A.CELL - A.R, (Math.floor(i / A.GN) + 0.5) * A.CELL - A.R];
-const kindName = (w, sp) => { const s = w.species.get(sp); return s ? tribe(s.name).slice(4) : 'smallest tribe'; };     // "Retired Vegan Hippies tribe"
-const short = (w, sp) => { const s = w.species.get(sp); return s ? nick(s.name) : 'smallest tribe'; };       // for captions
+const kindName = (w, sp) => { const s = w.species.get(sp); return s ? tribe(s.name).slice(4) : 'smallest crew'; };     // "Retired Leaf Runners crew"
+const short = (w, sp) => { const s = w.species.get(sp); return s ? nick(s.name) : 'smallest crew'; };       // for captions
 export const cityName = (w, t) => (t.city ? t.city.name : townHouse(w, t) ? houseName(townHouse(w, t)) : 'the town');
 export const cityRank = t => (!t.city ? '' : t.r >= 190 ? 'Metropolis' : t.r >= 140 ? 'City' : 'Boomtown');
 export const mood = v => (v >= CITY.worried ? 'worried' : v >= 0.3 ? 'uneasy' : v <= 0.05 ? 'proud' : 'content');
-// a creature's town and, when it works its own tribe's job there, how that tribe feels about it
+// a creature's town and, when it works its own crew's job there, how that crew feels about it
 export function jobOf(w, m) {
   if (!m.job || !m.home) return null;
   const t = myTown(w, m), r = t && t.jobs && t.jobs.get(m.jobSp); if (!r) return null;
@@ -108,19 +108,19 @@ const FIT = {
 function handOut(w, t, folk) {
   const jobs = t.jobs || (t.jobs = new Map()), kinds = new Map();
   for (const m of folk) { if (!kinds.has(m.sp)) kinds.set(m.sp, []); kinds.get(m.sp).push(m); }
-  const need = Math.max(3, Math.round(folk.length * CITY.share));      // in a crowded city only a sizeable tribe gets a job of its own
+  const need = Math.max(3, Math.round(folk.length * CITY.share));      // in a crowded city only a sizeable crew gets a job of its own
   for (const sp of [...jobs.keys()]) if (!kinds.has(sp) || kinds.get(sp).length < Math.max(2, need / 2)) jobs.delete(sp);
   const list = [...kinds].sort((a, b) => b[1].length - a[1].length);
   for (const [sp, l] of list) {
     if (jobs.has(sp) || l.length < need) continue;
-    // the job with the fewest tribes on it goes next; among those, the one this tribe is built for
+    // the job with the fewest crews on it goes next; among those, the one this crew is built for
     const count = j => [...jobs.values()].reduce((n, r) => n + (r.j === j ? 1 : 0), 0), least = Math.min(...ORDER.map(count)), from = ORDER.filter(j => count(j) === least);
     let best = from[0], bs = -1e9; for (const j of from) { let s = 0; for (const m of l) s += FIT[j](m); if (s > bs) { bs = s; best = j; } }
     jobs.set(sp, { j: best, w: 0.15, cool: w.t + 90, said: 0 });
     if (t.city && l.length >= 6) note(w, t, `The ${kindName(w, sp)} took on ${JOBS[best].name} in ${cityName(w, t)}.`);
-    diary(w, l, `Its tribe took on ${JOBS[best].name} in ${cityName(w, t)}.`, 'job');
+    diary(w, l, `Its crew took on ${JOBS[best].name} in ${cityName(w, t)}.`, 'job');
   }
-  // jobs no tribe has claimed are shared out among the biggest tribe; strays from tiny tribes pitch in there too
+  // jobs no crew has claimed are shared out among the biggest crew; strays from tiny crews pitch in there too
   const main = list.find(([sp]) => jobs.has(sp)); const taken = new Set([...jobs.values()].map(r => r.j)), spare = ORDER.filter(j => !taken.has(j));
   for (const m of folk) {
     const own = jobs.get(m.sp), lead = main && jobs.get(main[0]);
@@ -131,7 +131,7 @@ function handOut(w, t, folk) {
 }
 function needs(w, t, folk, h) {
   const slots = townSlots(w, t), gaps = [];
-  for (const i of slots) if (w.st[i] === 0 || (w.st[i] === 1 && w.own[i] === t.ln && w.hp[i] < 150)) gaps.push(i);
+  for (const i of slots) if ((w.st[i] === 0 && !(w.hill && i >= 22 * A.GN)) || (w.st[i] === 1 && w.own[i] === t.ln && w.hp[i] < 150)) gaps.push(i);
   const yards = townYards(t), mine = yards.filter(i => w.st[i] === 2 && w.own[i] === t.ln), fields = mine.length, green = mine.filter(i => w.hp[i] >= 120).length, want = t.r >= 140 ? 21 : t.r >= 100 ? 12 : 7;
   const bad = [], hungry = [], young = [];
   for (const o of w.motes) {
@@ -153,7 +153,7 @@ function needs(w, t, folk, h) {
   };
   t.work = { gaps, yards, bad, hungry, young, eggs, need, want, fields };
 }
-// a worried tribe has to do something about it in the end
+// a worried crew has to do something about it in the end
 function decide(w, t, sp, rec, folk, h) {
   const mine = folk.filter(m => m.sp === sp), kind = kindName(w, sp), place = cityName(w, t);
   rec.cool = w.t + CITY.patience;
@@ -165,7 +165,7 @@ function decide(w, t, sp, rec, folk, h) {
       t.jobs.delete(sp); w.counters.walkouts = (w.counters.walkouts || 0) + 1;
       for (const m of mine) { m.job = ''; m.jobSp = 0; }
       note(w, t, `The ${kind} had enough of ${JOBS[rec.j].name} in ${place} and walked out to start ${houseName(child)}.`, 'WALKOUT', { c: place, t: short(w, sp), h: houseName(child), ids: [child.id, h.id] });
-      diary(w, party, `Walked out of ${place} with its tribe.`, 'walkout'); return;
+      diary(w, party, `Walked out of ${place} with its crew.`, 'walkout'); return;
     }
   }
   const others = [...t.jobs].filter(([o, r]) => o !== sp && r.j !== rec.j && r.w < rec.w - 0.35).sort((a, b) => a[1].w - b[1].w);
@@ -174,11 +174,11 @@ function decide(w, t, sp, rec, folk, h) {
     const [o, r] = others[0], mineJob = rec.j; rec.j = r.j; r.j = mineJob; rec.w = 0.25; r.w = Math.max(r.w, 0.25); r.cool = w.t + CITY.patience;
     w.counters.swaps = (w.counters.swaps || 0) + 1;
     note(w, t, `Job swap in ${place}: the ${kind} moved to ${JOBS[rec.j].name} and the ${kindName(w, o)} took over ${JOBS[r.j].name}.`, 'JOB SWAP', { c: place, t: short(w, sp), j: JOBS[rec.j].name });
-    diary(w, mine, `Its tribe switched to ${JOBS[rec.j].name}.`, 'job'); return;
+    diary(w, mine, `Its crew switched to ${JOBS[rec.j].name}.`, 'job'); return;
   }
   rec.w = 0.85; rec.cool = w.t + CITY.patience / 3;
 }
-// worry builds quickly while a tribe's part is going badly and wears off slowly. Being small in a big crowd, or walled in, adds to it
+// worry builds quickly while a crew's part is going badly and wears off slowly. Being small in a big crowd, or walled in, adds to it
 function worry(w, t, span, folk, h) {
   const heads = new Map(); for (const m of folk) heads.set(m.sp, (heads.get(m.sp) || 0) + 1);
   for (const [sp, rec] of [...t.jobs]) {
@@ -248,7 +248,7 @@ function labor(w, dt) {
     if (m.job === 'works' && k.gaps.length) {
       const i = k.gaps[(m.id * 7) % k.gaps.length], [x, y] = cellXY(i); if ((x - m.x) ** 2 + (y - m.y) ** 2 > 1300) continue;
       if (w.st[i] === 1) { if (w.own[i] !== t.ln) continue; w.hp[i] = Math.min(250, w.hp[i] + 90); m.e -= 1.6; }
-      else if (w.st[i] === 0 && (w.walls || 0) < limit && !w.motes.some(o => Math.abs(o.x - x) < A.CELL / 2 + o.r + 1 && Math.abs(o.y - y) < A.CELL / 2 + o.r + 1)) { w.st[i] = 1; w.hp[i] = 225; w.own[i] = t.ln; w.stCount++; w.walls = (w.walls || 0) + 1; w.counters.built++; m.e -= 3.2; for (const f of w.food) if (A.cidx(f.x, f.y) === i) f.dead = true; }
+      else if (w.st[i] === 0 && !(w.hill && i >= 22 * A.GN) && (w.walls || 0) < limit && !w.motes.some(o => Math.abs(o.x - x) < A.CELL / 2 + o.r + 1 && Math.abs(o.y - y) < A.CELL / 2 + o.r + 1)) { w.st[i] = 1; w.hp[i] = 225; w.own[i] = t.ln; w.stCount++; w.walls = (w.walls || 0) + 1; w.counters.built++; m.e -= 3.2; for (const f of w.food) if (A.cidx(f.x, f.y) === i) f.dead = true; }
       else continue;
       m.jobWait = w.t + 5 / keen; did(w, m);
     } else if (m.job === 'garden' && m.e > m.cap * 0.62) {
