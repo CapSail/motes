@@ -1,7 +1,7 @@
 // What makes the hill feel alive: bodies that cling and climb and fall like small heavy things, legs that walk, marks that
 // make each one its own, and growth that creeps over every damp wall and breathes.
 import { plug } from './hooks.js';
-import { R, CELL, GN, cidx, rand } from './sim.js';
+import { R, CELL, GN, cidx, rand, blockedLine } from './sim.js';
 import { SOIL, GX0, GY0, COLS, ROWS, GROUND, GROUND_ROW, LEFT, RIGHT, BOTTOM } from './hill.js';
 
 const N = 10000;
@@ -31,7 +31,7 @@ function cling(w, dt) {
       const hx = Math.cos(m.h), hy = Math.sin(m.h), into = hx * gx + hy * gy;
       const back = (adrift ? 45 : 12) + Math.max(0, -into) * m.v * (adrift ? 1.2 : 0.9);
       const ax = m.x + gx * back * dt, ay = m.y + gy * back * dt;
-      if (!hard(w, ax + gx * (m.r * 0.85), ay + gy * (m.r * 0.85))) { m.x = ax; m.y = ay; }
+      if (!hard(w, ax + gx * (m.r * 0.85), ay + gy * (m.r * 0.85)) && !blockedLine(w, m.x, m.y, ax, ay)) { m.x = ax; m.y = ay; }
       // one pushing straight into the surface, or straight off it, turns to walk along it instead
       if ((into < -0.55 || (into > 0.8 && !m.hunting && m.e > m.cap * 0.7)) && !(w.steer && w.steer.id === m.id)) {
         const turn = hx * -gy + hy * gx >= 0 ? 1 : -1, a = Math.atan2(gx * turn, -gy * turn);
@@ -42,7 +42,7 @@ function cling(w, dt) {
       if (m.jet > 0 && m.jetOn) { m.fall = 0; continue; }                          // a jet holds you up
       m.fall = Math.min(m.fin > 0.7 ? 70 : 210, (m.fall || 0) + 420 * dt);          // wide fins glide
       const ny = m.y + m.fall * dt;
-      if (!hard(w, m.x, ny + m.r * 0.85) && ny < BOTTOM - m.r) m.y = ny; else m.fall = 0;
+      if (!hard(w, m.x, ny + m.r * 0.85) && !blockedLine(w, m.x, m.y, m.x, ny) && ny < BOTTOM - m.r) m.y = ny; else m.fall = 0;   // however fast, never through a floor
     }
   }
 }

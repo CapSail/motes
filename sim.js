@@ -606,7 +606,7 @@ function wallScore(w, x, y, rad) {
 // is a wall in the way between two points? (walls block sight, smell, reach and movement)
 // Every cell the line passes through is checked, so nothing slips between two stones that only touch at their corners: a line is a line.
 const solidCell = (w, gx, gy) => { if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) return true; const s = w.st[gy * GN + gx]; return s === 1 || s === 255 || s === 5; };
-function blockedLine(w, x0, y0, x1, y1) {
+export function blockedLine(w, x0, y0, x1, y1) {
   let gx = Math.floor((x0 + R) / CELL), gy = Math.floor((y0 + R) / CELL);
   const dx = x1 - x0, dy = y1 - y0, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
   const stepX = dx ? CELL / Math.abs(dx) : Infinity, stepY = dy ? CELL / Math.abs(dy) : Infinity;
