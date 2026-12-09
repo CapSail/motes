@@ -380,7 +380,7 @@ function gravity(w, dt) {
   for (const f of w.food) if (f.k === 0 && !f.dead) { const i = cidx(f.x, f.y); if (i >= 0 && w.water[i]) { f.soak = (f.soak || 0) + 0.25; if (f.soak >= 2) f.dead = true; } else f.soak = 0; }   // land plants drown; only algae lives under water
   for (const f of w.food) {
     if (f.dead) continue;
-    if (f.y < GROUND - 16) { f.y = Math.min(GROUND - 6, f.y + 24); continue; }
+    if (f.y < GROUND - 16) { const to = Math.min(GROUND - 6, f.y + 24), j = cidx(f.x, to); if (j >= 0 && !solid(w, j)) f.y = to; continue; }   // it settles on a boulder, not inside it
     if (f.y < GROUND) continue;
     const i = cidx(f.x, f.y); if (i < 0) continue;
     if (openCell(w, i + GN) && !w.water[i + GN] && !solid(w, i - 1) && !solid(w, i + 1)) f.y += CELL * 0.7;      // nests and farms do not hold it up: it drops until something walkable catches it
