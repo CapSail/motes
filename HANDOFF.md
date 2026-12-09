@@ -306,7 +306,3 @@ Cap wants towns to look like nests, not towns or cities. `nests.js`: woven twig 
 - The Lagoon starts with three schools with variable gills. Visible gill slits and the creature panel show the trait. Workshop gills are under Looks.
 - Version 6 starts a fresh dish once on each device. Workshop breeds remain. Built-in starter worlds still load.
 - Worlds use distinct terrain palettes. Nest growth now follows residents, food, cohesion and available space. The largest nests can reach a radius of 242, and lean settlements contract.
-
-## 2026-12-08: Ant Hill
-
-The playable entry point is a new single-hill simulation. Keep the recurrent evaluator, genome mutation and crossover from the dish, but give workers colony-specific inputs and actions. Rain, route costs, fungus, feeding and inherited traits interact. The journal summarizes measured colony history. The ant hill has its own local save and an offline shell with no telemetry.
