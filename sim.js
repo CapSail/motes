@@ -1211,7 +1211,7 @@ function think(w, m, i, dtt) {
         if (ti >= 0) {
           const cur = w.st[ti];
           if (cur === bt && w.hp[ti] < 255 && w.hp[ti] > 0) { w.hp[ti] = Math.min(250, w.hp[ti] + 60); m.e -= cost * 0.4; m.cdB = 2; }
-          else if (cur === 0 && !(bt === 1 && w.hill && m.y > GROUND - CELL)) {   // a wall below ground would only block the tunnels
+          else if (cur === 0 && !(bt === 1 && w.hill && m.y > GROUND - CELL && !(w.steer && w.steer.id === m.id))) {   // below ground they will not wall up a tunnel on their own; told to, they do
             w.st[ti] = bt; w.hp[ti] = 200; m.e -= cost; m.cdB = 3; w.counters.built++; w.stCount++; if (bt === 1) w.walls = (w.walls || 0) + 1;
             ecoBuilt(w, m, ti, bt);
             if (w.steer && w.steer.id === m.id) { w.steer.build = 0; w.steer.did = ['', 'wall', 'farm', 'nest', 'granary'][bt]; }
