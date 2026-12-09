@@ -34,7 +34,7 @@ Runs in any browser, installs to a phone home screen as an app, works offline, a
 ### Big towns and cities
 - A town with about two dozen residents hands out **jobs** by tribe: Public Works, Garden Club, Neighborhood Watch, Grocery Run and Daycare. Workers wear a colored sash and the work costs them energy (`city.js`).
 - Tribes **worry** when their job goes badly; boiled over, they swap jobs or walk out and found a house.
-- Now and then a colony sets out to build a **city** (boomtown, city, metropolis) with wider walls, worn trails, a great central clutch and feathers. Each dish has an **ambition** custom, with a slider under Menu, Dish and saving.
+- A colony can grow into a **city** when it has enough well-fed residents and strong social bonds. The ambition slider under Menu, Dish and saving changes how long conditions must hold before the nest expands.
 
 ### Worlds
 Rich Garden (World Tree), Barrens and Oases (dust devil), Stone Maze (turning gates and a vault), Two Kingdoms (castles, mountains, monarchs), Hunting Grounds (tall grass), Parasite Bloom (mire and salt springs), The Big City (a grown world with a metropolis standing, `scripts/grow-city.mjs`), two evolved worlds and Day 1. What a world comes with cannot be erased. Seven dish shapes.
@@ -107,4 +107,8 @@ Development history: `HANDOFF.md`.
 
 ## Water
 
-Pour it with the Build tool, or start **The Lagoon** from Worlds. Sleek finned bodies swim; everyone else wades. The code is in `water.js`.
+Pour it with the Build tool, or start **The Lagoon** from Worlds. Turquoise algae grows only in water, and the Food brush places it there. Deep water takes more energy to breathe in than the shallows. Gills are inherited and can evolve, while tails and body shape determine swimming ability. The Lagoon starts with three schools of swimmers with gills. You can also design a gilled mote in Workshop under Looks.
+
+## Settlements
+
+Nests expand when they have enough residents, food and social cohesion to sustain growth. Nearby nests and the rim limit expansion. A nest can stay small, grow into a sprawling metropolis, or lose ground as residents leave and food runs low. The Big City starts with an established settlement so you can watch those pressures play out.

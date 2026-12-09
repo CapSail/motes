@@ -3,7 +3,7 @@ import { NICK, TEMPERS } from './eco.js';
 const KEY = 'motes.breeds';
 const START = { name: 'My Breed', brain: 'grazer', role: 'normal', temper: 'auto', habit: 'auto',
   size: 0.5, speed: 0.5, sense: 0.5, diet: 0.1, armor: 0.16, photo: 0, energy: 0.5, life: 0.5, breed: 0.5, bond: 0.6,
-  style: 0, eyes: 2, crest: -1, pattern: 1, hue: 0.3, accent: 0.72, segs: 0.5, len: 0.5, wiggle: 0.5, fin: 0.4, spikes: 0, antennae: 1, limbs: 0, frill: false, glow: false,
+  style: 0, eyes: 2, crest: -1, pattern: 1, hue: 0.3, accent: 0.72, segs: 0.5, len: 0.5, wiggle: 0.5, fin: 0.4, gills: 0.2, spikes: 0, antennae: 1, limbs: 0, frill: false, glow: false,
   arms: 1, armLen: 0.5, tool: 3, sting: false, camo: false, jet: false, count: 3, superOn: false,
   super: { size: 1.5, speed: 1.3, sense: 1.3, energy: 2, upkeep: 0.7, bite: 1, armor: 0.2, life: 2, regen: false, breaker: false, aura: false, cloud: false, twins: false, proof: false } };
 const fresh = x => { const o = Object.assign(JSON.parse(JSON.stringify(START)), x ? JSON.parse(JSON.stringify(x)) : {}); o.super = Object.assign({}, START.super, x && x.super); return o; };
@@ -40,7 +40,7 @@ const BODY = [
   ['breed', 'Breeding', ['very rare', 'rare', 'steady', 'eager', 'non-stop'], 'Eager breeders mate sooner on less food. It takes two.'],
   ['bond', 'Sociability', ['hermit', 'loner', 'friendly', 'clannish', 'inseparable'], 'Social ones stick together and build towns.'],
 ];
-const SHAPE_SL = [['segs', 'Body segments', ['stubby', 'short', 'medium', 'long', 'very long']], ['len', 'Stretch', ['compact', 'snug', 'even', 'stretched', 'eel-like']], ['wiggle', 'Wiggle', ['stiff', 'gentle', 'swimmy', 'wavy', 'whipping']], ['fin', 'Tail', ['none', 'nub', 'small', 'full', 'grand']]];
+const SHAPE_SL = [['segs', 'Body segments', ['stubby', 'short', 'medium', 'long', 'very long']], ['len', 'Stretch', ['compact', 'snug', 'even', 'stretched', 'eel-like']], ['wiggle', 'Wiggle', ['stiff', 'gentle', 'swimmy', 'wavy', 'whipping']], ['fin', 'Tail', ['none', 'nub', 'small', 'full', 'grand']], ['gills', 'Gills', ['none', 'rudimentary', 'shallow water', 'developed', 'deep water'], 'Heritable underwater breathing. Tail and body shape determine swim speed.']];
 const SUPER = [['size', 'Size', 1, 2.5, 0.1, v => '×' + v], ['speed', 'Speed', 1, 2.5, 0.1, v => '×' + v], ['sense', 'Senses', 1, 2.5, 0.1, v => '×' + v], ['energy', 'Energy store', 1, 4, 0.1, v => '×' + v], ['upkeep', 'Hunger (lower is easier)', 0.15, 1, 0.05, v => Math.round(v * 100) + '%'], ['bite', 'Bite strength', 0, 3, 0.1, v => '+' + v], ['armor', 'Extra armour', 0, 1, 0.1, v => '+' + v], ['life', 'Lifespan', 1, 6, 0.5, v => '×' + v]];
 const POWERS = [['regen', 'Regeneration', 'Slowly refills its own energy and shrugs off venom.'], ['breaker', 'Wall breaker', 'Smashes through other families’ walls in a few knocks.'], ['aura', 'Healing aura', 'Family nearby is slowly fed.'], ['cloud', 'Venom cloud', 'Strangers who come close are poisoned.'], ['twins', 'Twin eggs', 'Every mating makes two eggs.'], ['proof', 'Weatherproof', 'Poison, heat and cold barely touch it.']];
 const BRAINS = [['grazer', 'Vegan Hippie', 'seeks plants, flees danger'], ['hunter', 'Grill Master', 'stalks and bites'], ['scavenger', 'Coupon Clipper', 'eats what it finds'], ['weaver', 'Contractor', 'nests, farms, walls'], ['drifter', 'Sunbather', 'drifts and tans'], ['evolved', 'Old Pro', 'a random proven brain']];

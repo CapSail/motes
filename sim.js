@@ -16,7 +16,7 @@ import { hooks } from './hooks.js';
 import { rollCustoms, OLD_GUT } from './customs.js';
 import { housesInit } from './houses.js';
 import { cityInit } from './city.js';
-import { setWater, copyWater, putWater } from './water.js';
+import { setWater, copyWater, putWater, wetAt, ALGAE, aquaticBite } from './water.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PARA, BROOD, PEST, GROOM, KING, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
 export const CELL = 14;                  // structure/field grid cell
@@ -74,9 +74,10 @@ export const B = {
   ARMS: 42, ARMLEN: 43, TOOL: 44,
   // optional parts, grown only when the gene is high enough
   STING: 45, CAMO: 46, JET: 47,
+  GILLS: 50,
   PARA: 48, BROOD: 49,        // living off others: parasite, egg thief (only when the gene is very high)
 };
-export const NB = 50;
+export const NB = 51;
 export const PART_AT = 0.64;
 export const BODY_PLANS = [0, 1, 2, 3, 4, 5, 9, 10, 11];      // 6, 7 and 8 belong to parasites, egg thieves and shelled homebodies
 export const PARTS = {
@@ -259,6 +260,7 @@ function cross(ga, gb) {
 // ---------- founders ----------
 function bodyOf(o) {
   const b = new Float32Array(NB).fill(0.5);
+  b[B.GILLS] = 0.2;
   b[B.MUT] = 0.45; b[B.BRAINMUT] = 0.45; b[B.REPRO] = 0.4; b[B.INVEST] = 0.5; b[B.LIFE] = 0.5; b[B.MATURE] = 0.3; b[B.EFFIC] = 0.5;
   b[B.TOXR] = 0.15; b[B.DISR] = 0.2; b[B.ARMOR] = 0.1; b[B.PHOTO] = 0.0; b[B.FAT] = 0.4; b[B.TTOL] = 0.55;
   for (let k = 0; k < 3; k++) b[B.SC_A + k] = 0.5 + (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.25);
@@ -437,7 +439,7 @@ export function derive(m) {
   m.mvMul = (1.25 - 0.5 * m.wamp) * (1 + 0.08 * m.limbs * (0.5 + m.limbLen));
   // looks with small consequences: a tail fin makes swimming cheaper, antennae see a bit further but cost a little to keep
   m.pat = Math.floor(b[B.PATTERN] * 3.99); m.accent = (m.hue + 0.25 + b[B.ACCENT] * 0.5) % 1;
-  m.ant = Math.floor(b[B.ANTENNA] * 3.99); m.fin = b[B.FIN];
+  m.ant = Math.floor(b[B.ANTENNA] * 3.99); m.fin = b[B.FIN]; m.gills = b[B.GILLS] ?? 0.2;
   m.imt = b[B.IMT];
   m.style = BODY_PLANS[Math.min(8, Math.floor(b[B.STYLE] * 9))]; m.spikes = Math.floor(b[B.SPIKE] * 3.99); m.eyes = Math.floor(b[B.EYES] * 4.99); m.frill = b[B.FRILL]; m.glow = b[B.GLOW];
   m.basal += 0.035 * m.spikes + 0.02 * (m.frill > 0.35 ? m.frill : 0) + 0.03 * (m.glow > 0.45 ? m.glow : 0);
@@ -524,14 +526,14 @@ function countPatches(w) {
   if (!w.patch || w.patch.length !== N) { w.patch = new Uint16Array(N); w.room = new Float32Array(N); }
   const c = w.patch, room = w.room, per = (CELL / GROW.bin) ** 2; c.fill(0); room.fill(0);
   for (let i = 0; i < w.st.length; i++) if (w.st[i] !== 255 && w.st[i] !== 1) room[patchIdx((i % GN + 0.5) * CELL - R, (Math.floor(i / GN) + 0.5) * CELL - R)] += per;
-  for (const f of w.food) if (!f.dead) c[patchIdx(f.x, f.y)]++;
+  for (const f of w.food) if (!f.dead && f.k !== ALGAE) c[patchIdx(f.x, f.y)]++;
 }
 // how full the patch at this spot is (1 = full); richer soil holds more
 function patchFill(w, x, y) {
   const i = cidx(x, y), p = patchIdx(x, y), soil = i < 0 ? 1 : (w.base ? w.base[i] : w.nut[i]);
   return w.patch[p] / Math.max(0.6, GROW.patch * clamp(soil, 0.2, 1.4) * Math.min(1, w.room[p]));
 }
-const canSeed = (w, x, y) => x * x + y * y <= (R - 6) * (R - 6) && !solidAt(w, x, y) && patchFill(w, x, y) < 1;
+const canSeed = (w, x, y) => x * x + y * y <= (R - 6) * (R - 6) && !solidAt(w, x, y) && !wetAt(w, x, y) && patchFill(w, x, y) < 1;
 function wildSpot(w) {
   if (!w.patch) countPatches(w);
   if (w.food.length && rand() < GROW.sprout) {            // beside a neighbour, if there is still room in its patch
@@ -554,9 +556,11 @@ export function spawnFood(w, x, y, k, e) {
   if (x === null) { const p = wildSpot(w); if (!p) return null; x = p[0]; y = p[1]; }
   if (x * x + y * y > (R - 6) * (R - 6)) return null;
   if (solidAt(w, x, y)) return null;                      // never inside a wall
+  const wet = wetAt(w, x, y);
+  if ((k === 0 && wet) || (k === ALGAE && !wet)) return null;
   const f = { x, y, k, e, dead: false, age: 0 };
   w.food.push(f);
-  if (w.patch) w.patch[patchIdx(x, y)]++;
+  if (w.patch && k !== ALGAE) w.patch[patchIdx(x, y)]++;
   return f;
 }
 // dishes saved before plants could wither may be carrying great heaps: thin them to full patches
@@ -757,6 +761,11 @@ export function step(w, dt) {
   let fj = 0, fdead = 0;
   for (let i = 0; i < food.length; i++) {
     const f = food[i];
+    if (w.nWater && f.k === 0 && wetAt(w, f.x, f.y)) {
+      f.e -= dt * 1.2;
+      if (f.e <= 0.5) f.dead = true;
+    }
+    if (f.k === ALGAE && !wetAt(w, f.x, f.y)) f.dead = true;
     if (f.k === 1) { f.age += dt; f.e -= dt * 0.16; if (f.e <= 0.5) f.dead = true; }
     else if (!f.dead && (f.age += dt) > plantLife(f)) { f.e -= dt * 0.6; if (f.e <= 0.5) { f.dead = true; giveNut(w, f.x, f.y, NUT.pellet); } }
     if (f.dead) fdead++;
@@ -870,9 +879,11 @@ function think(w, m, i, dtt) {
     const c = cy * HN + cx;
     for (let f = H.fh[c]; f >= 0; f = H.fn[f]) {
       const fo = food[f]; if (fo.dead) continue;
+      if (fo.k === ALGAE && !wetAt(w, m.x, m.y)) continue;
+      if (fo.k === 0 && m.gills >= 0.62 && w.nWater && m.wet) continue;
       const dx = fo.x - m.x, dy = fo.y - m.y, d2 = dx * dx + dy * dy; if (d2 > sm2) continue;
       if (d2 < fd2) fdn++;
-      if (fo.k === 0) { if (d2 < bpd && !(hasW && blockedLine(w, m.x, m.y, fo.x, fo.y))) { bpd = d2; bp = f; } } else if (d2 < bmd && !(hasW && blockedLine(w, m.x, m.y, fo.x, fo.y))) { bmd = d2; bm = f; }
+      if (fo.k !== 1) { if (d2 < bpd && !(hasW && blockedLine(w, m.x, m.y, fo.x, fo.y))) { bpd = d2; bp = f; } } else if (d2 < bmd && !(hasW && blockedLine(w, m.x, m.y, fo.x, fo.y))) { bmd = d2; bm = f; }
     }
     for (let q = H.mh[c]; q >= 0; q = H.mn[q]) {
       if (q === i) continue;
@@ -1127,7 +1138,7 @@ function think(w, m, i, dtt) {
   // -- eating
   if (m.e < m.cap) {
     if (bp >= 0 && bpd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && m.plantEff > 0.05) {
-      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.plantEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
+      const f = food[bp]; jEat(w, m, false); ecoGraze(w, m, false); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 0; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * (f.k === ALGAE ? 0.5 + m.gills * 0.8 : 1) * m.intake * m.plantEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
     }
     if (bm >= 0 && bmd < (m.r + 3 + m.greach) * (m.r + 3 + m.greach) && !food[bm].dead && m.meatEff > 0.1) {
       const f = food[bm]; jEat(w, m, true); ecoGraze(w, m, true); m.actT = w.t; m.actK = 1; m.actX = f.x; m.actY = f.y; m.actF = 1; m.actS = rand() < 0.5 ? -1 : 1; f.dead = true; const gE = f.e * m.intake * m.meatEff * m.gatherK * rare(w, m) * (m.para || m.brood ? PEST.scrap : 1); m.e = Math.min(m.cap, m.e + gE); giveNut(w, m.x, m.y, NUT.excrete * gE);
@@ -1140,7 +1151,7 @@ function think(w, m, i, dtt) {
     if (tgt.sting && m.fav && jAdd(w, m, 'fight', `Was poisoned by ${tgt.name}'s stinger.`, 'stung', 120)) jStat(w, m, 'stung');
     if (tgt.sting) m.venom = Math.max(m.venom, 3 + 4 * tgt.sting);          // biting a stinger hurts
     if (m.sting) tgt.venom = Math.max(tgt.venom, 2 + 3 * m.sting);
-    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (m.diet <= HUNT.at && tgt.diet > HUNT.at && !tgt.para && !tgt.brood && !(w.challenge && w.challenge.line === m.ln) ? BITE.guard : 1) * (tgt.para ? (tgt.latch === m.id ? 0.0012 : 0) : 1);
+    const p = clamp(1.5 + ecoMob(m, tgt) + m.hitB + (m.r - tgt.r) * 0.28 - tgt.armor * 2.2 * (1 - m.pierce) + (m.maxSp - tgt.maxSp) / 45, 0, 3) * dtt * (m.diet <= HUNT.at && tgt.diet > HUNT.at && !tgt.para && !tgt.brood && !(w.challenge && w.challenge.line === m.ln) ? BITE.guard : 1) * (tgt.para ? (tgt.latch === m.id ? 0.0012 : 0) : 1) * aquaticBite(w, m, tgt);
     if (!tgt.fav && rand() < p) {
       const gainE = (tgt.e * 0.5 + tgt.r * 6) * Math.max(globalThis.__MF || 0.05, m.meatEff) * m.intake * (globalThis.__BG || 2.5) * ecoChain(m, tgt) * (m.diet > HUNT.at && !m.para && !m.brood ? BITE.feast : 1);
       m.e = Math.min(m.cap, m.e + gainE); m.kills++; w.counters.kills++; m.actK = 3;
@@ -1273,9 +1284,10 @@ function growFood(w, dt) {
   const rate = GROW.rate * w.fert * w.light * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
   const hold = Math.min(w.foodMax, GROW.cap * clamp(w.fert, 0.3, 1.5) * (w.bloom > 0 ? 1.35 : 1) * (w.drought > 0 ? 0.7 : 1));
   if (w.drought > 0) w.drought -= dt;
-  const room = w.foodMax - w.food.length;
+  const landStock = w.nWater ? w.food.reduce((n, f) => n + Number(f.k !== ALGAE), 0) : w.food.length;
+  const room = w.foodMax - landStock;
   if (w.bloom > 0) w.bloom -= dt;
-  let n = rate * dt * clamp(2 * (1 - w.food.length / hold), 0, 1), k = 0;      // growth eases off as the dish fills
+  let n = rate * dt * clamp(2 * (1 - landStock / hold), 0, 1), k = 0;      // growth eases off as the dish fills
   while (n > 0 && k < room) {
     if (n >= 1 || rand() < n) { const f = spawnFood(w, null, null, 0, 18); if (f) { const ix = cidx(f.x, f.y); if (ix >= 0) { if (rand() > Math.min(w.nut[ix], w.base ? w.base[ix] * 1.3 + 0.15 : 9)) { w.food.pop(); w.patch[patchIdx(f.x, f.y)]--; } else { f.e = 18 * (0.7 + 0.46 * Math.min(1.2, w.nut[ix])); w.nut[ix] = Math.max(0, w.nut[ix] - NUT.pellet); } } } }
     n -= 1; k++;
@@ -1439,7 +1451,7 @@ export function paint(w, tool, x, y, rad, dt) {
     }
   }
   if (tool === 'wall') { clearWalls(w); w.walls = Math.max(1, w.walls || 0); }
-  if (tool === 'food') { const n = Math.max(1, Math.round(30 * dt * (rad / 40))); for (let i = 0; i < n; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * rad; spawnFood(w, x + Math.cos(a) * d, y + Math.sin(a) * d, 0, 18); } }
+  if (tool === 'food') { const n = Math.max(1, Math.round(30 * dt * (rad / 40))); for (let i = 0; i < n; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * rad; const fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d; spawnFood(w, fx, fy, wetAt(w, fx, fy) ? ALGAE : 0, 18); } }
   if (tool === 'erase') { for (const f of w.food) if (Math.hypot(f.x - x, f.y - y) < rad) f.dead = true; }
   if (tool === 'smite' || tool === 'plague') {
     for (const m of w.motes) if (!m.dead && Math.hypot(m.x - x, m.y - y) < rad) {
@@ -1568,13 +1580,13 @@ function b64u8(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (le
 const q8 = (f, scale, off = 0) => { const u = new Uint8Array(f.length); for (let i = 0; i < f.length; i++) u[i] = clamp(Math.round(f[i] * scale + off), 0, 255); return u; };
 const f8 = (u, scale, off = 0) => { const f = new Float32Array(u.length); for (let i = 0; i < u.length; i++) f[i] = (u[i] - off) / scale; return f; };
 function packG(g) { return { s: g.sup, t: g.temper, hb: g.habit, lk: g.look, b: u8b64(q8(g.b, 255)), h: g.h, c: g.c.map(c => [c.s, c.d, Math.round(c.w * 1000) / 1000]) }; }
-function unpackG(p) { let b = f8(b64u8(p.b), 255); if (b.length < NB) { const nb = new Float32Array(NB).fill(0.5); nb.set(b); for (let i = b.length; i < NB; i++) nb[i] = i >= B.STING ? ((b[0] * 97.31 + b[13] * 31.77 + b[1] * 13.9 + i * 0.377) % 1) * 0.77 : i === B.ARMS ? 0.1 : i >= B.ARMS ? Math.random() : i >= B.SC_A ? 0.5 + (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.25) : 0.2 + ((i * 37) % 60) / 100; b = nb; } return { sup: p.s, temper: p.t, habit: p.hb, look: p.lk, b, h: p.h.slice(), c: p.c.map(([s, d, w]) => ({ k: ckey(s, d), s, d, w })) }; }
+function unpackG(p) { let b = f8(b64u8(p.b), 255); if (b.length < NB) { const nb = new Float32Array(NB).fill(0.5); nb.set(b); for (let i = b.length; i < NB; i++) nb[i] = i === B.GILLS ? 0.2 : i >= B.STING ? ((b[0] * 97.31 + b[13] * 31.77 + b[1] * 13.9 + i * 0.377) % 1) * 0.77 : i === B.ARMS ? 0.1 : i >= B.ARMS ? Math.random() : i >= B.SC_A ? 0.5 + (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.25) : 0.2 + ((i * 37) % 60) / 100; b = nb; } return { sup: p.s, temper: p.t, habit: p.hb, look: p.lk, b, h: p.h.slice(), c: p.c.map(([s, d, w]) => ({ k: ckey(s, d), s, d, w })) }; }
 
 export function serialize(w) {
   return JSON.stringify({
     v: 1, t: w.t, tick: w.tick, rng: RS, innov: INNOV, nextId: w.nextId, nextSp: w.nextSp,
     light: w.light, tempEv: w.tempEv, tempEvLeft: w.tempEvLeft, drift: w.drift || 0, drought: w.drought || 0, strain: w.strain, evTimer: w.evTimer, bloom: w.bloom,
-    maxPop: w.maxPop, foodMax: w.foodMax, fert: w.fert, events: w.events, shape: w.shape, features: w.features || null, fixed: w.fixed ? [...w.fixed].flatMap(([i, [t, o]]) => [i, t, o]) : null,
+    maxPop: w.maxPop, foodMax: w.foodMax, fert: w.fert, events: w.events, shape: w.shape, habitat: w.habitat, features: w.features || null, fixed: w.fixed ? [...w.fixed].flatMap(([i, [t, o]]) => [i, t, o]) : null,
     counters: w.counters, milestones: w.milestones, fame: w.fame, favs: w.favs, journals: w.journals || {}, eco: ecoSave(w, encEgg), challenge: w.challenge || null, log: w.log.slice(-120), keep: w.keep.slice(-300), lastYear: w.lastYear, snap: w.snap, hist: w.hist,
     sick: w.sick, plagueOn: w.plagueOn, plagueDead: w.plagueDead,
     st: u8b64(w.st), hp: u8b64(w.hp), store: u8b64(q8(w.store, 1)), heat: u8b64(q8(w.heat, 100, 128)), tox: u8b64(q8(w.tox, 255)), nut: u8b64(q8(w.nut, 170)),
@@ -1602,6 +1614,7 @@ export function deserialize(str) {
     const m = makeMote(w, unpackG(p.g), p.x, p.y, p.e, p.gen);
     m.id = p.i; m.ln = p.ln || 0; m.strain = p.sn === undefined ? 0.5 : p.sn; m.name = p.n; m.h = p.h; m.age = p.a; m.sp = p.sp; m.par = p.p; m.pa = p.pa || 0; m.pb = p.pb || 0; m.fr = new Map(p.fr || []); m.anc = p.an; m.kids = p.k; m.kills = p.kl; m.fav = !!p.f; m.sick = p.sk; m.imm = p.im; m.e = p.e; m.lt = w.t;
   }
+  w.habitat = d.habitat;
   ecoLoad(w, d.eco, decEgg(w));
   const here = new Set(w.motes.map(m => m.id)); for (const id in w.journals) if (!here.has(+id)) jForget(w, +id);   // journals left behind by ex-immortals who have since died
   if (d.fixed) { w.fixed = new Map(); for (let k = 0; k < d.fixed.length; k += 3) w.fixed.set(d.fixed[k], [d.fixed[k + 1], d.fixed[k + 2]]); }
@@ -1758,7 +1771,7 @@ export function designGenome(d) {
   b[B.PARA] = d.role === 'parasite' ? 0.95 : 0.1; b[B.BROOD] = d.role === 'brood' ? 0.95 : 0.1;
   const step = (k, v, n) => { if (v !== undefined) set(k, (v + 0.5) / n); };
   step('PATTERN', d.pattern, 3.99); step('SPIKE', d.spikes, 3.99); step('ANTENNA', d.antennae, 3.99); step('LIMBS', d.limbs, 4.99);
-  set('SEGS', d.segs); set('LEN', d.len); set('WAMP', d.wiggle); set('FIN', d.fin); set('LIMBLEN', d.limbLen);
+  set('SEGS', d.segs); set('LEN', d.len); set('WAMP', d.wiggle); set('FIN', d.fin); set('GILLS', d.gills); set('LIMBLEN', d.limbLen);
   if (d.frill !== undefined) set('FRILL', d.frill ? 0.8 : 0.1);
   if (d.glow !== undefined) set('GLOW', d.glow ? 0.85 : 0.1);
   if (d.style !== undefined || (d.crest !== undefined && d.crest >= 0)) g.look = { body: d.style, crest: d.crest >= 0 ? d.crest : undefined };

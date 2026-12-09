@@ -1,7 +1,7 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '5';
-export const RELEASED = 'December 2026';
+export const VERSION = '6';
+export const RELEASED = 'December 8, 2026';
 
 const SENSE = {
   bias: 'a constant 1, so a neuron can have a built-in lean',
@@ -193,16 +193,16 @@ export function guideHTML() {
 <li><b style="color:#e0a83e">Public Works</b> patches the walls. <b style="color:#74c45c">Garden Club</b> keeps the town fields. <b style="color:#d8554a">Neighborhood Watch</b> walks the beat and runs off trouble. <b style="color:#58a6e4">Grocery Run</b> carries food to hungry neighbors. <b style="color:#dc8cc6">Daycare</b> feeds the little ones and keeps the nest eggs warm.</li>
 <li><b>Tribes worry about their part.</b> It builds when their job is going badly, and faster in a city where they are outnumbered or the walls have no room to grow. Worried workers try harder. Zoom right in and a thought bubble flags them.</li>
 <li>When worry boils over, a tribe may <b>swap jobs</b> with a calmer one, or <b>walk out</b> and found a house of its own.</li>
-<li>Now and then a peaceful colony catches the building bug and sets out to put up a <b>city</b>: a woven wall far out, worn trails, a great clutch in the middle and feathers all round. The homeless and the small town crowd move in. A boomtown can grow into a city and then a metropolis.</li>
-<li>It does not happen often, and not every dream lasts. A city that empties out gives up, and one that is wiped out falls.</li>
+<li>A well-fed colony with strong social ties can grow into a <b>city</b>. It extends its woven walls and opens more nests. Some motes move in when they find better conditions than they had at home.</li>
+<li>The dish rim and nearby settlements can hem in a city. Hunger and a falling population can shrink it, and a settlement that empties out is abandoned.</li>
 <li>How often depends on the dish's <b>ambition</b>, with a slider under <b>Dish and saving</b>. <b>Houses</b> lists the big towns, who does what and who is losing sleep.</li>
 <li>Challenges and Two Kingdoms sit this out too.</li>
 </ul></details>
 
 <details><summary>Water</summary>
 <ul>
-<li><b>Swimmers and waders.</b> A tapered body with a good tail fin makes a swimmer: quick and easy in the water. Everyone else wades, slow and tiring, and soon heads back to the bank. Legs do not help.</li>
-<li>The water grows its own <b>greens</b>, and swimmers get the best of them.</li>
+<li><b>Swimmers and waders.</b> Tail fins and tapered bodies cut drag. Gills are a separate inherited trait. Deep water wears out poor breathers, while the shallows are easier to cross.</li>
+<li>Water grows <b>algae</b>. Look for turquoise clusters. Gill-bearing motes get more out of each bite. The Food brush adds algae over water and greens on land.</li>
 <li><b>Parasites lose their grip</b> in it. A good soak gets rid of a passenger.</li>
 <li>Tap a creature to see how it takes to water. <b>Erase</b> drains it.</li>
 </ul></details>
@@ -248,7 +248,7 @@ export function guideHTML() {
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
 <li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 60 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
-<li><b>The Big City</b> opens on day 22 with a metropolis and two more cities already standing, and ambition turned all the way up.</li>
+<li><b>The Big City</b> opens on day 22 with a metropolis and two more settlements already standing.</li>
 <li><b>Evolved worlds</b> start twenty-three days in, with towns and houses already there. <b>Day 1</b> starts clean.</li>
 <li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
 </ul></details>

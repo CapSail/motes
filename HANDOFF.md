@@ -298,3 +298,11 @@ The close-up skin (clip plus wide rim strokes) cost about 25% of draw time at di
 ## 2026-12-05: homes drawn as nests (published)
 
 Cap wants towns to look like nests, not towns or cities. `nests.js`: woven twig rims for every home, creature-built walls as stick knots and farms as moss beds (cached stamps), big towns as nests within nests with worn curved trails, a central clutch and feathers. Player stone, maze rings and Two Kingdoms castles stay stone. Names and menus still say town and city. Checked in the preview with The Big City, no console errors; frame time not measured, not tried on a phone. director tests not rerun (drawing only).
+
+## 2026-12-08: version 6, aquatic habitats
+
+- Water grows its own algae. Land growth and the Food brush now respect shorelines. The brush places algae underwater and greens on land. Draining a pond removes its algae on the next step.
+- Gills are a mutable body gene. Deep water costs more energy to breathe in than the shallows, and gills improve the energy gained from algae. Swimming ability still comes from the body and tail. The old free energy bonus for strong swimmers is gone.
+- The Lagoon starts with three schools with variable gills. Visible gill slits and the creature panel show the trait. Workshop gills are under Looks.
+- Version 6 starts a fresh dish once on each device. Workshop breeds remain. Built-in starter worlds still load.
+- Worlds use distinct terrain palettes. Nest growth now follows residents, food, cohesion and available space. The largest nests can reach a radius of 242, and lean settlements contract.

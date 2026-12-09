@@ -41,7 +41,13 @@ function jobLine(w, m, esc) {
   return `<div style="margin-top:4px">${dot(j.job.color)} ${esc(j.job.name)} in <b>${esc(cityName(w, j.t))}</b> <span class="dim">· ${esc(tail)}</span></div>`;
 }
 // one line for a creature's panel, plus its town job if it has one
-const waterLine = (w, m) => (w.nWater ? `<div class="dim" style="margin-top:4px">${swimOf(m) >= SWIMMER ? (m.wet ? '💧 Swimming, and good at it.' : '💧 A born swimmer.') : m.wet ? '💧 Wading: slow and tiring.' : '💧 Not much of a swimmer.'}</div>` : '');
+function waterLine(w, m) {
+  if (!w.nWater && m.gills < 0.55) return '';
+  const swimmer = swimOf(m) >= SWIMMER;
+  const movement = m.wet ? (swimmer ? 'Swimming' : 'Wading') : (swimmer ? 'Strong swimmer' : 'Land dweller');
+  const breath = m.gills >= 0.8 ? 'Deep-water gills' : m.gills >= 0.55 ? 'Small gills' : 'Limited underwater breathing';
+  return `<div class="dim" style="margin-top:4px">💧 ${movement} · ${breath}</div>`;
+}
 export function houseLine(w, m, esc) {
   const h = houseOf(w, m);
   if (h) return `<div style="margin-top:6px"><b>${esc(houseName(h))}</b> <span class="dim">· ${h.pop} members · ${esc(houseStatus(w, h))}</span></div>` + jobLine(w, m, esc) + waterLine(w, m);

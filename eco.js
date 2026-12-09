@@ -73,9 +73,9 @@ const cellXY = i => [(i % A.GN + 0.5) * A.CELL - A.R, (Math.floor(i / A.GN) + 0.
 const angd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const gateWidth = t => Math.min(0.52, 32 / t.r);
 const gapOf = (x, y) => (Math.abs(Math.round(x * 7 + y * 13)) % 63) / 10;
-const GROW = [0, 9, 20, 36, 42, 54], SIZES = [[46, 3], [58, 6], [72, 9], [86, 13], [100, 13], [114, 13], [148, 19], [196, 25]];     // 4 and 5 are for towns where houses have moved in together, 6 and 7 for cities (city.js)
-const CITY_GROW = [0, 8, 13, 17, 22, 29, 42, 58];      // a town with big plans builds ahead of its numbers
-export const CITY_R = [114, 148, 196];
+const GROW = [0, 9, 20, 36, 42, 54], SIZES = [[46, 3], [58, 6], [72, 9], [86, 13], [100, 13], [114, 13], [148, 19], [196, 25], [242, 32]];     // 4 and 5 are for towns where houses have moved in together, 6 and 7 for cities (city.js)
+const CITY_GROW = [0, 8, 13, 17, 22, 29, 42, 58, 86];      // a town with big plans builds ahead of its numbers
+export const CITY_R = [114, 148, 196, 242];
 // a city keeps its nests in the middle and in four neighborhoods around it
 const DISTRICTS = [[6, 0], [7, 0], [6, 1], [-6, 0], [-7, 0], [-6, -1], [0, 6], [0, 7], [-1, 6], [0, -6], [0, -7], [1, -6]];
 export function ecoTown(w, i, ln, r, g, cap, k) {
@@ -592,7 +592,7 @@ export function ecoLand(w, dt) {
   }
   for (const t of towns) {                             // a bigger pack builds a bigger town (castles are already as big as they get)
     if (t.k) continue;
-    let tier = t.tier || 0; const top = t.city ? t.city.top : t.big ? 5 : 3, need = t.city ? CITY_GROW : GROW; while (tier < top && t.pop >= need[tier + 1] + 2) tier++; while (tier > 0 && (tier > top || t.pop < (t.city ? need[tier] * 0.45 : need[tier] - 3))) tier--;      // city walls hold through lean nights
+    let tier = t.tier || 0; const top = t.city ? t.city.top : t.big ? 5 : 3, need = t.city ? CITY_GROW : GROW; while (tier < top && t.pop >= need[tier + 1] + 2) tier++; while (tier > 0 && (tier > top || t.pop < (t.city ? need[tier] * (t.prosperity < 0.45 ? 0.88 : 0.67) : need[tier] - 3))) tier--;      // city walls hold through lean nights
     if (tier === (t.tier || 0) && t.r === SIZES[tier][0]) continue;
     const old = townSlots(w, t); t.tier = tier; t.r = SIZES[tier][0]; t.cap = SIZES[tier][1]; t.slots = null; townSlots(w, t);
     for (const i of old) if (!t.set.has(i) && st[i] === 1 && own[i] === t.ln && w.hp[i] < 255) w.hp[i] = Math.min(w.hp[i], 10);     // the old inner ring comes down

@@ -8,7 +8,7 @@ import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
 import { drawFace } from './faces.js';
-import { drawWater } from './water.js';
+import { ALGAE, drawWater } from './water.js';
 import { rim, wallKnot, mossBed } from './nests.js';
 import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
 import { JOBS, CITY, jobOf } from './city.js';
@@ -34,7 +34,7 @@ let catching = null;
 // ---------- boot ----------
 let firstRun = false, restarted = false;
 // Bump this when a new version should start every dish over. Each device drops its saved dish once; Workshop creatures stay.
-const WORLD_VER = '3.67.3-2026-12-03', VERKEY = 'motes.worldVer';
+const WORLD_VER = '6-2026-12-08', VERKEY = 'motes.worldVer';
 function load() {
   try {
     if (localStorage.getItem(VERKEY) !== WORLD_VER) {
@@ -52,7 +52,9 @@ w = load();
 async function loadStarter(name) {
   try {
     const r = await fetch('starter/' + name + '.json'); if (!r.ok) throw new Error('no starter');
-    setWorld(S.deserialize(await r.text())); localStorage.setItem(SAVED_AT, String(Date.now())); save();
+    const starter = S.deserialize(await r.text());
+    starter.habitat = name === 'city' ? 'city' : name === 'world2' ? 'barrens' : 'garden';
+    setWorld(starter); localStorage.setItem(SAVED_AT, String(Date.now())); save();
     const big = name === 'city' && (w.towns || []).filter(t => t.city).sort((a, b) => b.pop - a.pop)[0];
     if (big) { cam.x = big.x; cam.y = big.y; cam.z = Math.min(W, H) / (2 * big.r + 130); }        // open looking at the city
     return true;
@@ -131,7 +133,7 @@ function showAway(away, r) {
 
 // ---------- tools: a dock of big buttons, a sheet of tiles that explain themselves, and a strip for the active tool ----------
 const TOOLINFO = {
-  water: ['💧', 'Water', 'Pour ponds and rivers. Sleek bodies swim, the rest wade.'],
+  water: ['💧', 'Water', 'Pour ponds and rivers. Algae grows here, and gills help motes in deep water.'],
   food: ['🍃', 'Food', 'Scatter plants. The hungry will find them.'],
   wall: ['🧱', 'Wall', 'Forever stone. Nothing walks, sees or smells through it.'],
   farm: ['🌱', 'Farm', 'Ground that keeps growing food, even in a crowded dish.'],
@@ -279,7 +281,7 @@ function welcome3() {
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
   const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}Some colonies have caught the building bug. Now and then one puts up a whole city, where the tribes take on jobs, fret over doing them right and sometimes quit. Can't wait for one? Open Worlds and pick The Big City.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}The Lagoon has a food web of its own. Look for turquoise algae and the pulsing gills of its swimmers. Gills run in families and can change over generations. Try The Lagoon from Worlds or pour a pond in your own dish. On land, thriving nests can grow into sprawling settlements, and starving ones can contract.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
   if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
@@ -784,10 +786,13 @@ function renderMenu() {
     <h4>Records</h4>${fr('dynasty', 'Largest family', ' creatures')}${fr('oldest', 'Oldest', 's')}${fr('kids', 'Most children')}${fr('kills', 'Most kills')}${fr('brain', 'Biggest brain')}${fr('gen', 'Deepest generation')}`;
     drawGraph();
   } else if (menuTab === 'worlds') {
-    const card = ([id, , name, desc]) => `<button class="jrow" data-world="${id}"><b>${name}</b><br><span class="dim">${desc}</span></button>`;
+    const card = ([id, icon, name, desc]) => {
+      const [stone, , , edge] = FLOORS[id] || FLOORS.wild;
+      return `<button class="jrow" data-world="${id}" style="background:linear-gradient(105deg,${stone},#151b1d 85%);border-inline-start:3px solid ${edge}"><b><span aria-hidden="true">${icon}</span> ${name}</b><br><span class="dim">${desc}</span></button>`;
+    };
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     mbody.innerHTML = '<div class="dim">Starting a world replaces this dish, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
-      '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'Twenty-two days in, and the dish has caught the building bug. A metropolis with enormous walls, avenues and flags, two more cities elsewhere, and tribes with jobs to worry about.') +
+      '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'An established nest at Day 22. Watch it spread, split or contract as food and families change.') +
       '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: houses moved in together and the biggest towns are a mix of tribes.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small houses and colonies all over the dish, and not all of them get along.') +
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A dish nobody has seen before, me included.');
     mbody.onclick = async e => {
@@ -1298,6 +1303,23 @@ function face(m) {
     const e = ease(t / 0.3); morsel(m.actX + (m.x + Math.cos(m.h) * m.r * 0.95 - m.actX) * e, m.actY + (m.y + Math.sin(m.h) * m.r * 0.95 - m.actY) * e, m.actF, m.id);
   }
   FACE.c = ctx; FACE.m = m; FACE.t = w.t; FACE.z = cam.z; FACE.skin = pal(m.hue, shade(m) - 6); FACE.open = open;
+  if (m.gills >= 0.55 && cam.z >= 0.7) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.h);
+    ctx.strokeStyle = m.wet ? '#9ef5dc' : '#d792a9';
+    ctx.lineWidth = Math.max(0.55, m.r * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const pulse = m.wet ? Math.sin(w.t * 8 + m.id) * m.r * 0.08 : 0;
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const x = (-0.3 - i * 0.17) * m.r;
+      ctx.moveTo(x, side * m.r * 0.51);
+      ctx.lineTo(x - m.r * 0.15, side * (m.r * 0.82 + pulse));
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   drawFace(FACE);
 }
 function drawSquiggle(m, dtv) {
@@ -1427,6 +1449,19 @@ function drawFood() {
   const x0 = cam.x - W / 2 / cam.z - 6, x1 = cam.x + W / 2 / cam.z + 6, y0 = cam.y - H / 2 / cam.z - 6, y1 = cam.y + H / 2 / cam.z + 6, near = cam.z >= 0.75;
   const seen = [];
   for (const f of w.food) if (!f.dead && f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) seen.push(f);
+  ctx.fillStyle = '#73e7bb';
+  ctx.beginPath();
+  for (const f of seen) if (f.k === ALGAE) {
+    ctx.moveTo(f.x + 2.4, f.y);
+    ctx.arc(f.x, f.y, 2.4, 0, Math.PI * 2);
+    if (near) {
+      ctx.moveTo(f.x - 1, f.y - 2);
+      ctx.arc(f.x - 2.7, f.y - 2, 1.7, 0, Math.PI * 2);
+      ctx.moveTo(f.x + 3.8, f.y + 1.8);
+      ctx.arc(f.x + 2.5, f.y + 1.8, 1.3, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
   if (!near) { for (const k of [0, 1]) { ctx.fillStyle = k ? '#9c5a4c' : '#7f9962'; for (const f of seen) if (f.k === k) ctx.fillRect(f.x - 1.7, f.y - 1.7, 3.4, 3.4); } ctx.fillStyle = '#f0c24a'; for (const f of seen) if (f.k === 0 && f.e > 30) ctx.fillRect(f.x - 3, f.y - 3, 6, 6); return; }
   const hs = f => ((f.x * 7.3 + f.y * 13.1) & 1023);
   // plants are leaf sprigs: pointed leaves and a stem, and nothing round-with-a-dot that could pass for a little animal
@@ -1447,14 +1482,45 @@ function drawFood() {
   for (const f of seen) if (f.k === 1) { const a = hs(f) / 160, c = Math.cos(a), s = Math.sin(a); ctx.moveTo(f.x - c * 1.7 - s * 0.4, f.y - s * 1.7 + c * 0.4); ctx.quadraticCurveTo(f.x + s * 1.3, f.y - c * 1.3, f.x + c * 1.8, f.y + s * 1.8); }
   ctx.stroke();
 }
-let floorArt = null;
-function dishFloor() {                                     // painted one time into a spare canvas, then just stamped each frame
+let floorArt = null, floorWorld = null;
+const FLOORS = {
+  lagoon: ['#213f32', '#486e4f', '#84906a', '#bfae78'],
+  garden: ['#343429', '#405236', '#52673e', '#8b8150'],
+  barrens: ['#47312a', '#704832', '#8a6445', '#b89658'],
+  maze: ['#292536', '#3c3548', '#59506a', '#9c88a7'],
+  kingdoms: ['#302e37', '#42424b', '#5c575f', '#a69d9c'],
+  hunting: ['#2b332b', '#414834', '#5a5939', '#9a8d58'],
+  swarm: ['#302139', '#483047', '#5b475a', '#9c6d82'],
+  winter: ['#263744', '#3d5365', '#526d7e', '#99b5bf'],
+  keepers: ['#3d302a', '#544133', '#6c533b', '#aa8960'],
+  city: ['#282c2b', '#3e4240', '#575750', '#89867a'],
+  wild: ['#293530', '#36463b', '#526453', '#86907a'],
+};
+function dishFloor(world) {                                     // painted one time into a spare canvas, then just stamped each frame
   const SZ = 900, c = document.createElement('canvas'); c.width = c.height = SZ;
   const g = c.getContext('2d'), h = SZ / 2;
   let s = 91; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   g.save(); g.beginPath(); g.arc(h, h, h, 0, 7); g.clip();
-  const tones = ['96,112,86', '112,96,72', '70,96,100', '58,52,46'];
-  for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * h, x = h + Math.cos(a) * d, y = h + Math.sin(a) * d, r = 22 + rnd() * 90, t = tones[(rnd() * 4) | 0], gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${t},${0.05 + rnd() * 0.07})`); gr.addColorStop(1, `rgba(${t},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  const [stone, shade, rise, edge] = FLOORS[world.habitat] || FLOORS.wild;
+  g.fillStyle = stone; g.fillRect(0, 0, SZ, SZ);
+  for (let i = 0; i < 12; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * h;
+    const x = h + Math.cos(a) * d, y = h + Math.sin(a) * d;
+    const scale = 50 + rnd() * 120, phase = rnd() * 7;
+    for (let j = 3; j > 0; j--) {
+      g.beginPath();
+      for (let k = 0; k <= 80; k++) {
+        const theta = k / 80 * Math.PI * 2;
+        const r = scale * j * 0.48 * (1 + 0.16 * Math.sin(theta * 3 + phase) + 0.09 * Math.cos(theta * 5 - phase));
+        const px = x + Math.cos(theta) * r, py = y + Math.sin(theta) * r * 0.64;
+        if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath();
+      g.globalAlpha = 0.23; g.fillStyle = j === 3 ? shade : rise; g.fill();
+      g.globalAlpha = 0.20; g.strokeStyle = edge; g.lineWidth = 0.9; g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
   for (let i = 0; i < 2200; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * h; g.fillStyle = rnd() < 0.72 ? `rgba(170,176,150,${0.03 + rnd() * 0.09})` : `rgba(0,0,0,${0.1 + rnd() * 0.18})`; g.beginPath(); g.arc(h + Math.cos(a) * d, h + Math.sin(a) * d, 0.4 + rnd() * rnd() * 2.2, 0, 7); g.fill(); }
   g.strokeStyle = 'rgba(150,162,128,0.07)'; g.lineWidth = 1;
   for (let i = 0; i < 60; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (h - 20), x = h + Math.cos(a) * d, y = h + Math.sin(a) * d; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + rnd() * 30 - 15, y + rnd() * 30 - 15, x + rnd() * 40 - 20, y + rnd() * 40 - 20, x + rnd() * 50 - 25, y + rnd() * 50 - 25); g.stroke(); }
@@ -1614,14 +1680,17 @@ function draw() {
   const glass = glassPath(w.shape || 'circle');
   ctx.fillStyle = `rgb(${lum},${lum + 4},${lum + 5})`; ctx.fill(glass, 'evenodd');
   ctx.save(); ctx.clip(glass, 'evenodd');
-  ctx.globalAlpha = 0.55; ctx.drawImage(floorArt || (floorArt = dishFloor()), -R, -R, R * 2, R * 2); ctx.globalAlpha = 1;
+  if (floorWorld !== w) { floorWorld = w; floorArt = dishFloor(w); }
+  ctx.globalAlpha = 0.46 + w.light * 0.42;
+  ctx.drawImage(floorArt, -R, -R, R * 2, R * 2);
+  ctx.globalAlpha = 1;
   if (performance.now() - ovT > 200) { updOverlay(); ovT = performance.now(); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
   if (w.realms) drawLands(w.realms);
   drawWater(ctx, w); drawGround();
   if (layers.land) { drawBorders(); drawCities(ctx, w); }
   ctx.restore();
-  ctx.strokeStyle = '#39433c'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(170,180,160,0.2)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
+  ctx.strokeStyle = (FLOORS[w.habitat] || FLOORS.wild)[1]; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(170,180,160,0.2)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
   // structures
   const x0 = Math.max(0, Math.floor((cam.x - W / 2 / cam.z + R) / CELL)), x1 = Math.min(GN - 1, Math.floor((cam.x + W / 2 / cam.z + R) / CELL));
   const y0 = Math.max(0, Math.floor((cam.y - H / 2 / cam.z + R) / CELL)), y1 = Math.min(GN - 1, Math.floor((cam.y + H / 2 / cam.z + R) / CELL));

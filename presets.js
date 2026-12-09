@@ -5,7 +5,7 @@ import { featSetup } from './features.js';
 import { setWater, wetAt } from './water.js';
 
 export const PRESETS = [
-  ['lagoon', '🌊', 'The Lagoon', 'A water world: a big lake, three rivers and an island. Sleek finned bodies swim; everyone else wades.'],
+  ['lagoon', '🌊', 'The Lagoon', 'Three rivers feed a ring lake. Watch gilled swimmers graze on algae, with dry land around the lake and on its island.'],
   ['garden', '🌷', 'Rich Garden', 'Deep soil, easy living and a World Tree dropping golden fruit. Big families, big towns.'],
   ['barrens', '🏜️', 'Barrens and Oases', 'Poor ground, five green oases and a dust devil with no manners.'],
   ['maze', '🌀', 'Stone Maze', 'Rings of stone with gates that keep moving. Golden fruit waits in the vault.'],
@@ -91,7 +91,7 @@ function lagoon(w) {
   });
   for (const a of [1.5, 3.6, 5.7]) {               // and three schools of born swimmers start in the lake
     const before = w.motes.length; drop(w, KINDS.swimmer, Math.cos(a) * S.R * 0.33, Math.sin(a) * S.R * 0.33, 7);
-    for (const m of w.motes.slice(before)) { m.g.b[S.B.TAPER] = 0.95; S.derive(m); }
+    for (const m of w.motes.slice(before)) { m.g.b[S.B.TAPER] = 0.95; m.g.b[S.B.GILLS] = 0.76 + (m.id % 7) * 0.035; S.derive(m); }
   }
   for (let k = 0; k < 16; k++) { const a = k * 0.39; S.paint(w, 'food', Math.cos(a) * S.R * 0.33, Math.sin(a) * S.R * 0.33, 60, 0.12); }
   for (let k = 0; k < 6; k++) S.paint(w, 'food', Math.cos(k) * 45, Math.sin(k) * 45, 45, 0.12);
@@ -106,6 +106,7 @@ export const KINDS = {
 };
 export function presetWorld(id, seed) {
   const w = S.createWorld(seed || CHALLENGE_SEED[id] || S.BEST_SEED);
+  w.habitat = id;
   if (id === 'winter' || id === 'keepers' || id === 'kingdoms') S.setCustoms(w, { gut: 3 });      // balanced as they are
   const at = (r, a) => [Math.cos(a) * S.R * r, Math.sin(a) * S.R * r];
   if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.4; }

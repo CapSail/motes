@@ -1,10 +1,9 @@
-// Big towns. Now and then a colony catches the building bug and sets out to put up a city. In any big town the tribes
+// Big towns. Sustained population, food and social cohesion support larger settlements. In any big town the tribes
 // take on jobs, do them, and worry when their part is going badly: they try harder, swap jobs, or walk out.
 // Plugged into the engine through hooks.js. The size tables for cities live with the other town sizes in eco.js.
 import { plug } from './hooks.js';
 import { TOWN, CITY_R, townSlots, townNests, townYards, myTown, toward, homeward, sees } from './eco.js';
 import { housesOn, townHouse, houseName, walkOut } from './houses.js';
-import { rollCustoms } from './customs.js';
 import { tribe, nick } from './names.js';
 
 let A = null;
@@ -13,16 +12,16 @@ export function cityInit(api) { A = api; }
 export const CITY = {
   every: 2,                      // seconds between looks at the big towns
   eligible: 19,                  // residents before a colony can start dreaming
-  chance: 0.022,                 // odds per look of the building bug biting, in the most ambitious dish; far lower once one city stands
+  sustain: 48,                   // seconds of sustained surplus before the nest can expand
   rest: 450,                     // after a dream starts or ends, the dish waits this long before another
   fade: 18, fadeAfter: 180,      // a city that stays this small for this long gives up
   reach: 430,                    // how far word of a boomtown travels
-  full: 90,                      // residents at which a city stops taking newcomers in (births carry it further)
+  full: 120,                      // residents at which a city stops taking newcomers in (births carry it further)
   jobsAt: 24, jobsEnd: 18,       // residents before a town hands out jobs, and when it stops bothering
   worried: 0.6, boil: 1.15,      // how much worry shows, and how much forces something to happen
   share: 0.065,                  // a tribe needs this slice of a big town to run a job itself
   patience: 300,                 // seconds between a tribe's big decisions
-  walls: 110,                     // extra stone the dish may hold for each city
+  walls: 150,                     // extra stone the dish may hold for each city
 };
 // the five jobs: what the town calls it, what a worker is seen doing, what worries them, and its sash colour
 export const JOBS = {
@@ -57,17 +56,18 @@ function dream(w, t, h) {
   const base = h.name.replace(/ [IVX]+$/, ''), n = Math.abs((t.i * 31 + (w.t | 0)) % NAMES.length);
   t.city = { name: NAMES[n].replace('{n}', base), since: w.t, low: 0, best: 1, top: 5 };
   t.big = true; w.counters.dreams = (w.counters.dreams || 0) + 1; w.dreamRest = w.t + CITY.rest;
-  note(w, t, `${houseName(h)} has big plans. They are calling it ${t.city.name}, and the walls are going up.`, 'BIG PLANS', { c: t.city.name, h: houseName(h) });
+  note(w, t, `${houseName(h)} has big plans. Their nest has enough food and hands to expand. They are calling it ${t.city.name}.`, 'BIG PLANS', { c: t.city.name, h: houseName(h) });
   diary(w, w.motes.filter(m => m.home && myTown(w, m) === t), `Its town set out to become ${t.city.name}.`, 'dream');
 }
 function endDream(w, t, text, title) {
-  const c = t.city; t.city = null; w.dreamRest = w.t + CITY.rest;
+  const c = t.city; t.city = null; t.cityEnded = w.t;
   note(w, t, text || `The big plans for ${c.name} are off. It is a town again.`, title || 'DREAM OVER', { c: c.name });
 }
 // how big this city may build without running its wall through somebody else's town; tiny neighbors get swallowed
 function room(w, t) {
-  let top = 7;
-  while (top > 5 && (w.towns || []).some(o => o !== t && o.pop > 6 && Math.hypot(o.x - t.x, o.y - t.y) < CITY_R[top - 5] + o.r - 20)) top--;
+  let top = 5 + CITY_R.length - 1;
+  while (top > 5 && (Math.hypot(t.x, t.y) + CITY_R[top - 5] > A.R - 12 ||
+    (w.towns || []).some(o => o !== t && o.pop > 6 && Math.hypot(o.x - t.x, o.y - t.y) < CITY_R[top - 5] + o.r - 20))) top--;
   return top;
 }
 function swallow(w, t) {
@@ -82,15 +82,18 @@ function swallow(w, t) {
 }
 // word gets around: the homeless and the people of tiny towns nearby pack up and move to the big place
 function attract(w, t, h) {
+  let arrivals = 0;
   for (const m of w.motes) {
     if (m.dead || m.para || m.brood || !m.homer || (w.steer && w.steer.id === m.id)) continue;
     const d2 = (m.x - t.x) ** 2 + (m.y - t.y) ** 2; if (d2 > CITY.reach * CITY.reach) continue;
     const old = m.home ? myTown(w, m) : null; if (old === t) continue;
     if (old && (old.pop > 7 || old.city || (townHouse(w, old) && townHouse(w, old).war))) continue;
-    if (A.rand() > (old ? 0.025 : 0.09) || !sees(w, m, t) && d2 > 40000) continue;
+    const appeal = t.prosperity - (old ? old.prosperity ?? 0.5 : 0.28);
+    if (appeal * m.social < 0.09 + Math.sqrt(d2) / 1400 || !sees(w, m, t)) continue;
     m.home = [t.x, t.y]; m.hr = t.r; t.pop++; w.counters.movedIn = (w.counters.movedIn || 0) + 1;
     A.milestone(w, 'bigcity', `${m.name} moved to ${t.city.name}. Heard the rent was reasonable.`);
     if (m.fav) A.jAdd(w, m, 'world', `Moved to ${t.city.name}.`, 'moved', 90);
+    if (++arrivals >= 2 || t.pop >= CITY.full) break;
   }
 }
 
@@ -197,21 +200,28 @@ function residents(w) {
   return by;
 }
 function survey(w, span) {
-  const c = w.customs; if (c && c.dream === undefined) c.dream = rollCustoms(w.soilSeed || 1).dream;
   const by = residents(w), busy = new Set();
   for (const t of w.towns || []) {
     const folk = by.get(t) || [], h = townHouse(w, t);
     if (t.k) continue;
+    const food = folk.reduce((sum, m) => sum + clamp(m.e / m.cap, 0, 1), 0) / Math.max(1, folk.length);
+    const cohesion = folk.reduce((sum, m) => sum + m.social, 0) / Math.max(1, folk.length);
+    t.prosperity = food - Math.max(0, folk.length / Math.max(1, t.cap * 4) - 1) * 0.22;
     if (t.city) {
       t.city.top = room(w, t); swallow(w, t);
-      if (h && !h.war && folk.length < CITY.full) attract(w, t, h);
-      t.city.low = folk.length < CITY.fade && w.t - t.city.since > 120 ? t.city.low + span : 0;
+      if (h && !h.war && folk.length < CITY.full && t.prosperity > 0.52) attract(w, t, h);
+      t.city.low = (folk.length < CITY.fade || t.prosperity < 0.32) && w.t - t.city.since > 120 ? t.city.low + span : 0;
       if (t.city.low > CITY.fadeAfter) endDream(w, t);
       else { const rank = t.r >= 190 ? 3 : t.r >= 140 ? 2 : 1; if (rank > t.city.best) { t.city.best = rank; note(w, t, rank === 3 ? `${t.city.name} is a full metropolis. Nobody has seen walls like it.` : `${t.city.name} is officially a city.`, rank === 3 ? 'METROPOLIS' : 'A CITY', { c: t.city.name, n: folk.length }); w.counters[rank === 3 ? 'metros' : 'cities'] = (w.counters[rank === 3 ? 'metros' : 'cities'] || 0) + 1; } }
-    } else if (h && !h.war && !h.trek && folk.length >= CITY.eligible && w.t > (w.dreamRest || 300) && !(w.towns || []).some(o => o.city && Math.hypot(o.x - t.x, o.y - t.y) < 420)) {
-      const a = c ? c.dream : 0.5;
-      const standing = (w.towns || []).reduce((n, o) => n + (o.city ? 1 : 0), 0);
-      if (A.rand() < CITY.chance * a * a * a * Math.min(2, folk.length / CITY.eligible) * span / CITY.every / (1 + 3 * standing)) dream(w, t, h);
+    } else {
+      const ready = h && !h.war && !h.trek && folk.length >= CITY.eligible &&
+        t.prosperity >= 0.56 && cohesion >= 0.35 && room(w, t) > 5;
+      t.surplus = ready ? (t.surplus || 0) + span : Math.max(0, (t.surplus || 0) - span * 2);
+      const sustain = CITY.sustain * (1.5 - (w.customs?.dream ?? 0.5));
+      if (t.surplus >= sustain && w.t - (t.cityEnded || -CITY.rest) >= CITY.rest) {
+        t.surplus = 0;
+        dream(w, t, h);
+      }
     }
     const big = !!t.city || folk.length >= (t.jobs ? CITY.jobsEnd : CITY.jobsAt);
     if (!big) { if (t.jobs) { t.jobs = null; t.work = null; } continue; }
@@ -280,7 +290,6 @@ function steer(w, m, ch, sh) {
   if (m.job === 'watch') {
     let foe = null, fd = (t.r + 40) ** 2; for (const o of k.bad) { if (o.dead) continue; const d = (o.x - m.x) ** 2 + (o.y - m.y) ** 2; if (d < fd && sees(w, m, o)) { fd = d; foe = o; } }
     if (foe && ((m.tool >= 0 && m.tool <= 2) || m.diet > 0.45 || m.r >= foe.r * 0.9)) { toward(m, ch, sh, foe.x, foe.y, 1.5 * keen, 0.65 * keen); m.preyId = foe.id; m.fightId = foe.id; m.fightT = w.t; did(w, m); return; }
-    const a = m.id * 2.4 + w.t * (m.id & 1 ? 0.11 : -0.11), rr = t.r * 0.74; go(t.x + Math.cos(a) * rr, t.y + Math.sin(a) * rr, 0.8 * keen, 0.22 * keen); if (far <= t.r * t.r) did(w, m);
     return;
   }
   if (w.light < 0.25) return;
