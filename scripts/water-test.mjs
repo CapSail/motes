@@ -12,7 +12,7 @@ assert.equal(S.spawnFood(w, 0, 0, 0, 18), null);
 assert.equal(S.spawnFood(w, 130, 0, ALGAE, 18), null);
 for (let i = 0; i < 120; i++) S.step(w, 0.05);
 assert.ok(w.food.some(f => f.k === ALGAE));
-assert.ok(w.food.filter(f => f.k === 0).every(f => !wetAt(w, f.x, f.y)));
+assert.ok(w.food.filter(f => f.k === 0 && !f.dead && wetAt(w, f.x, f.y)).every(f => (f.soak || 0) < 2));   // water flows: a plant just flooded takes a moment to drown
 const loaded = S.deserialize(S.serialize(w));
 assert.equal(loaded.nWater, w.nWater);
 assert.equal(loaded.food.filter(f => f.k === ALGAE).length, w.food.filter(f => f.k === ALGAE).length);

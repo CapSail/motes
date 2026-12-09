@@ -510,6 +510,7 @@ export function ecoStep(w, dt) {
       else {
         const n = bearer.carry || 0; bearer.carry = n + 1;
         e.x = bearer.x - Math.cos(bearer.h + n * 0.8) * bearer.r * 0.7; e.y = bearer.y - Math.sin(bearer.h + n * 0.8) * bearer.r * 0.7;
+        if (A.solidAt(w, e.x, e.y)) { e.x = bearer.x; e.y = bearer.y; }                    // held close where the tunnel is tight
         if (e.k === 0) { if (!setDown(w, e, bearer)) { if (e.age > 34) { e.k = 4; e.c = 0; } else bearer.seek = true; } }
       }
     }

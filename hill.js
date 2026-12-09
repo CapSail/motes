@@ -264,6 +264,8 @@ export function fillSoil(w, i) {
   if (!w.hill || i < 0 || w.st[i] !== 0 || Math.floor(i / GN) < GROUND_ROW) return false;
   const [x, y] = at(i);
   for (const m of w.motes) if (!m.dead && Math.abs(m.x - x) < CELL && Math.abs(m.y - y) < CELL) return false;     // never on top of anyone
+  for (const e of w.eggs) if (cidx(e.x, e.y) === i) return false;                                                 // or on a clutch
+  for (const f of w.food) if (!f.dead && cidx(f.x, f.y) === i) return false;                                      // or on the pantry
   w.st[i] = SOIL; w.hp[i] = SOFT; w.own[i] = 0; w.hillRev++;
   if (w.water && w.water[i]) { setWater(w, i, false); w.flow[i] = 0; }
   for (const p of w.food) if (!p.dead && cidx(p.x, p.y) === i) p.dead = true;
@@ -356,8 +358,26 @@ function weather(w, dt) {
 
 // ---------- gravity ----------
 // loose leaves and scraps drop until something holds them
+// Nothing stays buried. Food, eggs or a newborn that ends up inside earth or rock is eased out to the nearest open cell.
+function unbury(w, o) {
+  const i = cidx(o.x, o.y); if (i < 0 || !solid(w, i)) return;
+  const cx = i % GN, cy = Math.floor(i / GN);
+  for (let r = 1; r <= 5; r++) {
+    let best = -1, bd = Infinity;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const j = (cy + dy) * GN + cx + dx; if (cx + dx < 0 || cx + dx >= GN || cy + dy < 0 || cy + dy >= GN || !openCell(w, j)) continue;
+      const [x, y] = at(j), d = (x - o.x) ** 2 + (y - o.y) ** 2; if (d < bd) { bd = d; best = j; }
+    }
+    if (best >= 0) { [o.x, o.y] = at(best); return; }
+  }
+}
+
 function gravity(w, dt) {
   w.tFall = (w.tFall || 0) - dt; if (w.tFall > 0) return; w.tFall = 0.25;
+  for (const e of w.eggs) unbury(w, e);
+  for (const m of w.motes) unbury(w, m);
+  for (const f of w.food) unbury(w, f);
+  for (const f of w.food) if (f.k === 0 && !f.dead) { const i = cidx(f.x, f.y); if (i >= 0 && w.water[i]) { f.soak = (f.soak || 0) + 0.25; if (f.soak >= 2) f.dead = true; } else f.soak = 0; }   // land plants drown; only algae lives under water
   for (const f of w.food) {
     if (f.dead) continue;
     if (f.y < GROUND - 16) { f.y = Math.min(GROUND - 6, f.y + 24); continue; }
