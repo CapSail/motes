@@ -97,7 +97,7 @@ PLANS[0] = {
   wide: t => 0.92 + Math.sin(t * Math.PI) * 0.3 - t * 0.14, nose: 1.15, tip: 1.2,
   draw(k, T) {
     const { c, m, n, PX, PY, PA, PR, pal, sh } = k, soft = pal(m.hue, sh + 15), fold = pal(m.hue, sh + 6);
-    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.45, T.dark, Math.max(0.8, m.r * 0.16), 0.3, 0.9);
+    for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.45, T.dark, Math.max(0.8, m.r * 0.16), 0.3, 0.9);
     outline(k, this.wide, this.nose, this.tip); ink(c, soft, T.edge, T.lw);
     shadeSide(k, 0.13);
     if (!k.detail) return;
@@ -118,15 +118,16 @@ PLANS[1] = {
   draw(k, T) {
     const { c, m, n, pal, sh } = k, hair = Math.max(0.5, m.r * 0.1);
     for (const [a, L] of [[0, 2.6], [0.5, 2.0], [-0.5, 2.0]]) whisk(k, a, L + m.fin * 0.9, T.dark, hair * 1.3, a * 0.35);
-    if (k.detail) for (let i = 1; i < Math.min(4, n); i++) legs(k, i, 0.7, T.dark, hair * 1.3, -0.35);
-    outline(k, this.wide, this.nose, this.tip); ink(c, T.base, T.edge, T.lw);
-    shadeSide(k);
-    if (!k.detail) return;
-    c.strokeStyle = m.pat === 2 ? T.trim : T.lite; c.lineWidth = Math.max(0.4, m.r * 0.09); c.beginPath();
-    for (let i = 1; i < n; i++) { const w = this.wide(i / (n - 1 || 1)), a = at(k, i, 0.25, w * 0.95), q = at(k, i, -0.55, 0), b = at(k, i, 0.25, -w * 0.95); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); }
-    c.stroke();
-    if (m.pat === 1) freckles(k, T.pale, 0.17, 0.42);
-    else if (m.pat === 3) spine(k, pal(m.hue, sh + 24), Math.max(0.6, m.r * 0.26));
+    for (let i = 1; i < n - 1; i++) legs(k, i, 0.8, T.dark, hair * 1.3, -0.35);
+    const { PX, PY, PR, PA } = k;
+    for (let i = n - 1; i >= 0; i--) {
+      const W = this.wide(i / (n - 1 || 1));
+      oval(c, PX[i], PY[i], PR[i] * 0.66, PR[i] * W, PA[i]); ink(c, m.pat === 2 && i & 1 ? T.trim : i & 1 ? T.deep : T.base, T.edge, T.lw * 0.8);
+      if (!k.detail) continue;
+      if (m.pat === 1) { c.fillStyle = T.pale; c.beginPath(); dot(c, PX[i], PY[i], PR[i] * 0.19); c.fill(); }
+      else if (m.pat === 3) { oval(c, PX[i], PY[i], PR[i] * 0.45, PR[i] * 0.16, PA[i]); ink(c, pal(m.hue, sh + 24)); }
+    }
+    const h = hd(m, 0.15, 0); oval(c, h[0], h[1], m.r * 0.82, m.r * 1.02, m.h); ink(c, T.base, T.edge, T.lw);
   },
 };
 
@@ -136,7 +137,7 @@ PLANS[2] = {
   draw(k, T) {
     const { c, m, n, PX, PY, PR, PA } = k, z = n - 1;
     for (const a of [0.42, -0.42]) whisk(k, a, 1.35, T.deep, Math.max(0.8, m.r * 0.22), a * -0.4);
-    if (k.detail) for (let i = 0; i < n; i++) legs(k, i, 0.42, T.dark, Math.max(0.7, m.r * 0.13), 0, this.wide(i / (z || 1)));
+    for (let i = 0; i < n; i++) legs(k, i, 0.42, T.dark, Math.max(0.7, m.r * 0.13), 0, this.wide(i / (z || 1)));
     outline(k, this.wide, this.nose, this.tip); ink(c, T.deep, T.edge, T.lw);
     for (let i = z; i > 0; i--) {
       const W = this.wide(i / (z || 1)), q = pen(c, (f, l) => at(k, i, f, l));
@@ -157,8 +158,9 @@ PLANS[3] = {
   draw(k, T) {
     const { c, m, n, PX, PY, PR, pal, sh, t } = k, lw = Math.max(0.7, m.r * 0.14);
     for (const a of [0.2, -0.2]) whisk(k, a, 1.9 + m.fin * 0.5, pal(m.hue, sh + 20), lw, -a * 1.4);
-    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.7, pal(m.hue, sh + 14), lw * 0.8, 0.1);
-    outline(k, this.wide, this.nose, this.tip); ink(c, pal(m.hue, sh + 14, 0.34), pal(m.hue, sh + 24), Math.max(0.8, m.r * 0.18));
+    for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.8, pal(m.hue, sh + 14), lw * 0.8, 0.1);
+    for (let i = n - 1; i >= 0; i--) { oval(c, PX[i], PY[i], PR[i] * 0.62, PR[i] * this.wide(i / (n - 1 || 1)), k.PA[i]); ink(c, pal(m.hue, sh + 14, 0.5), pal(m.hue, sh + 24), Math.max(0.8, m.r * 0.16)); }
+    const h = hd(m, 0.35, 0); c.beginPath(); c.arc(h[0], h[1], m.r * 0.86, 0, 7); ink(c, pal(m.hue, sh + 10, 0.92), pal(m.hue, sh + 24), Math.max(0.8, m.r * 0.16));
     const j = Math.min(n - 1, 1);
     c.beginPath(); c.arc(PX[j], PY[j], PR[j] * 0.5, 0, 7); ink(c, T.trim, T.trimDark, T.lw * 0.8);
     if (!k.fine) return;
@@ -194,7 +196,7 @@ PLANS[5] = {
   draw(k, T) {
     const { c, m, n, PX, PY, PR, pal, sh } = k, z = n - 1, lw = Math.max(0.7, m.r * 0.14);
     for (const a of [0.3, -0.3]) whisk(k, a, 1.7, T.dark, lw, a * 0.8);
-    if (k.detail) for (let i = 1; i < Math.min(4, n); i++) legs(k, i, 0.65, T.dark, lw * 1.2, -0.4, this.wide(i / (z || 1)) * 0.85);
+    for (let i = 1; i < Math.min(4, n); i++) legs(k, i, 0.75, T.dark, lw * 1.2, -0.4, this.wide(i / (z || 1)) * 0.85);
     outline(k, this.wide, this.nose, this.tip); ink(c, T.base, m.pat === 0 ? T.trim : T.edge, m.pat === 0 ? Math.max(0.8, m.r * 0.2) : T.lw);
     shadeSide(k, 0.15);
     if (k.detail) {
@@ -228,7 +230,7 @@ PLANS[7] = {
   wide: () => 0.84, nose: 1.15, tip: 1.1, ownTail: true,
   draw(k, T) {
     const { c, m, n, PX, PY, PA, PR, pal, sh } = k, j = Math.min(n - 1, 1), lw = Math.max(0.7, m.r * 0.16);
-    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.9, T.dark, lw, 0.2 - i * 0.35, 0.9);
+    for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.9, T.dark, lw, 0.2 - i * 0.35, 0.9);
     for (let i = n - 1; i > j; i--) { c.beginPath(); c.arc(PX[i], PY[i], PR[i] * 0.76, 0, 7); ink(c, i & 1 ? '#2b2428' : T.lite, T.edge, T.lw * 0.8); }
     oval(c, PX[j], PY[j], PR[j] * 1.3, PR[j] * 1.14, PA[j]); ink(c, T.base, T.edge, T.lw);
     if (k.detail) { c.strokeStyle = T.dark; c.lineWidth = Math.max(0.4, m.r * 0.09); c.beginPath(); for (const s of [0.45, 0, -0.45]) { const a = at(k, j, 0.9, s * 0.7), q = at(k, j, 0, s * 1.5), b = at(k, j, -1.0, s * 0.5); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); } c.stroke(); }
@@ -263,7 +265,7 @@ PLANS[9] = {
   wide: t => 0.82 - t * 0.2, nose: 1.2, tip: 1.2,
   draw(k, T) {
     const { c, m, n, PX, PY, PA } = k, j = Math.min(n - 1, 3);
-    if (k.detail) for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.8, T.dark, Math.max(0.8, m.r * 0.18), 0.35 - i * 0.4, 1.0);
+    for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.8, T.dark, Math.max(0.8, m.r * 0.18), 0.35 - i * 0.4, 1.0);
     outline(k, this.wide, this.nose, this.tip); ink(c, T.dark, T.edge, T.lw);
     const mx = (PX[0] + PX[j]) / 2, my = (PY[0] + PY[j]) / 2, a = j ? Math.atan2(PY[0] - PY[j], PX[0] - PX[j]) : m.h, L = Math.hypot(PX[0] - PX[j], PY[0] - PY[j]) / 2 + m.r * 0.62, r = m.r;
     const cx = mx - Math.cos(a) * r * 0.42, cy = my - Math.sin(a) * r * 0.42, P = (u, v) => [cx + Math.cos(a) * u * L - Math.sin(a) * v * r, cy + Math.sin(a) * u * L + Math.cos(a) * v * r], q = pen(c, P);
