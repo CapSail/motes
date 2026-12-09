@@ -294,8 +294,7 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
   const spot = (score, kind, key, at, more) => add(score, kind, key, Object.assign({ group: 'place', a: at, area: 60, tone: 'calm' }, more));
   if (w.realms) for (const s of w.realms.sides) if (s) spot(24, 'realm', 'x' + s.ln, s, { vars: { x: s.name.toUpperCase(), n: w.motes.filter(m => m.ln === s.ln).length }, zoom: 0.75, wide: true });
   for (const f of w.features || []) {
-    if (f.k === 'devil') spot(34, 'devil', 'devil', f, { zoom: 1.6, live: true, end: 7 });
-    else if (f.k === 'tree') spot(23, 'tree', 'tree', f, { zoom: 1.3, area: 110 });
+    if (f.k === 'gust') spot(34, 'devil', 'devil', f, { zoom: 1.6, live: true, end: 7 });
     else if (f.k === 'maze') spot(w.t - (w.shifted || -99) < 4 ? 70 : 18, 'maze', 'maze', f, { zoom: 0.75, wide: true });
     else if (f.k === 'spring' && w.splash && w.t - w.splash[2] < 2) { const at = { x: w.splash[0], y: w.splash[1] }, m = w.motes.find(m => !m.dead && gap(m, at) < 24); if (m) add(62, 'wash', 'wash' + Math.floor(w.splash[2]), { group: 'place', a: m, vars: { a: first(m) }, tone: 'calm', zoom: 2.4, urgent: true, burst: at }); }
   }

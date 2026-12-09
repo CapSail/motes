@@ -5,6 +5,9 @@ import { swimOf, SWIMMER } from './water.js';
 import { houseOf, housesOn, houseName, bonds } from './houses.js';
 import { customsName, customsText } from './customs.js';
 import { townHouse } from './houses.js';
+import { drawLining } from './hill-life.js';
+import { CELL } from './sim.js';
+import { floorUnder } from './hill.js';
 import { JOBS, CITY, cityName, cityRank, mood, jobOf } from './city.js';
 import { tribe } from './names.js';
 
@@ -124,6 +127,7 @@ export function drawCities(ctx, w) {
   for (const t of w.towns) {
     if (!t.city) continue;
     const { hue, big, metro, spokes, turn, sq } = plan(w, t);
+    if (w.hill) { drawLining(ctx, w, t.x, t.y, t.r + 20, `hsla(${hue},60%,62%,0.9)`, t.i + 5, true); continue; }
     ctx.save(); ctx.translate(t.x, t.y);
     disc(ctx, 0, 0, t.r + 14, `hsla(${hue},26%,40%,0.1)`);
     ctx.lineCap = 'round'; ctx.beginPath();                       // trails worn from the middle out, none of them straight
@@ -140,8 +144,9 @@ export function drawLandmarks(ctx, w) {
   for (const t of w.towns) {
     if (!t.city) continue;
     const { hue, big, metro, spokes, turn, sq } = plan(w, t);
-    ctx.save(); ctx.translate(t.x, t.y);
     const core = metro ? 22 : big ? 18 : 14;                      // the great clutch in the middle
+    const [lx, ly] = w.hill ? floorUnder(w, t.x, t.y) : [t.x, t.y];
+    ctx.save(); ctx.translate(lx, w.hill ? ly + CELL / 2 - core * 0.55 : ly);
     disc(ctx, 4, 5, core, 'rgba(0,0,0,0.34)'); disc(ctx, 0, 0, core, '#5a4228'); weave(ctx, 0, 0, core, t.i + 5, 34, 14, 2.4, '#a07c4e', 3); weave(ctx, 0, 0, core - 2, t.i + 6, 22, 10, 1.2, '#dcc190', 3);
     const eggs = metro ? 5 : big ? 4 : 3;
     for (let k = 0; k < eggs; k++) {
@@ -151,7 +156,7 @@ export function drawLandmarks(ctx, w) {
     }
     const wave = Math.sin(performance.now() / 420 + t.i) * 0.12;
     for (let k = 0; k < spokes; k++) {                            // feathers stuck round the rim
-      const a = turn + k / spokes * 6.283 + 0.07, x = Math.cos(a) * (t.r + 15), y = Math.sin(a) * (t.r + 15);
+      const a = turn + k / spokes * 6.283 + 0.07, x = w.hill ? (k - (spokes - 1) / 2) * core * 0.55 : Math.cos(a) * (t.r + 15), y = w.hill ? core * 0.2 : Math.sin(a) * (t.r + 15);
       feather(ctx, x, y, -1.72 + wave + (k % 3 - 1) * 0.22, metro ? 30 : 24, `hsl(${hue},54%,56%)`);
     }
     ctx.restore();

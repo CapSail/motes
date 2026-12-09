@@ -90,6 +90,16 @@ function paintEarth(w) {
     for (const n of L) { const [x, y] = spot(n); g.moveTo(x + PX * 0.76, y); g.arc(x, y, PX * 0.76, 0, 7); }
     g.fill();
   }
+  const stone = w.habitat === 'maze' ? [[92, 84, 124], [138, 128, 176]] : w.habitat === 'barrens' ? [[132, 110, 90], [178, 154, 128]] : [[102, 98, 94], [150, 144, 134]];
+  const rocks = [];
+  for (let n = 0; n < soil.length; n += 2) { const i = soil[n + 1] * GN + soil[n]; if (w.st[i] === 1 && !w.own[i]) rocks.push([i, ...spot(n)]); }
+  const lump = (grow, dy, fill) => { g.fillStyle = fill; g.beginPath(); for (const [i, x, y] of rocks) { const r = PX * (grow + hash(i + 17) * 0.22); g.moveTo(x + r, y + dy); g.arc(x, y + dy, r, 0, 7); } g.fill(); };
+  lump(0.7, 1.6, mix(stone[0], [10, 9, 14], 0.55)); lump(0.62, 0, mix(stone[0], [20, 18, 24], 0.18)); lump(0.3, -1.4, mix(stone[0], stone[1], 0.35));
+  for (const [i, x, y] of rocks) {                                // buried rock: lit where nothing sits on it, cracked here and there
+    const h = hash(i + 23);
+    if (w.st[i - GN] !== 1) { g.fillStyle = mix(stone[1], [255, 255, 255], 0.1); g.globalAlpha = 0.5; g.beginPath(); g.ellipse(x - 0.6, y - PX * 0.3, PX * 0.52, PX * 0.2, (h - 0.5) * 0.5, 0, 7); g.fill(); g.globalAlpha = 1; }
+    if (h < 0.22) { g.strokeStyle = mix(stone[0], [0, 0, 0], 0.55); g.lineWidth = 1; g.beginPath(); g.moveTo(x - PX * 0.5, y - PX * 0.3 * h * 8); g.lineTo(x + (h - 0.11) * 20, y + 1); g.lineTo(x + PX * 0.45, y + PX * 0.4); g.stroke(); }
+  }
   for (let n = 0; n < soil.length; n += 2) {                    // grit and pebbles
     const i = soil[n + 1] * GN + soil[n], h = hash(i + 5); if (h > 0.2) continue;
     const [x, y] = spot(n);

@@ -175,3 +175,74 @@ export function drawMarkings(c, m) {
   else if (kind === 3) { c.fillStyle = 'rgba(255,248,226,0.5)'; c.beginPath(); const [px, py] = at(0.42, 0); c.ellipse(px, py, r * 0.3, r * 0.14, a, 0, 7); c.fill(); }
   else { c.fillStyle = ['#ffd23c', '#ff6a5a', '#6ad8ff', '#c98aff'][(h >> 10) & 3]; c.beginPath(); const [px, py] = at(-0.42, h & 32 ? 0.22 : -0.22); c.arc(px, py, r * 0.15, 0, 7); c.fill(); }
 }
+
+// ---------- what makes one hill unlike another: all of it alive or weather ----------
+export function drawPlaces(c, w) {                       // under the creatures
+  const t = performance.now() / 1000;
+  for (const f of w.features || []) {
+    if (f.k === 'mire') {                               // a sour mould: soft lobes that swell and sink, spitting spores
+      for (let k = 0; k < 18; k++) {
+        const a = k * 2.4, d = Math.sqrt((k + 0.5) / 18) * f.r * 0.92, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d * 0.55, s = (9 + hash(k) * 15) * (1 + 0.14 * Math.sin(t * 1.3 + k));
+        c.fillStyle = k % 3 ? 'rgba(112,74,118,0.26)' : 'rgba(146,60,126,0.3)'; c.beginPath(); c.ellipse(x, y, s, s * 0.7, a, 0, 7); c.fill();
+        const p = (t * (0.16 + hash(k + 3) * 0.2) + hash(k + 9)) % 1; c.fillStyle = `rgba(232,150,214,${0.65 * (1 - p)})`; c.beginPath(); c.arc(x + Math.sin(p * 5 + k) * 6, y - p * 34, 1.5, 0, 7); c.fill();
+      }
+    } else if (f.k === 'spring') {                      // brine welling up, salt crusting round it
+      c.fillStyle = 'rgba(150,214,222,0.2)'; c.beginPath(); c.ellipse(f.x, f.y, f.r, f.r * 0.45, 0, 0, 7); c.fill();
+      for (let k = 0; k < 22; k++) {
+        const a = k * 0.286 + hash(k), x = f.x + Math.cos(a) * f.r * (0.86 + hash(k + 4) * 0.2), y = f.y + Math.sin(a) * f.r * 0.45, s = 2 + hash(k + 8) * 4;
+        c.fillStyle = k % 2 ? '#e9f6f4' : '#bfe0e2'; c.beginPath(); c.moveTo(x - s * 0.6, y); c.lineTo(x, y - s * 1.7); c.lineTo(x + s * 0.6, y); c.fill();
+      }
+      c.strokeStyle = 'rgba(240,252,252,0.6)'; c.lineWidth = 1.2;
+      for (let k = 0; k < 4; k++) { const p = (t * 0.4 + k * 0.25) % 1; c.globalAlpha = 1 - p; c.beginPath(); c.arc(f.x + (hash(k + 30) - 0.5) * f.r, f.y - p * 22, 1.5 + p * 2.5, 0, 7); c.stroke(); }
+      c.globalAlpha = 1;
+    }
+  }
+  if (w.splash && w.t - w.splash[2] < 1) { const p = w.t - w.splash[2]; c.strokeStyle = `rgba(230,248,255,${1 - p})`; c.lineWidth = 2.5; c.beginPath(); c.arc(w.splash[0], w.splash[1], 6 + p * 22, 0, 7); c.stroke(); }
+}
+export function drawPlacesOver(c, w) {                   // over them: fronds to hide in, and wind you can see
+  const t = performance.now() / 1000;
+  c.lineCap = 'round';
+  for (const f of w.features || []) {
+    if (f.k === 'grass') {
+      const air = f.y < GROUND;
+      for (let pass = 0; pass < 2; pass++) {
+        c.strokeStyle = pass ? 'rgba(190,196,92,0.72)' : 'rgba(112,128,52,0.8)'; c.lineWidth = pass ? 1.6 : 2.6; c.beginPath();
+        for (let k = pass; k < 36; k += 2) {
+          const x = f.x - f.r + (k + hash(k)) * f.r / 18, base = air ? GROUND + 2 : f.y + 8, h = 16 + hash(k + 5) * 30, sway = Math.sin(t * 1.1 + k * 0.9 + f.x) * 5;
+          if (!air && !hard(w, x, base + 10) && !hard(w, x, base + 22)) continue;
+          c.moveTo(x, base); c.bezierCurveTo(x - sway * 0.4, base - h * 0.4, x + sway, base - h * 0.7, x + sway * 1.7, base - h);
+        }
+        c.stroke();
+      }
+    } else if (f.k === 'gust') {
+      c.strokeStyle = 'rgba(236,208,156,0.5)'; c.lineWidth = 1.4; c.beginPath();
+      for (let k = 0; k < 16; k++) { const y = GROUND - 8 - hash(k) * 110, x = f.x + (hash(k + 2) - 0.5) * 140 + Math.sin(t * 6 + k) * 6; if (x < LEFT || x > RIGHT) continue; c.moveTo(x, y); c.quadraticCurveTo(x - f.h * 14, y - 5, x - f.h * (24 + hash(k + 5) * 26), y); }
+      c.stroke();
+    }
+  }
+}
+
+// ---------- a family's nest in a hill: their weave lining whatever they can stand on, not a hoop in the air ----------
+export function drawLining(c, w, x, y, r, tint, seed, live) {
+  const cx = Math.floor((x + R) / CELL), cy = Math.floor((y + R) / CELL), n = Math.ceil(r / CELL);
+  const bed = [], straw = [], edge = [];
+  for (let gy = cy - n; gy <= cy + n; gy++) for (let gx = cx - n; gx <= cx + n; gx++) {
+    if (gx < GX0 || gx >= GX0 + COLS || gy < GY0 || gy >= GY0 + ROWS) continue;
+    const px = (gx + 0.5) * CELL - R, py = (gy + 0.5) * CELL - R, d = Math.hypot(px - x, py - y);
+    if (d > r || hard(w, px, py)) continue;
+    for (let k = 0; k < 4; k++) {
+      const dx = [0, -1, 1, 0][k], dy = [1, 0, 0, -1][k];
+      if (!hard(w, px + dx * CELL, py + dy * CELL)) continue;
+      const fx = px + dx * CELL * 0.5, fy = py + dy * CELL * 0.5, ax = Math.abs(dy), ay = Math.abs(dx), h = hash(gy * GN + gx + k * 97 + seed);
+      if (k === 0) bed.push([fx, fy, h]);
+      straw.push([fx, fy, ax, ay, -dx, -dy, h]);
+      edge.push([fx - ax * 8, fy - ay * 8, fx - dx * (1.5 + h * 3), fy - dy * (1.5 + h * 3), fx + ax * 8, fy + ay * 8]);
+    }
+  }
+  c.lineCap = 'round';
+  c.fillStyle = 'rgba(92,70,40,0.55)'; c.beginPath(); for (const [fx, fy, h] of bed) { c.moveTo(fx + 9, fy); c.ellipse(fx, fy - 1, 9, 3 + h * 2.5, 0, 0, 7); } c.fill();
+  c.strokeStyle = live ? 'rgba(206,172,112,0.75)' : 'rgba(120,108,92,0.45)'; c.lineWidth = 1.1; c.beginPath();
+  for (const [fx, fy, ax, ay, ox, oy, h] of straw) { const s = (h - 0.5) * 8; c.moveTo(fx - ax * 7 + ox * s * 0.3, fy - ay * 7 + oy * s * 0.3); c.quadraticCurveTo(fx + ox * (4 + h * 4), fy + oy * (4 + h * 4), fx + ax * 7 - ox * s * 0.2, fy + ay * 7 - oy * s * 0.2); }
+  c.stroke();
+  if (live && tint) { c.strokeStyle = tint; c.lineWidth = 2; c.beginPath(); for (const [a, b, d, e, f, g] of edge) { c.moveTo(a, b); c.quadraticCurveTo(d, e, f, g); } c.stroke(); }
+}

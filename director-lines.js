@@ -97,7 +97,7 @@ export const SAY = {
   super: [['NOT NORMAL', 'SUPER'], ['{a} has powers.', 'Keep an eye on {a}.']],
   monarch: [['LONG LIVE {a}', 'THE CROWN', 'ROYALTY'], ['{a} wears it well.', 'Bow your heads: {a}.', '{a} and the court.']],
   star: [['YOUR FAVORITE', 'A FAMILIAR FACE', 'CHECKING IN'], ['{a} is {x}.', 'Your immortal, {a}, {x}.']],
-  devil: [['DUST DEVIL', 'HOLD ON'], ['Here it comes again.', 'Everything not nailed down is moving.']],
+  devil: [['DRY WIND', 'HOLD ON'], ['Here it comes again.', 'Everything not nailed down is moving.']],
   tree: [['THE WORLD TREE', 'GOLDEN HOUR'], ['Golden fruit, and everyone knows it.', 'Free fruit. Bring elbows.']],
   maze: [['THE MAZE', 'GATES TURNING'], ['The way home just moved.', 'New walls, new problems.']],
   wash: [['WASHED CLEAN', 'SALT BATH'], ['{a} loses a parasite in the salt.', 'A quick dip fixes {a} right up.']],

@@ -11,7 +11,7 @@ import { drawFace } from './faces.js';
 import { ALGAE, drawWater } from './water.js';
 import { hillPath, fitHill, drawBackdrop, drawEarth, drawSurface, drawBusy, drawWeather, staleEarth } from './hill-art.js';
 import { LAYOUTS } from './hill.js';
-import { drawGrowth, drawLegs, drawMarkings } from './hill-life.js';
+import { drawGrowth, drawLegs, drawMarkings, drawPlaces, drawPlacesOver, drawLining } from './hill-life.js';
 import { rim, wallKnot, mossBed } from './nests.js';
 import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
 import { JOBS, CITY, jobOf } from './city.js';
@@ -1579,49 +1579,9 @@ function drawLeech() {
     ctx.strokeStyle = 'rgba(170,56,62,0.85)'; ctx.lineWidth = 1.1 + 0.5 * Math.sin(w.t * 11 + m.id); ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.quadraticCurveTo(mx, my, h.x, h.y); ctx.stroke();
   }
 }
-// the two kingdoms: coloured lands, snow-capped mountains, and roofs and banners on whatever towers still stand
-function drawLands(rm) {
-  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.clip();
-  rm.sides.forEach((s, n) => {
-    if (!s) return; ctx.globalAlpha = 0.1; ctx.fillStyle = s.color; ctx.fillRect(n ? 0 : -R, -R, R, 2 * R); ctx.globalAlpha = 0.13; ctx.beginPath(); ctx.arc(s.x, s.y, 265, 0, 7); ctx.fill();
-    const H = 15.5 * CELL, D = 22.5 * CELL, k = D - H;                      // the castle grounds: paved yard, four roads, the keep floor
-    ctx.globalAlpha = 0.34; ctx.fillStyle = '#8d8268'; ctx.beginPath();
-    for (const [x, y] of [[H, k], [k, H], [-k, H], [-H, k], [-H, -k], [-k, -H], [k, -H], [H, -k]]) ctx.lineTo(s.x + x, s.y + y);
-    ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = 0.3; ctx.fillStyle = '#b3a584'; ctx.fillRect(s.x - 20 * CELL, s.y - 2.5 * CELL, 40 * CELL, 5 * CELL); ctx.fillRect(s.x - 2.5 * CELL, s.y - 20 * CELL, 5 * CELL, 40 * CELL);
-    ctx.globalAlpha = 0.5; ctx.fillStyle = '#a89c80'; ctx.fillRect(s.x - 6 * CELL, s.y - 6 * CELL, 12 * CELL, 12 * CELL);
-  });
-  ctx.restore(); ctx.globalAlpha = 1;
-}
-function drawRampart(gx, gy, color) {          // castle stone: solid blocks that join into one wall, with battlements along the open edges
-  const x = gx * CELL - R, y = gy * CELL - R, i = gy * GN + gx, open = j => w.st[j] !== 1;
-  ctx.fillStyle = '#8f8c81'; ctx.fillRect(x - 0.3, y - 0.3, CELL + 0.6, CELL + 0.6);
-  ctx.globalAlpha = 0.28; ctx.fillStyle = color; ctx.fillRect(x, y, CELL, CELL); ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(40,36,30,0.45)'; ctx.fillRect(x, y + CELL / 2, CELL, 1); ctx.fillRect(x + ((gx + gy) & 1 ? 4 : 10), y, 1, CELL / 2); ctx.fillRect(x + ((gx + gy) & 1 ? 10 : 4), y + CELL / 2, 1, CELL / 2);
-  const tooth = (a, b) => { ctx.fillStyle = '#c4c0b1'; ctx.fillRect(a, b, 5, 5); };
-  if (open(i - GN)) { ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x, y, CELL, 2.5); tooth(x + 4.5, y - 3); }
-  if (open(i + GN)) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y + CELL - 3, CELL, 3); tooth(x + 4.5, y + CELL - 2); }
-  if (open(i - 1)) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y, 2.5, CELL); tooth(x - 3, y + 4.5); }
-  if (open(i + 1)) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + CELL - 3, y, 3, CELL); tooth(x + CELL - 2, y + 4.5); }
-}
-const standing = (x, y) => { const i = S.cidx(x, y); return i >= 0 && w.st[i] === 1; };
+// the two sides are told apart by the colour of what they build, and by name
 function drawKeeps(rm) {
-  for (const [x, y, r] of rm.peaks) {
-    if (!standing(x, y)) continue;
-    ctx.fillStyle = '#4b504c'; ctx.beginPath(); ctx.moveTo(x - r, y + r * 0.55); ctx.lineTo(x - r * 0.1, y - r * 0.85); ctx.lineTo(x + r, y + r * 0.55); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#353a37'; ctx.beginPath(); ctx.moveTo(x - r * 0.1, y - r * 0.85); ctx.lineTo(x + r, y + r * 0.55); ctx.lineTo(x + r * 0.15, y + r * 0.55); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#d9dfdc'; ctx.beginPath(); ctx.moveTo(x - r * 0.43, y - r * 0.34); ctx.lineTo(x - r * 0.1, y - r * 0.85); ctx.lineTo(x + r * 0.26, y - r * 0.34); ctx.lineTo(x + r * 0.05, y - r * 0.42); ctx.lineTo(x - r * 0.15, y - r * 0.27); ctx.closePath(); ctx.fill();
-  }
-  for (const [x, y, r, side] of rm.towers) {
-    if (!standing(x, y)) continue;
-    const s = side >= 0 ? rm.sides[side] : null, col = s ? s.color : '#7d8378';
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x + 4, y + 5, r, 0, 7); ctx.fill();
-    ctx.fillStyle = '#8b8d85'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    ctx.fillStyle = '#6b6d66'; for (let k = 0; k < 8; k++) { ctx.beginPath(); ctx.arc(x, y, r, k * 0.785, k * 0.785 + 0.39); ctx.lineTo(x, y); ctx.fill(); }
-    for (let k = 0; k < 8; k++) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.72, k * 0.785, (k + 1) * 0.785); ctx.closePath(); ctx.fill(); ctx.fillStyle = k < 3 ? 'rgba(0,0,0,0.3)' : k > 4 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)'; ctx.fill(); }
-    if (s && r > 30) { const wave = Math.sin(performance.now() / 260 + x) * 3; ctx.strokeStyle = '#d8d2bd'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - r * 1.15); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - r * 1.15); ctx.lineTo(x + r * 0.75, y - r * 1.02 + wave); ctx.lineTo(x, y - r * 0.78); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.stroke(); }
-  }
-  if (cam.z < 1.1) { ctx.font = 'bold 38px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.65)'; for (const s of rm.sides) if (s) { ctx.strokeText(s.name, s.x, s.y - 284); ctx.fillStyle = s.color; ctx.fillText(s.name, s.x, s.y - 284); } }
+  if (cam.z < 1.1) { ctx.font = 'bold 30px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.65)'; for (const s of rm.sides) if (s) { ctx.strokeText(s.name, s.x, s.y - 118); ctx.fillStyle = s.color; ctx.fillText(s.name, s.x, s.y - 118); } }
 }
 // the glass, as a path for whatever shape the dish is
 const glassCache = {};
@@ -1639,6 +1599,7 @@ function drawBorders() {
   for (const t of w.towns) {
     if (t.k || Math.abs(t.x - cam.x) > hw + t.r + 40 || Math.abs(t.y - cam.y) > hh + t.r + 40) continue;
     const sp = w.species.get(t.sp), live = t.pop > 0 && sp, hue = live ? townHue(w, t) : null, R0 = t.r + 16;
+    if (w.hill) { drawLining(ctx, w, t.x, t.y, R0, !live ? '' : hue === null ? pal(sp.hue, 12, 0.8) : `hsla(${hue},56%,60%,0.8)`, t.i, live); continue; }
     if (live) {                                            // the hollow of the nest: bedding, tinted by whose it is
       disc(t.x, t.y, R0, 'rgba(112,88,54,0.2)');
       disc(t.x, t.y, R0 * 0.82, hue === null ? pal(sp.hue, 4, 0.12) : `hsla(${hue},34%,34%,0.2)`);
@@ -1656,47 +1617,15 @@ function drawCrack(x, y, i, hp, hit) {
 }
 // ---------- the things only one world has (see features.js) ----------
 const spread = (n, r, seed) => Array.from({ length: n }, (_, k) => { const a = k * 2.39996 + seed, d = Math.sqrt((k + 0.5) / n) * r; return [Math.cos(a) * d, Math.sin(a) * d, ((k * 37 + seed * 11) % 17) / 17]; });
-const TUFTS = new Map(), tufts = (f) => { const key = f.x + ',' + f.y; if (!TUFTS.has(key)) TUFTS.set(key, spread(Math.round(f.r * f.r / 190), f.r, Math.abs(f.x) % 7)); return TUFTS.get(key); };
-const CANOPY = spread(18, 86, 1.3), disc = (x, y, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
-function drawGround() {
+function disc(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+// a queen carries a soft light about her
+function drawQueens() {
+  if (!w.realms) return;
   const t = performance.now() / 1000;
-  for (const f of w.features || []) {
-    if (f.k === 'tree') {
-      disc(f.x + 8, f.y + 10, 104, 'rgba(6,18,8,0.28)');
-      ctx.strokeStyle = '#5d432c'; ctx.lineCap = 'round'; for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3; ctx.lineWidth = 9 - (k % 3) * 2; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + Math.cos(a + 0.25) * 30, f.y + Math.sin(a + 0.25) * 30, f.x + Math.cos(a) * (46 + (k % 3) * 9), f.y + Math.sin(a) * (46 + (k % 3) * 9)); ctx.stroke(); } ctx.lineCap = 'butt';
-    } else if (f.k === 'maze') {
-      const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 125); g.addColorStop(0, 'rgba(240,196,84,0.30)'); g.addColorStop(1, 'rgba(240,196,84,0)'); disc(0, 0, 125, g);
-      ctx.strokeStyle = 'rgba(240,206,120,0.45)'; ctx.lineWidth = 2; for (const r of [34, 52]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); }
-      if (w.shifted && w.t - w.shifted < 2) { ctx.strokeStyle = `rgba(240,220,160,${1 - (w.t - w.shifted) / 2})`; ctx.lineWidth = 6; for (const s of [0.28, 0.5, 0.73]) { ctx.beginPath(); ctx.arc(0, 0, R * s, 0, 7); ctx.stroke(); } }
-    } else if (f.k === 'grass') { disc(f.x, f.y, f.r, 'rgba(122,132,58,0.22)'); disc(f.x, f.y, f.r * 0.7, 'rgba(122,132,58,0.16)'); }
-    else if (f.k === 'spring') {
-      disc(f.x, f.y, f.r, 'rgba(150,205,215,0.28)'); disc(f.x, f.y, f.r * 0.62, 'rgba(196,232,236,0.28)');
-      ctx.strokeStyle = 'rgba(236,248,248,0.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.stroke();
-      ctx.fillStyle = '#eef6f4'; for (let k = 0; k < 14; k++) { const a = k * 0.449 + 0.2, d = f.r * (0.9 + (k % 3) * 0.06), s = 2 + (k % 3); ctx.fillRect(f.x + Math.cos(a) * d - s / 2, f.y + Math.sin(a) * d - s / 2, s, s); }
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; for (let k = 0; k < 2; k++) { const p = (t * 0.35 + k * 0.5) % 1; ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * p, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
-    } else if (f.k === 'mire') {
-      disc(f.x, f.y, f.r, 'rgba(76,48,70,0.42)'); for (const [x, y, q] of spread(9, f.r * 0.72, 2)) disc(f.x + x, f.y + y, 16 + q * 18, 'rgba(70,84,40,0.35)');
-      for (const [x, y, q] of spread(14, f.r * 0.85, 5)) { const p = (t * (0.25 + q * 0.3) + q * 3) % 1; ctx.strokeStyle = `rgba(190,170,150,${0.5 * (1 - p)})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(f.x + x, f.y + y, 1 + p * 6, 0, 7); ctx.stroke(); }
-    }
-  }
-  if (w.splash && w.t - w.splash[2] < 1) { const p = w.t - w.splash[2]; ctx.strokeStyle = `rgba(230,248,255,${1 - p})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(w.splash[0], w.splash[1], 6 + p * 30, 0, 7); ctx.stroke(); }
-}
-function drawSky() {
-  const t = performance.now() / 1000;
-  for (const f of w.features || []) {
-    if (f.k === 'tree') { disc(f.x, f.y, 31, '#6b4d31'); disc(f.x - 4, f.y - 4, 22, '#7d5c3b'); ctx.strokeStyle = 'rgba(50,34,20,0.65)'; ctx.lineWidth = 1.4; for (const r of [7, 13, 19]) { ctx.beginPath(); ctx.arc(f.x - 3, f.y - 3, r, 0, 7); ctx.stroke(); }
-      for (const [x, y, q] of CANOPY) { const sway = Math.sin(t * 0.7 + q * 9) * 2; disc(f.x + x + sway, f.y + y, 24 + q * 14, q > 0.5 ? 'rgba(86,132,62,0.2)' : 'rgba(54,104,56,0.24)'); } for (const [x, y, q] of CANOPY) if (q > 0.55) disc(f.x + x * 0.9, f.y + y * 0.9, 3.2, 'rgba(240,196,84,0.9)'); }
-    else if (f.k === 'grass') { ctx.strokeStyle = 'rgba(158,168,82,0.78)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); for (const [x, y, q] of tufts(f)) { const X = f.x + x, Y = f.y + y, s = Math.sin(t * 1.3 + x * 0.05 + q * 4) * 2.2, h = 8 + q * 7; ctx.moveTo(X, Y + 3); ctx.quadraticCurveTo(X - 1, Y - h * 0.5, X - 3.5 + s, Y - h * 0.8); ctx.moveTo(X, Y + 3); ctx.lineTo(X + s, Y - h); ctx.moveTo(X, Y + 3); ctx.quadraticCurveTo(X + 1, Y - h * 0.5, X + 3.5 + s, Y - h * 0.7); } ctx.stroke(); ctx.lineCap = 'butt'; }
-    else if (f.k === 'devil') {
-      disc(f.x + 5, f.y + 7, 30, 'rgba(0,0,0,0.18)'); ctx.lineCap = 'round';
-      for (let k = 0; k < 7; k++) { const r = 8 + k * 6, a = t * (7 - k * 0.6) + k * 1.7; ctx.strokeStyle = `rgba(214,186,134,${0.75 - k * 0.08})`; ctx.lineWidth = 4 - k * 0.4; ctx.beginPath(); ctx.arc(f.x + Math.sin(t * 2 + k) * 2, f.y - k * 0.8, r, a, a + 3.4); ctx.stroke(); }
-      ctx.lineCap = 'butt';
-    }
-  }
-  if (w.realms) for (const s of w.realms.sides) {
+  for (const s of w.realms.sides) {
     const k = s && s.king ? w.byId.get(s.king) : null; if (!k || k.dead) continue;
-    const z = Math.max(7, k.r * 1.15), y = k.y - k.r - z * 0.75;
-    ctx.fillStyle = '#f2c94c'; ctx.strokeStyle = '#5d430c'; ctx.lineWidth = z * 0.09; ctx.beginPath(); ctx.moveTo(k.x - z * 0.7, y + z * 0.4); ctx.lineTo(k.x - z * 0.75, y - z * 0.35); ctx.lineTo(k.x - z * 0.34, y); ctx.lineTo(k.x, y - z * 0.55); ctx.lineTo(k.x + z * 0.34, y); ctx.lineTo(k.x + z * 0.75, y - z * 0.35); ctx.lineTo(k.x + z * 0.7, y + z * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke(); disc(k.x, y + z * 0.14, z * 0.13, s.color);
+    const r = k.r * (2.5 + 0.25 * Math.sin(t * 2)); const g = ctx.createRadialGradient(k.x, k.y, k.r * 0.8, k.x, k.y, r); g.addColorStop(0, s.color + 'aa'); g.addColorStop(1, s.color + '00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(k.x, k.y, r, 0, 7); ctx.fill();
   }
 }
 let dtv = 0.016;
@@ -1711,8 +1640,7 @@ function draw() {
   drawBackdrop(ctx, w);
   if (performance.now() - ovT > 200) { updOverlay(); ovT = performance.now(); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
-  if (w.realms) drawLands(w.realms);
-  drawWater(ctx, w); drawEarth(ctx, w); drawGrowth(ctx, w); drawSurface(ctx, w); drawGround();
+  drawWater(ctx, w); drawEarth(ctx, w); drawGrowth(ctx, w); drawSurface(ctx, w); drawPlaces(ctx, w);
   if (layers.land) { drawBorders(); drawCities(ctx, w); }
   ctx.restore();
   ctx.strokeStyle = '#2a1c12'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(220,190,140,0.28)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
@@ -1722,7 +1650,9 @@ function draw() {
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const t = w.st[gy * GN + gx]; if (t === 0 || t === 255 || t === 5) continue;
     const own = w.realms && t === 1 ? w.own[gy * GN + gx] : 0, s = own && w.realms.sides.find(s => s && s.ln === own);
-    if (s) drawRampart(gx, gy, s.color); else drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx], !w.realms && w.own[gy * GN + gx] > 0);
+    if (t === 1 && !w.own[gy * GN + gx] && gy >= 22) continue;          // bare rock is painted with the earth
+    drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx], !w.realms && w.own[gy * GN + gx] > 0);
+    if (s) { ctx.globalAlpha = 0.45; ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(gx * CELL - R + CELL / 2, gy * CELL - R + CELL / 2, CELL * 0.55, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     if (t === 1 && cam.z >= 0.8) { const i = gy * GN + gx, hp = w.hp[i], hit = w.crack && w.crack[0] === i && w.t - w.crack[1] < 0.5;
       if ((hp < 130 && cam.z >= STONEWORK) || (hit && hp < 255)) drawCrack(gx * CELL - R, gy * CELL - R, i, hp, hit);
       else if (hp < 130) { ctx.fillStyle = 'rgba(6,8,6,0.4)'; ctx.fillRect(gx * CELL - R, gy * CELL - R, CELL, CELL); } }      // from further off a weak stone just looks darker
@@ -1761,7 +1691,7 @@ function draw() {
   drawBusy(ctx, w);
   drawEggs(true);
   if (cam.z >= 0.45) { drawBiteFx(); drawLeech(); }
-  drawSky(); drawWeather(ctx, w);
+  drawPlacesOver(ctx, w); drawQueens(); drawWeather(ctx, w);
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
   if (w.steer && w.steer.on && !w.steer.stick) { ctx.strokeStyle = 'rgba(236,228,200,0.8)'; ctx.lineWidth = 1.6 / cam.z + 0.4; ctx.beginPath(); ctx.arc(w.steer.x, w.steer.y, 7 + Math.sin(performance.now() / 130) * 1.5, 0, 7); ctx.stroke(); }
   if (layers.land) drawHouses(ctx, w, cam);      // names over towns, war lines, parties on the road

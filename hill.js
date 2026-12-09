@@ -121,6 +121,11 @@ export function foodSpot(w) {
   }
   return null;
 }
+export function floorUnder(w, x, y) {
+  let k = 0; while (k < 40) { const i = cidx(x, y + (k + 1) * CELL); if (i < 0 || !openCell(w, i)) break; k++; }
+  const i = cidx(x, y + k * CELL);
+  return [x, i < 0 ? y : (Math.floor(i / GN) + 0.5) * CELL - R];
+}
 export function livingSpot(w, deep) {
   const rooms = w.rooms || [];
   if (!rooms.length || rand() < (deep ? 0 : 0.2)) return [LEFT + 20 + rand() * (RIGHT - LEFT - 40), GROUND - 12 - rand() * 90];

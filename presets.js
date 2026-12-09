@@ -3,7 +3,7 @@ import * as S from './sim.js';
 import { tweakSoil, ecoLand, ecoRaise } from './eco.js';
 import { featSetup } from './features.js';
 import { setWater, wetAt } from './water.js';
-import { GROUND, GROUND_ROW, SOIL, LEFT, RIGHT, GX0, GY0, COLS, ROWS, openSoil, livingSpot } from './hill.js';
+import { GROUND, GROUND_ROW, SOIL, LEFT, RIGHT, GX0, GY0, COLS, ROWS, openSoil, livingSpot, floorUnder } from './hill.js';
 
 export const PRESETS = [
   ['lagoon', '🌊', 'The Lagoon', 'A flooded hill. Gilled swimmers graze algae in the drowned halls below, with dry galleries above. Rain makes it rise.'],
@@ -120,10 +120,10 @@ export function presetWorld(id, seed) {
     w.events = false; w.fert = 0.68; w.challenge = { id, until: 6 * D, need: 60, ice: [1.2 * D, 3.9 * D], done: null };
   } else if (id === 'keepers') {
     w.events = false; tweakSoil(w, 'rich'); w.nut.set(w.base);
-    const [cx, cy] = w.rooms[6];
+    const [cx, cy] = floorUnder(w, w.rooms[6][0], w.rooms[6][1]);
     const kin = drop(w, Object.assign({}, KINDS.grazer, { brain: 'grazer', arms: 1, tool: 2, armor: 0.45, size: 0.55, speed: 0.55, bond: 0.95, energy: 0.9, name: 'Keeper' }), cx, cy, 14);
     const fam = w.motes.filter(m => m.sp === kin.sp); w.motes = w.motes.filter(m => m.sp === kin.sp); w.fert = 1.5; homestead(w, cx, cy, fam);
-    for (const [fx, fy] of [[34, 22], [-36, -20], [-16, 38], [20, -38], [44, -4], [-44, 12], [0, 22], [8, -18], [-20, 4], [24, 2]]) S.paint(w, 'farm', cx + fx, cy + fy, 19, 1);
+    for (const fx of [-92, -64, -36, 36, 64, 92]) { const [px, py] = floorUnder(w, cx + fx, cy - 40); S.paint(w, 'farm', px, py, 12, 1); }
     S.paint(w, 'food', cx, cy, 60, 1);
     w.challenge = { id, until: 5 * D, need: 60, line: kin.ln, waves: [[1 * D, 0, 3], [2.4 * D, 1, 3], [3.6 * D, 2, 3]], done: null };
   }

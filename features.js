@@ -1,4 +1,5 @@
 import { GROUND, LEFT, RIGHT } from './hill.js';
+import { ripeSpot } from './hill-life.js';
 // Things that exist in one world only. Each preset world gets its own, and every one of them does a job:
 // the World Tree feeds, the dust devil sows, the maze moves, tall grass hides, salt springs wash parasites off,
 // the mire breeds them, and each of the Two Kingdoms crowns a monarch.
@@ -6,12 +7,12 @@ let A;
 export function featInit(api) { A = api; }
 
 export const FEATURE_TEXT = {
-  garden: ['🌳', 'The World Tree', 'Its golden fruit is worth three ordinary plants, and everyone knows it.'],
-  barrens: ['🌪️', 'The Dust Devil', 'It throws everything around and leaves good soil behind.'],
-  maze: ['🚪', 'Shifting gates and the Vault', 'The rings turn. Yesterday’s way home may be a wall today.'],
-  hunting: ['🌾', 'Tall grass', 'Anything standing in it is only seen up close.'],
-  swarm: ['🧂', 'Salt springs and the Mire', 'The springs wash parasites off. The mire feeds them and slows everyone else.'],
-  kingdoms: ['👑', 'Crowns', 'Each side crowns a monarch who ages slowly and keeps subjects strong.'],
+  garden: ['🍯', 'Golden walls', 'Where the growth is thickest it drops fruit worth three ordinary plants.'],
+  barrens: ['💨', 'Dry wind and green pockets', 'Gusts scour the meadow. Water sits close under three patches of it.'],
+  maze: ['🪨', 'Restless rock', 'The stone down here is slowly on the move. Yesterday’s way home may be a wall today.'],
+  hunting: ['🌾', 'Frond thickets', 'Anything standing in them is only seen up close.'],
+  swarm: ['🧂', 'Salt seeps and sour mould', 'The seeps wash leeches off. The mould feeds them and slows everyone else.'],
+  kingdoms: ['👑', 'Two queens', 'Each side raises a queen who ages slowly and keeps her own strong.'],
 };
 
 // ring walls of the maze: [radius as a share of the dish, starting angle of its first gate]
@@ -21,23 +22,23 @@ function turnMaze(w, f) {
   for (const i of f.cells) { A.unfix(w, i); if (st[i] === 1 && w.hp[i] === 255 && !w.own[i]) { st[i] = 0; w.hp[i] = 0; w.stCount--; } }
   f.cells = [];
   RINGS.forEach(([share, off], n) => {
-    const rad = 360 * share, turn = off + f.phase * (n === 1 ? -0.7 : 0.7), gaps = [turn, turn + 2.1, turn + 4.2];
+    const rad = 360 * share * (1 + 0.05 * Math.sin(f.phase * 1.7 + n * 2)), turn = off + f.phase * (n === 1 ? -0.7 : 0.7), gaps = [turn, turn + 2.1, turn + 4.2];
     for (let a = 0; a < 6.283; a += CELL * 0.6 / rad) {
       if (gaps.some(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 26 / rad)) continue;
-      const i = A.cidx(f.x + Math.cos(a) * rad, f.y + Math.sin(a) * rad);
+      const wob = rad * (1 + 0.09 * Math.sin(a * 5 + n * 2 + f.phase)), i = A.cidx(f.x + Math.cos(a) * wob, f.y + Math.sin(a) * wob);      // nothing alive grows in a perfect circle
       if (i >= 0 && st[i] === 0) { st[i] = 1; w.hp[i] = 255; w.own[i] = 0; w.stCount = (w.stCount || 0) + 1; A.fix(w, i); f.cells.push(i); }
     }
   });
-  A.clearWalls(w);
+  A.clearWalls(w); w.hillRev = (w.hillRev || 0) + 1;
 }
 
 export function featSetup(w, id) {
-  const F = [], room = k => { const r = w.rooms[k % w.rooms.length]; return { x: r[0], y: r[1] }; };
-  if (id === 'garden') F.push({ k: 'tree', x: -40, y: GROUND - 92, t: 1 });
-  else if (id === 'barrens') { F.push({ k: 'devil', x: 100, y: GROUND - 28, h: 1, t: 0 }); for (const x of [-268, 24, 280]) F.push({ k: 'oasis', x, y: GROUND, r: 62, t: 0 }); }
+  const F = [], room = k => { const r = w.rooms[k % w.rooms.length]; return { x: r[0], y: r[1] + r[3] * 0.62 }; };
+  if (id === 'garden') F.push({ k: 'bloom', x: 0, y: 0, t: 1 });
+  else if (id === 'barrens') { F.push({ k: 'gust', x: LEFT, y: GROUND - 20, h: 1, t: 0 }); for (const x of [-268, 24, 280]) F.push({ k: 'oasis', x, y: GROUND, r: 62, t: 0 }); }
   else if (id === 'maze') { const f = { k: 'maze', x: 0, y: 90, phase: 0, t: 50, cells: [] }; F.push(f); turnMaze(w, f); }
-  else if (id === 'hunting') { for (const x of [-300, -110, 96, 286]) F.push({ k: 'grass', x, y: GROUND - 18, r: 64 }); for (const k of [4, 7]) F.push(Object.assign({ k: 'grass', r: 70 }, room(k))); }
-  else if (id === 'swarm') { F.push(Object.assign({ k: 'mire', r: 84 }, room(12))); for (const k of [4, 10, 15]) F.push(Object.assign({ k: 'spring', r: 46 }, room(k))); }
+  else if (id === 'hunting') { for (const x of [-300, -110, 96, 286]) F.push({ k: 'grass', x, y: GROUND - 14, r: 60 }); for (const k of [4, 7, 8]) F.push(Object.assign({ k: 'grass', r: 62 }, room(k))); }
+  else if (id === 'swarm') { F.push(Object.assign({ k: 'mire', r: 84 }, room(12))); for (const k of [4, 10, 15]) F.push(Object.assign({ k: 'spring', r: 42 }, room(k))); }
   w.features = F.length ? F : null;
 }
 
@@ -50,18 +51,18 @@ export function featStep(w, dt) {
   if (F) {
     for (const m of w.motes) m.grass = 0;
     for (const f of F) {
-      if (f.k === 'tree') {
-        f.t -= dt; if (f.t > 0) continue; f.t = 5;
-        if (gilded(w, f.x, GROUND, 170) < 14) for (let k = 0; k < 2; k++) fruit(w, f.x + (rand() - 0.5) * 260, GROUND - 6 - rand() * 28);
+      if (f.k === 'bloom') {                              // the thickest growth fruits
+        f.t -= dt; if (f.t > 0) continue; f.t = 2.5;
+        const p = ripeSpot(w); if (p && gilded(w, p[0], p[1], 90) < 3) fruit(w, p[0], p[1]);
       } else if (f.k === 'maze') {
         f.t -= dt;
         if (f.t <= 0) { f.t = 50; f.phase++; turnMaze(w, f); w.shifted = w.t; if (f.phase === 1) A.log(w, 'The maze shifts: the gates have moved.', 'event'); }
         f.v = (f.v || 0) - dt; if (f.v <= 0) { f.v = 7; if (gilded(w, f.x, f.y, 170) < 9) { const a = rand() * 6.283, d = rand() * 70; fruit(w, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d); } }
-      } else if (f.k === 'devil') {
-        if (rand() < dt * 0.12 || f.x < LEFT + 60 || f.x > RIGHT - 60) f.h = f.x < LEFT + 60 ? 1 : f.x > RIGHT - 60 ? -1 : -f.h;      // it roams the meadow, end to end
-        f.x += f.h * 30 * dt;
-        for (const m of w.motes) if (!m.dead && !m.fav && Math.abs(m.x - f.x) < 40 && m.y < GROUND && m.y > GROUND - 90) { m.x += (m.x < f.x ? 1 : -1) * 55 * dt; m.y -= 90 * dt; m.h += 4 * Math.min(dt, 0.25); }
-        for (const p of w.food) if (!p.dead && Math.abs(p.x - f.x) < 36 && p.y < GROUND && rand() < 1.1 * dt) p.x = Math.max(LEFT + 20, Math.min(RIGHT - 20, p.x + (rand() < 0.5 ? -1 : 1) * (70 + rand() * 130)));      // what it picks up it throws well clear
+      } else if (f.k === 'gust') {                        // a front of wind that crosses the meadow, then another from the other side
+        f.x += f.h * 130 * dt;
+        if (f.x > RIGHT + 500 || f.x < LEFT - 500) f.h = -f.h;
+        for (const m of w.motes) if (!m.dead && !m.fav && Math.abs(m.x - f.x) < 55 && m.y < GROUND) m.x = Math.max(LEFT + 12, Math.min(RIGHT - 12, m.x + f.h * 46 * dt));
+        for (const p of w.food) if (!p.dead && p.y < GROUND && Math.abs(p.x - f.x) < 40 && rand() < 1.4 * dt) p.x = Math.max(LEFT + 20, Math.min(RIGHT - 20, p.x + f.h * (40 + rand() * 90)));
       } else if (f.k === 'oasis') {                     // ground water that never quite gives up
         f.t -= dt; if (f.t <= 0) { f.t = 1; for (let x = f.x - f.r; x <= f.x + f.r; x += A.CELL) for (let d = 0; d < 3; d++) { const i = A.cidx(x, GROUND + 7 + d * A.CELL); if (i >= 0 && w.damp && w.st[i] === 5) w.damp[i] = Math.max(w.damp[i], 0.75); } }
       } else if (f.k === 'grass') {
