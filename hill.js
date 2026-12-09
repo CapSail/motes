@@ -166,6 +166,19 @@ export function fields(w) {
   distances(w, face, f.dig);
   return f;
 }
+// the trails a nose can follow round corners: to meat and the meek, to a body worth drinking from, to unguarded eggs
+function scent(w, f, kind) {
+  let s = f[kind];
+  if (!s) f[kind] = s = { d: new Int16Array(N), t: -9 };
+  if (s.t !== f.t) {
+    s.t = f.t; const from = [];
+    if (kind === 'egg') { for (const e of w.eggs) from.push(cidx(e.x, e.y)); }
+    else if (kind === 'host') { for (const o of w.motes) if (!o.dead && !o.para && o.r > 7) from.push(cidx(o.x, o.y)); }
+    else { for (const o of w.motes) if (!o.dead && !o.para && o.diet <= 0.6) from.push(cidx(o.x, o.y)); for (const p of w.food) if (!p.dead && p.k === 1) from.push(cidx(p.x, p.y)); }
+    distances(w, from, s.d);
+  }
+  return s.d;
+}
 function roomField(w, f, k) {
   let d = f.rooms.get(k);
   if (!d) { const [x, y] = w.rooms[k]; f.rooms.set(k, d = distances(w, [nearestOpen(w, x, y)])); }
@@ -212,6 +225,12 @@ function steer(w, m, ch, sh) {
   if (m.v < 3 && hunger > 0.3) { m.still = (m.still || 0) + 1; if (m.still > 14) { m.still = 0; m.h += (rand() - 0.5) * 3.4; } } else m.still = 0;      // wedged: try another way
   const beat = (w.t * (0.17 + (m.id % 5) * 0.021) + m.id * 0.618) % 1;           // stop, feel about, set off again: each at its own pace
   if (!globalThis.__NOPAUSE && hunger < 0.4 && m.hurt <= 0 && !m.load && !m.hunting && beat < 0.17) m.thrCap = Math.min(m.thrCap, 0.1);
+  const killer = !m.para && !m.brood && m.diet > 0.6;
+  if (hunger > 0.3 && (m.para || m.brood || killer) && !(m.para && m.latch)) {      // the same nose for the way there that a leaf eater has for greens
+    const d = scent(w, f, m.para ? 'host' : m.brood ? 'egg' : 'meat');
+    if (d[i] > 2) { go(w, m, ch, sh, d, 0.8 + hunger * 1.4, 0.85); return; }
+    if (d[i] >= 0) return;
+  }
   if (m.para || m.brood) { if (under && hunger > 0.5) go(w, m, ch, sh, f.food, 0.8, 0.5); return; }
   if (hunger > 0.4) { if (f.food[i] > 0) go(w, m, ch, sh, f.food, 0.7 + hunger * 1.6, 0.9); return; }
   if (w.nMark && f.dig[i] > 1 && (m.id + (w.t / 11 | 0)) % 3 === 0 && go(w, m, ch, sh, f.dig, 1.1, 0.3)) return;

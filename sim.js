@@ -409,10 +409,18 @@ export function createWorld(seed = 1, opts = {}) {
       m.sp = sp.id; m.e = m.cap * (0.5 + rand() * 0.3); m.age = rand() * m.life * 0.2; m.ln = m.id;
     }
   }
-  if (usePack && !opts.plain) for (const [n, kind] of [[8, { role: 'parasite', brain: 'scavenger', diet: 0.35, size: 0.4, speed: 0.65, bond: 0.2, hue: 0.93 }], [6, { role: 'brood', brain: 'scavenger', diet: 0.5, size: 0.42, speed: 0.6, hue: 0.13 }], [6, { brain: 'hunter', diet: 0.68, size: 0.55, speed: 0.68, sense: 0.7, bond: 0.8, arms: 1, tool: 0, hue: 0.02, style: 4 }], [4, { brain: 'hunter', diet: 0.76, size: 0.62, speed: 0.6, sense: 0.65, bond: 0.15, camo: true, arms: 1, tool: 1, hue: 0.78, style: 5 }]]) { const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 100); spawnDesign(w, Math.cos(a) * d, Math.sin(a) * d, kind, n); }
+  if (usePack && !opts.plain) for (const [n, kind] of [[8, { role: 'parasite', brain: 'scavenger', diet: 0.35, size: 0.4, speed: 0.65, bond: 0.2, hue: 0.93 }], [6, { role: 'brood', brain: 'scavenger', diet: 0.5, size: 0.42, speed: 0.6, hue: 0.13 }], [6, { brain: 'hunter', diet: 0.7, size: 0.8, speed: 0.68, sense: 0.7, bond: 0.8, arms: 1, tool: 0, hue: 0.02, style: 4 }], [4, { brain: 'hunter', diet: 0.78, size: 0.86, speed: 0.6, sense: 0.65, bond: 0.15, camo: true, arms: 1, tool: 1, hue: 0.78, style: 5 }]]) { const [px, py] = quietSpot(w); spawnDesign(w, px, py, kind, n); }      // a chamber of their own: a point picked blind is usually solid earth
   log(w, 'The hill is seeded: ' + w.motes.length + ' motes.', 'life');
   sample(w);
   return w;
+}
+
+// the chamber with the fewest neighbours, so a newly arrived pack has room to find its feet
+function quietSpot(w) {
+  let best = null, few = Infinity;
+  for (const r of w.rooms || []) { const near = w.motes.reduce((n, m) => n + (Math.hypot(m.x - r[0], m.y - r[1]) < 130), 0) + rand(); if (near < few) { few = near; best = r; } }
+  if (best) for (let k = 0; k < 30; k++) { const x = best[0] + (rand() - 0.5) * best[2], y = best[1] + (rand() - 0.5) * best[3]; if (!solidAt(w, x, y)) return [x, y]; }
+  return livingSpot(w);
 }
 
 // ---------- motes ----------
