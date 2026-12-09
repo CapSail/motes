@@ -73,7 +73,9 @@ if (firstRun && !restarted) {
 if (matchMedia('(pointer:coarse)').matches) { if (w.maxPop > 450) w.maxPop = 450; }
 let fitted = false;
 function resize() {
-  dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  W = innerWidth; H = innerHeight;
+  const phone = matchMedia('(pointer:coarse)').matches;
+  dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
   cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
   if (!fitted && W > 50 && H > 50) { cam.z = Math.min(W, H) / (2 * R) * 1.05; fitted = true; }
 }
@@ -217,6 +219,12 @@ sheet.onclick = e => {
   const t = e.target.closest('[data-t]'); if (t) { setTool(t.dataset.t); return; }
   const lb = e.target.closest('[data-l]'); if (lb) { layers[lb.dataset.l] = !layers[lb.dataset.l]; saveLayers(); viewSheet(); return; }
   const la = e.target.closest('[data-lall]'); if (la) { const k = la.dataset.lall; layers = k === 'normal' ? Object.assign({}, LAYER0) : Object.fromEntries(LAYERS.map(l => [l[0], k === 'on'])); saveLayers(); viewSheet(); return; }
+  if (e.target.closest('[data-fit]')) {
+    closeSheet(); director.stop(); follow = false; camGoal = null; selId = 0;
+    renderInsp(true); updChip();
+    cam.x = cam.y = 0; cam.z = Math.min(W, H) / (2 * R) * 0.94;
+    return;
+  }
   if (e.target.closest('[data-vdone]')) { closeSheet(); return; }
   const ev = e.target.closest('[data-ev]'); if (ev) { const k = ev.dataset.ev; S.triggerEvent(w, k); closeSheet(); showHint('', EVMSG[k]); sfx(k === 'heat' ? 'spark' : 'sick'); return; }
 };
@@ -234,7 +242,7 @@ let layers = Object.assign({}, LAYER0);
 try { Object.assign(layers, JSON.parse(localStorage.getItem('motes.layers') || '{}')); } catch (_) {}
 function saveLayers() { try { localStorage.setItem('motes.layers', JSON.stringify(layers)); } catch (_) {} ovT = 0; }
 function viewSheet() {
-  openSheet('<h4>What the dish shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
+  openSheet('<h4>What the dish shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-fit="1">Fit whole dish</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
 }
 $('bView').onclick = () => { if (sheetFor === 'view') closeSheet(); else viewSheet(); };
 syncDock();
@@ -273,19 +281,27 @@ function startTour(i = 0) {
   $('tourNext').onclick = () => startTour(i + 1);
   $('tourSkip').onclick = () => startTour(TOUR.length);
 }
-function maybeTour() { if (!localStorage.getItem('motes.tour')) setTimeout(() => startTour(0), 500); }
+function maybeTour() { try { if (localStorage.getItem('motes.tour')) return; } catch (_) {} setTimeout(() => startTour(0), 500); }
 if (!firstRun || restarted) setTimeout(welcome3, 300);
 // shown once on every device: the welcome for this version.
 function welcome3() {
   let seen = ''; try { seen = localStorage.getItem('motes.v') || ''; } catch (_) {}
   if (seen === VERSION) { maybeTour(); return; }
   const o = $('over'); if (catching || o.style.display === 'flex' || menu.style.display === 'flex') { setTimeout(welcome3, 900); return; }
-  const fresh = firstRun || restarted, wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
-  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div><div style="max-width:340px;line-height:1.55">${restarted ? 'Your dish started over with this update, so it is a fresh Day 1. Creatures saved in your Workshop are still there.<br><br>' : ''}The Lagoon has a food web of its own. Look for turquoise algae and the pulsing gills of its swimmers. Gills run in families and can change over generations. Try The Lagoon from Worlds or pour a pond in your own dish. On land, thriving nests can grow into sprawling settlements, and starving ones can contract.</div>${fresh ? '<button id="v2Go" class="on">Open the dish</button>' : '<button id="v2Keep" class="on">Keep my dish</button><button id="v2New">Start a fresh dish</button>'}<button id="v2Guide">How it works</button>`;
+  const fresh = firstRun || restarted;
+  if (!fresh) { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} return; }
+  const wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
+  o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div>
+    <p class="welcome-copy">${restarted ? 'Your dish starts fresh. Your Workshop creatures are still here.' : 'Follow a creature, change its world, and see what its descendants become.'}</p>
+    <button id="v2Lagoon" class="on">Explore The Lagoon</button>
+    <button id="v2Go">Start with a wild dish</button>
+    <button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
-  if ($('v2Go')) $('v2Go').onclick = () => { done(); maybeTour(); };
-  if ($('v2Keep')) $('v2Keep').onclick = () => { done(); maybeTour(); };
-  if ($('v2New')) $('v2New').onclick = () => { if (!confirm('Erase your current dish, starred creatures and journals included, and start fresh?')) return; done(); setWorld(S.freshCustoms(S.createWorld(S.BEST_SEED))); save(); maybeTour(); };
+  $('v2Lagoon').onclick = () => {
+    done(); startWorld('lagoon');
+    showHint('', 'Tap a swimmer and follow it. Look for gills in its creature panel.');
+  };
+  $('v2Go').onclick = () => { done(); maybeTour(); };
   $('v2Guide').onclick = () => { done(); menuTab = 'guide'; openMenu(); };
 }
 addEventListener('keydown', e => { if (e.code === 'Space') { $('bPause').click(); e.preventDefault(); } });
@@ -649,7 +665,7 @@ function drawBrain() {
 // ---------- menu ----------
 const menu = $('menu'), mbody = $('mbody');
 const PAGES = [
-  ['worlds', 'Worlds', 'A garden, a war or a big city'],
+  ['worlds', 'Worlds', 'The Lagoon, The Big City and more'],
   ['workshop', 'Workshop', 'Build a creature of your own'],
   ['species', 'The creatures', 'Who is winning, and who is gone'],
   ['houses', 'Houses', 'Big towns, jobs and feuds'],
@@ -701,7 +717,7 @@ function subnav() {
   const g = groupOf(menuTab); if (!g) return '';
   return '<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">' + GROUPPAGES[g].map(t => '<button data-sub="' + t + '" class="' + (menuTab === t ? 'on' : '') + '">' + SUBNAMES[t] + '</button>').join('') + '</div>';
 }
-$('mClose').onclick = () => { menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; };
+$('mClose').onclick = () => { menu.style.display = 'none'; };
 $('mBack').onclick = () => { menuTab = menuTab === 'journal' ? 'journals' : 'home'; mbody.scrollTop = 0; renderMenu(); };
 function openMenu() { menu.style.display = 'flex'; updChip(); if (sheetFor) closeSheet(); clearTimeout(hintT); hintEl.style.opacity = 0; renderMenu(); }
 const dayOf = t => Math.floor(t / DAY) + 1;
@@ -826,6 +842,9 @@ function renderMenu() {
     <p class="dim">The glass changes on the spot and everyone slides inside. Whatever was built beyond the new edge is gone. World landmarks come back when the shape makes room again.</p>
     <h4 class="msec">Sound and pictures</h4>
     <div class="mrowb"><button id="bSound">${sndOn ? 'Sound: on' : 'Sound: off'}</button><button id="bPhoto">Save a picture</button></div>
+    <h4 class="msec">Privacy</h4>
+    <label class="wk wkc"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
+    <p class="dim">Off by default. When on, Motes sends a tally to Google Firebase at most once per UTC day in this browser. Your dish, names and play actions stay on this device.</p>
     <h4 class="msec">Back up or move this dish</h4>
     <div class="mrowb"><button id="xDown">Download dish file</button><button id="xCopy">Copy dish code</button><input id="xFile" type="file" accept=".json,.motes" hidden><button id="xUp" type="button">Load dish file</button></div>
     <textarea id="xText" placeholder="Paste a dish code here"></textarea><div class="mrowb"><button id="xPaste">Load pasted code</button></div>
@@ -836,6 +855,11 @@ function renderMenu() {
     g('shapes').onclick = e => { const b = e.target.closest('[data-shape]'); if (!b || b.dataset.shape === (w.shape || 'circle')) return; S.setShape(w, b.dataset.shape); undoStack.length = 0; ovT = 0; save(); for (const x of g('shapes').children) x.classList.toggle('on', x === b); showHint('', 'The dish is now: ' + S.SHAPES.find(s => s[0] === w.shape)[1] + '.'); };
     g('sMax').oninput = e => { w.maxPop = +e.target.value; g('vMax').textContent = w.maxPop; };
     g('sFert').oninput = e => { w.fert = +e.target.value; g('vFert').textContent = w.fert; };
+    g('cCount').onchange = e => {
+      try { localStorage.setItem('motes.countOpens', e.target.checked ? 'yes' : 'no'); }
+      catch (_) { e.target.checked = false; showHint('', 'This browser could not save your privacy choice.'); return; }
+      if (e.target.checked) countOpen();
+    };
     g('cEv').onchange = e => { w.events = e.target.checked; };
     g('bSound').onclick = () => { setSound(!sndOn); g('bSound').textContent = sndOn ? 'Sound: on' : 'Sound: off'; };
     g('bPhoto').onclick = () => { draw(); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'motes-dish-day' + dayOf(w.t) + '.png'; a.click(); }); };
@@ -1821,18 +1845,32 @@ window.__motes = { get w() { return w; }, S, cam, director, catchUp: maybeCatchU
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-// anonymous play counter: one +1 per device per day, never on localhost (from ..pp_plays\ping.js)
-(function () {
-  var APP = 'motes';
+// Optional aggregate tally. Never send dish contents, a device identifier, or gameplay events.
+function countEnabled() {
+  try { return localStorage.getItem('motes.countOpens') === 'yes'; }
+  catch (_) { return false; }
+}
+let countPending = false;
+async function countOpen() {
+  if (countPending || !countEnabled() || location.origin !== 'https://capsail.github.io' || document.hidden) return;
+  const day = new Date().toISOString().slice(0, 10), key = 'p.motes';
   try {
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
-    var day = new Date().toISOString().slice(0, 10), k = 'p.' + APP;
-    if (localStorage.getItem(k) === day) return;
-    localStorage.setItem(k, day);
-    var doc = 'projects/app-plays-qimpw/databases/(default)/documents/d/' + APP + '_' + day;
-    fetch('https://firestore.googleapis.com/v1/projects/app-plays-qimpw/databases/(default)/documents:commit', {
+    if (localStorage.getItem(key) === day) return;
+    countPending = true;
+    const database = 'projects/app-plays-qimpw/databases/(default)';
+    const response = await fetch('https://firestore.googleapis.com/v1/' + database + '/documents:commit', {
       method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ writes: [{ transform: { document: doc, fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }] } }] })
-    }).catch(function () {});
-  } catch (e) {}
-})();
+      body: JSON.stringify({ writes: [{ transform: {
+        document: database + '/documents/d/motes_' + day,
+        fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }],
+      } }] }),
+    });
+    if (response.ok) localStorage.setItem(key, day);
+  } catch (_) {
+    // Retry on a later open if the request could not be delivered.
+  } finally {
+    countPending = false;
+  }
+}
+countOpen();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) countOpen(); });

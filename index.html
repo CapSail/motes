@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,8 +11,8 @@
 <title>Motes</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#0b0f14;color:#e2eaf3;font:15px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+html,body{margin:0;height:100%;background:#0b0f14;color:#e2eaf3;font:15px/1.4 system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;color:#e2eaf3;background:#1c2736;border:1px solid #33455c;border-radius:12px;padding:10px 14px;min-height:46px;white-space:nowrap;flex:none;cursor:pointer}
 button.on{background:#2f6f4f;border-color:#58c08a}
 button:active{filter:brightness(1.35);transform:scale(.97)}
@@ -99,9 +99,13 @@ button.bad{background:#5a2630;border-color:#c0586a}
 .dim{color:#8a9bb0}
 .k-house{color:#e8c15a}.k-species{color:#8fd1ff}.k-first{color:#ffd37a}.k-event{color:#ff9a7a}.k-fav{color:#ffe14d}.k-life{color:#9fe0a8}.k-rival{color:#ff8f9f}
 #over{position:fixed;inset:0;background:#0b0f14ee;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
-#over button{min-width:220px;min-height:54px;font-size:16px}
+#over button{min-width:min(220px,100%);min-height:54px;font-size:16px}
+#over{overflow:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.welcome-copy{max-width:32ch;line-height:1.55}
+@media(max-width:360px){#top{gap:4px}#top button{width:46px;min-height:46px;height:46px}#top #bMenu{padding:0 9px}#hud{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}}
+@media(max-height:460px){#over{justify-content:safe center;gap:7px}#over button{min-height:46px}}
 .away{width:100%;max-width:360px;max-height:calc(100vh - 140px);overflow:auto;display:flex;flex-direction:column;gap:6px}.abig{font-size:34px;font-weight:700}.abox{background:#0e151e;border:1px solid #223044;border-radius:12px;padding:4px 12px;margin-top:4px}.arow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #1d2836;text-align:left}.arow:last-child{border-bottom:0}.arow b{white-space:nowrap}.arow small{color:#8a9bb0;font-weight:400}.away h4{margin:8px 0 0}.away ul{margin:0;padding-left:18px;text-align:left;font-size:13.5px;line-height:1.45}
-textarea{width:100%;height:90px;background:#0a0f16;color:#e2eaf3;border:1px solid #33455c;border-radius:8px;user-select:text;font-size:14px}
+textarea{width:100%;height:90px;background:#0a0f16;color:#e2eaf3;border:1px solid #33455c;border-radius:8px;user-select:text;font-size:16px}
 details{border:1px solid #223044;border-radius:12px;margin:8px 0;padding:0 12px;background:#0e151e}
 summary{padding:14px 0;font-weight:600;cursor:pointer;font-size:16px}
 details[open] summary{border-bottom:1px solid #223044;margin-bottom:6px}
