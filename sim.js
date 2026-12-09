@@ -603,6 +603,11 @@ function wallScore(w, x, y, rad) {
   if (solidAt(w, x + k, y + k)) sc++; if (solidAt(w, x - k, y + k)) sc++; if (solidAt(w, x + k, y - k)) sc++; if (solidAt(w, x - k, y - k)) sc++;
   return sc;
 }
+// move a body that is being pushed, if that takes it no deeper into a wall and never through one
+function shoveTo(w, m, x, y, rad) {
+  if (!(wallScore(w, x, y, rad) <= wallScore(w, m.x, m.y, rad) && clearPath(w, m.x, m.y, x, y) && x * x + y * y < (R - m.r - 2) * (R - m.r - 2))) return false;
+  m.x = x; m.y = y; return true;
+}
 // is a wall in the way between two points? (walls block sight, smell, reach and movement)
 // Every cell the line passes through is checked, so nothing slips between two stones that only touch at their corners: a line is a line.
 const solidCell = (w, gx, gy) => { if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) return true; const s = w.st[gy * GN + gx]; return s === 1 || s === 255 || s === 5; };
@@ -765,8 +770,8 @@ export function step(w, dt) {
         const push = (rr - d) * (w.hill && d < rr * 0.5 ? 0.8 : 0.55), ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
         const rA = Math.min(a.r * 0.9, 10), rB = Math.min(b.r * 0.9, 10);
         const ax = a.x - ux * push * fa, ay = a.y - uy * push * fa, bx = b.x + ux * push * fb, by = b.y + uy * push * fb;
-        if (wallScore(w, ax, ay, rA) <= wallScore(w, a.x, a.y, rA) && clearPath(w, a.x, a.y, ax, ay) && (ax * ax + ay * ay) < (R - a.r - 2) * (R - a.r - 2)) { a.x = ax; a.y = ay; }
-        if (wallScore(w, bx, by, rB) <= wallScore(w, b.x, b.y, rB) && clearPath(w, b.x, b.y, bx, by) && (bx * bx + by * by) < (R - b.r - 2) * (R - b.r - 2)) { b.x = bx; b.y = by; }
+        if (!shoveTo(w, a, ax, ay, rA) && w.hill) shoveTo(w, a, ax, a.y, rA) || shoveTo(w, a, a.x, ay, rA);      // in a tight tunnel: slide along it
+        if (!shoveTo(w, b, bx, by, rB) && w.hill) shoveTo(w, b, bx, b.y, rB) || shoveTo(w, b, b.x, by, rB);
       }
     }
   }
