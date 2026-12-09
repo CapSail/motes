@@ -315,9 +315,22 @@ ChatGPT's Ant Hill release (main) was thrown out as thin; this rebuilds the hill
 restocking or handouts). Names are gritty "streets of Ant Hill", American, gangster first. No props or landmark artifacts: one
 living alien anthill. Creatures must be believable underground (no fish, jellyfish or rays), very individual, moving naturally.
 
-**Where things live:** `hill.js` (shape, paths, scent trails, digging, hauling, weather), `hill-art.js`, `hill-life.js`
-(cling, climb, fall; growth on walls; markings; nest lining; living world features), `water.js` (mass-based water with soil
-moisture and an aquifer), `bodies.js` (the twelve underground bodies; legs plant on whatever is being walked on).
+**Where things live (each part plugs in through `hooks.js`):**
+
+| File | What it holds |
+| --- | --- |
+| `hill-shape.js` | size, floor plans, first carving, finding open spots |
+| `hill-paths.js` | tunnel path finding, scent trails, instincts |
+| `hill.js` | digging, hauling, weather, gravity, nothing-stays-buried, saving (passes on shape and paths) |
+| `hill-motion.js` | cling, climb, fall |
+| `hill-growth.js` | the living skin on damp walls |
+| `hill-draw.js` | all hill drawing; changes nothing |
+| `hill-life.js` | one door to the three above |
+| `water.js` | water, soil moisture, water table |
+| `hill-art.js` | boulders and ground art |
+| `bodies.js` | the twelve underground bodies |
+
+A new part is a new file that calls `plug({ step, steer, save, load })`; add it to `sw.js`.
 
 **Gotchas:** anything placed at a random point must use open space (`livingSpot`), most points are solid. Food must be able to
 fall past built tiles or nothing can reach it. Wall senses are turned down in the hill or creatures freeze in tunnels.
