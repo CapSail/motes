@@ -823,8 +823,8 @@ function renderMenu() {
     };
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
     mbody.innerHTML = '<div class="dim">Starting a world replaces this hill, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
-      '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'An established nest at Day 22. Watch it spread, split or contract as food and families change.') +
-      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: families moved in together and the biggest towns are a mix of crews.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small families and colonies all over the hill, and not all of them get along.') +
+      '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'A crowded colony about a week in. Watch it spread, split or contract as food and families change.') +
+      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'About a week in. A melting pot: families moved in together and the biggest towns are a mix of crews.') + row('data-evo="world2"', 'Evolved world B', 'About a week in. Restless country: small families and colonies all over the hill, and not all of them get along.') +
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A hill nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;

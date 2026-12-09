@@ -268,8 +268,8 @@ export function guideHTML() {
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
 <li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 60 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
-<li><b>The Big City</b> opens on day 22 with a metropolis and two more settlements already standing.</li>
-<li><b>Evolved worlds</b> start twenty-three days in, with towns and families already there. <b>Day 1</b> starts clean.</li>
+<li><b>The Big City</b> opens about a week in, with a big town already standing.</li>
+<li><b>Evolved worlds</b> start about a week in, with towns and families already there. <b>Day 1</b> starts clean.</li>
 <li><b>Floor plan</b>, under Hill and saving: classic, deep shaft, caverns, twin colonies, honeycomb, labyrinth or open earth. It digs new tunnels into the hill you have.</li>
 </ul></details>
 
