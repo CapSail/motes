@@ -3,7 +3,7 @@
 // finding the way through tunnels, digging, carrying leaves home, weather, and rain that runs down the shafts.
 import { plug } from './hooks.js';
 import { R, CELL, GN, DAY, cidx, spawnFood, rand } from './sim.js';
-import { toward } from './eco.js';
+import { toward, ecoReady } from './eco.js';
 import { initWater, setWater, addWater, dampAt, swimOf, SWIMMER } from './water.js';
 
 export const SOIL = 5;
@@ -31,6 +31,7 @@ export const LAYOUTS = {
     links: [[0, 2], [1, 3], [2, 4], [3, 5], [4, 6], [5, 7], [6, 8], [7, 8], [0, 1], [4, 5]], shafts: [0, 1] },
   honeycomb: { name: 'Honeycomb', rooms: [[-270, -290, 74, 52], [-90, -290, 74, 52], [90, -290, 74, 52], [270, -290, 74, 52], [-180, -150, 78, 56], [0, -150, 78, 56], [180, -150, 78, 56], [-270, -6, 76, 56], [-90, -6, 78, 58], [90, -6, 78, 58], [270, -6, 76, 56], [-180, 140, 78, 58], [0, 140, 80, 58], [180, 140, 78, 58], [-270, 290, 76, 58], [-90, 290, 78, 58], [90, 290, 78, 58], [270, 290, 76, 58], [-180, 436, 80, 58], [0, 440, 82, 60], [180, 436, 80, 58]],
     links: [[0, 4], [1, 4], [1, 5], [2, 5], [2, 6], [3, 6], [4, 7], [4, 8], [5, 8], [5, 9], [6, 9], [6, 10], [7, 11], [8, 11], [8, 12], [9, 12], [9, 13], [10, 13], [11, 14], [11, 15], [12, 15], [12, 16], [13, 16], [13, 17], [14, 18], [15, 18], [15, 19], [16, 19], [16, 20], [17, 20]], shafts: [0, 1, 2, 3] },
+  maze: { name: 'Maze Hall', rooms: [[0, 90, 290, 280], [-262, -296, 88, 56], [262, -296, 88, 56], [0, -306, 76, 48], [0, 474, 190, 46]], links: [[1, 0], [2, 0], [3, 0], [0, 4], [1, 3], [3, 2]], shafts: [1, 3, 2] },
   open: { name: 'One Big Burrow', rooms: [[0, -190, 360, 150], [0, 120, 350, 190], [0, 400, 330, 120]], links: [[0, 1], [1, 2]], shafts: [0] },
 };
 
@@ -110,7 +111,7 @@ export function foodSpot(w) {
     const x = LEFT + 8 + rand() * (RIGHT - LEFT - 16);
     const moist = dampAt(w, cidx(x, GROUND + CELL / 2));
     if (rand() > 0.35 + moist * 2.2) return null;                  // parched ground grows little: drought bites by itself
-    return [x, GROUND - 5 - rand() * rand() * 34];
+    return [x, GROUND - 4 - rand() * 9];                 // down in the grass, where a walking mouth can get it
   }
   for (let k = 0; k < 6; k++) {
     const i = L[(rand() * L.length) | 0], [x, y] = at(i);
@@ -135,10 +136,13 @@ export function distances(w, targets, out) {
   let n = 0; for (const i of targets) if (i >= 0 && openCell(w, i) && d[i] < 0) { d[i] = 0; Q[n++] = i; }
   for (let h = 0; h < n; h++) {
     const i = Q[h], v = d[i] + 1;
-    for (const j of [i - 1, i + 1, i - GN, i + GN]) if (d[j] < 0 && openCell(w, j)) { d[j] = v; Q[n++] = j; }
+    for (const j of [i - 1, i + 1, i - GN, i + GN]) if (d[j] < 0 && walkable(w, j)) { d[j] = v; Q[n++] = j; }
   }
   return d;
 }
+// somewhere a body can actually be: against a floor, wall or roof, or swimming
+const solid = (w, i) => { const s = w.st[i]; return s === 1 || s === 255 || s === SOIL; };
+export const walkable = (w, i) => openCell(w, i) && (solid(w, i + GN) || solid(w, i - 1) || solid(w, i + 1) || solid(w, i - GN) || solid(w, i + GN - 1) || solid(w, i + GN + 1) || solid(w, i - GN - 1) || solid(w, i - GN + 1) || (!!w.water && w.water[i] === 1));
 const FIELDS = new WeakMap();
 export function fields(w) {
   let f = FIELDS.get(w);
@@ -168,8 +172,8 @@ export function homeField(w, f, x, y) {
   return d;
 }
 function nearestOpen(w, x, y) {
-  const i = cidx(x, y); if (i >= 0 && openCell(w, i)) return i;
-  for (let r = 1; r < 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const j = cidx(x + dx * CELL, y + dy * CELL); if (j >= 0 && openCell(w, j)) return j; }
+  const i = cidx(x, y); if (i >= 0 && walkable(w, i)) return i;
+  for (let r = 1; r < 14; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const j = cidx(x + dx * CELL, y + dy * CELL); if (j >= 0 && walkable(w, j)) return j; }
   return -1;
 }
 // two steps downhill from where it stands: a point to head for
@@ -200,10 +204,19 @@ function steer(w, m, ch, sh) {
   if (m.load) {                                              // a leaf to take home
     const h = m.home; if (h && go(w, m, ch, sh, homeField(w, f, h[0], h[1]), 2, 0.7)) return;
   }
-  if (m.para || m.brood) { if (under && hunger > 0.5) go(w, m, ch, sh, f.food, 0.8, 0.2); return; }
-  if (hunger > 0.46) { if (f.food[i] > 3) go(w, m, ch, sh, f.food, 0.7 + hunger * 1.6, 0.4); return; }
+  if (m.v < 3 && hunger > 0.3) { m.still = (m.still || 0) + 1; if (m.still > 14) { m.still = 0; m.h += (rand() - 0.5) * 3.4; } } else m.still = 0;      // wedged: try another way
+  const beat = (w.t * (0.17 + (m.id % 5) * 0.021) + m.id * 0.618) % 1;           // stop, feel about, set off again: each at its own pace
+  if (!globalThis.__NOPAUSE && hunger < 0.4 && m.hurt <= 0 && !m.load && !m.hunting && beat < 0.17) m.thrCap = Math.min(m.thrCap, 0.1);
+  if (m.para || m.brood) { if (under && hunger > 0.5) go(w, m, ch, sh, f.food, 0.8, 0.5); return; }
+  if (hunger > 0.4) { if (f.food[i] > 0) go(w, m, ch, sh, f.food, 0.7 + hunger * 1.6, 0.9); return; }
   if (w.nMark && f.dig[i] > 1 && (m.id + (w.t / 11 | 0)) % 3 === 0 && go(w, m, ch, sh, f.dig, 1.1, 0.3)) return;
   if (!w.rooms || !w.rooms.length) return;
+  // grown and fed, it makes for where its own kind gather: tunnels are long and nobody can see round a bend
+  if (ecoReady(w, m)) {
+    const d = m.home ? homeField(w, f, m.home[0], m.home[1]) : roomField(w, f, (m.sp * 7 + (m.para ? 1 : 0)) % w.rooms.length);
+    if (d[i] > 3) go(w, m, ch, sh, d, 1.2, 0.7);
+    return;
+  }
   // otherwise it has somewhere to be: a chamber, or up for some air, changing its mind now and then
   if (m.goT === undefined || w.t > m.goT) { m.goT = w.t + 26 + (m.id * 7 % 30); m.go = rand() < 0.22 ? -1 : (rand() * w.rooms.length) | 0; }
   if (m.home && w.light < 0.35) return;                       // the nest instinct handles bed time
@@ -318,16 +331,12 @@ function weather(w, dt) {
 }
 
 // ---------- gravity ----------
-// the air over the meadow is for falling through, unless a body can jet; loose leaves and scraps drop until something holds them
+// loose leaves and scraps drop until something holds them
 function gravity(w, dt) {
-  for (const m of w.motes) {
-    if (m.dead || m.y > GROUND - 40 || (m.jet > 0 && m.jetOn)) continue;
-    m.y = Math.min(GROUND - 40, m.y + (50 + m.r * 5) * (m.fin > 0.7 ? 0.35 : 1) * dt);          // wide fins glide
-  }
   w.tFall = (w.tFall || 0) - dt; if (w.tFall > 0) return; w.tFall = 0.25;
   for (const f of w.food) {
     if (f.dead) continue;
-    if (f.y < GROUND - 40) { f.y = Math.min(GROUND - 8, f.y + 24); continue; }
+    if (f.y < GROUND - 16) { f.y = Math.min(GROUND - 6, f.y + 24); continue; }
     if (f.y < GROUND) continue;
     const i = cidx(f.x, f.y); if (i < 0) continue;
     if (w.st[i + GN] === 0 && !w.water[i + GN] && w.st[i - 1] === 0 && w.st[i + 1] === 0) f.y += CELL * 0.7;

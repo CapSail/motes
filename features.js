@@ -1,3 +1,4 @@
+import { GROUND, LEFT, RIGHT } from './hill.js';
 // Things that exist in one world only. Each preset world gets its own, and every one of them does a job:
 // the World Tree feeds, the dust devil sows, the maze moves, tall grass hides, salt springs wash parasites off,
 // the mire breeds them, and each of the Two Kingdoms crowns a monarch.
@@ -20,10 +21,10 @@ function turnMaze(w, f) {
   for (const i of f.cells) { A.unfix(w, i); if (st[i] === 1 && w.hp[i] === 255 && !w.own[i]) { st[i] = 0; w.hp[i] = 0; w.stCount--; } }
   f.cells = [];
   RINGS.forEach(([share, off], n) => {
-    const rad = R * share, turn = off + f.phase * (n === 1 ? -0.7 : 0.7), gaps = [turn, turn + 2.1, turn + 4.2];
+    const rad = 360 * share, turn = off + f.phase * (n === 1 ? -0.7 : 0.7), gaps = [turn, turn + 2.1, turn + 4.2];
     for (let a = 0; a < 6.283; a += CELL * 0.6 / rad) {
       if (gaps.some(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < 26 / rad)) continue;
-      const i = A.cidx(Math.cos(a) * rad, Math.sin(a) * rad);
+      const i = A.cidx(f.x + Math.cos(a) * rad, f.y + Math.sin(a) * rad);
       if (i >= 0 && st[i] === 0) { st[i] = 1; w.hp[i] = 255; w.own[i] = 0; w.stCount = (w.stCount || 0) + 1; A.fix(w, i); f.cells.push(i); }
     }
   });
@@ -31,14 +32,12 @@ function turnMaze(w, f) {
 }
 
 export function featSetup(w, id) {
-  const { R } = A, F = [], at = (r, a) => ({ x: Math.round(Math.cos(a) * R * r), y: Math.round(Math.sin(a) * R * r) });
-  if (id === 'garden') {
-    A.stone(w, 0, 0, 24);
-    F.push({ k: 'tree', x: 0, y: 0, t: 1 });
-  } else if (id === 'barrens') F.push({ k: 'devil', x: R * 0.25, y: R * 0.2, h: 2.4, t: 0 });
-  else if (id === 'maze') { const f = { k: 'maze', x: 0, y: 0, phase: 0, t: 50, cells: [] }; F.push(f); turnMaze(w, f); }
-  else if (id === 'hunting') for (const [r, a, s] of [[0.28, 0.9, 78], [0.32, 3.9, 70], [0.62, 1.8, 84], [0.64, 3.4, 66], [0.62, 5.2, 76], [0.05, 0, 60]]) F.push(Object.assign({ k: 'grass', r: s }, at(r, a)));
-  else if (id === 'swarm') { F.push({ k: 'mire', x: 0, y: 0, r: 105 }); for (const a of [0.5, 2.6, 4.7]) F.push(Object.assign({ k: 'spring', r: 52 }, at(0.62, a))); }
+  const F = [], room = k => { const r = w.rooms[k % w.rooms.length]; return { x: r[0], y: r[1] }; };
+  if (id === 'garden') F.push({ k: 'tree', x: -40, y: GROUND - 92, t: 1 });
+  else if (id === 'barrens') { F.push({ k: 'devil', x: 100, y: GROUND - 28, h: 1, t: 0 }); for (const x of [-268, 24, 280]) F.push({ k: 'oasis', x, y: GROUND, r: 62, t: 0 }); }
+  else if (id === 'maze') { const f = { k: 'maze', x: 0, y: 90, phase: 0, t: 50, cells: [] }; F.push(f); turnMaze(w, f); }
+  else if (id === 'hunting') { for (const x of [-300, -110, 96, 286]) F.push({ k: 'grass', x, y: GROUND - 18, r: 64 }); for (const k of [4, 7]) F.push(Object.assign({ k: 'grass', r: 70 }, room(k))); }
+  else if (id === 'swarm') { F.push(Object.assign({ k: 'mire', r: 84 }, room(12))); for (const k of [4, 10, 15]) F.push(Object.assign({ k: 'spring', r: 46 }, room(k))); }
   w.features = F.length ? F : null;
 }
 
@@ -53,22 +52,18 @@ export function featStep(w, dt) {
     for (const f of F) {
       if (f.k === 'tree') {
         f.t -= dt; if (f.t > 0) continue; f.t = 5;
-        if (gilded(w, f.x, f.y, 150) < 14) for (let k = 0; k < 2; k++) { const a = rand() * 6.283, d = 42 + rand() * 80; fruit(w, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d); }
+        if (gilded(w, f.x, GROUND, 170) < 14) for (let k = 0; k < 2; k++) fruit(w, f.x + (rand() - 0.5) * 260, GROUND - 6 - rand() * 28);
       } else if (f.k === 'maze') {
         f.t -= dt;
         if (f.t <= 0) { f.t = 50; f.phase++; turnMaze(w, f); w.shifted = w.t; if (f.phase === 1) A.log(w, 'The maze shifts: the gates have moved.', 'event'); }
-        f.v = (f.v || 0) - dt; if (f.v <= 0) { f.v = 7; if (gilded(w, 0, 0, R * 0.24) < 9) { const a = rand() * 6.283, d = rand() * 90; fruit(w, Math.cos(a) * d, Math.sin(a) * d); } }
+        f.v = (f.v || 0) - dt; if (f.v <= 0) { f.v = 7; if (gilded(w, f.x, f.y, 170) < 9) { const a = rand() * 6.283, d = rand() * 70; fruit(w, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d); } }
       } else if (f.k === 'devil') {
-        f.h += (rand() - 0.5) * 2.2 * Math.sqrt(dt);
-        const nx = f.x + Math.cos(f.h) * 26 * dt, ny = f.y + Math.sin(f.h) * 26 * dt;
-        if (nx * nx + ny * ny > (R - 50) ** 2 || A.solidAt(w, nx, ny)) { f.h += 2.5; if (A.solidAt(w, f.x, f.y)) { f.x = (rand() - 0.5) * R; f.y = (rand() - 0.5) * R; } }
-        else { f.x = nx; f.y = ny; }
-        const grab = (o, s, pull) => { const dx = o.x - f.x, dy = o.y - f.y, d = Math.hypot(dx, dy); if (d > 46 || d < 1) return false; const x = o.x + (-dy / d * s - dx / d * s * pull) * dt, y = o.y + (dx / d * s - dy / d * s * pull) * dt; if (x * x + y * y < (R - 12) ** 2 && !A.solidAt(w, x, y)) { o.x = x; o.y = y; } return true; };
-        for (const m of w.motes) if (!m.dead && !m.fav && grab(m, 70, 0.25)) { m.h += 4 * Math.min(dt, 0.25); m.v *= 0.96; }
-        for (const p of w.food) if (!p.dead && grab(p, 60, -0.55) && rand() < 1.1 * dt) {      // and what it picks up it throws well clear, so nothing heaps up behind it
-          const a = rand() * 6.283, d = 60 + rand() * 130, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (x * x + y * y < (R - 12) ** 2 && !A.solidAt(w, x, y)) { p.x = x; p.y = y; }
-        }
-        f.t -= dt; if (f.t <= 0) { f.t = 0.7; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = A.cidx(f.x + dx * A.CELL, f.y + dy * A.CELL); if (i >= 0 && w.st[i] !== 255) { w.nut[i] = Math.min(1.35, w.nut[i] + 0.5); if (w.base) w.base[i] = Math.min(1.1, w.base[i] + 0.12); } } if (rand() < 0.25) A.spawnFood(w, f.x, f.y, 0, 18); }
+        if (rand() < dt * 0.12 || f.x < LEFT + 60 || f.x > RIGHT - 60) f.h = f.x < LEFT + 60 ? 1 : f.x > RIGHT - 60 ? -1 : -f.h;      // it roams the meadow, end to end
+        f.x += f.h * 30 * dt;
+        for (const m of w.motes) if (!m.dead && !m.fav && Math.abs(m.x - f.x) < 40 && m.y < GROUND && m.y > GROUND - 90) { m.x += (m.x < f.x ? 1 : -1) * 55 * dt; m.y -= 90 * dt; m.h += 4 * Math.min(dt, 0.25); }
+        for (const p of w.food) if (!p.dead && Math.abs(p.x - f.x) < 36 && p.y < GROUND && rand() < 1.1 * dt) p.x = Math.max(LEFT + 20, Math.min(RIGHT - 20, p.x + (rand() < 0.5 ? -1 : 1) * (70 + rand() * 130)));      // what it picks up it throws well clear
+      } else if (f.k === 'oasis') {                     // ground water that never quite gives up
+        f.t -= dt; if (f.t <= 0) { f.t = 1; for (let x = f.x - f.r; x <= f.x + f.r; x += A.CELL) for (let d = 0; d < 3; d++) { const i = A.cidx(x, GROUND + 7 + d * A.CELL); if (i >= 0 && w.damp && w.st[i] === 5) w.damp[i] = Math.max(w.damp[i], 0.75); } }
       } else if (f.k === 'grass') {
         for (const m of w.motes) if (within(f, m)) m.grass = 1;
       } else if (f.k === 'mire') {

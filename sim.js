@@ -16,7 +16,8 @@ import { hooks } from './hooks.js';
 import { rollCustoms, OLD_GUT } from './customs.js';
 import { housesInit } from './houses.js';
 import { cityInit } from './city.js';
-import { SOIL, CAPACITY, LAYOUTS, GROUND, bareHill, buryRocks, carve, foodSpot, livingSpot, openSoil, fillSoil, setMark, roomToDig } from './hill.js';
+import { initGrowth } from './hill-life.js';
+import { callRain, SOIL, CAPACITY, LAYOUTS, GROUND, bareHill, buryRocks, carve, foodSpot, livingSpot, openSoil, fillSoil, setMark, roomToDig } from './hill.js';
 import { setWater, copyWater, putWater, wetAt, ALGAE, aquaticBite } from './water.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PEST, GROOM, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
@@ -372,7 +373,7 @@ export function createWorld(seed = 1, opts = {}) {
     stats: { pop: 0, species: 0 }, tmp: { stCount: 0 },
   };
   bareHill(w); buryRocks(w, 22); carve(w, opts.layout || 'classic');     // sky and meadow on top, earth below, a hill already begun
-  w.maxPop = CAPACITY; w.foodMax = 760;
+  w.maxPop = CAPACITY; w.foodMax = 1000;           // fungus grows in the dark, so the hill eats well by night too
   ecoSoil(w, seed * 7919 + 11, true);                          // rich valleys and poor flats, different in every dish
   w.customs = rollCustoms(seed * 31 + 5);                      // and its own customs
   for (let i = 0; i < 460; i++) spawnFood(w, null, null, 0, 18);
@@ -824,7 +825,11 @@ function body(w, m, dt, tempG) {
     const wi = cidx(nx + ch * (Math.min(m.r * 0.9, 10) + 5), ny + sh * (Math.min(m.r * 0.9, 10) + 5));
     if (wi >= 0 && w.st[wi] === 1 && w.t - (m.bonk || -9) > 0.35) { m.bonk = w.t; if (w.hp[wi] < 255) { w.hp[wi] = Math.max(0, w.hp[wi] - Math.round(26 + m.r * 3)); steered.did = 'cracked'; w.crack = [wi, w.t]; if (!w.hp[wi]) { w.st[wi] = 0; w.own[wi] = 0; w.stCount--; w.counters.dug++; steered.did = 'broke'; } } else steered.did = 'forever'; }
   }
-  if (hit) { m.h += (m.id & 1 ? 1 : -1) * 0.5 * (0.5 + m.turnRate / 6); m.v *= 0.4; }
+  if (hit && w.hill) {                        // in a tunnel you brush a wall every other step: slide along it and carry on
+    const dx = nx - m.x, dy = ny - m.y;
+    if (dx * dx + dy * dy > 0.01) { const a = Math.atan2(dy, dx); m.h += Math.atan2(Math.sin(a - m.h), Math.cos(a - m.h)) * 0.6; m.v *= 0.93; }
+    else { m.h += (m.id & 1 ? 1 : -1) * 1.3; m.v *= 0.7; }
+  } else if (hit) { m.h += (m.id & 1 ? 1 : -1) * 0.5 * (0.5 + m.turnRate / 6); m.v *= 0.4; }
   if (edge) m.h += 0.5;
   if (solidAt(w, nx, ny)) {                  // a wall was built on top of us: step out (back the way we came if that is clear)
     if (!solidAt(w, m.x, m.y)) { nx = m.x; ny = m.y; }
@@ -955,7 +960,8 @@ function think(w, m, i, dtt) {
     return blockedLine(w, m.x, m.y, m.x + cx * CELL * 2.2, m.y + cy * CELL * 2.2) ? 0.5 : 0;
   };
   const probe = (x, y) => hasW && blockedLine(w, m.x, m.y, x, y) ? -1 : cidx(x, y);       // the ground it can sense at a distance: never behind a wall
-  inp[IN.WALL_L] = ray(0.75); inp[IN.WALL_F] = ray(0); inp[IN.WALL_R] = ray(-0.75);
+  const feel = w.hill ? 0.35 : 1;                                   // tunnels are walls on every side: brush past them, do not recoil
+  inp[IN.WALL_L] = ray(0.75) * feel; inp[IN.WALL_F] = ray(0) * feel; inp[IN.WALL_R] = ray(-0.75) * feel;
   const idx = cidx(m.x, m.y);
   const stHere = idx >= 0 ? w.st[idx] : 0;
   inp[IN.ON_FARM] = stHere === 2 ? 1 : 0; inp[IN.ON_NEST] = stHere === 3 ? 1 : 0; inp[IN.ON_GRAN] = stHere === 4 ? 1 : 0;
@@ -1292,7 +1298,7 @@ function birth(w, pa, pb, energy, twin) {
 // ---------- slow systems ----------
 function growFood(w, dt) {
   countPatches(w);
-  const rate = GROW.rate * w.fert * w.light * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
+  const rate = GROW.rate * w.fert * (w.hill ? 0.65 + 0.45 * w.light : w.light) * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
   const hold = Math.min(w.foodMax, GROW.cap * clamp(w.fert, 0.3, 1.5) * (w.bloom > 0 ? 1.35 : 1) * (w.drought > 0 ? 0.7 : 1));
   if (w.drought > 0) w.drought -= dt;
   const landStock = w.nWater ? w.food.reduce((n, f) => n + Number(f.k !== ALGAE), 0) : w.food.length;
@@ -1549,6 +1555,7 @@ export function toggleFav(w, m) {
 export function startPlague(w, n = 5) { if (w.motes.length) { w.strain = rand(); for (let i = 0; i < n; i++) infect(w, w.motes[(rand() * w.motes.length) | 0]); w.counters.plagues++; } }
 export function triggerEvent(w, kind) {
   if (kind === 'bloom') { w.bloom = 25; log(w, 'You called a bloom.', 'event'); }
+  if (kind === 'rain') { w.drought = 0; callRain(w, true); log(w, 'You called a downpour.', 'event'); }
   if (kind === 'cold') { w.tempEv = -0.8; w.tempEvLeft = 70; log(w, 'You called a cold snap.', 'event'); }
   if (kind === 'heat') { w.tempEv = 0.8; w.tempEvLeft = 70; log(w, 'You called a heatwave.', 'event'); }
   if (kind === 'iceage') { w.tempEv = -0.75; w.tempEvLeft = 180; w.drought = Math.max(w.drought || 0, 35); log(w, 'An ice age has begun: deep cold and thin food for three minutes.', 'event'); }

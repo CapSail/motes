@@ -178,7 +178,7 @@ export function guideHTML() {
 
 <details><summary>Families</summary>
 <ul>
-<li>Every town grows a <b>family</b> around it, named for whoever started it. Syndicates, Street Gangs, Riot Mobs and Hit Squads feel part of one. Lone Wolfs, Stalkers and pests do not.</li>
+<li>Every town grows a <b>family</b> around it, named for whoever started it. Syndicates, Street Gangs, Riot Mobs and Hit Squads feel part of one. Lone Wolves, Stalkers and pests do not.</li>
 <li><b>Friends get taken in</b>, whatever their family or crew, and warm dishes will even take in a stranger at the door. The well fed put something on the family table for the hungry.</li>
 <li><b>Two families that crowd each other</b> come to a head. They either <b>move in together</b>, making one bigger and more mixed town, or go to <b>war</b>.</li>
 <li><b>In a war</b>, some of each side march on the other's town while the rest mind the nests. It ends in a truce, a surrender, or the losers packing up to start again somewhere else.</li>

@@ -9,6 +9,9 @@ import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
 import { drawFace } from './faces.js';
 import { ALGAE, drawWater } from './water.js';
+import { hillPath, fitHill, drawBackdrop, drawEarth, drawSurface, drawBusy, drawWeather, staleEarth } from './hill-art.js';
+import { LAYOUTS } from './hill.js';
+import { drawGrowth, drawLegs, drawMarkings } from './hill-life.js';
 import { rim, wallKnot, mossBed } from './nests.js';
 import { houseLine, housesHTML, housesStatsHTML, customsSettingsHTML, bindCustoms, drawHouses, drawCities, drawLandmarks, townHue } from './houses-ui.js';
 import { JOBS, CITY, jobOf } from './city.js';
@@ -77,7 +80,7 @@ function resize() {
   const phone = matchMedia('(pointer:coarse)').matches;
   dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
   cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
-  if (!fitted && W > 50 && H > 50) { cam.z = Math.min(W, H) / (2 * R) * 1.05; fitted = true; }
+  if (!fitted && W > 50 && H > 50) { cam.z = fitHill(W, H); fitted = true; }
 }
 addEventListener('resize', resize); resize();
 
@@ -135,6 +138,9 @@ function showAway(away, r) {
 
 // ---------- tools: a dock of big buttons, a sheet of tiles that explain themselves, and a strip for the active tool ----------
 const TOOLINFO = {
+  dig: ['⛏️', 'Dig', 'Tunnel through the earth with your finger.'],
+  mark: ['🚩', 'Dig marks', 'Paint work orders. The workers dig out what you mark.'],
+  soil: ['🟫', 'Pack earth', 'Fill tunnels back in. It never buries anyone.'],
   water: ['💧', 'Water', 'Pour ponds and rivers. Algae grows here, and gills help motes in deep water.'],
   food: ['🍃', 'Food', 'Scatter plants. The hungry will find them.'],
   wall: ['🧱', 'Wall', 'Forever stone. Nothing walks, sees or smells through it.'],
@@ -154,18 +160,18 @@ const TOOLINFO = {
   spark: ['✨', 'New life', 'Tap to add a new family. One time in seven, three absolute killers.'],
   breed: ['🧪', 'Your creature', 'Tap to drop in your Workshop design. It arrives immortal.'],
 };
-const EVTILES = [['bloom', '🌸', 'Food bloom', 'Good times, briefly.'], ['cold', '🥶', 'Cold snap', 'Bundle up.'], ['heat', '🥵', 'Heatwave', 'Everyone sweats.'], ['iceage', '🧊', 'Ice age', 'Long, deep and lean.'], ['drought', '🏜️', 'Drought', 'Slim pickings for a while.']];
-const EVMSG = { bloom: 'A food bloom has begun.', cold: 'A cold snap is coming.', heat: 'A heatwave is coming.', iceage: 'An ice age has begun. Good luck to them.', drought: 'A drought has begun.' };
+const EVTILES = [['rain', '🌧️', 'Downpour', 'It runs down the shafts.'], ['bloom', '🌸', 'Food bloom', 'Good times, briefly.'], ['cold', '🥶', 'Cold snap', 'Bundle up.'], ['heat', '🥵', 'Heatwave', 'Everyone sweats.'], ['iceage', '🧊', 'Ice age', 'Long, deep and lean.'], ['drought', '🏜️', 'Drought', 'Slim pickings for a while.']];
+const EVMSG = { rain: 'Here comes the rain.', bloom: 'A food bloom has begun.', cold: 'A cold snap is coming.', heat: 'A heatwave is coming.', iceage: 'An ice age has begun. Good luck to them.', drought: 'A drought has begun.' };
 const GROUPS = [
   ['look', '👆', 'Look', null, ''],
-  ['build', '🌱', 'Build', ['food', 'water', 'wall', 'farm', 'nest', 'granary', 'erase'], 'Build'],
+  ['build', '🌱', 'Build', ['dig', 'mark', 'soil', 'food', 'water', 'wall', 'farm', 'nest', 'granary', 'erase'], 'Build'],
   ['climate', '🌡️', 'Climate', ['heat', 'cold', 'toxin', 'chemA', 'chemB', 'chemC'], 'Weather and smells'],
   ['powers', '⚡', 'Powers', ['plague', 'smite', 'meteor', 'spark'], 'Powers'],
 ];
 const dock = $('dock'), sheet = $('sheet'), strip = $('strip');
 let sheetFor = '';
 const fx = [];            // short-lived rings that show where a power just hit
-const UNDOABLE = new Set(['food', 'water', 'wall', 'farm', 'nest', 'granary', 'erase', 'heat', 'cold', 'toxin', 'chemA', 'chemB', 'chemC']);
+const UNDOABLE = new Set(['dig', 'mark', 'soil', 'food', 'water', 'wall', 'farm', 'nest', 'granary', 'erase', 'heat', 'cold', 'toxin', 'chemA', 'chemB', 'chemC']);
 const undoStack = []; let lastUndoAt = 0;
 let camGoal = null;
 const undoPill = document.createElement('button');
@@ -222,7 +228,7 @@ sheet.onclick = e => {
   if (e.target.closest('[data-fit]')) {
     closeSheet(); director.stop(); follow = false; camGoal = null; selId = 0;
     renderInsp(true); updChip();
-    cam.x = cam.y = 0; cam.z = Math.min(W, H) / (2 * R) * 0.94;
+    cam.x = cam.y = 0; cam.z = fitHill(W, H);
     return;
   }
   if (e.target.closest('[data-vdone]')) { closeSheet(); return; }
@@ -837,9 +843,9 @@ function renderMenu() {
     <label class="wk wkc"><input id="cEv" type="checkbox" ${w.events ? 'checked' : ''}> Random events and weather</label>
     <p class="dim">Surprise weather, plague and meteors. Nothing steps in to save a kind that is losing.</p>
     ${customsSettingsHTML(w)}
-    <h4 class="msec">Dish shape</h4>
-    <div class="chips" id="shapes">${S.SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" class="${(w.shape || 'circle') === k ? 'on' : ''}"><svg viewBox="-720 -720 1440 1440" width="30" height="30" style="vertical-align:middle;margin-right:8px"><path d="${S.shapeRings(k).map(r => 'M' + r.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join('L') + 'Z').join('')}" fill="#58c08a55" fill-rule="evenodd" stroke="#9fe0bd" stroke-width="60"/></svg>${n}</button>`).join('')}</div>
-    <p class="dim">The glass changes on the spot and everyone slides inside. Whatever was built beyond the new edge is gone. World landmarks come back when the shape makes room again.</p>
+    <h4 class="msec">Floor plan</h4>
+    <div class="chips" id="shapes">${S.SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" class="${w.shape === k ? 'on' : ''}"><svg viewBox="-420 -480 840 1060" width="27" height="34" style="vertical-align:middle;margin-right:8px">${LAYOUTS[k].rooms.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#d9a86488"/>`).join('')}</svg>${n}</button>`).join('')}</div>
+    <p class="dim">Digs these tunnels into the hill you have. Earth only opens up, so nobody gets buried.</p>
     <h4 class="msec">Sound and pictures</h4>
     <div class="mrowb"><button id="bSound">${sndOn ? 'Sound: on' : 'Sound: off'}</button><button id="bPhoto">Save a picture</button></div>
     <h4 class="msec">Privacy</h4>
@@ -852,7 +858,7 @@ function renderMenu() {
     <p class="dim">The dish saves itself on this device.</p>`;
     const g = id => $(id);
     bindCustoms(w, S);
-    g('shapes').onclick = e => { const b = e.target.closest('[data-shape]'); if (!b || b.dataset.shape === (w.shape || 'circle')) return; S.setShape(w, b.dataset.shape); undoStack.length = 0; ovT = 0; save(); for (const x of g('shapes').children) x.classList.toggle('on', x === b); showHint('', 'The dish is now: ' + S.SHAPES.find(s => s[0] === w.shape)[1] + '.'); };
+    g('shapes').onclick = e => { const b = e.target.closest('[data-shape]'); if (!b) return; S.setShape(w, b.dataset.shape); undoStack.length = 0; ovT = 0; save(); for (const x of g('shapes').children) x.classList.toggle('on', x === b); staleEarth(); showHint('', 'Dug out: ' + S.SHAPES.find(s => s[0] === w.shape)[1] + '.'); };
     g('sMax').oninput = e => { w.maxPop = +e.target.value; g('vMax').textContent = w.maxPop; };
     g('sFert').oninput = e => { w.fert = +e.target.value; g('vFert').textContent = w.fert; };
     g('cCount').onchange = e => {
@@ -1254,7 +1260,7 @@ function toneOf(h01) {
   return [(a[0] + dh * f + 360) % 360, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 function pal(h01, dl = 0, al = 1) { const t = toneOf(h01), l = Math.max(8, Math.min(86, t[2] + dl)); return al < 1 ? `hsla(${t[0] | 0},${t[1] | 0}%,${l | 0}%,${al})` : `hsl(${t[0] | 0},${t[1] | 0}%,${l | 0}%)`; }
-const shade = m => { const r = dietRole(m); return r === HUNTER ? -18 : r === LEAF ? 8 : -3; };       // hunters run dark, leaf eaters soft and bright
+const shade = m => { const r = dietRole(m); return (r === HUNTER ? -18 : r === LEAF ? 8 : -3) + (m.id ? ((Math.imul(m.id, 2654435761) >>> 5) % 13) - 6 : 0); };      // each a little darker or paler than its kin       // hunters run dark, leaf eaters soft and bright
 // the outline of the whole body as one smooth shape; wid(i) widens or narrows it segment by segment
 function hull(n, wid, ruffle, ph) {
   const L = [], R2 = [];
@@ -1699,27 +1705,22 @@ function draw() {
   ctx.fillStyle = '#080b0a'; ctx.fillRect(0, 0, W, H);
   if (shake > 0.02) { ctx.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 14 * shake); shake *= 0.9; }
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
-  // dish: darker at night
-  const lum = Math.round(10 + 12 * w.light);
-  const glass = glassPath(w.shape || 'circle');
-  ctx.fillStyle = `rgb(${lum},${lum + 4},${lum + 5})`; ctx.fill(glass, 'evenodd');
-  ctx.save(); ctx.clip(glass, 'evenodd');
-  if (floorWorld !== w) { floorWorld = w; floorArt = dishFloor(w); }
-  ctx.globalAlpha = 0.46 + w.light * 0.42;
-  ctx.drawImage(floorArt, -R, -R, R * 2, R * 2);
-  ctx.globalAlpha = 1;
+  // the hill: sky, then the tunnels, the water in them, and the earth around them
+  const glass = hillPath();
+  ctx.save(); ctx.clip(glass);
+  drawBackdrop(ctx, w);
   if (performance.now() - ovT > 200) { updOverlay(); ovT = performance.now(); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(ov, -R, -R, GN * CELL, GN * CELL);
   if (w.realms) drawLands(w.realms);
-  drawWater(ctx, w); drawGround();
+  drawWater(ctx, w); drawEarth(ctx, w); drawGrowth(ctx, w); drawSurface(ctx, w); drawGround();
   if (layers.land) { drawBorders(); drawCities(ctx, w); }
   ctx.restore();
-  ctx.strokeStyle = (FLOORS[w.habitat] || FLOORS.wild)[1]; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(170,180,160,0.2)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
+  ctx.strokeStyle = '#2a1c12'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.stroke(glass); ctx.strokeStyle = 'rgba(220,190,140,0.28)'; ctx.lineWidth = 1.5; ctx.stroke(glass);
   // structures
   const x0 = Math.max(0, Math.floor((cam.x - W / 2 / cam.z + R) / CELL)), x1 = Math.min(GN - 1, Math.floor((cam.x + W / 2 / cam.z + R) / CELL));
   const y0 = Math.max(0, Math.floor((cam.y - H / 2 / cam.z + R) / CELL)), y1 = Math.min(GN - 1, Math.floor((cam.y + H / 2 / cam.z + R) / CELL));
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
-    const t = w.st[gy * GN + gx]; if (t === 0 || t === 255) continue;
+    const t = w.st[gy * GN + gx]; if (t === 0 || t === 255 || t === 5) continue;
     const own = w.realms && t === 1 ? w.own[gy * GN + gx] : 0, s = own && w.realms.sides.find(s => s && s.ln === own);
     if (s) drawRampart(gx, gy, s.color); else drawTile(t, gx * CELL - R, gy * CELL - R, gx * 31 + gy * 17, w.store[gy * GN + gx], !w.realms && w.own[gy * GN + gx] > 0);
     if (t === 1 && cam.z >= 0.8) { const i = gy * GN + gx, hp = w.hp[i], hit = w.crack && w.crack[0] === i && w.t - w.crack[1] < 0.5;
@@ -1738,7 +1739,9 @@ function draw() {
   for (const m of w.motes) {
     if (m.x < vx0 - 80 || m.x > vx1 + 80 || m.y < vy0 - 80 || m.y > vy1 + 80) continue;     // off screen: nothing to draw (keeps phones smooth)
     if (spot) ctx.globalAlpha = m.sp === spot ? 1 : 0.28; else if (m.lurk && m.id !== selId) ctx.globalAlpha = 0.5;      // lying in wait
+    if (cam.z >= 0.5) drawLegs(ctx, m);
     drawSquiggle(m, dtv);
+    if (cam.z >= 0.8) drawMarkings(ctx, m);
     if (spot && m.sp === spot) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / cam.z + 0.5; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 2.2 + 4 + Math.sin(nowMs / 250) * 1.5, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
     if (m.x < vx0 || m.x > vx1 || m.y < vy0 || m.y > vy1) continue;
@@ -1755,9 +1758,10 @@ function draw() {
       if (gl) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.72; ctx.font = sz + 'px sans-serif'; ctx.fillText(gl, m.x + (m.fav ? sz * 0.5 : 0), m.y - m.r * 2.1 - 2); ctx.globalAlpha = ga; }
     }
   }
+  drawBusy(ctx, w);
   drawEggs(true);
   if (cam.z >= 0.45) { drawBiteFx(); drawLeech(); }
-  drawSky();
+  drawSky(); drawWeather(ctx, w);
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
   if (w.steer && w.steer.on && !w.steer.stick) { ctx.strokeStyle = 'rgba(236,228,200,0.8)'; ctx.lineWidth = 1.6 / cam.z + 0.4; ctx.beginPath(); ctx.arc(w.steer.x, w.steer.y, 7 + Math.sin(performance.now() / 130) * 1.5, 0, 7); ctx.stroke(); }
   if (layers.land) drawHouses(ctx, w, cam);      // names over towns, war lines, parties on the road
