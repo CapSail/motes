@@ -81,7 +81,7 @@ export const housesStatsHTML = w => housesOn(w) ? `<div class="row">Houses: ${ta
 
 // the Families page. Tapping a house flies the camera to its biggest town (or to where it is headed)
 export function housesHTML(w, esc, pal) {
-  if (!housesOn(w)) return '<div class="dim">This world has its own quarrel to get on with, so families sit it out. Try a Day 1 dish, an evolved world or any other preset.</div>';
+  if (!housesOn(w)) return '<div class="dim">This world has its own quarrel to get on with, so families sit it out. Try a Day 1 hill, an evolved world or any other preset.</div>';
   const c = w.customs, list = w.houses ? [...w.houses.values()].filter(h => h.pop).sort((a, b) => b.pop - a.pop) : [];
   const rows = list.map(h => {
     const members = w.motes.filter(m => m.hs === h.id), kinds = new Map();

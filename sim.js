@@ -410,7 +410,7 @@ export function createWorld(seed = 1, opts = {}) {
     }
   }
   if (usePack && !opts.plain) for (const [n, kind] of [[8, { role: 'parasite', brain: 'scavenger', diet: 0.35, size: 0.4, speed: 0.65, bond: 0.2, hue: 0.93 }], [6, { role: 'brood', brain: 'scavenger', diet: 0.5, size: 0.42, speed: 0.6, hue: 0.13 }], [6, { brain: 'hunter', diet: 0.68, size: 0.55, speed: 0.68, sense: 0.7, bond: 0.8, arms: 1, tool: 0, hue: 0.02, style: 4 }], [4, { brain: 'hunter', diet: 0.76, size: 0.62, speed: 0.6, sense: 0.65, bond: 0.15, camo: true, arms: 1, tool: 1, hue: 0.78, style: 5 }]]) { const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 100); spawnDesign(w, Math.cos(a) * d, Math.sin(a) * d, kind, n); }
-  log(w, 'The dish is seeded: ' + w.motes.length + ' motes.', 'life');
+  log(w, 'The hill is seeded: ' + w.motes.length + ' motes.', 'life');
   sample(w);
   return w;
 }
@@ -1578,7 +1578,7 @@ export function meteor(w, x, y, rad = 135) {
   }
   for (let q = 0; q < 50; q++) { const a = rand() * 6.283, d = rad * (1 + rand() * 0.5); spawnFood(w, x + Math.cos(a) * d, y + Math.sin(a) * d, 0, 18); }
   w.counters.meteors = (w.counters.meteors || 0) + 1;
-  log(w, 'A meteor struck the dish' + (dead ? ': ' + dead + ' motes were lost.' : '.'), 'event');
+  log(w, 'A meteor struck the hill' + (dead ? ': ' + dead + ' motes were lost.' : '.'), 'event');
   return dead;
 }
 
@@ -1648,6 +1648,25 @@ export function deserialize(str) {
   w.nextId = Math.max(w.nextId, d.nextId);
   w.deadN = 0; sample(w);
   return w;
+}
+
+// immortals from an older save move into a new world with their names, bodies, brains and diaries
+export function carryOver(w, str) {
+  let d; try { d = JSON.parse(str); } catch (_) { return 0; }
+  let n = 0;
+  for (const p of (d && d.motes) || []) {
+    if (!p.f || n >= 24) continue;
+    try {
+      const g = unpackG(p.g), [x, y] = livingSpot(w), sp = newSpecies(w, g, 0), was = (d.species || []).find(s => s.id === p.sp);
+      if (was) { sp.name = was.name; sp.hue = was.hue; }
+      const m = makeMote(w, g, x, y, 0, p.gen || 0);
+      m.sp = sp.id; m.ln = m.id; m.name = p.n; m.age = p.a || 0; m.e = m.cap * 0.9; m.kids = p.k || 0; m.kills = p.kl || 0;
+      toggleFav(w, m);
+      if (d.journals && d.journals[p.i]) (w.journals || (w.journals = {}))[m.id] = { ...d.journals[p.i], name: m.name };
+      n++;
+    } catch (e) { console.warn('could not carry one over', e); }
+  }
+  return n;
 }
 
 // ---------- permanent structures ----------

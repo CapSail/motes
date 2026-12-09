@@ -102,7 +102,7 @@ export const SAY = {
   maze: [['THE MAZE', 'GATES TURNING'], ['The way home just moved.', 'New walls, new problems.']],
   wash: [['WASHED CLEAN', 'SALT BATH'], ['{a} loses a parasite in the salt.', 'A quick dip fixes {a} right up.']],
   realm: [['{x}', 'THE BANNERS'], ['{n} sworn to {x}.', '{x} stands at {n}.']],
-  cold: [['COLD SNAP', 'BRR'], ['The dish just got chilly.', 'Bundle up.']],
+  cold: [['COLD SNAP', 'BRR'], ['The hill just got chilly.', 'Bundle up.']],
   hot: [['HEATWAVE', 'SCORCHER'], ['Everyone is sweating.', 'Find some shade.']],
   bloom: [['BLOOM', 'FEAST TIME'], ['Food everywhere.', 'The buffet is open.']],
   drought: [['DROUGHT', 'LEAN TIMES'], ['Food is getting scarce.', 'Eat what you can.']],
@@ -112,7 +112,7 @@ export const SAY = {
   iceage: [['ICE AGE', 'DEEP FREEZE'], ['Three long minutes of winter.', 'The big cold is here.']],
   night: [['NIGHTFALL', 'LIGHTS OUT'], ['The plants take the night off.', 'Night shift begins.', 'Sleep with one eye open.']],
   dawn: [['SUNRISE', 'MORNING'], ['Food starts growing again.', 'A new day. Who made it?', 'Rise and graze.']],
-  wide: [['THE WHOLE DISH', 'MEANWHILE', 'FROM UP HERE', 'THE BIG PICTURE'], ['Day {n}: {k} creatures, {x}.', '{k} lives in one little dish.', '{x}. {k} mouths.', 'Day {n}, and busy.']],
+  wide: [['THE WHOLE HILL', 'MEANWHILE', 'FROM UP HERE', 'THE BIG PICTURE'], ['Day {n}: {k} creatures, {x}.', '{k} lives in one little hill.', '{x}. {k} mouths.', 'Day {n}, and busy.']],
 };
 
 const lately = new Map();                       // so the same words do not come round twice in a row

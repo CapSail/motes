@@ -37,18 +37,27 @@ let catching = null;
 // ---------- boot ----------
 let firstRun = false, restarted = false;
 // Bump this when a new version should start every dish over. Each device drops its saved dish once; Workshop creatures stay.
-const WORLD_VER = '6-2026-12-08', VERKEY = 'motes.worldVer';
+const WORLD_VER = '2.2.0', VERKEY = 'motes.worldVer';
+// the old save goes once, and any immortals in it move into the new world first
+function dropOldBackup(into) {
+  try {
+    const r = indexedDB.open('motes', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { try { const kv = r.result.transaction('kv', 'readwrite').objectStore('kv'), get = kv.get('save'); get.onsuccess = () => { if (into && get.result) S.carryOver(into, get.result); kv.delete('save'); }; } catch (_) {} };
+  } catch (_) {}
+}
 function load() {
+  let old = null, changed = false;
   try {
     if (localStorage.getItem(VERKEY) !== WORLD_VER) {
-      const had = !!localStorage.getItem(SAVE) || !!localStorage.getItem(VERKEY);        // a big dish may live only in backup storage
+      old = localStorage.getItem(SAVE); changed = true;
+      restarted = !!old || !!localStorage.getItem(VERKEY);        // a big dish may live only in backup storage
       localStorage.removeItem(SAVE); localStorage.removeItem(SAVED_AT); localStorage.setItem(VERKEY, WORLD_VER);
-      try { const r = indexedDB.open('motes', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { try { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').delete('save'); } catch (_) {} }; } catch (_) {}
-      restarted = had;
     } else { const s = localStorage.getItem(SAVE); if (s) return S.deserialize(s); }
   } catch (e) { console.warn('load failed', e); }
   firstRun = true;
-  return S.freshCustoms(S.createWorld(S.BEST_SEED));          // a new game always starts at Day 1, generation 0, from the best founding seed, with customs of its own
+  const fresh = S.freshCustoms(S.createWorld(S.BEST_SEED));   // a new game always starts at Day 1, generation 0, from the best founding seed, with customs of its own
+  if (changed) { if (old) S.carryOver(fresh, old); dropOldBackup(old ? null : fresh); }
+  return fresh;
 }
 w = load();
 // an evolved world: a dish grown on the dev machine before shipping (see scripts/grow-world.mjs)
@@ -90,7 +99,7 @@ function save() {
   catch (e) {
     console.warn('save failed, using backup storage', e);
     try { localStorage.removeItem(SAVE); localStorage.setItem(SAVED_AT, String(Date.now())); } catch (_) {}
-    idbPut(str).then(() => { if (!save.told) { save.told = true; showHint('x', 'Your dish is big, so it is saving to backup storage. That is fine.'); } }).catch(e2 => console.warn('backup save failed', e2));
+    idbPut(str).then(() => { if (!save.told) { save.told = true; showHint('x', 'Your hill is big, so it is saving to backup storage. That is fine.'); } }).catch(e2 => console.warn('backup save failed', e2));
   }
 }
 setInterval(save, 45000);
@@ -111,7 +120,7 @@ function maybeCatchUp(awaySec) {
   const cu = S.beginCatchUp(w, awaySec); cu.away = awaySec; cu.limit = CATCH_MS; cu.each = challengeTick;
   director.stop(); catching = cu; reportOpen = true; cu.start = performance.now();
   const o = $('over'); o.style.display = 'flex';
-  o.innerHTML = `<div style="font-size:18px">Welcome back</div><div class="dim">You were gone ${fmtDur(awaySec)}.<br>Bringing your dish up to now…</div>`;
+  o.innerHTML = `<div style="font-size:18px">Welcome back</div><div class="dim">You were gone ${fmtDur(awaySec)}.<br>Bringing your hill up to now…</div>`;
   setTimeout(catchStep, 40);                      // its own loop, so slow drawing never makes the wait longer
 }
 function catchStep() {
@@ -127,12 +136,12 @@ function showAway(away, r) {
     + row('Eggs laid · hatched · eaten', `${r.laid} · ${r.hatched} · ${r.eaten}`) + row('New crews · died out', `${r.newSp} · ${r.extinct}`)
     + row('Nests standing', `${r.nests[0]} → ${r.nests[1]}`) + row('Walls standing', `${r.walls[0]} → ${r.walls[1]}`) + row('Things built', r.built);
   const ch = challengeState(w); if (ch) rows += row(ch.done ? 'Challenge' : 'Challenge: days left', ch.done ? (ch.done === 'won' ? 'won' : 'lost') : ch.left.toFixed(1)) + row('Challenge count (need ' + ch.need + ')', ch.have);
-  const favs = r.favs.slice(0, 6).map(f => `<li>★ ${esc(f.name)}: ${f.gone ? 'no longer in the dish' : `${f.kids} new ${f.kids === 1 ? 'child' : 'children'}, ${f.kills} ${f.kills === 1 ? 'catch' : 'catches'}`}</li>`).join('');
+  const favs = r.favs.slice(0, 6).map(f => `<li>★ ${esc(f.name)}: ${f.gone ? 'no longer in the hill' : `${f.kids} new ${f.kids === 1 ? 'child' : 'children'}, ${f.kills} ${f.kills === 1 ? 'catch' : 'catches'}`}</li>`).join('');
   const news = r.news.map(e => `<li>${esc(e.text)}</li>`).join('');
   o.innerHTML = `<div class="away"><div class="dim">Welcome back. You were gone</div><div class="abig">${fmtDur(away)}</div>
-    <div class="dim">Your dish is up to now: day ${dayOf(r.from)} → day ${dayOf(r.to)}, ${days >= 0.95 ? days.toFixed(1) + ' dish-days' : fmtDur(r.simSec) + ' of dish time'} of life.</div>
+    <div class="dim">Your hill is up to now: day ${dayOf(r.from)} → day ${dayOf(r.to)}, ${days >= 0.95 ? days.toFixed(1) + ' hill-days' : fmtDur(r.simSec) + ' of hill time'} of life.</div>
     <div class="abox">${rows}</div>${favs ? `<h4>Your immortals</h4><ul>${favs}</ul>` : ''}${news ? `<h4>What happened</h4><ul>${news}</ul>` : ''}
-    ${w.motes.length || w.eggs.length ? '' : '<p>The dish is empty. Open Powers and use New life.</p>'}</div><button id="ok">Look at the dish</button>`;
+    ${w.motes.length || w.eggs.length ? '' : '<p>The hill is empty. Open Powers and use New life.</p>'}</div><button id="ok">Look at the hill</button>`;
   $('ok').onclick = () => { o.style.display = 'none'; reportOpen = false; save(); };
 }
 
@@ -144,7 +153,7 @@ const TOOLINFO = {
   water: ['💧', 'Water', 'Pour ponds and rivers. Algae grows here, and gills help motes in deep water.'],
   food: ['🍃', 'Food', 'Scatter plants. The hungry will find them.'],
   wall: ['🧱', 'Wall', 'Forever stone. Nothing walks, sees or smells through it.'],
-  farm: ['🌱', 'Farm', 'Ground that keeps growing food, even in a crowded dish.'],
+  farm: ['🌱', 'Farm', 'Ground that keeps growing food, even in a crowded hill.'],
   nest: ['🪺', 'Nest', 'Heals whoever rests here and gives newborns a head start.'],
   granary: ['🏺', 'Granary', 'A pantry. The smart ones learn to save.'],
   erase: ['🧹', 'Erase', 'Clears structures, water, food, smells, heat and poison. World landmarks stay.'],
@@ -207,7 +216,7 @@ function renderStrip() {
   if (tool === 'look') { strip.style.display = 'none'; return; }
   const [ic, name, desc] = TOOLINFO[tool], isPaint = tool !== 'spark' && tool !== 'meteor' && tool !== 'breed';
   strip.style.display = 'flex';
-  strip.innerHTML = `<span class="ic">${ic}</span><div class="txt"><b>${name}</b><small>${desc}</small><small style="color:#6f8199">${isPaint ? 'Drag on the dish.' : 'Tap the dish.'} Two fingers move the map.</small></div>` +
+  strip.innerHTML = `<span class="ic">${ic}</span><div class="txt"><b>${name}</b><small>${desc}</small><small style="color:#6f8199">${isPaint ? 'Drag on the hill.' : 'Tap the hill.'} Two fingers move the map.</small></div>` +
     (isPaint ? `<div class="brush">${[[20, 'S'], [40, 'M'], [80, 'L']].map(([b, l]) => `<button data-b="${b}" class="${brush === b ? 'on' : ''}" aria-label="Brush size ${l}">${l}</button>`).join('')}</div>` : '') +
     (UNDOABLE.has(tool) && undoStack.length ? '<button id="undoBtn">↶ Undo</button>' : '') + '<button id="stripDone" class="go">Done</button>';
 }
@@ -248,7 +257,7 @@ let layers = Object.assign({}, LAYER0);
 try { Object.assign(layers, JSON.parse(localStorage.getItem('motes.layers') || '{}')); } catch (_) {}
 function saveLayers() { try { localStorage.setItem('motes.layers', JSON.stringify(layers)); } catch (_) {} ovT = 0; }
 function viewSheet() {
-  openSheet('<h4>What the dish shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-fit="1">Fit whole dish</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
+  openSheet('<h4>What the hill shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-fit="1">Fit whole hill</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
 }
 $('bView').onclick = () => { if (sheetFor === 'view') closeSheet(); else viewSheet(); };
 syncDock();
@@ -260,13 +269,13 @@ $('bMenu').onclick = () => { director.stop(); menuTab = 'home'; openMenu(); };
 $('bFilm').onclick = () => {
   if (director.on) { director.stop(); showHint('', 'The camera is yours again.'); return; }
   if (w.steer) stopSteer(); setTool('look'); selId = 0; follow = false; camGoal = null; spot = 0; insp.style.display = 'none'; updChip();
-  paused = false; $('bPause').textContent = '⏸'; showHint('', 'Director mode. Touch the dish to stop.'); director.start();
+  paused = false; $('bPause').textContent = '⏸'; showHint('', 'Director mode. Touch the hill to stop.'); director.start();
 };
 // ---------- first-time tour: dims the screen, circles one control at a time and says what it is ----------
 const TOUR = [
   { sel: '#dock [data-g="look"]', title: 'Look', text: 'Drag to move, pinch to zoom, tap anyone to meet them.' },
   { sel: '#dock', title: 'Your hands', text: 'Build, Climate and Powers. Every tool says what it does.' },
-  { sel: '#top', title: 'Time and view', text: 'Pause, speed, and the eye, which picks what the dish shows.' },
+  { sel: '#top', title: 'Time and view', text: 'Pause, speed, and the eye, which picks what the hill shows.' },
   { sel: '#bFilm', title: 'Director mode', text: 'At 1× speed, the camera finds the drama and narrates it. All you do is watch.' },
   { sel: '#bMenu', title: 'Menu', text: 'Worlds, the Workshop, your creatures, their story and the guide.' },
 ];
@@ -298,9 +307,9 @@ function welcome3() {
   if (!fresh) { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} return; }
   const wasPaused = paused; paused = true; o.style.display = 'flex'; clearTimeout(hintT); hintEl.style.opacity = 0;
   o.innerHTML = `<div class="abname">Motes</div><div class="abver">Version ${VERSION}</div>
-    <p class="welcome-copy">${restarted ? 'Your dish starts fresh. Your Workshop creatures are still here.' : 'Follow a creature, change its world, and see what its descendants become.'}</p>
+    <p class="welcome-copy">${restarted ? 'Motes is an ant hill now. Your hill starts fresh, and your immortals and Workshop creatures come with you.' : 'Follow a creature, change its hill, and see what its descendants become.'}</p>
     <button id="v2Lagoon" class="on">Explore The Lagoon</button>
-    <button id="v2Go">Start with a wild dish</button>
+    <button id="v2Go">Start with a wild hill</button>
     <button id="v2Guide">How it works</button>`;
   const done = () => { try { localStorage.setItem('motes.v', VERSION); } catch (_) {} o.style.display = 'none'; paused = wasPaused; };
   $('v2Lagoon').onclick = () => {
@@ -364,15 +373,15 @@ function useTool(cx, cy) {                                  // the finger at scr
   if (tool === 'breed') {
     const before = w.motes.length, m = dropDesign && S.spawnDesign(w, wx, wy, dropDesign, dropCount); painting = null;
     if (m) { for (const x of w.motes.slice(before)) S.toggleFav(w, x); if (w.challenge) w.challenge.guests = (w.challenge.guests || []).concat(m.ln); save(); }   // your own creations arrive immortal; they do not count toward a challenge
-    if (!m) showHint('', S.inDish(wx, wy) ? 'No room there. Tap open ground.' : 'Tap inside the dish.');
+    if (!m) showHint('', S.inDish(wx, wy) ? 'No room there. Tap open ground.' : 'Tap inside the hill.');
     else { fx.push({ x: wx, y: wy, r: 40, c: '200,225,190', t: 0 }); showHint('', `${dropDesign.name || 'Your creature'}: ${dropCount} dropped in, immortal. Tap ${dropCount > 1 ? 'one' : 'it'} to watch or steer.`); sfx('spark'); buzz(15); }
   }
   if (tool === 'spark') {
     const nm = S.spark(w, wx, wy); painting = null;
-    if (!nm) showHint('', S.inDish(wx, wy) ? 'That is a wall. Tap open ground.' : 'Tap inside the dish.');
+    if (!nm) showHint('', S.inDish(wx, wy) ? 'That is a wall. Tap open ground.' : 'Tap inside the hill.');
     else { const kind = (w.species.get(nm.sp) || {}).name || 'unknown'; fx.push({ x: wx, y: wy, r: 40, c: nm.apex ? '220,90,70' : '225,215,150', t: 0 }); showHint('', nm.apex ? `Killers. Three of ${tribe(kind)}, armed with ${armsLabel(nm)}.` : `A new tribe: ${tribe(kind)}. Switch to Look and meet one.`); sfx('spark'); buzz(nm.apex ? [30, 30, 60] : 15); }
   }
-  if (tool === 'meteor' && !S.inDish(wx, wy)) { painting = null; showHint('', 'Tap inside the dish.'); }
+  if (tool === 'meteor' && !S.inDish(wx, wy)) { painting = null; showHint('', 'Tap inside the hill.'); }
   else if (tool === 'meteor') { const dead = S.meteor(w, wx, wy, 135); painting = null; shake = 1; fx.push({ x: wx, y: wy, r: 135, c: '255,150,60', t: 0 }); showHint('', `Meteor. ${dead} lost. Something will grow back.`); sfx('boom'); buzz([60, 40, 60]); }
 }
 function commitPending() { if (!pending) return; const p = pending; dropPending(); useTool(p.x, p.y); }
@@ -677,10 +686,10 @@ const PAGES = [
   ['houses', 'Families', 'Big towns, jobs and feuds'],
   ['diary', 'The story', 'Firsts, feuds and farewells'],
   ['journals', 'Immortal journals', 'Your favorites, in full'],
-  ['guide', 'How it works', 'The rules of the dish'],
+  ['guide', 'How it works', 'The rules of the hill'],
   ['tour', 'Show me around', 'Thirty seconds, tops'],
   ['about', 'About', 'Version ' + VERSION + ' and credits'],
-  ['dish', 'Dish and saving', 'Shape, sound and backups'],
+  ['dish', 'Hill and saving', 'Shape, sound and backups'],
   ['install', 'Put it on your phone', 'Make it a real app'],
 ];
 const HOME = [['Play', ['worlds', 'workshop']], ['Watch', ['species', 'houses', 'diary', 'journals']], ['Learn', ['guide', 'tour', 'about']], ['This device', ['dish', 'install']]];
@@ -700,13 +709,13 @@ function renderJournal() {
   let day = '', body = '';
   for (const [t, kind, text] of shown) { const d = jStamp(t); if (d !== day) { day = d; body += `<div class="jday">${d}</div>`; } body += `<div class="jline k-j${kind}">${esc(text)}</div>`; }
   mbody.innerHTML = `<h3 style="margin:0 0 2px"><span class="dot" style="background:${pal(j.hue, 4)}"></span>${esc(j.name)} ${j.mortal ? '' : '<span style="color:#d9c36a">★</span>'}</h3>
-  <div class="dim">${j.mortal ? 'Mortal now.' : 'Immortal'} since ${jStamp(j.since)}${m ? ` · now aged ${Math.round(m.age)}s · energy ${Math.round(m.e / m.cap * 100)}% · ${esc(captionFor(m)[0])}` : ' · no longer in the dish'}</div>
+  <div class="dim">${j.mortal ? 'Mortal now.' : 'Immortal'} since ${jStamp(j.since)}${m ? ` · now aged ${Math.round(m.age)}s · energy ${Math.round(m.e / m.cap * 100)}% · ${esc(captionFor(m)[0])}` : ' · no longer in the hill'}</div>
   <div class="jstats">${cell(s.plants + s.meat, 'meals')}${cell(s.children, 'children')}${cell(j.grand, 'grandchildren')}${cell(cheats, 'deaths cheated')}${cell(s.kills, 'caught')}${cell(s.attacked, 'times attacked')}${cell(s.friends, 'friends made')}${cell(s.lost, 'loved ones lost')}${cell(Math.round(s.dist / Math.max(4, (m ? m.r : 5) * 2)), 'body-lengths travelled')}</div>
   <div class="dim">Ate ${s.plants} plants and ${s.meat} meat. Fed others ${s.gifts} times, stole ${s.stolen} times, sick ${s.sick} times, stung ${s.stung} times.${built ? ' Built ' + built + '.' : ''}${how ? ' Cheated: ' + esc(how) + '.' : ''}${m ? ' Friends now: ' + (friends.length ? esc(friends.join(', ')) : 'none') + '.' + (foes.length ? ' Grudges: ' + esc(foes.join(', ')) + '.' : '') : ''}</div>
   <details style="margin:8px 0"><summary>Who they were when starred</summary>${j.portrait.map(l => `<div class="jline">${esc(l)}</div>`).join('')}</details>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${m ? '<button data-jb="find">Find on the dish</button>' : ''}<button data-jb="copy">Copy journal</button><button data-jb="save">Save as a file</button><button data-jb="list">All journals</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${m ? '<button data-jb="find">Find on the hill</button>' : ''}<button data-jb="copy">Copy journal</button><button data-jb="save">Save as a file</button><button data-jb="list">All journals</button></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${JKINDS.map(([k, l]) => `<button data-jf="${k}" class="${jfilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-  ${body || '<div class="dim">Nothing of this kind yet. Let the dish run.</div>'}${rows.length > shown.length ? `<button data-jb="all" style="width:100%;margin-top:10px">Show all ${rows.length} entries</button>` : ''}`;
+  ${body || '<div class="dim">Nothing of this kind yet. Let the hill run.</div>'}${rows.length > shown.length ? `<button data-jb="all" style="width:100%;margin-top:10px">Show all ${rows.length} entries</button>` : ''}`;
   mbody.onclick = async e => {
     const f = e.target.closest('[data-jf]'); if (f) { jfilter = f.dataset.jf; jall = false; renderJournal(); return; }
     const b = e.target.closest('[data-jb]'); if (!b) return;
@@ -813,18 +822,18 @@ function renderMenu() {
       return `<button class="jrow" data-world="${id}" style="background:linear-gradient(105deg,${stone},#151b1d 85%);border-inline-start:3px solid ${edge}"><b><span aria-hidden="true">${icon}</span> ${name}</b><br><span class="dim">${desc}</span></button>`;
     };
     const row = (attr, name, desc) => `<button class="jrow" ${attr}><b>${name}</b><br><span class="dim">${desc}</span></button>`;
-    mbody.innerHTML = '<div class="dim">Starting a world replaces this dish, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
+    mbody.innerHTML = '<div class="dim">Starting a world replaces this hill, immortals and journals included.</div><h4 class="msec">Challenges</h4>' + CHALLENGES.map(card).join('') + '<h4 class="msec">Preset worlds</h4>' + PRESETS.map(card).join('') +
       '<h4 class="msec">Giant town</h4>' + row('data-evo="city"', 'The Big City', 'An established nest at Day 22. Watch it spread, split or contract as food and families change.') +
-      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: families moved in together and the biggest towns are a mix of crews.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small families and colonies all over the dish, and not all of them get along.') +
-      '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A dish nobody has seen before, me included.');
+      '<h4 class="msec">Evolved worlds</h4>' + row('data-evo="dish"', 'Evolved world A', 'Twenty-three days in. A melting pot: families moved in together and the biggest towns are a mix of crews.') + row('data-evo="world2"', 'Evolved world B', 'Twenty-three days in. Restless country: small families and colonies all over the hill, and not all of them get along.') +
+      '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A hill nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.world) { if (confirm('Erase this dish and start this world?')) startWorld(b.dataset.world); }
-      else if (b.dataset.evo) { if (confirm('Replace this dish with this grown world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
-      else if (b.dataset.day1) { if (confirm('Erase this dish and start a Day 1 dish?')) { setWorld(S.freshCustoms(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
+      if (b.dataset.world) { if (confirm('Erase this hill and start this world?')) startWorld(b.dataset.world); }
+      else if (b.dataset.evo) { if (confirm('Replace this hill with this grown world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
+      else if (b.dataset.day1) { if (confirm('Erase this hill and start a Day 1 hill?')) { setWorld(S.freshCustoms(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
     };
   } else if (menuTab === 'workshop') {
-    renderWorkshop(mbody, { pal, portrait, look: S.previewMote, say: t => showHint('', t), drop: (design, count) => { dropCount = count || 3; dropDesign = design; menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; setTool('breed'); showHint('', `Tap the dish to drop in ${design.name || 'your creature'}.`); } });
+    renderWorkshop(mbody, { pal, portrait, look: S.previewMote, say: t => showHint('', t), drop: (design, count) => { dropCount = count || 3; dropDesign = design; menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; setTool('breed'); showHint('', `Tap the hill to drop in ${design.name || 'your creature'}.`); } });
   } else if (menuTab === 'journals') {
     const list = Object.values(w.journals || {}).sort((a, b) => (a.mortal - b.mortal) || b.since - a.since);
     mbody.innerHTML = list.length ? list.map(j => `<button class="jrow" data-j="${j.id}"><span class="dot" style="background:${pal(j.hue, 4)}"></span><b>${esc(j.name)}</b> ${j.mortal ? '<span class="dim">mortal now</span>' : '<span style="color:#d9c36a">★ immortal</span>'}<br><span class="dim">since ${jStamp(j.since)} · ${j.entries.length} entries · ${j.stats.children} children · cheated death ${Object.values(j.stats.cheats).reduce((a, b) => a + b, 0)} times</span></button>`).join('') : '<div class="dim">No journals yet. Star a creature and it becomes immortal. Its journal starts that second.</div>';
@@ -836,7 +845,7 @@ function renderMenu() {
     mbody.onclick = e => { const r = e.target.closest('[data-fid]'); if (!r) return; const m = w.motes.find(m => m.id === +r.dataset.fid); if (m) { menu.style.display = 'none'; startFollow(m); } };
   } else if (menuTab === 'dish') {
     mbody.onclick = null;
-    mbody.innerHTML = `<h4 class="msec">Dish settings</h4>
+    mbody.innerHTML = `<h4 class="msec">Hill settings</h4>
     <label class="wk">Most creatures at once <b id="vMax">${w.maxPop}</b><input id="sMax" type="range" min="100" max="1200" step="50" value="${w.maxPop}"></label>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="dim">A phone goes back to 450 at most the next time the app opens.</p>' : ''}
     <label class="wk">Food supply <b id="vFert">${w.fert}</b><input id="sFert" type="range" min="0.3" max="3" step="0.1" value="${w.fert}"></label>
@@ -850,12 +859,12 @@ function renderMenu() {
     <div class="mrowb"><button id="bSound">${sndOn ? 'Sound: on' : 'Sound: off'}</button><button id="bPhoto">Save a picture</button></div>
     <h4 class="msec">Privacy</h4>
     <label class="wk wkc"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
-    <p class="dim">Off by default. When on, Motes sends a tally to Google Firebase at most once per UTC day in this browser. Your dish, names and play actions stay on this device.</p>
-    <h4 class="msec">Back up or move this dish</h4>
-    <div class="mrowb"><button id="xDown">Download dish file</button><button id="xCopy">Copy dish code</button><input id="xFile" type="file" accept=".json,.motes" hidden><button id="xUp" type="button">Load dish file</button></div>
-    <textarea id="xText" placeholder="Paste a dish code here"></textarea><div class="mrowb"><button id="xPaste">Load pasted code</button></div>
+    <p class="dim">Off by default. When on, Motes sends a tally to Google Firebase at most once per UTC day in this browser. Your hill, names and play actions stay on this device.</p>
+    <h4 class="msec">Back up or move this hill</h4>
+    <div class="mrowb"><button id="xDown">Download hill file</button><button id="xCopy">Copy hill code</button><input id="xFile" type="file" accept=".json,.motes" hidden><button id="xUp" type="button">Load hill file</button></div>
+    <textarea id="xText" placeholder="Paste a hill code here"></textarea><div class="mrowb"><button id="xPaste">Load pasted code</button></div>
     <h4 class="msec">Start over</h4><div class="mrowb"><button id="nWorlds">Choose a world</button></div>
-    <p class="dim">The dish saves itself on this device.</p>`;
+    <p class="dim">The hill saves itself on this device.</p>`;
     const g = id => $(id);
     bindCustoms(w, S);
     g('shapes').onclick = e => { const b = e.target.closest('[data-shape]'); if (!b) return; S.setShape(w, b.dataset.shape); undoStack.length = 0; ovT = 0; save(); for (const x of g('shapes').children) x.classList.toggle('on', x === b); staleEarth(); showHint('', 'Dug out: ' + S.SHAPES.find(s => s[0] === w.shape)[1] + '.'); };
@@ -868,8 +877,8 @@ function renderMenu() {
     };
     g('cEv').onchange = e => { w.events = e.target.checked; };
     g('bSound').onclick = () => { setSound(!sndOn); g('bSound').textContent = sndOn ? 'Sound: on' : 'Sound: off'; };
-    g('bPhoto').onclick = () => { draw(); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'motes-dish-day' + dayOf(w.t) + '.png'; a.click(); }); };
-    g('xDown').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.serialize(w)], { type: 'application/json' })); a.download = 'motes-dish-day' + dayOf(w.t) + '.motes'; a.click(); };
+    g('bPhoto').onclick = () => { draw(); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'motes-hill-day' + dayOf(w.t) + '.png'; a.click(); }); };
+    g('xDown').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.serialize(w)], { type: 'application/json' })); a.download = 'motes-hill-day' + dayOf(w.t) + '.motes'; a.click(); };
     g('xCopy').onclick = async () => { try { await navigator.clipboard.writeText(S.serialize(w)); g('xCopy').textContent = 'Copied'; } catch { g('xText').value = S.serialize(w); g('xText').select(); } };
     g('xUp').onclick = () => g('xFile').click();
     g('xFile').onchange = async e => { const f = e.target.files[0]; if (f) importStr(await f.text()); };
@@ -908,7 +917,7 @@ function renderTree() {
   cvT.onclick = e => { const b = cvT.getBoundingClientRect(), y = (e.clientY - b.top) / b.height * H2, i = Math.round((y - 18) / rowH), s = order[i]; if (s) { const ms = w.motes.filter(m => m.sp === s.id); if (ms.length) { menu.style.display = 'none'; startFollow(ms[0]); } } };
 }
 
-// ---------- sound and haptics (off until you turn it on in Menu → Dish and saving) ----------
+// ---------- sound and haptics (off until you turn it on in Menu → Hill and saving) ----------
 let sndOn = localStorage.getItem('motes.snd') === '1', AC = null; const lastSfx = {};
 function setSound(on) { sndOn = on; try { localStorage.setItem('motes.snd', on ? '1' : '0'); } catch (_) {} if (on) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); sfx('spark'); } catch (_) { sndOn = false; } } }
 function tone(f0, f1, dur, type, vol) { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02); }
@@ -939,7 +948,7 @@ function setWorld(nw) {
   if (matchMedia('(pointer:coarse)').matches && w.maxPop > 450) w.maxPop = 450;
   insp.style.display = 'none'; updChip();
 }
-function importStr(s) { try { const nw = S.deserialize(s); setWorld(nw); save(); menu.style.display = 'none'; } catch (e) { alert('That does not look like a dish.'); } }
+function importStr(s) { try { const nw = S.deserialize(s); setWorld(nw); save(); menu.style.display = 'none'; } catch (e) { alert('That does not look like a hill.'); } }
 function drawGraph() {
   const g = $('graph'); if (!g) return;
   const cw = g.clientWidth, ch = g.clientHeight; g.width = cw * dpr; g.height = ch * dpr;
@@ -1768,7 +1777,7 @@ function frame(now) {
     if (follow && !selected()) { follow = false; inspHidden = false; renderInsp(true); }
     updChip();
     { const cs = challengeState(w); if (cs && !cs.done) $('hud').textContent = `${moon} Day ${dd} · Challenge ${cs.have}/${cs.need} · ${cs.left.toFixed(1)} days left`; }
-    if (!w.motes.length && !w.eggs.length && !catching && $('over').style.display !== 'flex') { const o = $('over'); o.style.display = 'flex'; o.innerHTML = '<div style="font-size:18px">The dish is empty.</div><div class="dim">Everyone is gone. Seed new founders, or wipe the slate and start at Day 1.</div><button id="seed" class="go">Seed new founders</button><button id="fresh">Fresh Day 1</button>'; $('seed').onclick = () => { S.reseed(w); o.style.display = 'none'; }; $('fresh').onclick = () => { setWorld(S.createWorld(S.BEST_SEED)); o.style.display = 'none'; }; }
+    if (!w.motes.length && !w.eggs.length && !catching && $('over').style.display !== 'flex') { const o = $('over'); o.style.display = 'flex'; o.innerHTML = '<div style="font-size:18px">The hill is empty.</div><div class="dim">Everyone is gone. Seed new founders, or wipe the slate and start at Day 1.</div><button id="seed" class="go">Seed new founders</button><button id="fresh">Fresh Day 1</button>'; $('seed').onclick = () => { S.reseed(w); o.style.display = 'none'; }; $('fresh').onclick = () => { setWorld(S.createWorld(S.BEST_SEED)); o.style.display = 'none'; }; }
   }
   drawBrain();
   requestAnimationFrame(frame);

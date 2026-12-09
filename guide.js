@@ -1,7 +1,7 @@
 // The in-app guide and the About page. Sense and action lists are built from the engine's own names so they can't go stale.
 import { IN_NAMES, OUT_NAMES } from './sim.js';
-export const VERSION = '6.1';
-export const RELEASED = 'December 8, 2026';
+export const VERSION = '2.2.0';
+export const RELEASED = 'December 9, 2026';
 
 const SENSE = {
   bias: 'a constant 1, so a neuron can have a built-in lean',
@@ -14,7 +14,7 @@ const SENSE = {
   mote_diet: 'that mote is a hunter (+) or a grazer (−)', mote_e: 'how full its energy tank is',
   kin_f: 'nearest member of my own tribe: ahead or behind', kin_s: 'nearest member of my own tribe: left or right',
   dens: 'how crowded it is around me', kincount: 'how many of my own crew are near',
-  wall_l: 'a wall or the dish edge close on my left', wall_f: 'a wall straight ahead', wall_r: 'a wall on my right',
+  wall_l: 'a wall or the hill edge close on my left', wall_f: 'a wall straight ahead', wall_r: 'a wall on my right',
   on_farm: 'standing on a farm', on_nest: 'standing on a nest', on_gran: 'standing on a granary', gran_store: 'how much energy is stored in the granary I stand on',
   temp: 'too hot (+) or too cold (−) for my body', tox: 'toxin under me', light: 'daylight', sick: 'I am infected',
   ch_a: 'how strong the red smell (blood and alarm) is here', ch_b: 'how strong the green smell (food trail) is here', ch_c: 'how strong the blue smell (territory) is here',
@@ -98,7 +98,7 @@ ${S('ios', 'iPhone and iPad (Safari)', [
     'Open the link in <b>Safari</b>.',
     'Tap <b>Share</b>, the square with the arrow.',
     'Tap <b>Add to Home Screen</b>, then <b>Add</b>.',
-  ], 'An iPhone keeps the home screen app and the Safari tab as two separate dishes. Pick the icon and stay with it.')}
+  ], 'An iPhone keeps the home screen app and the Safari tab as two separate hills. Pick the icon and stay with it.')}
 ${S('firefox', 'Firefox on Android', [
     'Open the link in <b>Firefox</b>.',
     'Tap the <b>three dots</b>, then <b>Install</b>.',
@@ -109,33 +109,51 @@ ${S('desktop', 'Computer (Chrome, Edge, Brave)', [
     'Confirm. It gets its own window and shortcut.',
   ], 'On a Mac in Safari: File, then Add to Dock.')}
 <h4>Pass it on</h4>
-<p>Send the link <b>https://capsail.github.io/motes/</b>. Everyone gets a dish of their own, on their own device.</p>
+<p>Send the link <b>https://capsail.github.io/motes/</b>. Everyone gets a hill of their own, on their own device.</p>
 <h4>Good to know</h4>
 <ul>
 <li>If you opened the link inside another app, such as a messenger, choose <b>Open in browser</b> first.</li>
 <li>The app updates itself the next time you open it with a connection.</li>
-<li>Removing the app removes its dish. Back it up first from <b>Dish and saving</b> if you are attached.</li>
+<li>Removing the app removes its hill. Back it up first from <b>Hill and saving</b> if you are attached.</li>
 </ul>`;
 }
 
 export function guideHTML() {
   return `
-<p>Here is the deal. Everything in this dish is alive in its own small way. It eats, courts, raises young, picks fights, builds a home and, given time, changes. You are the weather, the gardener and the very large hand. What they do with that is up to them.</p>
+<p>Here is the deal. Everything in this hill is alive in its own small way. It eats, courts, raises young, picks fights, builds a home and, given time, changes. You are the weather, the gardener and the very large hand. What they do with that is up to them.</p>
 
 <details open><summary>Start here</summary>
 <ul>
 <li>Each creature is a <b>mote</b>, with a body grown from genes and a small brain of its own. Each has a human name and belongs to a crew with a title to match, such as the Retired Leaf Runners crew.</li>
 <li>It takes two to make a child. Children get a mix of both parents, plus the occasional surprise.</li>
-<li>Whoever does well leaves more young. Let it run, come back, and the dish will have moved on without you.</li>
-<li>Tap any creature to meet it. Tap the clapperboard up top to let the dish film itself.</li>
+<li>Whoever does well leaves more young. Let it run, come back, and the hill will have moved on without you.</li>
+<li>Tap any creature to meet it. Tap the clapperboard up top to let the hill film itself.</li>
+</ul></details>
+
+<details><summary>The ant hill</summary>
+<ul>
+<li><b>Meadow on top, earth below.</b> Tunnels and chambers run down from the shafts. It is a slice through the hill, so up is up.</li>
+<li><b>They climb.</b> Floors, walls and roofs are all fair footing. Step off into empty air and down they go, unless wide fins let them glide.</li>
+<li><b>They dig.</b> When the hill gets crowded they cut new room out of the soil. Rock stops them.</li>
+<li><b>The harvest.</b> Leaves carried down from the meadow feed the fungus underground.</li>
+<li><b>The walls are alive.</b> Moss, caps and roots creep over every damp face and breathe.</li>
+<li><b>Nests line the tunnels.</b> Each family weaves its colour onto the ground it holds.</li>
+</ul></details>
+
+<details><summary>Weather and water</summary>
+<ul>
+<li><b>Rain</b> falls on the meadow and finds its way down the shafts. Low chambers can flood.</li>
+<li><b>Water has weight.</b> It runs, pools, levels out through connected tunnels, soaks into soil, drips from roofs and gathers deep down.</li>
+<li>Cold snaps bring <b>snow</b> that melts into the hill, and standing water can ice over. Storms bring lightning.</li>
+<li><b>Dark soil</b> is wet soil. Heat and drought dry it out.</li>
 </ul></details>
 
 <details><summary>Your controls</summary>
 <h4>Top of the screen</h4>
 <ul>
 <li><b>Pause</b> and <b>speed</b>: 1×, 3×, 8× and a slow motion for the good parts. The clapperboard shows up at 1×.</li>
-<li><b>Eye</b>: what the dish shows. Every layer switches on by itself. Smells sit as a faint haze so the creatures stay in front; switch on <b>Strong smells</b>, or pick up a smell brush, to see them bold. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too. Hairs, thorns and finer details show up as you zoom in.</li>
-<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between families, a city having a big day, a brand new crew, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the dish or change the speed to take the camera back.</li>
+<li><b>Eye</b>: what the hill shows. Every layer switches on by itself. Smells sit as a faint haze so the creatures stay in front; switch on <b>Strong smells</b>, or pick up a smell brush, to see them bold. Heat, poison, ground tint, soil map, town borders, mood icons and smell ripples live there too. Hairs, thorns and finer details show up as you zoom in.</li>
+<li><b>Clapperboard</b>: director mode. The camera finds the drama and stays to see how it ends: a chase and whether anyone got away, an egg raid, a hatching, a first date, a war between families, a city having a big day, a brand new crew, nightfall. Gold and coloured rings match the names in the caption. It runs at 1×, with slow motion for the big moments. Touch the hill or change the speed to take the camera back.</li>
 <li><b>Menu</b>: everything else.</li>
 </ul>
 <h4>Bottom of the screen</h4>
@@ -157,7 +175,7 @@ export function guideHTML() {
 <details><summary>Eating, mating and eggs</summary>
 <ul>
 <li><b>The food chain</b> runs from Stoop Sitters and Leaf Runners through the Hustlers to Enforcers and Kingpins. Eating down the chain pays. Picking on your equals does not. Meat eaters are hard to bring down with teeth that were not made for hunting.</li>
-<li><b>Mating</b> is the only way the dish makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
+<li><b>Mating</b> is the only way the hill makes more of itself. Both need to be grown, fed and willing. Mate with close family and the child comes out weak.</li>
 <li><b>Different crews can pair up</b> when they live alike and their own crew is scarce. The child takes the best of both.</li>
 <li><b>Nest keepers</b>, from pure grazers to those that eat a bit of everything, carry the egg home and set it among the nests.</li>
 <li><b>Hunters</b>, the mostly meat crowd, mate on the move and carry the egg on their backs until it hatches.</li>
@@ -179,11 +197,11 @@ export function guideHTML() {
 <details><summary>Families</summary>
 <ul>
 <li>Every town grows a <b>family</b> around it, named for whoever started it. Syndicates, Street Gangs, Riot Mobs and Hit Squads feel part of one. Lone Wolves, Stalkers and pests do not.</li>
-<li><b>Friends get taken in</b>, whatever their family or crew, and warm dishes will even take in a stranger at the door. The well fed put something on the family table for the hungry.</li>
+<li><b>Friends get taken in</b>, whatever their family or crew, and warm hills will even take in a stranger at the door. The well fed put something on the family table for the hungry.</li>
 <li><b>Two families that crowd each other</b> come to a head. They either <b>move in together</b>, making one bigger and more mixed town, or go to <b>war</b>.</li>
 <li><b>In a war</b>, some of each side march on the other's town while the rest mind the nests. It ends in a truce, a surrender, or the losers packing up to start again somewhere else.</li>
 <li><b>Big or restless families split</b>, and the ones who leave walk off to found a colony.</li>
-<li><b>Every dish has its own customs</b>: some lean to moving in, some to fighting, some to scattering. See them under <b>Families</b>, change them under <b>Dish and saving</b>.</li>
+<li><b>Every hill has its own customs</b>: some lean to moving in, some to fighting, some to scattering. See them under <b>Families</b>, change them under <b>Hill and saving</b>.</li>
 <li>Challenges and Two Kingdoms have their own quarrels, so families sit those out.</li>
 </ul></details>
 
@@ -194,16 +212,17 @@ export function guideHTML() {
 <li><b>Crews worry about their part.</b> It builds when their job is going badly, and faster in a city where they are outnumbered or the walls have no room to grow. Worried workers try harder. Zoom right in and a thought bubble flags them.</li>
 <li>When worry boils over, a crew may <b>swap jobs</b> with a calmer one, or <b>walk out</b> and found a family of its own.</li>
 <li>A well-fed colony with strong social ties can grow into a <b>city</b>. It extends its woven walls and opens more nests. Some motes move in when they find better conditions than they had at home.</li>
-<li>The dish rim and nearby settlements can hem in a city. Hunger and a falling population can shrink it, and a settlement that empties out is abandoned.</li>
-<li>How often depends on the dish's <b>ambition</b>, with a slider under <b>Dish and saving</b>. <b>Families</b> lists the big towns, who does what and who is losing sleep.</li>
+<li>The hill rim and nearby settlements can hem in a city. Hunger and a falling population can shrink it, and a settlement that empties out is abandoned.</li>
+<li>How often depends on the hill's <b>ambition</b>, with a slider under <b>Hill and saving</b>. <b>Families</b> lists the big towns, who does what and who is losing sleep.</li>
 <li>Challenges and Two Kingdoms sit this out too.</li>
 </ul></details>
 
-<details><summary>Water</summary>
+<details><summary>Swimmers</summary>
 <ul>
 <li><b>Swimmers and waders.</b> Tail fins and tapered bodies cut drag. Gills are a separate inherited trait. Deep water wears out poor breathers, while the shallows are easier to cross.</li>
-<li>Water grows <b>algae</b>. Look for turquoise clusters. Gill-bearing motes get more out of each bite. The Food brush adds algae over water and greens on land.</li>
-<li><b>Parasites lose their grip</b> in it. A good soak gets rid of a passenger.</li>
+<li>Heavy bodies sink, light ones bob, and a strong current carries both.</li>
+<li>Water grows <b>algae</b>. Look for turquoise clusters. Gill-bearing motes get more out of each bite. The Food brush adds algae over water and greens elsewhere.</li>
+<li><b>Leeches lose their grip</b> in it. A good soak gets rid of a passenger.</li>
 <li>Tap a creature to see how it takes to water. <b>Erase</b> drains it.</li>
 </ul></details>
 
@@ -212,16 +231,17 @@ export function guideHTML() {
 <li><b>Leeches</b> (parasites) latch onto bigger bodies and drink. Between hosts they get by on scraps. They court like anyone else, and their eggs ride along on the host.</li>
 <li><b>Egg Snatchers</b> (egg thieves) are lean, long snouted and mostly scraping by on leftovers. One that gets hungry enough will chew through a wall to see what is behind it, take an egg, and leave the rest alone for a while.</li>
 <li><b>Plague</b> spreads by touch and changes as it goes. Survivors resist it, until it learns.</li>
-<li><b>Newcomers.</b> If the hunters, parasites or thieves run thin, a new party eventually wanders in from the edge. Switching off random events keeps them gone, and stops crowd fever too.</li>
+<li><b>Nobody is handed a win.</b> There are no limits on any way of life. Whatever suits your hill best spreads, and whatever does not can vanish.</li>
 </ul></details>
 
 <details><summary>Your hands: building, weather and powers</summary>
 <h4>Build</h4>
 <ul>
-<li><b>Water</b> pours ponds and rivers onto any dish. See <b>Water</b>.</li>
+<li><b>Dig</b> opens tunnels. <b>Soil</b> fills them back in. <b>Mark</b> paints where you would like the colony to dig next.</li>
+<li><b>Water</b> pours into any tunnel. See <b>Weather and water</b>.</li>
 <li><b>Food</b>, <b>walls</b>, <b>farms</b>, <b>nests</b> and <b>granaries</b>. What you build stays until you erase it. Your walls are forever as far as the creatures are concerned.</li>
 <li><b>A line is a line.</b> Nothing sees, smells, bites or squeezes through a wall, not even a single row of stones drawn on the slant.</li>
-<li><b>Erase</b> clears your work and theirs. It will not touch what a world came with. Those castles are staying.</li>
+<li><b>Erase</b> clears your work and theirs. It will not touch what a world came with.</li>
 </ul>
 <h4>Climate</h4>
 <ul>
@@ -231,26 +251,26 @@ export function guideHTML() {
 <h4>Powers</h4>
 <ul>
 <li><b>Plague</b>, <b>Smite</b>, <b>Meteor</b> and <b>New life</b>. New life usually delivers a nice family. About one time in seven it delivers three absolute killers.</li>
-<li><b>Weather on demand</b>: food bloom, cold snap, heatwave, drought and ice age.</li>
+<li><b>Weather on demand</b>: downpour, food bloom, cold snap, heatwave, drought and ice age.</li>
 </ul></details>
 
-<details><summary>Worlds, challenges and dish shape</summary>
-<p>Each preset world has something of its own. The Lagoon has its water. In the others it is a landmark that cannot be erased.</p>
+<details><summary>Worlds, challenges and floor plans</summary>
+<p>Each preset world is a hill with its own nature.</p>
 <ul>
-<li><b>The Lagoon</b>: a water world, with a ring lake, three rivers, an island and schools of born swimmers.</li>
-<li><b>Rich Garden</b>: the World Tree, dropping golden fruit.</li>
-<li><b>Barrens and Oases</b>: a dust devil that wrecks your afternoon and leaves good soil behind.</li>
-<li><b>Stone Maze</b>: gates that keep turning around a vault of golden fruit.</li>
-<li><b>Two Kingdoms</b>: two real castles, a mountain range with three passes, and a monarch on each side.</li>
-<li><b>Hunting Grounds</b>: tall grass, where anything can be waiting.</li>
-<li><b>Parasite Bloom</b>: a mire that feeds the parasites and salt springs that wash them off.</li>
+<li><b>The Lagoon</b>: a drowned hill, its lower halls full of born swimmers.</li>
+<li><b>Rich Garden</b>: golden walls that fruit where the growth is thickest.</li>
+<li><b>Barrens and Oases</b>: dry wind across the meadow, with water close under three green pockets.</li>
+<li><b>Stone Maze</b>: restless rock that closes one passage and opens another.</li>
+<li><b>Two Kingdoms</b>: two colonies, a bedrock spine between them with three ways through, and a queen on each side.</li>
+<li><b>Hunting Grounds</b>: frond thickets, where anything can be waiting.</li>
+<li><b>Parasite Bloom</b>: a sour mould that feeds the leeches and salt seeps that wash them off.</li>
 </ul>
 <ul>
 <li><b>The Long Winter</b>: two ice ages and drought. Keep 60 alive to the end of day 6.</li>
 <li><b>Guard the Keepers</b>: hunters come in three waves for your walled family. Keep 60 of the line, eggs included, to the end of day 5. Feed them. Wall, smite and steer as you see fit.</li>
 <li><b>The Big City</b> opens on day 22 with a metropolis and two more settlements already standing.</li>
 <li><b>Evolved worlds</b> start twenty-three days in, with towns and families already there. <b>Day 1</b> starts clean.</li>
-<li><b>Dish shape</b>, under Dish and saving: round, square, hexagon, flower, twin pools, doughnut or crossroads.</li>
+<li><b>Floor plan</b>, under Hill and saving: classic, deep shaft, caverns, twin colonies, honeycomb, labyrinth or open earth. It digs new tunnels into the hill you have.</li>
 </ul></details>
 
 <details><summary>The Workshop</summary>
@@ -287,16 +307,16 @@ export function guideHTML() {
 
 <details><summary>The land and the story</summary>
 <ul>
-<li>A day lasts 200 seconds. Plants grow in meadows, best by daylight and on rich soil. A full patch sends its seed elsewhere, and whatever nobody eats withers back into the ground. Overgraze the soil and it needs a rest. The top of the dish runs cooler than the bottom.</li>
+<li>A day lasts 200 seconds. Plants grow in meadows, best by daylight and on rich soil. A full patch sends its seed elsewhere, and whatever nobody eats withers back into the ground. Overgraze the soil and it needs a rest. The meadow feels the weather far more than the deep rooms do.</li>
 <li><b>The creatures</b> lists every crew, living and gone, with a family tree and records. Rename any crew you like.</li>
-<li><b>The story</b> is the dish's diary: firsts, feuds, dynasties, obituaries and the year in review.</li>
+<li><b>The story</b> is the hill's diary: firsts, feuds, dynasties, obituaries and the year in review.</li>
 </ul></details>
 
 <details><summary>Time away and backups</summary>
 <ul>
-<li>The dish saves itself. When you come back it jumps to now and reports what you missed.</li>
+<li>The hill saves itself. When you come back it jumps to now and reports what you missed.</li>
 <li>It lives slowly while you are gone, and the last few creatures are protected.</li>
-<li>Each device keeps its own dish. Move one with a file or a dish code under <b>Dish and saving</b>.</li>
+<li>Each device keeps its own hill. Move one with a file or a hill code under <b>Hill and saving</b>.</li>
 </ul></details>
 
 <details><summary>Things to try</summary>
@@ -307,7 +327,9 @@ export function guideHTML() {
 <li>Drop some leeches on a Street Gang and watch the friends get to work.</li>
 <li>Start Two Kingdoms and pick a side.</li>
 <li>Drop Egg Snatchers next to a big town and watch the walls.</li>
-<li>Slide your dish's customs all the way to fighting, or all the way to colonies, and come back tomorrow.</li>
+<li>Call a downpour and watch where it ends up.</li>
+<li>Mark a patch of soil and see who goes to work.</li>
+<li>Slide your hill's customs all the way to fighting, or all the way to colonies, and come back tomorrow.</li>
 <li>Open <b>The Big City</b>, star somebody on Daycare and read how it is going.</li>
 <li>Open <b>Families</b>, tap one at war and turn the director on.</li>
 <li>Steer an immortal straight through somebody's gate. Or through the wall.</li>
@@ -317,18 +339,19 @@ export function guideHTML() {
 
 export function aboutHTML() {
   return `
-<div class="about"><div class="abname">Motes</div><div class="abver">Version ${VERSION} · ${RELEASED}</div><p>A living dish that fits in your pocket.</p></div>
+<div class="about"><div class="abname">Motes</div><div class="abver">Version ${VERSION} · ${RELEASED}</div><p>A living hill that fits in your pocket.</p></div>
 <p>I wanted something my family could watch, meddle with and get attached to. Not a game that plays you, and not a screensaver that pretends. Creatures that actually live in there, make their own choices and remember who did them wrong. Then I kept asking for more, and it turned into this.</p>
-<h4>In the dish</h4>
+<h4>In the hill</h4>
 <ul>
 <li>It takes two. Eggs are carried, nested, guarded and stolen.</li>
 <li>Friends who pick parasites off each other.</li>
 <li>Towns that grow with their residents, and no guaranteed winner.</li>
-<li>Families that take in friends, move in together, go to war and send out colonies, in customs that differ from dish to dish.</li>
+<li>Families that take in friends, move in together, go to war and send out colonies, in customs that differ from hill to hill.</li>
 <li>Towns with big ideas: now and then a city goes up, and its crews take on jobs, worry about them and sometimes quit.</li>
 <li>Every creature with a human name, every crew with a title to match.</li>
 <li>Looks you can read: cute leaf eaters, frightening hunters, and arms that reach where their owner is headed.</li>
-<li>A Workshop, seven dish shapes, and something in every world that exists nowhere else.</li>
+<li>A Workshop, seven floor plans, and worlds with natures of their own.</li>
+<li>An ant hill you can see inside: tunnels they dig, weather on top and water that behaves like water.</li>
 <li>Director mode. Sit back.</li>
 </ul>
 <h4>Credits</h4>
@@ -337,5 +360,5 @@ export function aboutHTML() {
 <li>The growing brains owe a debt to NEAT, the method by Kenneth Stanley and Risto Miikkulainen.</li>
 </ul>
 <h4>Under the hood</h4>
-<p>Plain web code. No libraries, accounts or ads. Every creature and stone is drawn live, it works offline once installed, and your dish never leaves your device.</p>`;
+<p>Plain web code. No libraries, accounts or ads. Every creature and stone is drawn live, it works offline once installed, and your hill never leaves your device.</p>`;
 }
