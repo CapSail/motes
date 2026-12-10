@@ -346,5 +346,8 @@ way to it. Creatures react to food drops, lightning, meteors and poison, and fle
 Lagoon: `w.fert` is 0.5. With the wider hill, land creatures filled the 300 limit and the swimmers died out within 20 minutes.
 Water-test: run all of seeds 1 3 7 11 23 31 and read the exit codes.
 
+Drawing: scenery and each creature are drawn to their own canvases and stamped (`stampCreature`, `drawScene` in ui.js); a share is
+redrawn each frame. Keep new per-frame creature drawing inside `drawSquiggle`. Frames are capped near 60 a second.
+
 **Known:** founding hunter packs often die out in the first minutes (big omnivores mob them in narrow tunnels). Starvation with
 food around is a bit higher than in the dish. A long run can still dip hard after a plague.

@@ -142,6 +142,7 @@ export function guideHTML() {
 <li><b>Real legs.</b> Everyone stands up on thick jointed legs and walks properly: feet plant, then swing ahead, in turn down the body.</li>
 <li><b>Room of their own.</b> Long bodies take up space now, so they crowd and squeeze past instead of lying across each other.</li>
 <li><b>Building that makes sense.</b> Farms, nests and stores go down on a floor, and farms are fungus beds. Dig under one and it drops. New life dropped on dirt gets a pocket, and lightning and meteors come from the sky.</li>
+<li><b>Smooth on phones.</b> A full hill draws about three times faster than before.</li>
 <li><b>They answer you.</b> Flag dirt anywhere and the way to it gets flagged too, and the diggers (anyone with scoop or rake hands) come and dig. Food you drop draws the peckish, they scatter from lightning and meteors, and they step out of poison. A marker shows where things will land before you let go.</li>
 <li><b>Common sense.</b> They run from a hungry hunter along the tunnels, give the sick a wide berth, and head home to lie low when hurt or ill.</li>
 <li><b>They remember.</b> Nest keepers turn back when they stray too far. A hungry one returns to the chamber where it last ate, steers clear of where it got hurt, and wanders to chambers it has not seen lately. Tap one to see the dotted line home.</li>

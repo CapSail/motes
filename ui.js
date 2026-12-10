@@ -1444,7 +1444,7 @@ function drawSquiggle(m, dtv) {
   }
   const fine = cam.z >= 0.95;                           // the fine detail only once you are close enough to see it
   const hairy = cam.z >= HAIRY;                         // and the fuzz (hairs, thorns, little legs) only close up
-  if (ctx.canvas === cv) {                                 // legs step by ground actually covered on screen, so feet never skate
+  if (ctx.canvas === cv || spriteDraw) {                   // legs step by ground actually covered on screen, so feet never skate
     const moved = m.lx === undefined ? 0 : Math.hypot(m.x - m.lx, m.y - m.ly); m.lx = m.x; m.ly = m.y;
     if (moved < 25) m.stride = (m.stride || 0) + Math.min(moved, m.r * 0.55);        // fast-forward must not turn legs into a blur
     if (dtv > 0) m.amp = (m.amp || 0) + (Math.min(1, moved / dtv / 14) - (m.amp || 0)) * Math.min(1, dtv * 9);       // standing still, all feet come down
@@ -1710,7 +1710,46 @@ function drawQueens() {
   }
 }
 let dtv = 0.016;
+// Smoothness. The scenery and each creature are drawn onto pictures of their own and stamped onto the screen.
+// Only a share of them is redrawn each frame, so a full hill costs a phone little more than a quiet one.
+const scene = document.createElement('canvas'), sceneCtx = scene.getContext('2d');
+let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, spriteDraw = false;
+const SPRITES = new WeakMap(), SPRITE_MAX = 340;
+function stampCreature(m, dtv) {
+  const s = cam.z * dpr, ext = m.r * (0.8 * m.lenF * (m.segs - 1) + 4.5) + 4;
+  seenNow++;
+  if (cam.z < 0.32 || 2 * ext * s > SPRITE_MAX) { drawSquiggle(m, dtv); return; }      // tiny silhouettes are cheap; very close up there are only a few
+  let p = SPRITES.get(m);
+  if (!p) { const c = document.createElement('canvas'); SPRITES.set(m, p = { c, g: c.getContext('2d'), s: 0, ext: 0, dt: 0 }); }
+  p.dt += dtv;
+  const own = m.id === selId || (w.steer && w.steer.id === m.id);      // the one you are watching moves every frame
+  if (own || !p.s || (frameNo + m.id) % share === 0 || ext > p.ext * 1.05 || s > p.s * 1.6 || s < p.s * 0.6) {
+    const px = Math.ceil(2 * ext * s / 16) * 16;
+    if (p.c.width !== px) p.c.width = p.c.height = px;
+    p.s = s; p.ext = px / s / 2;
+    const main = ctx; ctx = p.g; spriteDraw = true;
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px); ctx.setTransform(s, 0, 0, s, px / 2 - m.x * s, px / 2 - m.y * s);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      drawSquiggle(m, p.dt);
+    } finally { ctx = main; spriteDraw = false; p.dt = 0; }
+  }
+  ctx.drawImage(p.c, m.x - p.ext, m.y - p.ext, p.ext * 2, p.ext * 2);
+}
 function draw() {
+  frameNo++;
+  const shaking = shake > 0.02, key = `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.z.toFixed(4)} ${W} ${H} ${dpr}`;
+  if (shaking || key !== sceneKey || frameNo % 4 === 0 || painting) {
+    sceneKey = key;
+    if (scene.width !== cv.width || scene.height !== cv.height) { scene.width = cv.width; scene.height = cv.height; }
+    const main = ctx; ctx = sceneCtx; try { drawScene(); } finally { ctx = main; }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scene, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  drawLife();
+}
+function drawScene() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#080b0a'; ctx.fillRect(0, 0, W, H);
   if (shake > 0.02) { ctx.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 14 * shake); shake *= 0.9; }
@@ -1743,6 +1782,9 @@ function draw() {
   if (layers.land) drawLandmarks(ctx, w);
   drawFood();
   drawEggs(false);
+  ctx.restore();
+}
+function drawLife() {
   // motes
   const nowMs = performance.now(), showG = layers.icons && cam.z >= 1.25;
   const vx0 = cam.x - W / 2 / cam.z - 40, vx1 = cam.x + W / 2 / cam.z + 40, vy0 = cam.y - H / 2 / cam.z - 40, vy1 = cam.y + H / 2 / cam.z + 40;
@@ -1750,7 +1792,7 @@ function draw() {
   for (const m of w.motes) {
     if (m.x < vx0 - 80 || m.x > vx1 + 80 || m.y < vy0 - 80 || m.y > vy1 + 80) continue;     // off screen: nothing to draw (keeps phones smooth)
     if (spot) ctx.globalAlpha = m.sp === spot ? 1 : 0.28; else if (m.lurk && m.id !== selId) ctx.globalAlpha = 0.5;      // lying in wait
-        drawSquiggle(m, dtv);
+        stampCreature(m, dtv);
     if (cam.z >= 0.8) drawMarkings(ctx, m);
     if (spot && m.sp === spot) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / cam.z + 0.5; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 2.2 + 4 + Math.sin(nowMs / 250) * 1.5, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
@@ -1863,15 +1905,19 @@ function unglide() {
   }
   gliding.length = 0;
 }
+let strain = 0;
 function frame(now) {
+  if (now - last < 14) { requestAnimationFrame(frame); return; }      // 120 Hz screens: draw every other refresh, stay cool and even
+  strain += (Math.min(100, now - last) - strain) * 0.05;
+  share = Math.max(1, Math.min(8, Math.ceil(seenNow / 32))); seenNow = 0;
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!fitted || W !== innerWidth || H !== innerHeight) resize();
   if (catching) { requestAnimationFrame(frame); return; }      // the welcome-back card covers the dish; catchStep runs on its own
   if (!paused && menu.style.display !== 'flex') {
     acc += rdt * speed * director.pace;
     const t0 = performance.now(); let n = 0;
-    w.thinkMask = speed > 3 ? 3 : 1;
-    while (acc >= 0.05 && n < 60 && performance.now() - t0 < 13) { remember(); S.step(w, 0.05); acc -= 0.05; n++; }
+    w.thinkMask = speed > 3 || strain > 24 ? 3 : 1;
+    while (acc >= 0.05 && n < 60 && performance.now() - t0 < 7) { remember(); S.step(w, 0.05); acc -= 0.05; n++; }
     if (acc > 0.5) acc = 0;
   }
   if (painting && tool !== 'look' && tool !== 'spark' && !catching && performance.now() - committedAt >= GRACE_MS) { S.paint(w, tool, painting.x, painting.y, BR(), Math.max(0.02, rdt)); if (tool === 'erase' || tool === 'food') S.cleanFood(w); }

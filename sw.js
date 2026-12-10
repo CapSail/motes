@@ -1,4 +1,4 @@
-const V = 'motes-v2.2.0-hill-22';
+const V = 'motes-v2.2.0-hill-23';
 const FILES = ['./', 'index.html', 'ui.js', 'sim.js', 'guide.js', 'founders.js', 'journal.js', 'eco.js', 'presets.js', 'hill-memory.js', 'side.js', 'dialog.js', 'workshop.js', 'features.js', 'director.js', 'director-scenes.js', 'director-lines.js', 'director-draw.js', 'bodies.js', 'faces.js', 'names.js', 'hooks.js', 'customs.js', 'houses.js', 'houses-ui.js', 'city.js', 'water.js', 'hill.js', 'hill-art.js', 'hill-life.js', 'hill-shape.js', 'hill-paths.js', 'hill-motion.js', 'hill-growth.js', 'hill-draw.js', 'nests.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('motes-v') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
