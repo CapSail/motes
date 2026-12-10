@@ -123,26 +123,3 @@ function head(k, T, role, o) {
     if (k.fine) oval(c, ex + gx * er * 0.35 - er * 0.2, ey + gy * er * 0.35 - er * 0.2, er * 0.16, er * 0.16, 0, 'rgba(255,255,255,0.9)'); }
   if (role === HUNTER || m.hurt > 0) { const b0 = P(0.15, 0.95), b1 = P(0.95, role === HUNTER ? 0.62 : 0.9); c.strokeStyle = '#150a0f'; c.lineWidth = Math.max(0.8, r * 0.18); c.beginPath(); c.moveTo(b0[0], b0[1]); c.lineTo(b1[0], b1[1]); c.stroke(); }     // a hunter's scowl
 }
-
-// A crowd seen from a distance: the same creature in profile, in a handful of strokes. A few hundred of these cost a phone very little.
-export function drawDistant(c, m, body, dark) {
-  const ch = Math.cos(m.h), sw = Math.sin(m.h), lean = (m.gx || 0) * sw - (m.gx || m.gy ? m.gy || 0 : 1) * ch;
-  if (Math.abs(lean) > 0.25 || !m.fside) m.fside = lean > 0 ? 1 : -1;
-  const ux = -sw * m.fside, uy = ch * m.fside, r = m.r, a = Math.atan2(sw, ch), len = Math.min(r * 3.6, Math.max(r * 2, r * 0.6 * m.lenF * (m.segs - 1)));
-  const step = Math.sin((m.x + m.y) / (r * 0.7) + m.id) * r * 0.45;
-  c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = dark; c.lineWidth = Math.max(1, r * 0.4); c.beginPath();
-  for (let q = 0; q < 3; q++) {                                  // three jointed legs, feet stepping
-    const back = r * 0.2 + len * q * 0.38, hx = m.x - ch * back, hy = m.y - sw * back, f = (q % 2 ? -step : step) + (1 - q) * r * 0.7;
-    c.moveTo(hx, hy); c.lineTo(hx + ch * f * 0.3 - ux * r * 0.75, hy + sw * f * 0.3 - uy * r * 0.75); c.lineTo(hx + ch * f - ux * r * 1.75, hy + sw * f - uy * r * 1.75);
-  }
-  c.moveTo(m.x + ch * r * 0.5 + ux * r * 0.5, m.y + sw * r * 0.5 + uy * r * 0.5); c.lineTo(m.x + ch * r * 1.7 + ux * r * 1.6, m.y + sw * r * 1.7 + uy * r * 1.6);       // a feeler
-  c.stroke();
-  // tail end, middle, head: three parts with a waist between, so it reads as a bug
-  const bx = m.x - ch * len, by = m.y - sw * len, tx = m.x - ch * r * 0.95, ty = m.y - sw * r * 0.95;
-  c.fillStyle = body; c.lineWidth = Math.max(0.8, r * 0.2); c.beginPath();
-  c.ellipse(bx, by, Math.max(r * 0.8, len * 0.42), r * 0.8, a, 0, TAU); c.moveTo(tx + r * 0.55, ty); c.arc(tx, ty, r * 0.55, 0, TAU); c.moveTo(m.x + r * 0.85, m.y); c.arc(m.x, m.y, r * 0.85, 0, TAU);
-  c.fill(); c.stroke();
-  const ex = m.x + ch * r * 0.4 + ux * r * 0.25, ey = m.y + sw * r * 0.4 + uy * r * 0.25;
-  c.fillStyle = '#f6f1e2'; c.beginPath(); c.arc(ex, ey, r * 0.38, 0, TAU); c.fill();
-  c.fillStyle = '#140c10'; c.beginPath(); c.arc(ex + ch * r * 0.12, ey + sw * r * 0.12, r * 0.2, 0, TAU); c.fill();
-}

@@ -7,7 +7,7 @@ import { renderWorkshop } from './workshop.js';
 import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
-import { drawSide, drawDistant } from './side.js';
+import { drawSide } from './side.js';
 import { LEFT, RIGHT, TOP, BOTTOM } from './hill-shape.js';
 import { ask, askText, tell } from './dialog.js';
 import { drawFace } from './faces.js';
@@ -268,7 +268,7 @@ let layers = Object.assign({}, LAYER0);
 try { Object.assign(layers, JSON.parse(localStorage.getItem('motes.layers') || '{}')); } catch (_) {}
 function saveLayers() { try { localStorage.setItem('motes.layers', JSON.stringify(layers)); } catch (_) {} ovT = 0; }
 function viewSheet() {
-  openSheet('<h4>What the hill shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-fit="1">Fit whole hill</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
+  openSheet('<h4>What the hill shows. Stack as many as you like.</h4><div class="chips">' + LAYERS.map(([k, n]) => `<button data-l="${k}" class="${layers[k] ? 'on' : ''}" aria-pressed="${!!layers[k]}">${layers[k] ? '✓ ' : ''}${n}</button>`).join('') + '</div><div class="chips" style="margin-top:12px"><button data-lall="on">All on</button><button data-lall="off">All off</button><button data-lall="normal">Back to normal</button><button data-fit="1">Zoom all the way out</button><button data-vdone="1" class="go">Done</button></div><p class="dim" style="margin:10px 4px 0;font-size:13px">Town borders color each home ground, one color per house. Smells sit as a faint haze until you switch on Strong smells or pick up a smell brush. The soil map shows rich ground green and poor ground brown. Ripples pulse as creatures talk in smell.</p>', 'view');
 }
 $('bView').onclick = () => { if (sheetFor === 'view') closeSheet(); else viewSheet(); };
 syncDock();
@@ -426,7 +426,7 @@ cv.addEventListener('pointermove', e => {
   if (steerAt && steerAt.id === e.pointerId) { steerAt.x = e.clientX; steerAt.y = e.clientY; return; }
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-    cam.z = Math.max(0.15, Math.min(8, pinch.z * d / pinch.d));
+    cam.z = Math.max(0.15, Math.min(w.hill ? 4.2 : 8, pinch.z * d / pinch.d));
     if (!follow) { cam.x = pinch.cx - ((a.x + b.x) / 2 - pinch.mx) / cam.z; cam.y = pinch.cy - ((a.y + b.y) / 2 - pinch.my) / cam.z; }
     return;
   }
@@ -454,7 +454,7 @@ function up(e) {
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('wheel', e => { e.preventDefault(); const [bx, by] = s2w(e.clientX, e.clientY); cam.z = Math.max(0.15, Math.min(8, cam.z * Math.exp(-e.deltaY * 0.0015))); const [ax, ay] = s2w(e.clientX, e.clientY); cam.x += bx - ax; cam.y += by - ay; }, { passive: false });
+cv.addEventListener('wheel', e => { e.preventDefault(); const [bx, by] = s2w(e.clientX, e.clientY); cam.z = Math.max(0.15, Math.min(w.hill ? 4.2 : 8, cam.z * Math.exp(-e.deltaY * 0.0015))); const [ax, ay] = s2w(e.clientX, e.clientY); cam.x += bx - ax; cam.y += by - ay; }, { passive: false });
 
 function pick(wx, wy) {
   let best = null, bd = Math.pow(Math.max(26, 44 / cam.z), 2);
@@ -1445,7 +1445,7 @@ function drawSquiggle(m, dtv) {
   }
   const fine = cam.z >= 0.95;                           // the fine detail only once you are close enough to see it
   const hairy = cam.z >= HAIRY;                         // and the fuzz (hairs, thorns, little legs) only close up
-  if (ctx.canvas === cv || spriteDraw) {                   // legs step by ground actually covered on screen, so feet never skate
+  if (ctx.canvas === cv) {                   // legs step by ground actually covered on screen, so feet never skate
     const moved = m.lx === undefined ? 0 : Math.hypot(m.x - m.lx, m.y - m.ly); m.lx = m.x; m.ly = m.y;
     if (moved < 25) m.stride = (m.stride || 0) + Math.min(moved, m.r * 0.55);        // fast-forward must not turn legs into a blur
     if (dtv > 0) m.amp = (m.amp || 0) + (Math.min(1, moved / dtv / 14) - (m.amp || 0)) * Math.min(1, dtv * 9);       // standing still, all feet come down
@@ -1714,32 +1714,44 @@ let dtv = 0.016;
 // Smoothness. The scenery and each creature are drawn onto pictures of their own and stamped onto the screen.
 // Only a share of them is redrawn each frame, so a full hill costs a phone little more than a quiet one.
 const scene = document.createElement('canvas'), sceneCtx = scene.getContext('2d');
-let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, holding = false, crowd = 0, spriteDraw = false;
-const SPRITES = new WeakMap(), SPRITE_MAX = 340;
+let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, holding = false, crowd = 0, spent = 0;
+const SPRITES = new WeakMap();
+// Every creature is the same fully drawn animal at every zoom. In a crowd each one is painted once per walking pose,
+// then slid and turned into place every frame, so it moves smoothly and costs a phone very little.
 function stampCreature(m, dtv) {
-  const s = cam.z * dpr, ext = m.r * (0.8 * m.lenF * (m.segs - 1) + 4.5) + 4;
   seenNow++;
-  if (w.hill && crowd > 45 && cam.z < 1.3 && m.id !== selId && !(w.steer && w.steer.id === m.id)) { drawDistant(ctx, m, pal(m.hue, shade(m) + 6), pal(m.hue, shade(m) - 24)); return; }
-  if (cam.z < 0.32 || 2 * ext * s > SPRITE_MAX) { drawSquiggle(m, dtv); return; }      // tiny silhouettes are cheap; very close up there are only a few
   let p = SPRITES.get(m);
-  if (!p) { const c = document.createElement('canvas'); SPRITES.set(m, p = { c, g: c.getContext('2d'), s: 0, ext: 0, dt: 0 }); }
-  p.dt += dtv;
-  const own = m.id === selId || (w.steer && w.steer.id === m.id);      // the one you are watching moves every frame
-  if (own || !p.s || (!holding && (frameNo + m.id) % share === 0) || ext > p.ext * 1.05 || s > p.s * 1.6 || s < p.s * 0.6) {
-    const px = Math.ceil(2 * ext * s / 16) * 16;
-    if (p.c.width !== px) p.c.width = p.c.height = px;
-    p.s = s; p.ext = px / s / 2;
-    const main = ctx; ctx = p.g; spriteDraw = true;
-    try {
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px); ctx.setTransform(s, 0, 0, s, px / 2 - m.x * s, px / 2 - m.y * s);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      drawSquiggle(m, p.dt);
-    } finally { ctx = main; spriteDraw = false; p.dt = 0; }
-  }
-  ctx.drawImage(p.c, m.x - p.ext, m.y - p.ext, p.ext * 2, p.ext * 2);
+  if (!p) SPRITES.set(m, p = { x: m.x, y: m.y, h: m.h, side: 0, walk: 0, f: [] });
+  // the hill moves in small steps; the picture glides between them
+  const dx = m.x - p.x, dy = m.y - p.y, ease = dx * dx + dy * dy > 1600 ? 1 : Math.min(1, dtv * 14);
+  p.x += dx * ease; p.y += dy * ease; p.walk += Math.min(Math.hypot(dx, dy) * ease, m.r * 0.3);
+  p.h += Math.atan2(Math.sin(m.h - p.h), Math.cos(m.h - p.h)) * Math.min(1, dtv * 10);
+  const ch = Math.cos(p.h), sw = Math.sin(p.h), lean = (m.gx || 0) * sw - (m.gx || m.gy ? m.gy || 0 : 1) * ch;
+  if (!w.hill) p.side = -1; else if (!p.side || Math.abs(lean) > 0.45) p.side = lean > 0 ? 1 : -1;      // it only turns over when it means it
+  const live = () => { ctx.save(); ctx.translate(p.x - m.x, p.y - m.y); drawSquiggle(m, dtv); ctx.restore(); };
+  const own = m.id === selId || (w.steer && w.steer.id === m.id);
+  if (own || crowd <= 22 || cam.z * dpr > 3.2 || cam.z < 0.32) { live(); return; }      // only a few on screen: draw each one fresh
+  const s = Math.pow(1.35, Math.ceil(Math.log(cam.z * dpr) / Math.log(1.35))), i = Math.floor(p.walk / (m.r * 0.55)) & 3;
+  let f = p.f[i];
+  if (spent < 4 && (!f || f.s !== s || Math.abs(f.r - m.r) > m.r * 0.08 || f.job !== m.job || frameNo - f.born > 300)) { const t0 = performance.now(); f = p.f[i] = paintPose(m, i, s, f); spent += performance.now() - t0; }
+  f = f || p.f.find(Boolean);
+  if (!f) { live(); return; }
+  ctx.save(); ctx.transform(ch, sw, sw * p.side, -ch * p.side, p.x, p.y); ctx.drawImage(f.c, -f.back, -f.up, f.w, f.h); ctx.restore();
+}
+// one walking pose, painted facing right and standing level
+function paintPose(m, i, s, old) {
+  const r = m.r, back = r * (0.8 * m.lenF * (m.segs - 1) + 3.5) + 3, front = r * 4.6 + 3, up = r * 4.8 + 3, down = r * 2.6 + 3;
+  const c = old ? old.c : document.createElement('canvas'); c.width = Math.ceil((back + front) * s); c.height = Math.ceil((up + down) * s);
+  const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, back * s, up * s); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const was = { x: m.x, y: m.y, h: m.h, gx: m.gx, gy: m.gy, wet: m.wet, fall: m.fall, tr: m.tr, stride: m.stride, amp: m.amp, lift: m.lift, fside: m.fside, aimK: m.aimK };
+  const tr = { x: [], y: [] }; for (let k = 1; k <= 48; k++) { tr.x.push(-k * 2.5); tr.y.push(0); }
+  Object.assign(m, { x: 0, y: 0, h: 0, gx: 0, gy: w.hill ? 1 : 0, wet: false, fall: 0, tr, stride: i * r * 0.55, amp: 1, lift: w.hill && !was.wet ? r * 0.6 : 0, fside: -1, aimK: 0 });
+  const main = ctx; ctx = g;
+  try { drawSquiggle(m, 0); } finally { ctx = main; Object.assign(m, was); }
+  return { c, s, r, job: m.job, born: frameNo + (m.id % 90), back, up, w: c.width / s, h: c.height / s };
 }
 function draw() {
-  frameNo++;
+  frameNo++; spent = 0;
   const shaking = shake > 0.02, key = `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.z.toFixed(4)} ${W} ${H} ${dpr}`;
   if (shaking || key !== sceneKey || (frameNo % 8 === 0 && !holding) || painting) {
     sceneKey = key;
