@@ -66,7 +66,7 @@ function endDream(w, t, text, title) {
 // how big this city may build without running its wall through somebody else's town; tiny neighbors get swallowed
 function room(w, t) {
   let top = 5 + CITY_R.length - 1;
-  while (top > 5 && (Math.hypot(t.x, t.y) + CITY_R[top - 5] > A.R - 12 ||
+  while (top > 5 && (Math.hypot(t.x, t.y) + CITY_R[top - 5] > 900 ||
     (w.towns || []).some(o => o !== t && o.pop > 6 && Math.hypot(o.x - t.x, o.y - t.y) < CITY_R[top - 5] + o.r - 20))) top--;
   return top;
 }
@@ -132,7 +132,7 @@ function handOut(w, t, folk) {
 function needs(w, t, folk, h) {
   const slots = townSlots(w, t), gaps = [];
   for (const i of slots) if ((w.st[i] === 0 && !(w.hill && i >= 22 * A.GN)) || (w.st[i] === 1 && w.own[i] === t.ln && w.hp[i] < 150)) gaps.push(i);
-  const yards = townYards(t), mine = yards.filter(i => w.st[i] === 2 && w.own[i] === t.ln), fields = mine.length, green = mine.filter(i => w.hp[i] >= 120).length, want = t.r >= 140 ? 21 : t.r >= 100 ? 12 : 7;
+  const yards = townYards(w, t), mine = yards.filter(i => w.st[i] === 2 && w.own[i] === t.ln), fields = mine.length, green = mine.filter(i => w.hp[i] >= 120).length, want = t.r >= 140 ? 21 : t.r >= 100 ? 12 : 7;
   const bad = [], hungry = [], young = [];
   for (const o of w.motes) {
     if (o.dead) continue;

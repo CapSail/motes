@@ -10,7 +10,7 @@ export const swimOf = m => Math.max(0, Math.min(1, m.fin * 0.3 + m.taper * 0.7 -
 
 const N = 10000, SOIL = 5, SKY_ROW = 22;           // SKY_ROW: the first row of earth in the hill (hill.js GROUND_ROW)
 const COMP = 0.03, SOAK = 0.5, HELD = 0.3, AQ_MAX = 90;     // pressure squeeze, water a soil cell can hold, what it keeps, water table size
-const X0 = 21, X1 = 78, Y0 = 10, Y1 = 89;
+const X0 = 3, X1 = 96, Y0 = 10, Y1 = 89;
 
 export function initWater(w) {
   w.water = new Uint8Array(N); w.mass = new Float32Array(N); w.next = new Float32Array(N); w.damp = new Float32Array(N);

@@ -13,7 +13,7 @@ for (const full of [false, true]) {
 }
 { const w = S.createWorld(7); w.noLog = true; let flash = 0, bad = 0;
   S.paint(w, 'wall', 60, 0, 50, 1);
-  for (let t = 0; t < 3000; t++) { S.step(w, 0.2); for (const f of w.food) { if (f.dead) flash++; const i = S.cidx(f.x, f.y); if (i < 0 || w.st[i] === 1 || f.x * f.x + f.y * f.y > S.R * S.R) bad++; } }
+  for (let t = 0; t < 3000; t++) { S.step(w, 0.2); for (const f of w.food) { if (f.dead) flash++; const i = S.cidx(f.x, f.y); if (i < 0 || w.st[i] === 1 || w.st[i] === 255) bad++; } }
   ok('no food flashes into view only to vanish', flash === 0, flash + ' dead pellets left showing over 10 minutes');
-  ok('no food in walls or outside the dish', bad === 0, String(bad)); }
+  ok('no food in walls or outside the hill', bad === 0, String(bad)); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');

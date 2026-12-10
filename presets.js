@@ -91,9 +91,9 @@ function lagoon(w) {
     const [x, y] = w.rooms[k % 3]; m.x = x + ((k * 37) % 90) - 45; m.y = y + ((k * 23) % 40) - 20;
   });
   for (const r of [3, 4, 5]) {                     // and three schools of born swimmers start in the lake
-    const before = w.motes.length; drop(w, KINDS.swimmer, w.rooms[r][0], w.rooms[r][1], 7);
+    const before = w.motes.length; drop(w, KINDS.swimmer, w.rooms[r][0], w.rooms[r][1], 11);
     for (const m of w.motes.slice(before)) { m.g.b[S.B.TAPER] = 0.95; m.g.b[S.B.GILLS] = 0.76 + (m.id % 7) * 0.035; S.derive(m); }
-    for (let k = 0; k < 5; k++) S.paint(w, 'food', w.rooms[r][0] + (k - 2) * 40, w.rooms[r][1], 45, 0.12);
+    for (let k = 0; k < 8; k++) S.paint(w, 'food', w.rooms[r][0] + (k - 3.5) * 40, w.rooms[r][1], 45, 0.12);
   }
 }
 export const KINDS = {
@@ -105,13 +105,13 @@ export const KINDS = {
   parasite: { brain: 'scavenger', diet: 0.5, size: 0.35, speed: 0.65, role: 'parasite' },
 };
 export function presetWorld(id, seed) {
-  const w = S.createWorld(seed || CHALLENGE_SEED[id] || S.BEST_SEED, { layout: LAYOUT_OF[id] });
+  const w = S.createWorld(seed || CHALLENGE_SEED[id] || S.BEST_SEED, { layout: LAYOUT_OF[id], narrow: id === 'lagoon' });      // a lake spread too wide leaves its swimmers too far apart to last
   w.habitat = id;
   if (id === 'winter' || id === 'keepers' || id === 'kingdoms') S.setCustoms(w, { gut: 3 });      // balanced as they are
   const damp = (v) => { for (let i = 0; i < w.st.length; i++) if (w.st[i] === SOIL) w.damp[i] = typeof v === 'function' ? v(w.damp[i]) : v; };
   const put = (kind, n) => { const [x, y] = livingSpot(w); drop(w, kind, x, y, n); };
   if (id === 'garden') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.4; damp(d => d + 0.2); }
-  else if (id === 'lagoon') { tweakSoil(w, 'rich'); w.nut.set(w.base); lagoon(w); }
+  else if (id === 'lagoon') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 0.5; lagoon(w); }      // a drowned hill: its little dry ground grows less, so the shore cannot crowd out the lake
   else if (id === 'barrens') { tweakSoil(w, 'barren'); w.nut.set(w.base); damp(0.06); w.food.length = 0; }
   else if (id === 'kingdoms') { tweakSoil(w, 'rich'); w.nut.set(w.base); w.fert = 1.15; twoKingdoms(w); S.clearWalls(w); }
   else if (id === 'hunting') { tweakSoil(w, 'rich'); w.nut.set(w.base); put(KINDS.hunter, 4); put(KINDS.hunter, 4); put(KINDS.apex, 2); put(KINDS.thief, 5); }

@@ -298,7 +298,7 @@ export function findScenes({ w, S, isMonarch, mem, now, screen }) {
     else if (f.k === 'maze') spot(w.t - (w.shifted || -99) < 4 ? 70 : 18, 'maze', 'maze', f, { zoom: 0.75, wide: true });
     else if (f.k === 'spring' && w.splash && w.t - w.splash[2] < 2) { const at = { x: w.splash[0], y: w.splash[1] }, m = w.motes.find(m => !m.dead && gap(m, at) < 24); if (m) add(62, 'wash', 'wash' + Math.floor(w.splash[2]), { group: 'place', a: m, vars: { a: first(m) }, tone: 'calm', zoom: 2.4, urgent: true, burst: at }); }
   }
-  const whole = Math.min(screen.w, screen.h) / (2 * S.R) * 1.05, centre = { x: 0, y: 0 };
+  const whole = Math.max(0.34, Math.min(screen.w, screen.h) / 1400), centre = { x: 0, y: 0 };
   const sky = (score, kind, key, vars, tone) => add(score, kind, key, { group: 'sky', a: centre, wide: true, vars, tone: tone || 'calm', zoom: whole, end: 5.5 });
   if (mem.weather && w.t - mem.weather.t < 8) sky(100, mem.weather.k, 'wx' + Math.floor(mem.weather.t), {}, /plague|spill|meteor/.test(mem.weather.k) ? 'danger' : 'calm');
   if (mem.sky && w.t - mem.sky.t < 6) sky(58, mem.sky.k, 'sk' + Math.floor(mem.sky.t / 10), {});

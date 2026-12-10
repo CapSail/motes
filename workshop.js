@@ -1,4 +1,5 @@
 // The Mote Workshop: design a creature with a live portrait, save breeds on this device, and drop a family into the dish.
+import { ask } from './dialog.js';
 import { NICK, TEMPERS } from './eco.js';
 const KEY = 'motes.breeds';
 const START = { name: 'My Breed', brain: 'grazer', role: 'normal', temper: 'auto', habit: 'auto',
@@ -129,6 +130,6 @@ export function renderWorkshop(el, api) {
     else if (q.do === 'reset') { d = fresh(); $('#wkName').value = d.name; api.say('Back to a blank creature.'); refresh(); }
     else if (q.use !== undefined) { const x = load()[+q.use]; api.drop(toDesign(x), x.count || 3); }
     else if (q.edit !== undefined) { d = fresh(load()[+q.edit]); $('#wkName').value = d.name; tab = 'mind'; show(); el.scrollTop = 0; }
-    else if (q.del !== undefined) { const list = load(); if (confirm('Delete the breed ' + list[+q.del].name + '?')) { list.splice(+q.del, 1); store(list); again(); } }
+    else if (q.del !== undefined) { const list = load(); ask('Delete the breed ' + list[+q.del].name + '?', 'Delete').then(yes => { if (yes) { list.splice(+q.del, 1); store(list); again(); } }); }
   };
 }

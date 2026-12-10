@@ -12,6 +12,25 @@ export * from './hill-paths.js';
 export let OPEN = new WeakMap();
 
 // ---------- digging ----------
+export function linkMarks(w, x, y, rad) {
+  if (!w.hill || !w.nMark) return;
+  const from = [];
+  for (let i = 0; i < w.mark.length; i++) if (w.mark[i] && Math.hypot((i % GN + 0.5) * CELL - R - x, (Math.floor(i / GN) + 0.5) * CELL - R - y) <= rad + CELL) from.push(i);
+  if (!from.length) return;
+  const back = new Int32Array(w.st.length).fill(-2), q = from.slice(); for (const i of from) back[i] = -1;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h];
+    for (const j of [i - 1, i + 1, i - GN, i + GN]) {
+      if (openCell(w, j)) {                                  // reached a tunnel: flag the way back, two cells wide
+        for (let k = i; k >= 0; k = back[k]) { setMark(w, k, true); setMark(w, k + (back[k] >= 0 && Math.abs(back[k] - k) === 1 ? GN : 1), true); }
+        return;
+      }
+      if (back[j] === -2 && w.st[j] === SOIL) { back[j] = i; q.push(j); }
+    }
+  }
+}
+// digging is a digger's business: scoop hands or a rake
+export const isDigger = m => !m.para && m.arms > 0 && (m.tool === 4 || m.tool === 5);
 export function setMark(w, i, on) {
   if (!w.hill || i < 0 || (on && w.st[i] !== SOIL)) return;
   if (!!w.mark[i] === !!on) return;
@@ -166,7 +185,19 @@ function fall(w, dt) {
   }
 }
 
+// a farm or store left hanging over thin air comes down to the floor (nests are towns' hearts, and stay put)
+function settlePlaces(w, dt) {
+  if ((w.tSettle = (w.tSettle || 0) + dt) < 0.12) return;
+  w.tSettle = 0;
+  for (let i = w.st.length - GN - 1; i >= 0; i--) {
+    const t = w.st[i]; if (t === 2 && w.st[i + GN] === 2) { w.st[i] = 0; w.hp[i] = 0; w.own[i] = 0; w.stCount--; continue; }      // beds do not pile up on each other
+    if ((t !== 2 && t !== 4) || w.st[i + GN] !== 0) continue;
+    const j = i + GN; w.st[j] = t; w.hp[j] = w.hp[i]; w.own[j] = w.own[i]; if (w.store) { w.store[j] = w.store[i]; w.store[i] = 0; } if (w.crop) { w.crop[j] = w.crop[i]; w.crop[i] = 0; }
+    w.st[i] = 0; w.hp[i] = 0; w.own[i] = 0;
+  }
+}
 export function step(w, dt) {
+  if (w.hill) settlePlaces(w, dt);
   if (!w.hill) return;
   for (const m of w.motes) { const i = cidx(m.x, m.y); if (i >= 0 && !solid(w, i)) { m.sx = m.x; m.sy = m.y; } }
   weather(w, dt); gravity(w, dt); fall(w, dt); digging(w, dt); hauling(w, dt);
@@ -180,12 +211,22 @@ function save(w, out) {
   out.hill = { layout: w.layout, rooms: w.rooms, rain: w.rain, mark: cellsOf(w.mark), room0: w.room0 };
 }
 
+// a hill saved before they grew wider keeps everything it had and gets fresh meadow and earth on both sides
+function widen(w) {
+  if (w.st[(GROUND_ROW + 10) * GN + GX0 + 2] !== 255) return;
+  for (let gy = GY0; gy < GY0 + ROWS; gy++) for (let gx = GX0; gx < GX0 + COLS; gx++) {
+    const i = gy * GN + gx; if (w.st[i] !== 255) continue;
+    if (gy < GROUND_ROW) w.st[i] = 0; else { w.st[i] = SOIL; w.hp[i] = SOFT; if (w.damp) w.damp[i] = 0.2 + 0.2 * (gy - GROUND_ROW) / (GY0 + ROWS - GROUND_ROW); }
+  }
+}
+
 function load(w, d) {
   w.hill = !!(d && d.hill);
   if (!w.hill) return;
   const h = d.hill; w.layout = h.layout; w.rooms = h.rooms; w.rain = h.rain; w.hillRev = (w.hillRev || 0) + 1;
   w.mark = new Uint8Array(N); w.nMark = h.mark.length; w.room0 = h.room0;
   for (const i of h.mark) w.mark[i] = 1;
+  widen(w);
   findShafts(w);
 }
 

@@ -19,7 +19,7 @@ ok('save and load keeps eggs, homes and soil', w2.eggs.length === w.eggs.length 
 run(w2, 2); ok('a loaded dish keeps running', w2.motes.length > 0);
 for (const [id] of PRESETS) { const p = presetWorld(id, 182); p.noLog = true; run(p, 10); ok('preset ' + id + ' lives 10 minutes', p.motes.length > 8, 'pop ' + p.motes.length + ' nests ' + p.st.filter(v => v === 3).length); }
 for (const [id] of CHALLENGES) { let won = 0, lost = 0, have = []; for (const seed of [182, 7, 28, 124]) { const p = presetWorld(id, seed); p.noLog = true; run(p, 21); const st = challengeState(p); if (p.challenge.done === 'won') won++; else if (p.challenge.done === 'lost') lost++; have.push(st.have); } ok('challenge ' + id + ' ends with a verdict', won + lost === 4, `won ${won} lost ${lost} untouched, survivors ${have.join('/')}`); }
-const sup = S.createWorld(7); const big = S.spawnDesign(sup, 0, 0, { brain: 'hunter', size: 1, super: { size: 2, speed: 1.5, energy: 3, bite: 2 }, name: 'Titan' }, 2);
+const sup = S.createWorld(7); const big = S.spawnDesign(sup, sup.rooms[4][0], sup.rooms[4][1], { brain: 'hunter', size: 1, super: { size: 2, speed: 1.5, energy: 3, bite: 2 }, name: 'Titan' }, 2);
 ok('a super-mote beats the normal limits', big && big.r > 15 && big.cap > 600, big ? `radius ${big.r.toFixed(0)} energy ${big.cap.toFixed(0)}` : 'no room');
 ok('super-motes survive a save', S.deserialize(S.serialize(sup)).motes.some(m => m.r > 15));
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');

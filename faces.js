@@ -225,13 +225,16 @@ export function drawFace(k) {
   c.translate(m.x, m.y); c.rotate(m.h); c.scale(r, r);
   c.lineCap = 'round'; c.lineJoin = 'round';
   const front = m.style === 10 ? 0.62 : F;
-  if (role === LEAF) sweet(f, front, k.open);
+  // a side-on hill has an up: the eyes ride the side away from whatever the creature stands on, so it never walks with one under its chin
+  const lean = (m.gx || 0) * sh - (m.gx || m.gy ? m.gy || 0 : 1) * ch; if (Math.abs(lean) > 0.25 || !m.fside) m.fside = lean > 0 ? 1 : -1;
+  const upper = (shift, squash) => { c.translate(0, m.fside * shift); c.scale(1, squash); };
+  if (role === LEAF) { c.save(); upper(0.22, 0.76); sweet(f, front, k.open); c.restore(); }
   else {
     const J = m.style === 10 ? 0.5 : F, size = (boss ? 1.3 : hunter ? 1.12 : role === LEECH ? 1 : 0.84) * (f.young ? 0.8 : 1);
     c.save(); c.translate(J - 0.2, 0); c.scale(size, size); c.translate(0.2 - J, 0);
     if (boss) { JAWS[0](f, J, o); JAWS[2](f, J, o); } else JAWS[jawOf(m, role)](f, J, o);
     c.restore();
-    eyes(f, front);
+    c.save(); upper(0.34, 0.66); eyes(f, front); c.restore();
   }
   c.restore();
 }

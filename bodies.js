@@ -63,27 +63,47 @@ const oval = (c, x, y, rx, ry, a) => { c.beginPath(); c.ellipse(x, y, rx, ry, a,
 
 // ---------- the plans: things that could really live in a hole in the ground ----------
 const PLANS = [];
-const gait = m => (m.walk !== undefined ? m.walk * 2.2 : m.ph * 1.2) + m.id;
+const gait = m => (m.stride !== undefined ? m.stride / (m.r * 2.1) * 6.2832 : m.ph * 1.2) + m.id;
+const STRIDE = 1.15, DUTY = 0.62;      // how far a foot travels, in body widths, and how much of each step it spends planted
 // a pair of jointed legs from segment i. On a surface both reach for it, knees cocked, the pair out of step; adrift or
 // swimming they spread to the sides
-function legs(k, i, reach, col, lw, lean = 0, w = 1) {
-  const { c, m, PX, PY, PA, PR } = k, ph = gait(m) + i * 1.9, gx = m.gx || 0, gy = m.gy || 0;
+export function legs(k, i, reach, col, lw, lean = 0, w = 1) {
+  const { c, m, PX, PY, PA, PR, pal, sh } = k, ph = gait(m) + i * 1.9, gx = m.gx || 0, gy = m.gy || 0;
+  reach = Math.max(reach, 0.8) * 1.05;
+  const thick = Math.max(1.4, m.r * (k.n > 6 ? 0.36 : 0.48));       // meaty legs, a touch slimmer on the many-legged
   const planted = !m.wet && !(m.fall > 40) && (gx || gy);
-  c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
-  for (const s of [1, -1]) {
+  for (const s of [-1, 1]) {                                        // the far leg first and darker, so the pair has depth
     const step = ph + (s > 0 ? 0 : Math.PI), sw = Math.sin(step) * 0.4;
+    // a walking step: planted, the foot stays where it is on the ground while the body passes over it; then it lifts and swings ahead
+    const p = ((m.stride || 0) / (STRIDE * m.r / DUTY) + i * 0.27 + (s > 0 ? 0 : 0.5) + m.id * 0.13) % 1, amp = m.amp || 0;
+    let reachFwd, up = 0;
+    if (p < DUTY) reachFwd = 0.5 - p / DUTY; else { const t = (p - DUTY) / (1 - DUTY); reachFwd = t * t * (3 - 2 * t) - 0.5; up = Math.sin(Math.PI * t); }
+    let hip, knee, foot;
     if (planted) {
       const R = PR[i], fx = -Math.cos(PA[i]), fy = -Math.sin(PA[i]), x = PX[i], y = PY[i];
-      const down = (w + reach * 0.8 - Math.max(0, Math.cos(step)) * 0.28) * R, along = (lean + sw + s * 0.22) * R;
-      const tx = x + fx * along + gx * down, ty = y + fy * along + gy * down;
-      c.moveTo(x, y); c.lineTo(x + fx * (along * 0.5 + (lean >= 0 ? 0.55 : -0.55) * R) + gx * down * 0.32, y + fy * (along * 0.5 + (lean >= 0 ? 0.55 : -0.55) * R) + gy * down * 0.32); c.lineTo(tx, ty);
+      const down = (w + reach * 0.62 - up * amp * 0.5) * R + (m.lift || 0), along = (lean * 0.8 + reachFwd * STRIDE * amp + s * 0.26) * R, out = (lean >= 0 ? 0.62 : -0.62) * R;
+      hip = [x + fx * s * R * 0.12, y + fy * s * R * 0.12];
+      knee = [x + fx * (along * 0.4 + out) + gx * down * 0.34, y + fy * (along * 0.4 + out) + gy * down * 0.34];
+      foot = [x + fx * along + gx * down, y + fy * along + gy * down];
     } else {
-      const a = at(k, i, 0, s * w * 0.7), q = at(k, i, lean * 0.5 + 0.2 + sw * 0.5, s * (w + reach * 0.62)), b = at(k, i, lean + sw - 0.15, s * (w + reach));
-      c.moveTo(a[0], a[1]); c.lineTo(q[0], q[1]); c.lineTo(b[0], b[1]);
+      hip = at(k, i, 0, s * w * 0.55); knee = at(k, i, lean * 0.5 + 0.2 + sw * 0.5, s * (w + reach * 0.5)); foot = at(k, i, lean + sw - 0.15, s * (w + reach * 0.85));
     }
+    limb(c, hip, knee, foot, thick, pal(m.hue, sh + (s < 0 ? -16 : -5)), pal(m.hue, sh - 30));
   }
-  c.stroke();
 }
+// one leg: a thick thigh, a slimmer shin and a rounded foot, all outlined
+export function limb(c, hip, knee, foot, thick, fill, edge) {
+  const rim = Math.max(0.8, thick * 0.34);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const [col, grow] of [[edge, rim], [fill, 0]]) {
+    c.strokeStyle = col;
+    c.lineWidth = thick + grow; c.beginPath(); c.moveTo(hip[0], hip[1]); c.lineTo(knee[0], knee[1]); c.stroke();
+    c.lineWidth = thick * 0.68 + grow; c.beginPath(); c.moveTo(knee[0], knee[1]); c.lineTo(foot[0], foot[1]); c.stroke();
+  }
+  const dx = foot[0] - knee[0], dy = foot[1] - knee[1], a = Math.atan2(dy, dx) + Math.PI / 2;
+  c.beginPath(); c.ellipse(foot[0], foot[1], thick * 0.62, thick * 0.4, a, 0, 7); c.fillStyle = fill; c.fill(); c.strokeStyle = edge; c.lineWidth = rim * 0.6; c.stroke();
+}
+
 // a long thin hair from the rear: cerci, bristles, uropods
 function whisk(k, angle, len, col, lw, curl = 0) {
   const { c, m, n, PX, PY, PA, PR } = k, z = n - 1, a = PA[z] + angle + Math.sin(m.ph * 0.8 + angle * 3) * 0.12;
@@ -97,9 +117,8 @@ PLANS[0] = {
   wide: t => 0.92 + Math.sin(t * Math.PI) * 0.3 - t * 0.14, nose: 1.15, tip: 1.2,
   draw(k, T) {
     const { c, m, n, PX, PY, PA, PR, pal, sh } = k, soft = pal(m.hue, sh + 15), fold = pal(m.hue, sh + 6);
-    for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.45, T.dark, Math.max(0.8, m.r * 0.16), 0.3, 0.9);
-    outline(k, this.wide, this.nose, this.tip); ink(c, soft, T.edge, T.lw);
-    shadeSide(k, 0.13);
+    for (let i = 0; i < n; i += n > 5 ? 2 : 1) legs(k, i, 0.85, T.dark, Math.max(0.8, m.r * 0.18), i % 4 ? -0.3 : 0.3, 0.9);
+    for (let i = n - 1; i >= 0; i--) { oval(c, PX[i], PY[i], PR[i] * 0.72, PR[i] * this.wide(i / (n - 1 || 1)), PA[i]); ink(c, i & 1 ? fold : soft, T.edge, T.lw * 0.8); }
     if (!k.detail) return;
     c.strokeStyle = fold; c.lineWidth = Math.max(0.5, m.r * 0.13); c.lineCap = 'round'; c.beginPath();
     for (let i = 1; i < n; i++) { const w = this.wide(i / (n - 1 || 1)) * 0.9, a = at(k, i, 0.55, w), q = at(k, i, 0.28, 0), b = at(k, i, 0.55, -w); c.moveTo(a[0], a[1]); c.quadraticCurveTo(q[0], q[1], b[0], b[1]); }
@@ -246,6 +265,7 @@ PLANS[8] = {
   wide: t => 0.98 - t * 0.3, nose: 1.4, tip: 1.3,
   draw(k, T) {
     const { c, m, n, PX, PY, PA, pal, sh } = k;
+    for (let i = 0; i < Math.min(3, n); i++) legs(k, i, 0.8, T.dark, Math.max(0.8, m.r * 0.18), 0.3 - i * 0.3, 0.9);
     outline(k, this.wide, this.nose, this.tip); ink(c, pal(m.hue, sh + 12), T.edge, T.lw);
     const j = Math.min(n - 1, 1), x = PX[j], y = PY[j], R = m.r * 1.34, a = PA[j];
     c.beginPath(); c.arc(x, y, R, 0, 7); ink(c, T.deep, T.dark, Math.max(0.8, m.r * 0.2));
@@ -289,15 +309,13 @@ PLANS[10] = {
   shadow(k) { const { c, m } = k, a = hd(m, -1.25, 0); c.beginPath(); c.ellipse(a[0], a[1], m.r * 1.6, m.r * 1.4, m.h, 0, 7); },
   draw(k, T) {
     const { c, m } = k, r = m.r, ph = gait(m), reach = 1.9 + m.segs * 0.13;
-    c.strokeStyle = T.dark; c.lineWidth = Math.max(0.8, r * 0.2); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
-    const tips = [];
+    const tips = [], thick = Math.max(1.2, r * 0.3), flesh = k.pal(m.hue, k.sh - 8), rim = k.pal(m.hue, k.sh - 30);
     for (const s of [1, -1]) for (let q = 0; q < 4; q++) {
       if (!k.fine && q === 1) continue;
       const sw = Math.sin(ph + q * 1.7 + (s > 0 ? 0 : Math.PI)) * 0.2, base = [1.05, 0.35, -0.4, -1.1][q] + sw;
       const hip = hd(m, 0.35 - q * 0.22, s * 0.45), knee = hd(m, Math.sin(base) * reach * 0.8 + 0.1, s * Math.cos(base) * reach), foot = hd(m, Math.sin(base * 1.35) * reach * 1.45, s * (Math.cos(base) * reach * 1.12 + 0.35));
-      c.moveTo(hip[0], hip[1]); c.lineTo(knee[0], knee[1]); c.lineTo(foot[0], foot[1]); tips.push(knee);
+      limb(c, hip, knee, foot, thick, flesh, rim); tips.push(knee);
     }
-    c.stroke();
     if (k.detail) { c.fillStyle = T.trim; c.beginPath(); for (const [x, y] of tips) dot(c, x, y, r * 0.15); c.fill(); }
     const a = hd(m, -1.3, 0), puff = 1 + 0.05 * Math.sin(m.ph * 1.2 + m.id);
     oval(c, a[0], a[1], r * 1.38 * puff, r * 1.14 * puff, m.h); ink(c, T.base, T.edge, T.lw);
@@ -409,6 +427,7 @@ function flesh(k) {
     }
   }
 }
+export const tonesOf = k => tones(k);
 export function drawBodyPlan(k) {
   const { c, m, n, PR } = k, T = tones(k), role = dietRole(m);
   if (role === HUNTER && k.detail) barbs(k);

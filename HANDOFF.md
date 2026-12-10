@@ -329,11 +329,22 @@ living alien anthill. Creatures must be believable underground (no fish, jellyfi
 | `water.js` | water, soil moisture, water table |
 | `hill-art.js` | boulders and ground art |
 | `bodies.js` | the twelve underground bodies |
+| `dialog.js` | in-page yes/no, name and notice boxes; never use `confirm`, `prompt` or `alert` |
+| `side.js` | draws every hill creature from the side (profile), using the leg kit in `bodies.js` |
+| `hill-memory.js` | rooms a creature has seen, ate in or got hurt in; sick neighbours to avoid |
 
 A new part is a new file that calls `plug({ step, steer, save, load })`; add it to `sw.js`.
 
 **Gotchas:** anything placed at a random point must use open space (`livingSpot`), most points are solid. Food must be able to
 fall past built tiles or nothing can reach it. Wall senses are turned down in the hill or creatures freeze in tunnels.
+
+**2026-12-09 evening (branch `hill`):** hill 94 cells wide (the Lagoon keeps the narrow floor plan: swimmers died out in the wide one).
+Tunnel by driving, one-tap Build, new drive pad. Planted-foot legs, side views. Farms, nests and stores need earth or wall under
+them (beds never stack; a farm over air drops). Only diggers (scoop or rake hands) dig or answer flags; a far flag also flags a
+way to it. Creatures react to food drops, lightning, meteors and poison, and flee hunters.
+
+Lagoon: `w.fert` is 0.5. With the wider hill, land creatures filled the 300 limit and the swimmers died out within 20 minutes.
+Water-test: run all of seeds 1 3 7 11 23 31 and read the exit codes.
 
 **Known:** founding hunter packs often die out in the first minutes (big omnivores mob them in narrow tunnels). Starvation with
 food around is a bit higher than in the dish. A long run can still dip hard after a plague.

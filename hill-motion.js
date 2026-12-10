@@ -28,7 +28,8 @@ function cling(w, dt) {
       m.fall = 0;
       // whatever part of a step would carry it off the surface is taken back
       const hx = Math.cos(m.h), hy = Math.sin(m.h), into = hx * gx + hy * gy;
-      const back = (adrift ? 45 : 12) + Math.max(0, -into) * m.v * (adrift ? 1.2 : 0.9);
+      const driven = w.steer && w.steer.on && w.steer.id === m.id;              // push away from a wall while driving and it lets go
+      const back = driven && into < -0.2 ? 0 : (adrift ? 45 : 12) + Math.max(0, -into) * m.v * (adrift ? 1.2 : 0.9);
       const ax = m.x + gx * back * dt, ay = m.y + gy * back * dt;
       if (!hard(w, ax + gx * (m.r * 0.85), ay + gy * (m.r * 0.85)) && !blockedLine(w, m.x, m.y, ax, ay)) { m.x = ax; m.y = ay; }
       // one pushing straight into the surface, or straight off it, turns to walk along it instead

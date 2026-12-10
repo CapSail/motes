@@ -5,7 +5,8 @@ import { initWater, dampAt } from './water.js';
 
 export const SOIL = 5;
 
-export const GX0 = 21, GY0 = 10, COLS = 58, ROWS = 80, GROUND_ROW = 22;
+export const GX0 = 3, GY0 = 10, COLS = 94, ROWS = 80, GROUND_ROW = 22;
+const WIDE = COLS / 58;      // the floor plans below are drawn on a narrower sheet and stretched out sideways to fit the hill
 
 export const LEFT = GX0 * 14 - 700, RIGHT = (GX0 + COLS) * 14 - 700;       // 14 = CELL, 700 = R: this file loads before sim.js has run
 
@@ -56,8 +57,8 @@ function tunnel(w, x0, y0, x1, y1, rad, wob, hard) {
 }
 
 // open the tunnels of a layout. Only ever opens earth, so it is safe on a lived-in hill.
-export function carve(w, id) {
-  const L = LAYOUTS[id] || LAYOUTS.classic, rooms = L.rooms.map(([x, y, rx, ry]) => [x + (rand() - 0.5) * 22, y + (rand() - 0.5) * 16, rx * (0.94 + rand() * 0.12), ry * (0.94 + rand() * 0.12)]);
+export function carve(w, id, narrow) {
+  const WIDEX = narrow ? 1 : WIDE, L = LAYOUTS[id] || LAYOUTS.classic, rooms = L.rooms.map(([x, y, rx, ry]) => [x * WIDEX + (rand() - 0.5) * 22, y + (rand() - 0.5) * 16, rx * (0.25 + 0.75 * WIDEX) * (0.94 + rand() * 0.12), ry * (0.94 + rand() * 0.12)]);
   for (const [x, y, rx, ry] of rooms) for (let k = 0; k < 46; k++) {
     const a = k * 2.4, d = Math.sqrt(k / 46), rad = Math.min(rx, ry) * 0.5;
     dab(w, x + Math.cos(a) * d * Math.max(0, rx - rad), y + Math.sin(a) * d * Math.max(0, ry - rad), rad);

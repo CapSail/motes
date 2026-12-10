@@ -17,7 +17,7 @@ import { rollCustoms, OLD_GUT } from './customs.js';
 import { housesInit } from './houses.js';
 import { cityInit } from './city.js';
 import { initGrowth } from './hill-life.js';
-import { callRain, SOIL, CAPACITY, LAYOUTS, GROUND, bareHill, buryRocks, carve, foodSpot, livingSpot, openSoil, fillSoil, setMark, roomToDig } from './hill.js';
+import { callRain, SOIL, CAPACITY, LAYOUTS, GROUND, bareHill, buryRocks, carve, foodSpot, livingSpot, openSoil, fillSoil, setMark, linkMarks, isDigger, roomToDig } from './hill.js';
 import { setWater, copyWater, putWater, wetAt, ALGAE, aquaticBite } from './water.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PEST, GROOM, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
@@ -372,7 +372,7 @@ export function createWorld(seed = 1, opts = {}) {
     hash: { mh: new Int32Array(HN * HN), mn: new Int32Array(4096), fh: new Int32Array(HN * HN), fn: new Int32Array(8192) },
     stats: { pop: 0, species: 0 }, tmp: { stCount: 0 },
   };
-  bareHill(w); buryRocks(w, 22); carve(w, opts.layout || 'classic');     // sky and meadow on top, earth below, a hill already begun
+  bareHill(w); buryRocks(w, 22); carve(w, opts.layout || 'classic', opts.narrow);     // sky and meadow on top, earth below, a hill already begun
   w.maxPop = CAPACITY; w.foodMax = 1000;           // fungus grows in the dark, so the hill eats well by night too
   ecoSoil(w, seed * 7919 + 11, true);                          // rich valleys and poor flats, different in every dish
   w.customs = rollCustoms(seed * 31 + 5);                      // and its own customs
@@ -547,7 +547,8 @@ function patchFill(w, x, y) {
   const i = cidx(x, y), p = patchIdx(x, y), soil = i < 0 ? 1 : (w.base ? w.base[i] : w.nut[i]);
   return w.patch[p] / Math.max(0.6, GROW.patch * clamp(soil, 0.2, 1.4) * Math.min(1, w.room[p]));
 }
-const canSeed = (w, x, y) => x * x + y * y <= (R - 6) * (R - 6) && !solidAt(w, x, y) && !wetAt(w, x, y) && patchFill(w, x, y) < 1;
+const EDGE = 940;      // the hill's own earth and stone are the real walls; this only stops anything running off the map
+const canSeed = (w, x, y) => x * x + y * y <= EDGE * EDGE && !solidAt(w, x, y) && !wetAt(w, x, y) && patchFill(w, x, y) < 1;
 function wildSpot(w) {
   if (!w.patch) countPatches(w);
   if (w.hill) {                                            // meadow on top, fungus down in the galleries
@@ -561,8 +562,8 @@ function wildSpot(w) {
   }
   let best = null, bf = 9;                                  // otherwise the barer of two random spots
   for (let k = 0; k < 2; k++) {
-    const a = rand() * 6.283, d = Math.sqrt(rand()) * (R - 10), x = Math.cos(a) * d, y = Math.sin(a) * d;
-    if (d > R * 0.86 && rand() > GROW.rim) continue;         // the ground right against the glass is a little poorer
+    const x = (rand() - 0.5) * 1316, y = (rand() - 0.5) * 1120, d = Math.hypot(x, y);
+    if (d > EDGE * 0.9 && rand() > GROW.rim) continue;         // the ground right against the glass is a little poorer
     if (!canSeed(w, x, y)) continue;
     const fill = patchFill(w, x, y); if (fill < bf) { bf = fill; best = [x, y]; }
   }
@@ -573,7 +574,7 @@ const plantLife = f => GROW.life * (0.65 + 0.7 * (Math.abs(f.x * 12.9898 + f.y *
 export function spawnFood(w, x, y, k, e) {
   if (w.food.length >= w.foodMax + 600) return null;
   if (x === null) { const p = wildSpot(w); if (!p) return null; x = p[0]; y = p[1]; }
-  if (x * x + y * y > (R - 6) * (R - 6)) return null;
+  if (x * x + y * y > EDGE * EDGE) return null;
   if (solidAt(w, x, y)) return null;                      // never inside a wall
   const wet = wetAt(w, x, y);
   if ((k === 0 && wet) || (k === ALGAE && !wet)) return null;
@@ -605,8 +606,17 @@ function wallScore(w, x, y, rad) {
 }
 // move a body that is being pushed, if that takes it no deeper into a wall and never through one
 function shoveTo(w, m, x, y, rad) {
-  if (!(wallScore(w, x, y, rad) <= wallScore(w, m.x, m.y, rad) && clearPath(w, m.x, m.y, x, y) && x * x + y * y < (R - m.r - 2) * (R - m.r - 2))) return false;
+  if (!(wallScore(w, x, y, rad) <= wallScore(w, m.x, m.y, rad) && clearPath(w, m.x, m.y, x, y) && x * x + y * y < EDGE * EDGE)) return false;
   m.x = x; m.y = y; return true;
+}
+// a long body takes up room behind the head too: nudge anyone whose head is lying across it
+function offBody(w, a, b) {
+  if (b.segs < 3) return;
+  const back = Math.min(32, (b.segs - 1) * b.r * 0.4 * (b.lenF || 1)), x = b.x - Math.cos(b.h) * back, y = b.y - Math.sin(b.h) * back;
+  const dx = a.x - x, dy = a.y - y, rr = (a.r + b.r * 0.8) * 0.9, d2 = dx * dx + dy * dy;
+  if (d2 >= rr * rr || d2 < 0.01 || solidAt(w, x, y)) return;
+  const d = Math.sqrt(d2), push = (rr - d) * 0.4, rA = Math.min(a.r * 0.9, 10), ax = a.x + dx / d * push, ay = a.y + dy / d * push;
+  if (!shoveTo(w, a, ax, ay, rA) && w.hill) shoveTo(w, a, ax, a.y, rA) || shoveTo(w, a, a.x, ay, rA);
 }
 // is a wall in the way between two points? (walls block sight, smell, reach and movement)
 // Every cell the line passes through is checked, so nothing slips between two stones that only touch at their corners: a line is a line.
@@ -762,9 +772,11 @@ export function step(w, dt) {
       for (let q = H.mh[cy * HN + cx]; q >= 0; q = H.mn[q]) {
         if (q <= i) continue;
         const b = motes[q]; if (b.dead) continue;
-        const dx = b.x - a.x, dy = b.y - a.y, rr = (a.r + b.r) * 0.95; if (dx > rr || dx < -rr || dy > rr || dy < -rr) continue;
+        if (a.latch === b.id || b.latch === a.id) continue;
+        const biting = (a.o[OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[OUT.BITE] > 0.3 && b.bt === a.id);
+        if (!biting) { offBody(w, a, b); offBody(w, b, a); }
+        const dx = b.x - a.x, dy = b.y - a.y, rr = (a.r + b.r) * (biting ? 0.55 : 0.95); if (dx > rr || dx < -rr || dy > rr || dy < -rr) continue;      // jaws get closer in, never right on top
         const d2 = dx * dx + dy * dy; if (d2 >= rr * rr) continue;
-        if ((a.o[OUT.BITE] > 0.3 && a.bt === b.id) || (b.o[OUT.BITE] > 0.3 && b.bt === a.id) || a.latch === b.id || b.latch === a.id) continue;
         let d = Math.sqrt(d2), ux, uy;
         if (d < 0.01) { const t = rand() * 6.283; ux = Math.cos(t); uy = Math.sin(t); d = 0; } else { ux = dx / d; uy = dy / d; }
         const push = (rr - d) * (w.hill ? (d < rr * 0.5 ? 0.9 : 0.7) : 0.55), ma = a.r * a.r, mb = b.r * b.r, fa = mb / (ma + mb), fb = 1 - fa;     // the lighter one is pushed further
@@ -805,6 +817,20 @@ export function step(w, dt) {
   if (w.plagueOn && w.sick <= 0) { w.plagueOn = false; if (!w.noLog && w.plagueDead > 0) log(w, `The plague has burned out. ${w.plagueDead} motes died.`, 'event'); w.sick = 0; }
 }
 
+// a creature you drive chews through any dirt it pushes into
+function burrow(w, m, ch, sh, dt, steered) {
+  const rad = Math.min(m.r * 0.9, 10) + 1.5, px = m.x + ch * 7, py = m.y + sh * 7, bite = Math.max(1, Math.round(260 * dt));
+  for (let gy = Math.floor((py - rad + R) / CELL); gy <= Math.floor((py + rad + R) / CELL); gy++)
+    for (let gx = Math.floor((px - rad + R) / CELL); gx <= Math.floor((px + rad + R) / CELL); gx++) {
+      if (gx < 0 || gy < 0 || gx >= GN || gy >= GN) continue;
+      const i = gy * GN + gx; if (w.st[i] !== SOIL) continue;
+      const dx = Math.max(Math.abs((gx + 0.5) * CELL - R - px) - CELL / 2, 0), dy = Math.max(Math.abs((gy + 0.5) * CELL - R - py) - CELL / 2, 0);
+      if (dx * dx + dy * dy > rad * rad) continue;
+      steered.digging = w.t;
+      w.hp[i] = Math.max(0, w.hp[i] - bite);
+      if (!w.hp[i]) { openSoil(w, i); w.counters.dug++; m.e -= 0.2; milestone(w, 'dig', `${m.name} broke through into new ground.`); }
+    }
+}
 function body(w, m, dt, tempG) {
   const o = m.o;
   // steering and motion
@@ -814,13 +840,15 @@ function body(w, m, dt, tempG) {
     const dx = steered.x - m.x, dy = steered.y - m.y, d = Math.hypot(dx, dy), off = ((((Math.atan2(dy, dx) - m.h + Math.PI) % 6.2832) + 6.2832) % 6.2832) - Math.PI;
     if (steered.on && d > 4) { const turn = m.turnRate * 2.2 * dt; m.h += clamp(off, -turn, turn); drive = d < 30 && Math.abs(off) > 1 ? 0.25 : Math.min(1, 0.25 + d / 40); } else drive = 0;
   } else m.h += clamp(o[OUT.TURN] + m.rt, -1.5, 1.5) * m.turnRate * Math.min(dt, 0.25);        // big offline steps must not set them spinning
-  const target = drive * m.maxSp * (m.jetOn ? 1 + 0.7 * m.jet : 1) * (m.carry && !m.para ? 0.88 : 1);
+  const dashing = !!steered && steered.dash > w.t;        // a short burst on your say-so
+  const target = (dashing ? 1.9 : drive) * m.maxSp * (m.jetOn ? 1 + 0.7 * m.jet : 1) * (m.carry && !m.para ? 0.88 : 1);
   m.v += (target - m.v) * Math.min(1, dt * 4);
   const ch = Math.cos(m.h), sh = Math.sin(m.h);
   let nx = m.x, ny = m.y, hit = false, edge = false;
+  if (steered && w.hill && (steered.on || dashing) && drive + (dashing ? 1 : 0) > 0) burrow(w, m, ch, sh, dashing ? dt * 2 : dt, steered);
   {
     // move in small steps; the dish edge and the walls are checked at every step, and the whole body has to stay clear of walls
-    const rad = Math.min(m.r * 0.9, 10), ns = Math.max(1, Math.ceil(m.v * dt / 4)), sx = ch * m.v * dt / ns, sy = sh * m.v * dt / ns, lim = R - m.r - 2, lim2 = lim * lim;
+    const rad = Math.min(m.r * 0.9, 10), ns = Math.max(1, Math.ceil(m.v * dt / 4)), sx = ch * m.v * dt / ns, sy = sh * m.v * dt / ns, lim = EDGE, lim2 = lim * lim;
     const fit = (x, y) => { const r2 = x * x + y * y; if (r2 > lim2) { const k = lim / Math.sqrt(r2); edge = true; return [x * k, y * k]; } return [x, y]; };
     for (let k = 0; k < ns; k++) {
       const s0 = wallScore(w, nx, ny, rad);
@@ -840,8 +868,8 @@ function body(w, m, dt, tempG) {
   }
   if (hit && w.hill) {                        // in a tunnel you brush a wall every other step: slide along it and carry on
     const dx = nx - m.x, dy = ny - m.y;
-    if (dx * dx + dy * dy > 0.01) { const a = Math.atan2(dy, dx); m.h += Math.atan2(Math.sin(a - m.h), Math.cos(a - m.h)) * 0.45; m.v *= 0.93; }
-    else { m.h += (m.id & 1 ? 1 : -1) * 0.85; m.v *= 0.7; }
+    if (dx * dx + dy * dy > 0.01) { const a = Math.atan2(dy, dx); if (!steered) m.h += Math.atan2(Math.sin(a - m.h), Math.cos(a - m.h)) * 0.45; m.v *= 0.93; }      // not while you steer: the floor would keep turning them back
+    else { if (!steered) m.h += (m.id & 1 ? 1 : -1) * 0.85; m.v *= 0.7; }
   } else if (hit) { m.h += (m.id & 1 ? 1 : -1) * 0.5 * (0.5 + m.turnRate / 6); m.v *= 0.4; }
   if (edge) m.h += 0.5;
   if (solidAt(w, nx, ny)) {                  // a wall was built on top of us: step out (back the way we came if that is clear)
@@ -1213,10 +1241,11 @@ function think(w, m, i, dtt) {
         let ti = idx;
         if (bt === 1) ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
         if (ti >= 0 && !(w.steer && w.steer.id === m.id)) { ti = ecoSite(w, m, bt, ti); if (ti < 0) m.cdB = 1; }   // on their own they build towns, not litter
+        if (ti >= 0 && w.hill && bt !== 1 && w.steer && w.steer.id === m.id) for (let k = 0; k < 8 && !floorUnder(w, ti) && w.st[ti + GN] === 0; k++) ti += GN;      // driven: it goes down onto the floor below
         if (ti >= 0) {
           const cur = w.st[ti];
           if (cur === bt && w.hp[ti] < 255 && w.hp[ti] > 0) { w.hp[ti] = Math.min(250, w.hp[ti] + 60); m.e -= cost * 0.4; m.cdB = 2; }
-          else if (cur === 0 && !(bt === 1 && w.hill && m.y > GROUND - CELL && !(w.steer && w.steer.id === m.id))) {   // below ground they will not wall up a tunnel on their own; told to, they do
+          else if (cur === 0 && !(bt !== 1 && w.hill && !floorUnder(w, ti)) && !(bt === 1 && w.hill && m.y > GROUND - CELL && !(w.steer && w.steer.id === m.id))) {   // below ground they will not wall up a tunnel on their own; told to, they do
             w.st[ti] = bt; w.hp[ti] = 200; m.e -= cost; m.cdB = 3; w.counters.built++; w.stCount++; if (bt === 1) w.walls = (w.walls || 0) + 1;
             ecoBuilt(w, m, ti, bt);
             if (w.steer && w.steer.id === m.id) { w.steer.build = 0; w.steer.did = ['', 'wall', 'farm', 'nest', 'granary'][bt]; }
@@ -1228,14 +1257,14 @@ function think(w, m, i, dtt) {
       }
     }
   }
-  if (m.cdD <= 0 && o[OUT.DIG] > 0.5 && idx >= 0) {
+  if (m.cdD <= 0 && (o[OUT.DIG] > 0.5 || (w.nMark && m.e > m.cap * 0.25 && isDigger(m))) && idx >= 0) {
     const ti = cidx(m.x + ch * (m.r + CELL * 0.7), m.y + sh * (m.r + CELL * 0.7));
     if (ti >= 0 && w.st[ti] === SOIL) {                    // earth: claws take a bite when there is a reason to
-      if (w.mark[ti] || (m.crowd > 4 && rand() < 0.2 && (w.open || 0) < roomToDig(w)) || (w.steer && w.steer.id === m.id)) {
+      if ((isDigger(m) && (w.mark[ti] || (o[OUT.DIG] > 0.5 && m.crowd > 4 && rand() < 0.2 && (w.open || 0) < roomToDig(w)))) || (w.steer && w.steer.id === m.id)) {
         w.hp[ti] = Math.max(0, w.hp[ti] - (w.steer && w.steer.id === m.id ? 60 : 20)); m.e -= 0.5; m.cdD = 1.2;
         if (!w.hp[ti]) { openSoil(w, ti); w.counters.dug++; if (w.steer && w.steer.id === m.id) { w.steer.dig = false; w.steer.did = 'dug'; } milestone(w, 'dig', `${m.name} broke through into new ground.`); }
       } else m.cdD = 1;
-    } else if (ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || hooks.friendly(m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
+    } else if (o[OUT.DIG] > 0.5 && ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || hooks.friendly(m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
   }
   // -- reproduction
 }
@@ -1285,7 +1314,7 @@ function birth(w, pa, pb, energy, twin) {
   mutateG(g);
   const a = rand() * 6.283, d = pa.r + 3;
   let x = pa.x + Math.cos(a) * d, y = pa.y + Math.sin(a) * d;
-  if (x * x + y * y > (R - 8) * (R - 8) || solidAt(w, x, y)) { x = pa.x; y = pa.y; }
+  if (x * x + y * y > EDGE * EDGE || solidAt(w, x, y)) { x = pa.x; y = pa.y; }
   const idx = cidx(x, y);
   if (idx >= 0 && w.st[idx] === 3) energy *= 1.25;
   if (pb) {
@@ -1311,8 +1340,9 @@ function birth(w, pa, pb, energy, twin) {
 // ---------- slow systems ----------
 function growFood(w, dt) {
   countPatches(w);
-  const rate = GROW.rate * w.fert * (w.hill ? 0.65 + 0.45 * w.light : w.light) * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
-  const hold = Math.min(w.foodMax, GROW.cap * clamp(w.fert, 0.3, 1.5) * (w.bloom > 0 ? 1.35 : 1) * (w.drought > 0 ? 0.7 : 1));
+  const roomy = w.hill ? 1.5 : 1;        // the wide hill has that much more ground to feed
+  const rate = GROW.rate * roomy * w.fert * (w.hill ? 0.65 + 0.45 * w.light : w.light) * (w.bloom > 0 ? 3 : 1) * (w.drought > 0 ? 0.45 : 1);
+  const hold = Math.min(w.foodMax, GROW.cap * (w.hill ? 1.17 : 1) * clamp(w.fert, 0.3, 1.5) * (w.bloom > 0 ? 1.35 : 1) * (w.drought > 0 ? 0.7 : 1));
   if (w.drought > 0) w.drought -= dt;
   const landStock = w.nWater ? w.food.reduce((n, f) => n + Number(f.k !== ALGAE), 0) : w.food.length;
   const room = w.foodMax - landStock;
@@ -1330,7 +1360,7 @@ function freeSpot(w, x, y) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const cx = (gx0 + dx + 0.5) * CELL - R, cy = (gy0 + dy + 0.5) * CELL - R;
-      if (cx * cx + cy * cy > (R - 14) * (R - 14) || solidAt(w, cx, cy)) continue;
+      if (cx * cx + cy * cy > EDGE * EDGE || solidAt(w, cx, cy)) continue;
       const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = [cx, cy]; }
     }
     if (best) return best;
@@ -1453,7 +1483,31 @@ function randomEvent(w) {
 }
 
 // ---------- player tools ----------
+const floorUnder = (w, i) => { const s = w.st[i + GN]; return s === SOIL || s === 1; };                // earth or wall: a bed is not a floor, so nothing stacks
+// a farm, nest or store belongs on a floor: in each column of the brush, find the ledge at or just under the finger
+export function landing(w, x, y, rad) {
+  const out = [], gy0 = Math.floor((y + R) / CELL);
+  for (let gx = Math.floor((x - rad + R) / CELL); gx <= Math.floor((x + rad + R) / CELL); gx++) {
+    if (gx < 0 || gx >= GN || Math.abs((gx + 0.5) * CELL - R - x) > rad) continue;
+    let gy = gy0; for (let k = 0; k < 4 && gy > 0 && solidAt(w, (gx + 0.5) * CELL - R, (gy + 0.5) * CELL - R); k++) gy--;      // finger in the ground: come up to its surface
+    if (solidAt(w, (gx + 0.5) * CELL - R, (gy + 0.5) * CELL - R)) { const j = gy0 * GN + gx; if (w.st[j] === SOIL) out.push(j); continue; }      // deep in the earth: a spot gets hollowed
+    for (let k = 0; k < 16 && gy < GN - 2 && !floorUnder(w, gy * GN + gx); k++) gy++;
+    const i = gy * GN + gx; if (w.st[i] !== 255 && floorUnder(w, i)) out.push(i);
+  }
+  return out;
+}
+function standOnFloor(w, tool, x, y, rad) {
+  const t = { farm: 2, nest: 3, granary: 4 }[tool];
+  for (const i of landing(w, x, y, rad)) {
+    if (w.st[i] === SOIL) openSoil(w, i);
+    if (w.st[i] === t) continue;
+    if (isFixed(w, i)) { w.refused = (w.refused || 0) + 1; continue; }
+    if (w.st[i] !== 0) continue;
+    w.stCount = (w.stCount || 0) + 1; w.st[i] = t; w.hp[i] = 255; w.own[i] = 0;
+  }
+}
 export function paint(w, tool, x, y, rad, dt) {
+  if (w.hill && (tool === 'farm' || tool === 'nest' || tool === 'granary')) { standOnFloor(w, tool, x, y, rad); return; }
   const gx0 = Math.floor((x - rad + R) / CELL), gx1 = Math.floor((x + rad + R) / CELL);
   const gy0 = Math.floor((y - rad + R) / CELL), gy1 = Math.floor((y + rad + R) / CELL);
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
@@ -1484,8 +1538,11 @@ export function paint(w, tool, x, y, rad, dt) {
     }
   }
   if (tool === 'wall') { clearWalls(w); w.walls = Math.max(1, w.walls || 0); }
+  if (tool === 'mark') linkMarks(w, x, y, rad);
+  if (tool === 'food') w.lure = [x, y, w.t];                          // word gets round: something to eat over there
   if (tool === 'food') { const n = Math.max(1, Math.round(30 * dt * (rad / 40))); for (let i = 0; i < n; i++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * rad; const fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d; const f = spawnFood(w, fx, fy, wetAt(w, fx, fy) ? ALGAE : 0, 18); if (f && f.k === ALGAE) f.sink = true; } }
   if (tool === 'erase') { for (const f of w.food) if (Math.hypot(f.x - x, f.y - y) < rad) f.dead = true; }
+  if (tool === 'smite') w.alarm = [x, y, w.t, 170];
   if (tool === 'smite' || tool === 'plague') {
     for (const m of w.motes) if (!m.dead && Math.hypot(m.x - x, m.y - y) < rad) {
       if (tool === 'plague') { infect(w, m); if (!w.plagueTold) { w.plagueTold = true; w.counters.plagues++; } } else kill(w, m, 'smitten');
@@ -1504,7 +1561,7 @@ export function restoreFields(w, sn) {
   mend(w); recount(w); w.food.length = 0; for (const f of sn.food) w.food.push({ x: f.x, y: f.y, k: f.k, e: f.e, dead: false, age: f.age });
 }
 export function cleanFood(w) { let j = 0; for (let i = 0; i < w.food.length; i++) if (!w.food[i].dead) w.food[j++] = w.food[i]; w.food.length = j; }
-export const inDish = (x, y) => x * x + y * y < (R - 14) * (R - 14);
+export const inDish = (x, y) => x * x + y * y < EDGE * EDGE;
 // a purpose-built predator: big, fast, far-sighted, armed, with a deep belly to last between kills
 function apex(hue) {
   const g = hunter(hue), b = g.b, pick = (p, a, c) => (rand() < p ? a : c);
@@ -1517,6 +1574,7 @@ function apex(hue) {
 export const KILLER_CHANCE = 1 / 7;
 const HUNGRY = 0.72;
 export function spark(w, x, y, forceKiller) {
+  if (w.hill && inDish(x, y)) { const i = cidx(x, y); if (i >= 0 && w.st[i] === SOIL) paint(w, 'dig', x, y, 26, 1); }
   if (!inDish(x, y) || solidAt(w, x, y)) return null;                       // nothing is born outside the dish or inside a wall
   let g; const killer = forceKiller === undefined ? rand() < KILLER_CHANCE : forceKiller;
   if (killer) g = apex(rand());
@@ -1576,6 +1634,7 @@ export function triggerEvent(w, kind) {
 }
 // a meteor: kills everything in the crater, burns the ground bare, heats and poisons it, then the rim blooms with ash-fed plants
 export function meteor(w, x, y, rad = 135) {
+  w.alarm = [x, y, w.t, rad * 2.4];
   let dead = 0;
   for (const m of w.motes) if (!m.dead && Math.hypot(m.x - x, m.y - y) < rad) { if (kill(w, m, 'meteor')) dead++; }
   if (w.deadN) { let j = 0; for (let i = 0; i < w.motes.length; i++) if (!w.motes[i].dead) w.motes[j++] = w.motes[i]; w.motes.length = j; w.deadN = 0; }

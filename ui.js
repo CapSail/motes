@@ -7,6 +7,8 @@ import { renderWorkshop } from './workshop.js';
 import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
+import { drawSide } from './side.js';
+import { ask, askText, tell } from './dialog.js';
 import { drawFace } from './faces.js';
 import { ALGAE, drawWater } from './water.js';
 import { hillPath, fitHill, drawBackdrop, drawEarth, drawSurface, drawBusy, drawWeather, staleEarth } from './hill-art.js';
@@ -84,12 +86,14 @@ if (firstRun && !restarted) {
 }
 if (matchMedia('(pointer:coarse)').matches) { if (w.maxPop > 450) w.maxPop = 450; }
 let fitted = false;
+var wasUpright = false;
 function resize() {
   W = innerWidth; H = innerHeight;
   const phone = matchMedia('(pointer:coarse)').matches;
   dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
   cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
-  if (!fitted && W > 50 && H > 50) { cam.z = fitHill(W, H); fitted = true; }
+  const upright = H > W;
+  if (W > 50 && H > 50 && (!fitted || (upright !== wasUpright && !follow))) { cam.z = fitHill(W, H); fitted = true; wasUpright = upright; }      // turning the phone frames the hill again
 }
 addEventListener('resize', resize); resize();
 
@@ -206,7 +210,11 @@ function syncDock() {
 }
 function closeSheet() { sheet.style.display = 'none'; sheetFor = ''; renderStrip(); syncDock(); }
 function openSheet(html, id) { sheet.innerHTML = html; sheet.style.display = 'block'; sheetFor = id; strip.style.display = 'none'; insp.style.display = 'none'; syncDock(); }
+const PALETTE = [['dig', 'Dig'], ['mark', 'Mark'], ['soil', 'Soil'], ['wall', 'Wall'], ['erase', 'Erase'], ['food', 'Food'], ['water', 'Water'], ['farm', 'Farm'], ['nest', 'Nest'], ['granary', 'Store']];
+const BUILDS = new Set(PALETTE.map(p => p[0]));
+let lastBuild = 'dig';
 function setTool(t) {
+  if (BUILDS.has(t)) lastBuild = t;
   tool = t; setTimeout(updUndo, 0);
   sheet.style.display = 'none'; sheetFor = '';
   if (t !== 'look' && !follow && selId) { selId = 0; insp.style.display = 'none'; }
@@ -216,16 +224,18 @@ function renderStrip() {
   if (tool === 'look') { strip.style.display = 'none'; return; }
   const [ic, name, desc] = TOOLINFO[tool], isPaint = tool !== 'spark' && tool !== 'meteor' && tool !== 'breed';
   strip.style.display = 'flex';
-  strip.innerHTML = `<span class="ic">${ic}</span><div class="txt"><b>${name}</b><small>${desc}</small><small style="color:#6f8199">${isPaint ? 'Drag on the hill.' : 'Tap the hill.'} Two fingers move the map.</small></div>` +
+  const palette = BUILDS.has(tool) ? `<div class="palette">${PALETTE.map(([k, label]) => `<button data-tool="${k}" class="${tool === k ? 'on' : ''}"><span>${TOOLINFO[k][0]}</span>${label}</button>`).join('')}</div>` : '';
+  strip.innerHTML = palette + `<span class="ic">${ic}</span><div class="txt"><b>${name}</b><small>${desc}</small><small style="color:#6f8199">${isPaint ? 'Drag on the hill.' : 'Tap the hill.'} Two fingers move the map.</small></div>` +
     (isPaint ? `<div class="brush">${[[20, 'S'], [40, 'M'], [80, 'L']].map(([b, l]) => `<button data-b="${b}" class="${brush === b ? 'on' : ''}" aria-label="Brush size ${l}">${l}</button>`).join('')}</div>` : '') +
     (UNDOABLE.has(tool) && undoStack.length ? '<button id="undoBtn">↶ Undo</button>' : '') + '<button id="stripDone" class="go">Done</button>';
 }
-strip.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.b) { brush = +b.dataset.b; renderStrip(); } else if (b.id === 'undoBtn') undo(); else if (b.id === 'stripDone') setTool('look'); };
+strip.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tool) setTool(b.dataset.tool); else if (b.dataset.b) { brush = +b.dataset.b; renderStrip(); } else if (b.id === 'undoBtn') undo(); else if (b.id === 'stripDone') setTool('look'); };
 dock.onclick = e => {
   director.stop(); if (w.steer) stopSteer();
   const b = e.target.closest('button'); if (!b) return;
   const id = b.dataset.g, g = GROUPS.find(x => x[0] === id);
   if (id === 'look') { setTool('look'); return; }
+  if (id === 'build') { closeSheet(); setTool(BUILDS.has(tool) ? 'look' : lastBuild); return; }
   if (sheetFor === id) { closeSheet(); return; }
   const evBlock = id === 'powers' ? `<h4 style="margin-top:12px">Weather, on demand</h4><div class="tiles">${EVTILES.map(([k, ic, nm, ds]) => `<button class="tile" data-ev="${k}"><span class="ic">${ic}</span><span><b>${nm}</b><small>${ds}</small></span></button>`).join('')}</div>` : '';
   openSheet(`<h4>${g[4]}</h4><div class="tiles">${g[3].map(t => `<button class="tile ${tool === t ? 'on' : ''}" data-t="${t}"><span class="ic">${TOOLINFO[t][0]}</span><span><b>${TOOLINFO[t][1]}</b><small>${TOOLINFO[t][2]}</small></span></button>`).join('')}</div>${evBlock}`, id);
@@ -319,7 +329,7 @@ function welcome3() {
   $('v2Go').onclick = () => { done(); maybeTour(); };
   $('v2Guide').onclick = () => { done(); menuTab = 'guide'; openMenu(); };
 }
-addEventListener('keydown', e => { if (e.code === 'Space') { $('bPause').click(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { $('bPause').click(); e.preventDefault(); } });
 
 // the dish tells you what is happening: new species, disasters, firsts and records pop up as a short message
 let lastToastT = -1, lastToastAt = 0;
@@ -370,19 +380,21 @@ function useTool(cx, cy) {                                  // the finger at scr
   painting = { x: wx, y: wy };
   if (UNDOABLE.has(tool)) { undoStack.push({ w, f: S.snapshotFields(w) }); gesturePushed = true; committedAt = performance.now(); if (undoStack.length > 10) undoStack.shift(); lastUndoAt = Date.now(); renderStrip(); }
   if (tool === 'smite' || tool === 'plague') feedback(tool, wx, wy);
+  if (tool === 'smite') fx.push({ x: wx, y: wy, r: 40, c: '255,244,190', t: 0, bolt: true });
   if (tool === 'breed') {
     const before = w.motes.length, m = dropDesign && S.spawnDesign(w, wx, wy, dropDesign, dropCount); painting = null;
     if (m) { for (const x of w.motes.slice(before)) S.toggleFav(w, x); if (w.challenge) w.challenge.guests = (w.challenge.guests || []).concat(m.ln); save(); }   // your own creations arrive immortal; they do not count toward a challenge
     if (!m) showHint('', S.inDish(wx, wy) ? 'No room there. Tap open ground.' : 'Tap inside the hill.');
     else { fx.push({ x: wx, y: wy, r: 40, c: '200,225,190', t: 0 }); showHint('', `${dropDesign.name || 'Your creature'}: ${dropCount} dropped in, immortal. Tap ${dropCount > 1 ? 'one' : 'it'} to watch or steer.`); sfx('spark'); buzz(15); }
   }
+  if ((tool === 'spark' || tool === 'breed') && w.hill && S.inDish(wx, wy)) { const i = S.cidx(wx, wy); if (i >= 0 && w.st[i] === 5) S.paint(w, 'dig', wx, wy, 26, 1); }
   if (tool === 'spark') {
     const nm = S.spark(w, wx, wy); painting = null;
     if (!nm) showHint('', S.inDish(wx, wy) ? 'That is a wall. Tap open ground.' : 'Tap inside the hill.');
     else { const kind = (w.species.get(nm.sp) || {}).name || 'unknown'; fx.push({ x: wx, y: wy, r: 40, c: nm.apex ? '220,90,70' : '225,215,150', t: 0 }); showHint('', nm.apex ? `Killers. Three of ${tribe(kind)}, armed with ${armsLabel(nm)}.` : `A new crew: ${tribe(kind)}. Switch to Look and meet one.`); sfx('spark'); buzz(nm.apex ? [30, 30, 60] : 15); }
   }
   if (tool === 'meteor' && !S.inDish(wx, wy)) { painting = null; showHint('', 'Tap inside the hill.'); }
-  else if (tool === 'meteor') { const dead = S.meteor(w, wx, wy, 135); painting = null; shake = 1; fx.push({ x: wx, y: wy, r: 135, c: '255,150,60', t: 0 }); showHint('', `Meteor. ${dead} lost. Something will grow back.`); sfx('boom'); buzz([60, 40, 60]); }
+  else if (tool === 'meteor') { const dead = S.meteor(w, wx, wy, 135); painting = null; shake = 1; fx.push({ x: wx, y: wy, r: 135, c: '255,150,60', t: 0 }, { x: wx, y: wy, r: 135, c: '255,170,80', t: 0, rock: true }); showHint('', `Meteor. ${dead} lost. Something will grow back.`); sfx('boom'); buzz([60, 40, 60]); }
 }
 function commitPending() { if (!pending) return; const p = pending; dropPending(); useTool(p.x, p.y); }
 cv.addEventListener('pointerdown', e => {
@@ -470,7 +482,9 @@ function buildPad() {
   pad.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;user-select:none;-webkit-user-select:none';
   const base = 'position:absolute;pointer-events:auto;touch-action:none;';
   pad.innerHTML =
-    '<div style="' + base + 'left:10px;right:10px;top:calc(96px + env(safe-area-inset-top));max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:center;background:#0f1722e6;border:1px solid #33455c;border-radius:16px;padding:8px 8px 8px 14px">' +
+    // touch anywhere on the left side and the stick comes to your thumb
+    '<div id="pZone" style="' + base + 'left:0;width:52%;top:190px;bottom:0"></div>' +
+    '<div id="pBar" style="' + base + 'left:10px;right:10px;top:calc(96px + env(safe-area-inset-top));max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:center;background:#0f1722e6;border:1px solid #33455c;border-radius:16px;padding:8px 8px 8px 14px">' +
       '<div style="flex:1;min-width:0"><div id="pName" style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>' +
       '<div style="height:9px;background:#1b2736;border-radius:5px;overflow:hidden;margin-top:5px"><i id="pEnergy" style="display:block;height:100%;width:50%;background:#7fa860"></i></div>' +
       '<div id="pDoing" style="font-size:12px;color:#8ea0b6;margin-top:3px"></div></div>' +
@@ -481,11 +495,14 @@ function buildPad() {
     '<button id="pBite" style="' + base + 'right:calc(24px + env(safe-area-inset-right));bottom:calc(52px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;font-size:34px;line-height:1;background:#4a2320e6;border:3px solid #a8574c">🦷<div style="font-size:14px;margin-top:4px">Bite</div></button>';
   // a small tools button above Bite; its choices fly out only when asked for
   const round = 'width:58px;height:58px;border-radius:50%;padding:0;font-size:23px;line-height:1;background:#16202ee8;border:2px solid #4a5f78;';
-  const choice = (k, icon, label) => '<button data-act="' + k + '" style="' + round + 'pointer-events:auto">' + icon + '<div style="font-size:10px;margin-top:3px">' + label + '</div></button>';
+  const choice = (k, icon, label) => '<button data-act="' + k + '" style="' + round + 'pointer-events:auto;width:62px;height:62px">' + icon + '<div style="font-size:11px;margin-top:3px">' + label + '</div></button>';
+  const head = t => '<div style="grid-column:1/-1;color:#cfd8e3;font-size:12px;text-align:center;text-shadow:0 1px 3px #000">' + t + '</div>';
   pad.insertAdjacentHTML('beforeend',
-    '<button id="pTools" aria-label="Build and smell" style="' + base + round + 'right:calc(47px + env(safe-area-inset-right));bottom:calc(168px + env(safe-area-inset-bottom))">🛠️</button>' +
-    '<div id="pFly" style="position:absolute;display:none;grid-template-columns:58px 58px;gap:8px;right:calc(14px + env(safe-area-inset-right));bottom:calc(236px + env(safe-area-inset-bottom))">' +
-    choice('b1', '🧱', 'Wall') + choice('b2', '🌱', 'Farm') + choice('b3', '🪺', 'Nest') + choice('b4', '🏺', 'Store') + choice('dig', '⛏️', 'Dig') + choice('s0', '🔴', 'Smell') + choice('s1', '🟢', 'Smell') + choice('s2', '🔵', 'Smell') + '</div>');
+    '<button id="pDash" aria-label="Dash" style="' + base + round + 'width:76px;height:76px;font-size:27px;right:calc(38px + env(safe-area-inset-right));bottom:calc(168px + env(safe-area-inset-bottom))">⚡<div style="font-size:12px;margin-top:3px">Dash</div></button>' +
+    '<button id="pTools" aria-label="Build and smell" style="' + base + round + 'width:68px;height:68px;right:calc(42px + env(safe-area-inset-right));bottom:calc(256px + env(safe-area-inset-bottom))">🧱<div style="font-size:11px;margin-top:3px">Build</div></button>' +
+    '<div id="pFly" style="position:absolute;display:none;grid-template-columns:repeat(4,62px);gap:8px;background:#0f1722ee;border:1px solid #33455c;border-radius:18px;padding:10px;pointer-events:auto;right:calc(14px + env(safe-area-inset-right));bottom:calc(336px + env(safe-area-inset-bottom))">' +
+    head('Build right in front') + choice('b1', '🧱', 'Wall') + choice('b2', '🌱', 'Farm') + choice('b3', '🪺', 'Nest') + choice('b4', '🏺', 'Store') +
+    head('Leave a smell') + choice('s0', '🔴', 'Red') + choice('s1', '🟢', 'Green') + choice('s2', '🔵', 'Blue') + '</div>');
   document.body.appendChild(pad);
   const tools = pad.querySelector('#pTools'), fly = pad.querySelector('#pFly');
   tools.addEventListener('pointerdown', e => { e.preventDefault(); showFly(fly.style.display === 'none'); });
@@ -493,7 +510,7 @@ function buildPad() {
     const b = e.target.closest('[data-act]'); if (!b || !w.steer) return; e.preventDefault();
     const k = b.dataset.act;
     if (k[0] === 's') { const n = +k[1]; w.steer.smell = w.steer.smell === n ? -1 : n; showHint('', w.steer.smell === n ? 'Releasing the ' + ['red', 'green', 'blue'][n] + ' smell. Tap it again to stop.' : 'Smell off.'); }
-    else { w.steer.build = k === 'dig' ? 0 : +k[1]; w.steer.dig = k === 'dig'; w.steer.did = ''; asked = performance.now(); }
+    else { w.steer.build = +k[1]; w.steer.did = ''; asked = performance.now(); }
     showFly(false); paintTools();
   });
   const q = id => pad.querySelector('#' + id), st = q('pStick'), knob = q('pKnob'), bite = q('pBite');
@@ -503,15 +520,46 @@ function buildPad() {
     stick.x = dx / STICK_R; stick.y = dy / STICK_R; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
   };
   const drop = e => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
-  st.addEventListener('pointerdown', e => { e.preventDefault(); stick.id = e.pointerId; try { st.setPointerCapture(e.pointerId); } catch (_) {} move(e); });
-  st.addEventListener('pointermove', e => { if (e.pointerId === stick.id) move(e); });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) st.addEventListener(t, drop);
+  const zone = q('pZone'), home = () => { st.style.left = ''; st.style.top = ''; st.style.bottom = 'calc(24px + env(safe-area-inset-bottom))'; };
+  const grab = e => {
+    e.preventDefault(); stick.id = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+    if (e.currentTarget === zone) { st.style.left = Math.max(4, e.clientX - 95) + 'px'; st.style.top = Math.max(150, Math.min(innerHeight - 196, e.clientY - 95)) + 'px'; st.style.bottom = 'auto'; }
+    move(e);
+  };
+  for (const el of [st, zone]) {
+    el.addEventListener('pointerdown', grab);
+    el.addEventListener('pointermove', e => { if (e.pointerId === stick.id) move(e); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, e => { drop(e); if (stick.id === null) home(); });
+  }
+  q('pDash').addEventListener('pointerdown', e => { e.preventDefault(); dash(); });
   const press = v => e => { e.preventDefault(); if (v) { try { bite.setPointerCapture(e.pointerId); } catch (_) {} if (sndOn) buzz(12); } if (w.steer) w.steer.bite = v; bite.style.background = v ? '#a8453a' : '#4a2320e6'; bite.style.transform = v ? 'scale(0.93)' : ''; };
   bite.addEventListener('pointerdown', press(true)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) bite.addEventListener(t, press(false));
   pad.addEventListener('contextmenu', e => e.preventDefault());
   q('pDone').addEventListener('click', () => stopSteer());
 }
-let asked = 0;
+let asked = 0, dashAt = -9e9, crumbAt = 0;
+const DASH_WAIT = 1800;                       // milliseconds between dashes
+function dash() {
+  const m = w.steer && w.motes.find(x => x.id === w.steer.id); if (!m || performance.now() - dashAt < DASH_WAIT) return;
+  if (m.e < m.cap * 0.12) { showHint('', 'Too hungry to dash. Eat something first.'); return; }
+  dashAt = performance.now(); m.e -= m.cap * 0.04; w.steer.dash = w.t + 0.55; if (sndOn) buzz(18);
+  fx.push({ x: m.x, y: m.y, r: m.r * 3, c: '240,230,170', t: 0 });
+}
+// the keyboard drives too: WASD or arrows to move, Space to bite, Shift to dash, B to build, Esc to let go
+const keys = new Set();
+const KEYDIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+addEventListener('keydown', e => {
+  if (!w || !w.steer || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (KEYDIR[e.code]) keys.add(e.code);
+  else if (e.code === 'Space') w.steer.bite = true;
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
+  else if (e.code === 'KeyB') showFly(pad.querySelector('#pFly').style.display === 'none');
+  else if (e.code === 'Escape') stopSteer();
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space' && w && w.steer) w.steer.bite = false; });
+addEventListener('blur', () => keys.clear());
 function showFly(open) { if (!pad) return; pad.querySelector('#pFly').style.display = open ? 'grid' : 'none'; pad.querySelector('#pTools').textContent = open ? '✕' : '🛠️'; if (open) paintTools(); else paintTools(); }
 function paintTools() {
   if (!pad) return;
@@ -530,7 +578,7 @@ function startSteer(m) {
   pad.querySelector('#pName').textContent = m.name;
   showFly(false); pad.style.display = 'block'; dock.style.display = 'none';                 // the tool bar steps aside so your thumbs have room
 }
-function stopSteer() { const was = w && w.steer; if (w) w.steer = null; steerAt = null; stick.id = null; stick.x = stick.y = 0; if (pad) pad.style.display = 'none'; dock.style.display = ''; if (was) updChip(); }
+function stopSteer() { const was = w && w.steer; if (w) w.steer = null; keys.clear(); steerAt = null; stick.id = null; stick.x = stick.y = 0; if (pad) pad.style.display = 'none'; dock.style.display = ''; if (was) updChip(); }
 // every frame: turn the stick (or a finger held on the dish) into a spot for the creature to swim toward
 let padT = 0;
 function steerTick() {
@@ -538,10 +586,15 @@ function steerTick() {
   const m = w.motes.find(x => x.id === w.steer.id);
   if (!m || !m.fav) { stopSteer(); return; }
   selId = m.id; follow = true;
-  const push = Math.min(1, Math.hypot(stick.x, stick.y));
-  if (push > 0.12) { const L = Math.hypot(stick.x, stick.y), far = 5 + push * 30; w.steer.x = m.x + stick.x / L * far; w.steer.y = m.y + stick.y / L * far; w.steer.on = true; w.steer.stick = true; }
+  let ax = stick.x, ay = stick.y;
+  if (keys.size) { ax = 0; ay = 0; for (const k of keys) { ax += KEYDIR[k][0]; ay += KEYDIR[k][1]; } }
+  const push = Math.min(1, Math.hypot(ax, ay));
+  if (push > 0.12) { const L = Math.hypot(ax, ay), far = 5 + push * 30; w.steer.x = m.x + ax / L * far; w.steer.y = m.y + ay / L * far; w.steer.on = true; w.steer.stick = true; }
   else if (steerAt) { const [x, y] = s2w(steerAt.x, steerAt.y); w.steer.x = x; w.steer.y = y; w.steer.on = true; w.steer.stick = false; }
   else w.steer.on = false;
+  const digging = w.t - (w.steer.digging ?? -9) < 0.15;
+  if (digging && performance.now() - crumbAt > 110) { crumbAt = performance.now(); fx.push({ x: m.x + Math.cos(m.h) * (m.r + 5) + (Math.random() - 0.5) * 8, y: m.y + Math.sin(m.h) * (m.r + 5) + (Math.random() - 0.5) * 8, r: 9, c: '170,125,80', t: 0.15 }); if (sndOn) buzz(5); }
+  if (pad) pad.querySelector('#pDash').style.opacity = performance.now() - dashAt < DASH_WAIT ? 0.4 : 1;
   if (w.steer.did) {
     const d = w.steer.did; w.steer.did = '';
     if (d === 'cracked') { showHint('', 'It cracked. Hit it again.'); sfx('kill'); buzz(20); }
@@ -549,11 +602,11 @@ function steerTick() {
     else if (d === 'forever') { showHint('', 'That one is a forever wall. It will not budge.'); buzz(10); }
     else { asked = 0; showHint('', d === 'dug' ? 'Dug out.' : 'Built a ' + d + '.'); sfx('spark'); }
   }
-  else if (asked && performance.now() - asked > 3800) { const wasDig = w.steer.dig; asked = 0; w.steer.build = 0; w.steer.dig = false; showHint('', wasDig ? 'Nothing to dig right in front. (Walls you drew cannot be dug.)' : 'Could not build: the spot is taken, or it is too hungry.'); }
+  else if (asked && performance.now() - asked > 3800) { asked = 0; w.steer.build = 0; showHint('', 'Could not build: the spot is taken, or it is too hungry.'); }
   if (pad && performance.now() - padT > 200) {
     padT = performance.now(); const f = Math.max(0, Math.min(1, m.e / m.cap)), bar = pad.querySelector('#pEnergy');
     bar.style.width = (f * 100).toFixed(0) + '%'; bar.style.background = f < 0.25 ? '#c0573f' : f < 0.55 ? '#c49a48' : '#7fa860';
-    const t = w.t - m.actT; pad.querySelector('#pDoing').textContent = t < 1 && m.actK === 3 ? 'Got one!' : t < 1 && m.actK === 2 ? 'Biting' : t < 1 && m.actK === 1 ? 'Eating' : w.steer.on ? 'Swimming' : 'Waiting for you';
+    const t = w.t - m.actT; pad.querySelector('#pDoing').textContent = t < 1 && m.actK === 3 ? 'Got one!' : t < 1 && m.actK === 2 ? 'Biting' : t < 1 && m.actK === 1 ? 'Eating' : digging ? 'Digging' : w.steer.on ? (m.wet ? 'Swimming' : 'On the move') : matchMedia('(pointer: fine)').matches ? 'Hold the mouse where to go, or WASD. Space bites, Shift dashes' : 'Waiting for you';
   }
 }
 function startFollow(m) { selId = m.id; follow = true; inspHidden = true; cam.z = Math.max(cam.z, 2.2); renderInsp(true); updChip(); }
@@ -593,7 +646,7 @@ function renderInsp(force) {
   <div class="btns" style="grid-template-columns:1fr 1fr"><button data-a="rename">Rename</button><button data-a="brain" class="${showBrain ? 'on' : ''}">Show brain</button></div>${showBrain ? mindHTML(m) : ''}` : '';
   ib.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0"><span class="dot" style="background:${pal(m.hue, 4)}"></span>${esc(m.name)} ${m.fav ? '★' : ''}</h3><button data-a="close" style="width:50px;padding:0;font-size:20px" aria-label="Close">${follow ? '▾' : '✕'}</button></div>
   <div class="btns"><button data-a="follow" class="${follow ? 'on' : ''}">Follow</button><button data-a="fav">${m.fav ? '★ Immortal' : '☆ Star'}</button><button data-a="feed">Feed</button><button data-a="clone">Clone</button></div>${m.fav ? '<button data-a="steer" style="width:100%;margin-top:8px;min-height:50px">Take control</button><button data-a="journal" style="width:100%;margin-top:8px;min-height:46px">Read the journal</button>' : ''}
-  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && NICK[m.temper] !== roleOf(m) ? ' · ' + (NICK[m.temper] || m.temper) : ''}${m.home ? ' · has a home' : ''} · ${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} ${m.kids === 1 ? 'kid' : 'kids'}</div>
+  <div class="dim" style="margin-top:8px">${sp ? esc(sp.name) : '?'} · ${isMonarch(w, m) ? 'Monarch of ' + w.realms.sides.find(s => s && s.king === m.id).name + ' · ' : ''}${roleOf(m)}${m.temper && NICK[m.temper] !== roleOf(m) ? ' · ' + (NICK[m.temper] || m.temper) : ''}${m.home ? ' · has a home' : ''} · ${m.arms && (m.tool === 4 || m.tool === 5) ? 'Digger · ' : ''}${m.arms ? armsLabel(m) + ' · ' : ''}${['sting', 'camo', 'jet'].filter(k => m[k]).map(k => S.PARTS[k][0].toLowerCase() + ' · ').join('')}${kinds.length ? '<b style="color:#9f4">' + kinds.join(', ') + '</b> · ' : ''}${m.fav ? `age ${Math.round(m.age)}s · <b style="color:#d9c36a">★ immortal, never grows old</b>` : `age ${Math.round(m.age)} of ${Math.round(m.life)}s`} · ${m.kids} ${m.kids === 1 ? 'kid' : 'kids'}</div>
   ${houseLine(w, m, esc)}
   <div style="margin-top:8px;line-height:1.5"><b>Doing:</b> ${esc(cap[0])}<br><b>Feeling:</b> ${esc(cap[1])}</div>
   <div class="bars" style="margin-top:6px">${bar('energy', m.e, m.cap)}</div>
@@ -629,7 +682,7 @@ insp.addEventListener('click', e => {
     if (a === 'fav') { S.toggleFav(w, m); showHint('', m.fav ? `${m.name} is immortal now. Nothing touches them until you lift the star.` : `${m.name} is mortal again. The journal goes when they do.`); }
     if (a === 'feed') S.feedMote(m);
     if (a === 'clone') { const c = S.cloneMote(w, m); selId = c.id; }
-    if (a === 'rename') { const n = prompt('Name', m.name); if (n) { m.name = n.slice(0, 28); const f = w.favs.find(f => f.id === m.id); if (f) f.name = m.name; } }
+    if (a === 'rename') askText('Name', m.name).then(n => { if (n) { m.name = n.slice(0, 28); const f = w.favs.find(f => f.id === m.id); if (f) f.name = m.name; renderInsp(true); } });
     renderInsp(true);
   }
 });
@@ -750,7 +803,7 @@ function portrait(canvas, m, dt) {
   try { drawSquiggle(m, dt); } finally { ctx = main; cam.z = z; }
 }
 function startWorld(id) {
-  setWorld(S.freshCustoms(presetWorld(id))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; cam.x = cam.y = 0; cam.z = id === 'keepers' ? Math.min(W, H) / 260 : Math.min(W, H) / (2 * R) * 1.05;
+  setWorld(S.freshCustoms(presetWorld(id))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; cam.x = cam.y = 0; cam.z = id === 'keepers' ? Math.min(W, H) / 260 : fitHill(W, H);
   const c = CHALLENGES.find(x => x[0] === id), p = PRESETS.find(x => x[0] === id), ft = FEATURE_TEXT[id]; showHint('', ft ? 'Only here: ' + ft[1] + '. ' + ft[2] : (c || p)[3] + (c ? ' Watch the count up top.' : ''));
 }
 function renderMenu() {
@@ -792,7 +845,7 @@ function renderMenu() {
     const list = [...w.species.values()].sort((a, b) => (b.count - a.count) || (a.ext - b.ext));
     mbody.innerHTML = `<div class="dim">Nobody designed these. A new crew appears when a family drifts far enough from its cousins. Tap one to meet a member.</div>` + list.slice(0, 80).map(s => `<div class="row" data-sp="${s.id}"><span class="dot" style="background:${pal(s.hue, s.ext ? -24 : 4)}"></span><b>${esc(s.name)}</b> ${s.ext ? '<span class="dim">extinct day ' + dayOf(s.ext) + '</span>' : (s.count ? `<button data-spot="${s.id}" class="${spot === s.id ? 'on' : ''}" style="padding:1px 9px;margin-left:4px;min-height:36px">Spotlight</button>${s.count <= 3 && s.peak >= 8 ? `<button data-help="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px">Help</button>` : ''}` : '') + `<button data-ren="${s.id}" style="padding:1px 9px;margin-left:4px;min-height:36px" aria-label="Rename">Rename</button>`}<br><span class="dim">alive ${s.count} · peak ${s.peak} · born day ${dayOf(s.born)}${s.par && w.species.get(s.par) ? ' · from ' + esc(tribe(w.species.get(s.par).name)) : ''}</span></div>`).join('');
     mbody.onclick = e => {
-      const rn = e.target.closest('[data-ren]'); if (rn) { const sp = w.species.get(+rn.dataset.ren); const nn = sp && prompt('Name this crew (one creature, such as Gym Bro)', sp.name); if (nn) { sp.name = nn.slice(0, 28); renderMenu(); } return; }
+      const rn = e.target.closest('[data-ren]'); if (rn) { const sp = w.species.get(+rn.dataset.ren); if (sp) askText('Name this crew (one creature, such as Gym Bro)', sp.name).then(nn => { if (nn) { sp.name = nn.slice(0, 28); renderMenu(); } }); return; }
       const hp = e.target.closest('[data-help]'); if (hp) { const n = S.helpSpecies(w, +hp.dataset.help); menu.style.display = 'none'; showHint('', n ? 'You gave the last ' + n + ' a hand: food, a nest and some energy.' : 'There is nobody left to help.'); return; }
       const sb = e.target.closest('[data-spot]'); if (sb) { const id = +sb.dataset.spot; spot = spot === id ? 0 : id; menu.style.display = 'none'; if (spot) { const sp = w.species.get(spot); showHint('spot', `Spotlight on ${tribe(sp.name)}: every one of them is circled. Tap Spotlight again to clear it.`); } return; } const r = e.target.closest('[data-sp]'); if (!r) return; const id = +r.dataset.sp; const ms = w.motes.filter(m => m.sp === id); if (ms.length) { menu.style.display = 'none'; startFollow(ms[(Math.random() * ms.length) | 0]); } };
   } else if (menuTab === 'tree') {
@@ -828,9 +881,9 @@ function renderMenu() {
       '<h4 class="msec">Day 1</h4>' + row('data-day1="best"', 'Fresh Day 1', 'The strongest founders. Start here.') + row('data-day1="random"', 'Random Day 1', 'A hill nobody has seen before, me included.');
     mbody.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.world) { if (confirm('Erase this hill and start this world?')) startWorld(b.dataset.world); }
-      else if (b.dataset.evo) { if (confirm('Replace this hill with this grown world?')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else alert('Could not load it (are you offline?)'); } }
-      else if (b.dataset.day1) { if (confirm('Erase this hill and start a Day 1 hill?')) { setWorld(S.freshCustoms(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
+      if (b.dataset.world) { if (await ask('Erase this hill and start this world?', 'Start it')) startWorld(b.dataset.world); }
+      else if (b.dataset.evo) { if (await ask('Replace this hill with this grown world?', 'Replace it')) { if (await loadStarter(b.dataset.evo)) menu.style.display = 'none'; else tell('Could not load it (are you offline?)'); } }
+      else if (b.dataset.day1) { if (await ask('Erase this hill and start a Day 1 hill?', 'Start over')) { setWorld(S.freshCustoms(S.createWorld(b.dataset.day1 === 'best' ? S.BEST_SEED : (Date.now() & 0x7fffffff) || 9))); save(); menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; } }
     };
   } else if (menuTab === 'workshop') {
     renderWorkshop(mbody, { pal, portrait, look: S.previewMote, say: t => showHint('', t), drop: (design, count) => { dropCount = count || 3; dropDesign = design; menu.style.display = 'none'; paused = false; $('bPause').textContent = '⏸'; setTool('breed'); showHint('', `Tap the hill to drop in ${design.name || 'your creature'}.`); } });
@@ -948,7 +1001,7 @@ function setWorld(nw) {
   if (matchMedia('(pointer:coarse)').matches && w.maxPop > 450) w.maxPop = 450;
   insp.style.display = 'none'; updChip();
 }
-function importStr(s) { try { const nw = S.deserialize(s); setWorld(nw); save(); menu.style.display = 'none'; } catch (e) { alert('That does not look like a hill.'); } }
+function importStr(s) { try { const nw = S.deserialize(s); setWorld(nw); save(); menu.style.display = 'none'; } catch (e) { tell('That does not look like a hill.'); } }
 function drawGraph() {
   const g = $('graph'); if (!g) return;
   const cw = g.clientWidth, ch = g.clientHeight; g.width = cw * dpr; g.height = ch * dpr;
@@ -1385,13 +1438,25 @@ function drawSquiggle(m, dtv) {
     for (let i = 0; i < n; i++) {
       const t = n > 1 ? i / (n - 1) : 0;
       PR[i] = m.r * build(i, n) * (1 - m.taper * thin * 0.75 * t) * plump * (1 + 0.04 * Math.sin(w.t * 2.1 + m.id - i * 0.75));       // a slow breath running down the body
-      const off = Math.sin(m.ph - i * 0.9) * m.wamp * (m.wet ? 0.55 : 0.14) * PR[i] * (0.25 + 0.75 * mv) * t;   // a swimmer ripples; a crawler mostly holds its line
+      const off = Math.sin(m.ph - i * 0.9) * m.wamp * (m.wet ? 0.55 : 0.02) * PR[i] * (0.25 + 0.75 * mv) * t;   // a swimmer ripples; a crawler mostly holds its line
       PX[i] -= Math.sin(PA[i]) * off; PY[i] += Math.cos(PA[i]) * off;
     }
   }
   const fine = cam.z >= 0.95;                           // the fine detail only once you are close enough to see it
   const hairy = cam.z >= HAIRY;                         // and the fuzz (hairs, thorns, little legs) only close up
-  drawShadow(m, n);
+  if (ctx.canvas === cv) {                                 // legs step by ground actually covered on screen, so feet never skate
+    const moved = m.lx === undefined ? 0 : Math.hypot(m.x - m.lx, m.y - m.ly); m.lx = m.x; m.ly = m.y;
+    if (moved < 25) m.stride = (m.stride || 0) + Math.min(moved, m.r * 0.55);        // fast-forward must not turn legs into a blur
+    if (dtv > 0) m.amp = (m.amp || 0) + (Math.min(1, moved / dtv / 14) - (m.amp || 0)) * Math.min(1, dtv * 9);       // standing still, all feet come down
+  }
+  if (!w.hill) drawShadow(m, n);
+  // up on its legs: the whole body rides clear of whatever it walks on, and the feet reach down to it
+  const standing = !m.wet && !(m.fall > 40) && (m.gx || m.gy);
+  m.lift = (m.lift || 0) + ((standing ? m.r * 0.6 : 0) - (m.lift || 0)) * Math.min(1, dtv * 8);
+  ctx.save(); ctx.translate(-(m.gx || 0) * m.lift, -(m.gy || 0) * m.lift);
+  if (w.hill) {                                          // in the hill we see them from the side
+    drawSide(kit(m, n)); if (m.job && cam.z >= 0.7) drawSash(m, n); ctx.restore(); return;
+  }
   if (m.arms > 0) drawArms(m, n, dtv);
   if (m.limbs > 0) {
     const len = m.r * (0.65 + m.limbLen * 1.35), thick = Math.max(0.9, m.r * 0.3);
@@ -1435,6 +1500,7 @@ function drawSquiggle(m, dtv) {
   }
   if (fine) drawCrest(m, n);
   face(m);
+  ctx.restore();
 }
 // a town worker wears its job's colour as a sash just behind the head
 function drawSash(m, n) {
@@ -1453,6 +1519,15 @@ function build(i, n) {
 // walls are pebbles, farms are tilled soil with sprouts, nests are woven rings, granaries are clay pots
 function drawTile(t, x, y, h, stored, woven) {
   const c = CELL;
+  if (t === 2 && w.hill && !woven) {                      // a fungus bed: dark compost on the floor with caps standing up out of it
+    ctx.fillStyle = '#3d2a1b'; ctx.beginPath(); ctx.ellipse(x + c / 2, y + c, c * 0.62, 3.6, 0, Math.PI, 0); ctx.fill();
+    for (let k = 0; k < 3; k++) {
+      const px = x + 2.5 + k * 4.2 + (h * (k + 2)) % 3, tall = 3.5 + (h * (k + 5)) % 5, sway = ((h + k) % 3 - 1) * 0.8, py = y + c - 2 - tall;
+      ctx.strokeStyle = '#d9cbaa'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px, y + c - 1); ctx.lineTo(px + sway, py); ctx.stroke();
+      ctx.fillStyle = (h + k) % 4 === 0 ? '#c96f52' : '#c2a15c'; ctx.beginPath(); ctx.ellipse(px + sway, py, 2.7, 2.1, 0, Math.PI, 0); ctx.fill();
+    }
+    return;
+  }
   if (woven && t === 1) { wallKnot(ctx, x, y, c, h, cam.z >= STONEWORK); return; }
   if (woven && t === 2) { mossBed(ctx, x, y, c, h, cam.z >= STONEWORK); return; }
   if (cam.z < STONEWORK) {                               // from further off: walls join into clean lines, the rest sits quietly inside
@@ -1697,7 +1772,28 @@ function draw() {
   drawEggs(true);
   if (cam.z >= 0.45) { drawBiteFx(); drawLeech(); }
   drawPlacesOver(ctx, w); drawQueens(); drawWeather(ctx, w);
-  for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
+  for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dtv; if (f.t > 0.7) { fx.splice(i, 1); continue; } const k = f.t / 0.7; ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 3 / cam.z + 1;
+    if (f.bolt || f.rock) {                                // a bolt, or a burning rock, from the top of the sky to the spot
+      const top = f.y - 760; ctx.beginPath(); ctx.moveTo(f.x + (f.rock ? 180 : 0), top);
+      if (f.bolt) for (let s = 1; s <= 8; s++) ctx.lineTo(f.x + (s < 8 ? Math.sin(s * 91.7 + f.y) * 22 : 0), top + (f.y - top) * s / 8); else ctx.lineTo(f.x, f.y);
+      ctx.lineWidth = (f.rock ? 14 : 4) * (1 - k) + 1; ctx.stroke(); continue;
+    }
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.3 + 0.9 * k), 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(${f.c},${0.25 * (1 - k)})`; ctx.fill(); }
+  const sel = selId && w.hill ? w.byId.get(selId) : null;           // who you are watching knows the way home: show it
+  if (sel && !sel.dead && sel.home) {
+    const [hx, hy] = sel.home; ctx.strokeStyle = sel.homing ? 'rgba(255,200,90,0.95)' : 'rgba(255,200,90,0.45)'; ctx.lineWidth = 2 / cam.z + 0.3;
+    ctx.setLineDash([4 / cam.z, 7 / cam.z]); ctx.beginPath(); ctx.moveTo(sel.x, sel.y); ctx.lineTo(hx, hy); ctx.stroke(); ctx.setLineDash([]);
+    const s = 9 / cam.z + 2; ctx.beginPath(); ctx.moveTo(hx - s, hy); ctx.lineTo(hx, hy - s); ctx.lineTo(hx + s, hy); ctx.moveTo(hx - s * 0.65, hy - s * 0.35); ctx.lineTo(hx - s * 0.65, hy + s * 0.75); ctx.lineTo(hx + s * 0.65, hy + s * 0.75); ctx.lineTo(hx + s * 0.65, hy - s * 0.35); ctx.stroke();
+  }
+  if (w.hill && painting && (tool === 'farm' || tool === 'nest' || tool === 'granary')) {      // before you let go: this is where they will stand
+    ctx.fillStyle = 'rgba(255,225,130,0.45)'; for (const i of S.landing(w, painting.x, painting.y, BR())) ctx.fillRect((i % S.GN) * S.CELL - S.R, Math.floor(i / S.GN) * S.CELL - S.R + S.CELL - 5, S.CELL, 5);
+  }
+  if (w.hill && pending && (tool === 'spark' || tool === 'breed')) {          // and where a new arrival will come down
+    const [px, py] = s2w(pending.x, pending.y), k = S.cidx(px, py); let y = py;
+    if (k >= 0 && w.st[k] === 0) for (let n = 0; n < 60; n++) { const j = S.cidx(px, y + S.CELL); if (j < 0 || w.st[j] !== 0) break; y += S.CELL; }
+    ctx.strokeStyle = 'rgba(255,235,170,0.9)'; ctx.lineWidth = 2 / cam.z + 0.5; ctx.setLineDash([5 / cam.z, 5 / cam.z]); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, y); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.ellipse(px, y + 5, 16, 6, 0, 0, 6.2832); ctx.stroke();
+  }
+  if (painting && tool !== 'look' && !TAP_ONLY.has(tool)) { ctx.strokeStyle = 'rgba(255,245,215,0.85)'; ctx.lineWidth = 2 / cam.z; ctx.setLineDash([7 / cam.z, 5 / cam.z]); ctx.beginPath(); ctx.arc(painting.x, painting.y, BR(), 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }      // where the brush is
   if (w.steer && w.steer.on && !w.steer.stick) { ctx.strokeStyle = 'rgba(236,228,200,0.8)'; ctx.lineWidth = 1.6 / cam.z + 0.4; ctx.beginPath(); ctx.arc(w.steer.x, w.steer.y, 7 + Math.sin(performance.now() / 130) * 1.5, 0, 7); ctx.stroke(); }
   if (layers.land) drawHouses(ctx, w, cam);      // names over towns, war lines, parties on the road
   director.draw(ctx);                            // who the camera is talking about

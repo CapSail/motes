@@ -20,16 +20,21 @@ const EARTH = {
 const earthOf = w => EARTH[w.habitat] || EARTH.wild;
 
 export function hillPath() { const p = new Path2D(); p.roundRect(LEFT, TOP, W, BOTTOM - TOP, 22); return p; }
-export const fitHill = (vw, vh) => Math.min(vw / (W + 40), vh / (BOTTOM - TOP + 40));
+// The whole hill if that is big enough to enjoy; otherwise closer in, with the rest a drag away. Upright phones fill the
+// height between the buttons, sideways ones fill the width.
+export const fitHill = (vw, vh) => {
+  const wide = W + 40, tall = BOTTOM - TOP + 40, all = Math.min(vw / wide, vh / tall);
+  return Math.max(all, vh > vw ? Math.min(vw / (wide * 0.62), (vh - 190) / tall) : Math.min(vw / wide, vh / (tall * 0.6)));
+};
 
 // ---------- the back wall of the tunnels, painted once for each kind of earth ----------
 const BACKS = new Map();
 function backWall(w) {
   const key = w.habitat || 'wild'; let c = BACKS.get(key); if (c) return c;
-  c = document.createElement('canvas'); c.width = 406; c.height = 476;
+  c = document.createElement('canvas'); c.width = 658; c.height = 476;
   const g = c.getContext('2d'), E = earthOf(w);
   for (let k = 0; k < 5; k++) { g.fillStyle = mix(E[k], [0, 0, 0], 0.62); g.fillRect(0, k * c.height / 5 - 6, c.width, c.height / 5 + 12); }
-  for (let k = 0; k < 900; k++) { g.fillStyle = hash(k) > 0.5 ? 'rgba(255,230,190,0.05)' : 'rgba(0,0,0,0.14)'; g.beginPath(); g.ellipse(hash(k + 1) * c.width, hash(k + 2) * c.height, 1 + hash(k + 3) * 5, 1 + hash(k + 4) * 3, hash(k + 5) * 3, 0, 7); g.fill(); }
+  for (let k = 0; k < 1450; k++) { g.fillStyle = hash(k) > 0.5 ? 'rgba(255,230,190,0.05)' : 'rgba(0,0,0,0.14)'; g.beginPath(); g.ellipse(hash(k + 1) * c.width, hash(k + 2) * c.height, 1 + hash(k + 3) * 5, 1 + hash(k + 4) * 3, hash(k + 5) * 3, 0, 7); g.fill(); }
   BACKS.set(key, c); return c;
 }
 export function drawBackdrop(c, w) {

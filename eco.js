@@ -136,9 +136,15 @@ const YARD = [[2, 1], [-2, -1], [-1, 2], [1, -2], [2, -1], [-2, 1], [1, 2], [-1,
   [5, 3], [-5, -3], [3, -5], [-3, 5], [6, 4], [-6, -4], [4, -6], [-4, 6], [8, 1], [-8, -1], [1, -8], [-1, 8], [5, 5], [-5, -5], [5, -5], [-5, 5]];   // and cities
 const yards = t => (t.r >= 140 ? YARD.length : t.r >= 100 ? 26 : 16);
 const yardCell = (t, k) => (Math.floor(t.i / A.GN) + YARD[k][1]) * A.GN + (t.i % A.GN) + YARD[k][0];
+// in the hill a yard is the floor below the spot: no beds in mid-air, and none piled on each other
+function yardGround(w, t, k) {
+  let i = yardCell(t, k); if (!w.hill) return i;
+  for (let q = 0; q < 6 && w.st[i] === 0 && w.st[i + A.GN] === 0; q++) i += A.GN;
+  const under = w.st[i + A.GN]; return (w.st[i] === 0 || w.st[i] === 2) && (under === 1 || under === 5) ? i : -1;
+}
 function yardSpot(w, t) {                              // the town's own fields: mend one, or sow the next
   if (t.k) return -1; let n = 0, free = -1;
-  for (let k = 0; k < yards(t); k++) { const i = yardCell(t, k); if (w.st[i] === 2 && w.own[i] === t.ln) { n++; if (w.hp[i] < 110) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
+  const seen = new Set(); for (let k = 0; k < yards(t); k++) { const i = yardGround(w, t, k); if (i < 0 || seen.has(i)) continue; seen.add(i); if (w.st[i] === 2 && w.own[i] === t.ln) { n++; if (w.hp[i] < 110) return i; } else if (free < 0 && w.st[i] === 0) free = i; }
   return n < (t.r >= 140 ? 24 : t.r >= 100 ? 14 : 8) ? free : -1;
 }
 // where a creature's own wish to build is allowed to land: walls go on its town's ring, nests go tight together
@@ -161,7 +167,7 @@ export function ecoRaise(w, i, ln, r, g, cap, nests, hp, k) {
 }
 export const ecoOurs = (w, m, ln) => { const t = myTown(w, m); return !!t && t.ln === ln; };
 
-export const townYards = t => Array.from({ length: yards(t) }, (_, k) => yardCell(t, k));
+export const townYards = (w, t) => [...new Set(Array.from({ length: yards(t) }, (_, k) => yardGround(w, t, k)))].filter(i => i >= 0);
 export const townNests = (w, t) => ALL_SPOTS.slice(0, spotCount(t)).map((_, k) => spot(t, k)).filter(i => w.st[i] === 3 && w.own[i] === t.ln);
 
 // ---------- packs ----------

@@ -130,6 +130,25 @@ export function guideHTML() {
 <li>Tap any creature to meet it. Tap the clapperboard up top to let the hill film itself.</li>
 </ul></details>
 
+<details><summary>What's new</summary>
+<ul>
+<li><b>A much wider hill.</b> Over half as much room again, with the camera framed for an upright or a sideways phone. A hill you already had grows new meadow and earth on both sides.</li>
+<li><b>Faces up.</b> Eyes ride the top side, so nobody walks with one under their chin.</li>
+<li><b>Smoother.</b> Motion glides between steps, in Director too. Loose food and falling water pour instead of hopping.</li>
+<li><b>Food sinks.</b> Drop it in water and it goes under, where swimmers can graze it.</li>
+<li><b>Dig as you drive.</b> A creature you drive tunnels through any dirt you push it into.</li>
+<li><b>New driving controls.</b> The stick comes to your thumb, with Bite, Dash and Build beside it. Keyboard: WASD or arrows, Space to bite, Shift to dash, B to build, Esc to let go.</li>
+<li><b>Seen from the side.</b> Everyone walks in profile: back and shell up, belly and legs down, jaws and one watchful eye out front.</li>
+<li><b>Real legs.</b> Everyone stands up on thick jointed legs and walks properly: feet plant, then swing ahead, in turn down the body.</li>
+<li><b>Room of their own.</b> Long bodies take up space now, so they crowd and squeeze past instead of lying across each other.</li>
+<li><b>Building that makes sense.</b> Farms, nests and stores go down on a floor, and farms are fungus beds. Dig under one and it drops. New life dropped on dirt gets a pocket, and lightning and meteors come from the sky.</li>
+<li><b>They answer you.</b> Flag dirt anywhere and the way to it gets flagged too, and the diggers (anyone with scoop or rake hands) come and dig. Food you drop draws the peckish, they scatter from lightning and meteors, and they step out of poison. A marker shows where things will land before you let go.</li>
+<li><b>Common sense.</b> They run from a hungry hunter along the tunnels, give the sick a wide berth, and head home to lie low when hurt or ill.</li>
+<li><b>They remember.</b> Nest keepers turn back when they stray too far. A hungry one returns to the chamber where it last ate, steers clear of where it got hurt, and wanders to chambers it has not seen lately. Tap one to see the dotted line home.</li>
+<li><b>One-tap Build.</b> Everything you can place is on one palette, with a ring showing your brush.</li>
+</ul>
+</details>
+
 <details><summary>The ant hill</summary>
 <ul>
 <li><b>Meadow on top, earth below.</b> Tunnels and chambers run down from the shafts. It is a slice through the hill, so up is up.</li>
