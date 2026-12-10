@@ -20,10 +20,6 @@ export function drawSide(k) {
   const seg = (i, u) => { let nx = -Math.sin(PA[i]), ny = Math.cos(PA[i]); if (nx * ux + ny * uy < 0) { nx = -nx; ny = -ny; } return [PX[i] + nx * u * PR[i], PY[i] + ny * u * PR[i]]; };
   const tall = i => TALL[s](n > 1 ? i / (n - 1) : 0) * 1.08;
 
-  if ((m.gx || m.gy) && !m.wet && !(m.fall > 40)) {            // a flat shadow on the ground it stands on
-    const j = n >> 1, down = PR[j] * 1.7 + (m.lift || 0);
-    oval(c, (m.x + PX[j]) / 2 - ux * down, (m.y + PY[j]) / 2 - uy * down, Math.hypot(m.x - PX[n - 1], m.y - PY[n - 1]) * 0.55 + r * 0.9, r * 0.3, Math.atan2(sw, ch), 'rgba(0,0,0,0.34)');
-  }
   // legs always hang toward the belly, whether it is walking, swimming or falling
   const was = [m.gx, m.gy, m.wet, m.fall]; m.gx = -ux; m.gy = -uy; if (was[2] || was[3] > 40) m.stride = (m.stride || 0) + 0.4 * r * 0.1; m.wet = false; m.fall = 0;
   if (LEGS[s]) for (const i of LEGS[s](n)) if (i < n) legs(k, i, s === 4 ? 1.1 : 1.35, T.dark, r * 0.2, i === 0 ? 0.35 : i > 2 ? -0.35 : 0, tall(i) * 0.8);

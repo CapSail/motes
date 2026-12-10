@@ -90,7 +90,7 @@ var wasUpright = false;
 function resize() {
   W = innerWidth; H = innerHeight;
   const phone = matchMedia('(pointer:coarse)').matches;
-  dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
+  dpr = Math.min(devicePixelRatio || 1, phone ? 1.25 : 2);
   cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
   const upright = H > W;
   if (W > 50 && H > 50 && (!fitted || (upright !== wasUpright && !follow))) { cam.z = fitHill(W, H); fitted = true; wasUpright = upright; }      // turning the phone frames the hill again
@@ -1713,7 +1713,7 @@ let dtv = 0.016;
 // Smoothness. The scenery and each creature are drawn onto pictures of their own and stamped onto the screen.
 // Only a share of them is redrawn each frame, so a full hill costs a phone little more than a quiet one.
 const scene = document.createElement('canvas'), sceneCtx = scene.getContext('2d');
-let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, spriteDraw = false;
+let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, holding = false, spriteDraw = false;
 const SPRITES = new WeakMap(), SPRITE_MAX = 340;
 function stampCreature(m, dtv) {
   const s = cam.z * dpr, ext = m.r * (0.8 * m.lenF * (m.segs - 1) + 4.5) + 4;
@@ -1723,7 +1723,7 @@ function stampCreature(m, dtv) {
   if (!p) { const c = document.createElement('canvas'); SPRITES.set(m, p = { c, g: c.getContext('2d'), s: 0, ext: 0, dt: 0 }); }
   p.dt += dtv;
   const own = m.id === selId || (w.steer && w.steer.id === m.id);      // the one you are watching moves every frame
-  if (own || !p.s || (frameNo + m.id) % share === 0 || ext > p.ext * 1.05 || s > p.s * 1.6 || s < p.s * 0.6) {
+  if (own || !p.s || (!holding && (frameNo + m.id) % share === 0) || ext > p.ext * 1.05 || s > p.s * 1.6 || s < p.s * 0.6) {
     const px = Math.ceil(2 * ext * s / 16) * 16;
     if (p.c.width !== px) p.c.width = p.c.height = px;
     p.s = s; p.ext = px / s / 2;
@@ -1739,7 +1739,7 @@ function stampCreature(m, dtv) {
 function draw() {
   frameNo++;
   const shaking = shake > 0.02, key = `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.z.toFixed(4)} ${W} ${H} ${dpr}`;
-  if (shaking || key !== sceneKey || frameNo % 4 === 0 || painting) {
+  if (shaking || key !== sceneKey || (frameNo % 8 === 0 && !holding) || painting) {
     sceneKey = key;
     if (scene.width !== cv.width || scene.height !== cv.height) { scene.width = cv.width; scene.height = cv.height; }
     const main = ctx; ctx = sceneCtx; try { drawScene(); } finally { ctx = main; }
@@ -1909,7 +1909,7 @@ let strain = 0;
 function frame(now) {
   if (now - last < 14) { requestAnimationFrame(frame); return; }      // 120 Hz screens: draw every other refresh, stay cool and even
   strain += (Math.min(100, now - last) - strain) * 0.05;
-  share = Math.max(1, Math.min(8, Math.ceil(seenNow / 32))); seenNow = 0;
+  share = Math.max(1, Math.min(16, Math.ceil(seenNow / 18))); seenNow = 0;
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!fitted || W !== innerWidth || H !== innerHeight) resize();
   if (catching) { requestAnimationFrame(frame); return; }      // the welcome-back card covers the dish; catchStep runs on its own
@@ -1918,6 +1918,7 @@ function frame(now) {
     const t0 = performance.now(); let n = 0;
     w.thinkMask = speed > 3 || strain > 24 ? 3 : 1;
     while (acc >= 0.05 && n < 60 && performance.now() - t0 < 7) { remember(); S.step(w, 0.05); acc -= 0.05; n++; }
+    holding = n > 0 && !holding && share > 2;      // a frame that just ran the hill leaves the redrawing to the next one
     if (acc > 0.5) acc = 0;
   }
   if (painting && tool !== 'look' && tool !== 'spark' && !catching && performance.now() - committedAt >= GRACE_MS) { S.paint(w, tool, painting.x, painting.y, BR(), Math.max(0.02, rdt)); if (tool === 'erase' || tool === 'food') S.cleanFood(w); }
