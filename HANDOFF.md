@@ -352,3 +352,5 @@ redrawn each frame. Keep new per-frame creature drawing inside `drawSquiggle`. F
 
 **Known:** founding hunter packs often die out in the first minutes (big omnivores mob them in narrow tunnels). Starvation with
 food around is a bit higher than in the dish. A long run can still dip hard after a plague.
+
+**2026-12-10:** this chat's role is in `CLAUDE.md` (kept on this PC only, not in the repo); live is `motes-v2.2.0-hill-27`. Cap's latest rules: the same detailed bug at every zoom (no blobby stand-ins), no shadows, smooth on the phone, and swimmers never haul in `spoil.js`.
