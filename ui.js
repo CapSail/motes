@@ -7,7 +7,8 @@ import { renderWorkshop } from './workshop.js';
 import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
-import { drawSide } from './side.js';
+import { drawSide, drawDistant } from './side.js';
+import { LEFT, RIGHT, TOP, BOTTOM } from './hill-shape.js';
 import { ask, askText, tell } from './dialog.js';
 import { drawFace } from './faces.js';
 import { ALGAE, drawWater } from './water.js';
@@ -1713,11 +1714,12 @@ let dtv = 0.016;
 // Smoothness. The scenery and each creature are drawn onto pictures of their own and stamped onto the screen.
 // Only a share of them is redrawn each frame, so a full hill costs a phone little more than a quiet one.
 const scene = document.createElement('canvas'), sceneCtx = scene.getContext('2d');
-let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, holding = false, spriteDraw = false;
+let frameNo = 0, sceneKey = '', seenNow = 0, share = 1, holding = false, crowd = 0, spriteDraw = false;
 const SPRITES = new WeakMap(), SPRITE_MAX = 340;
 function stampCreature(m, dtv) {
   const s = cam.z * dpr, ext = m.r * (0.8 * m.lenF * (m.segs - 1) + 4.5) + 4;
   seenNow++;
+  if (w.hill && crowd > 45 && cam.z < 1.3 && m.id !== selId && !(w.steer && w.steer.id === m.id)) { drawDistant(ctx, m, pal(m.hue, shade(m) + 6), pal(m.hue, shade(m) - 24)); return; }
   if (cam.z < 0.32 || 2 * ext * s > SPRITE_MAX) { drawSquiggle(m, dtv); return; }      // tiny silhouettes are cheap; very close up there are only a few
   let p = SPRITES.get(m);
   if (!p) { const c = document.createElement('canvas'); SPRITES.set(m, p = { c, g: c.getContext('2d'), s: 0, ext: 0, dt: 0 }); }
@@ -1906,10 +1908,18 @@ function unglide() {
   gliding.length = 0;
 }
 let strain = 0;
+// the view stops at the edges of the hill: no zooming or sliding out into empty black
+function keepInHill() {
+  if (!w.hill) return;
+  cam.z = Math.max(cam.z, W / (RIGHT - LEFT), H / (BOTTOM - TOP));
+  const hw = W / 2 / cam.z, hh = H / 2 / cam.z, top = 70 / cam.z, foot = 90 / cam.z;      // a little give, so the buttons never hide the sky or the deepest rooms
+  const fit = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  cam.x = fit(cam.x, LEFT + hw, RIGHT - hw); cam.y = fit(cam.y, TOP + hh - top, BOTTOM - hh + foot);
+}
 function frame(now) {
   if (now - last < 14) { requestAnimationFrame(frame); return; }      // 120 Hz screens: draw every other refresh, stay cool and even
   strain += (Math.min(100, now - last) - strain) * 0.05;
-  share = Math.max(1, Math.min(16, Math.ceil(seenNow / 18))); seenNow = 0;
+  share = Math.max(1, Math.min(16, Math.ceil(seenNow / 18))); crowd = seenNow; seenNow = 0;
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!fitted || W !== innerWidth || H !== innerHeight) resize();
   if (catching) { requestAnimationFrame(frame); return; }      // the welcome-back card covers the dish; catchStep runs on its own
@@ -1932,6 +1942,7 @@ function frame(now) {
   challengeTick(w);
   challengeBanner();
   steerTick();
+  keepInHill();
   dtv = rdt; try { draw(); } finally { if (w === world) unglide(); else gliding.length = 0; }
   if (now - hudT > 400) {
     hudT = now;
