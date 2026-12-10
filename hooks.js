@@ -13,6 +13,8 @@
 //   friendly(m, ln)       true if m should leave family ln's property alone
 //   save(w, out)          add your state to a saved dish
 //   load(w, saved)        read it back (saved is undefined for dishes from before you)
+//   dug(w, m)             a creature broke through a cell of earth
+//   died(w, m, why)       a creature has just died
 export const SYSTEMS = [];
 export const plug = s => { SYSTEMS.push(s); return s; };
 
@@ -21,5 +23,6 @@ const first = name => (a, b, c) => { for (const s of SYSTEMS) if (s[name]) { con
 
 export const hooks = {
   step: each('step'), land: each('land'), look: each('look'), see: each('see'), steer: each('steer'), save: each('save'), load: each('load'),
+  dug: each('dug'), died: each('died'),
   kin: first('kin'), pair: first('pair'), homeFor: first('homeFor'), raid: first('raid'), friendly: first('friendly'),
 };

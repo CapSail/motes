@@ -331,6 +331,7 @@ living alien anthill. Creatures must be believable underground (no fish, jellyfi
 | `bodies.js` | the twelve underground bodies |
 | `dialog.js` | in-page yes/no, name and notice boxes; never use `confirm`, `prompt` or `alert` |
 | `side.js` | draws every hill creature from the side (profile), using the leg kit in `bodies.js` |
+| `spoil.js` | the mound (dug soil carried up and heaped) and the empty shells of the dead (carried into heaps, mushrooms on old ones); plugs in through `hooks.js` (`dug`, `died`) and feeds nobody |
 | `hill-memory.js` | rooms a creature has seen, ate in or got hurt in; sick neighbours to avoid |
 
 A new part is a new file that calls `plug({ step, steer, save, load })`; add it to `sw.js`.

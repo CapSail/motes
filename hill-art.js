@@ -130,6 +130,25 @@ export function drawEarth(c, w) {
 export const staleEarth = () => { if (ART) ART.at = -1e9; };
 
 // ---------- the surface, work orders, loads and dust ----------
+// the heap the diggers have built, grain by grain
+function drawMound(c, w) {
+  const h = w.mound, earth = earthOf(w)[1], X = k => LEFT + (k + 0.5) * CELL;
+  for (let a = 0; a < COLS; a++) {
+    if (h[a] < 1) continue;
+    let b = a; while (b + 1 < COLS && h[b + 1] >= 1) b++;
+    const top = () => { c.moveTo(X(a) - CELL, GROUND + 2); c.lineTo(X(a) - CELL * 0.4, GROUND - h[a] * 0.55);
+      for (let k = a; k < b; k++) c.quadraticCurveTo(X(k), GROUND - h[k], X(k) + CELL / 2, GROUND - (h[k] + h[k + 1]) / 2);
+      c.quadraticCurveTo(X(b), GROUND - h[b], X(b) + CELL * 0.4, GROUND - h[b] * 0.55); c.lineTo(X(b) + CELL, GROUND + 2); };
+    c.fillStyle = mix(earth, [255, 214, 160], 0.1); c.beginPath(); top(); c.closePath(); c.fill();
+    c.strokeStyle = mix(earth, [255, 226, 180], 0.38); c.lineWidth = 2; c.beginPath(); top(); c.stroke();
+    for (let k = a; k <= b; k++) for (let j = 0; j < h[k] / 7; j++) {
+      c.fillStyle = (k + j) % 3 ? 'rgba(40,22,10,0.35)' : 'rgba(255,232,196,0.3)';
+      c.beginPath(); c.arc(X(k) + (hash(k * 13 + j) - 0.5) * CELL, GROUND - hash(k * 7 + j * 31) * h[k] * 0.82, 1.4 + hash(k + j * 5) * 1.5, 0, 6.2832); c.fill();
+    }
+    a = b;
+  }
+}
+
 export function drawSurface(c, w) {
   const q = w.rain || { str: 0, wind: 0, snow: 0 }, t = performance.now() / 1000, cold = (w.tempG || 0) < -0.4;
   const open = gx => w.st[GROUND_ROW * GN + gx] === 0;
@@ -145,6 +164,7 @@ export function drawSurface(c, w) {
     c.stroke();
   }
   if (q.snow > 0.01) { c.fillStyle = '#f2f7fb'; for (let gx = GX0; gx < GX0 + COLS; gx++) if (!open(gx)) { const x = gx * CELL - R; c.beginPath(); c.ellipse(x + CELL / 2, GROUND, CELL * 0.8, 1 + q.snow * 7 * (0.7 + 0.3 * hash(gx)), 0, Math.PI, 0); c.fill(); } }
+  if (w.mound) drawMound(c, w);
   for (const [x, width] of w.shafts || []) {                          // a ring of crumbs round every entrance
     for (const side of [-1, 1]) { const ex = x + side * (width / 2 + 12); c.fillStyle = mix(earthOf(w)[1], [255, 220, 170], 0.14); c.beginPath(); c.moveTo(ex - 16, GROUND + 1); c.quadraticCurveTo(ex - side * 3, GROUND - 15, ex + 16, GROUND + 1); c.fill(); }
   }

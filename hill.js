@@ -1,7 +1,7 @@
 // What happens in the hill each moment: digging, hauling, weather, gravity, and saving.
 // The shape lives in hill-shape.js and path finding in hill-paths.js; both are passed on from here.
 import { steer } from './hill-paths.js';
-import { plug } from './hooks.js';
+import { plug, hooks } from './hooks.js';
 import { SOIL, GX0, GY0, COLS, ROWS, GROUND_ROW, LEFT, RIGHT, GROUND, N, SOFT, openCell, findShafts, openList, at, solid } from './hill-shape.js';
 import { R, CELL, GN, cidx, spawnFood, rand } from './sim.js';
 import { setWater, addWater } from './water.js';
@@ -63,7 +63,7 @@ function chip(w, i, strength, m) {
   w.hp[i] = Math.max(0, w.hp[i] - strength);
   if (w.hp[i]) return;
   openSoil(w, i); w.counters.dug++; w.dust = [...(w.dust || []).slice(-11), [...at(i), w.t]];
-  if (m) m.dugT = w.t;
+  if (m) { m.dugT = w.t; hooks.dug(w, m); }
   if (rand() < 0.09) { const [x, y] = at(i); spawnFood(w, x, y, 0, 24); }      // a root worth eating
 }
 

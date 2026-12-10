@@ -18,6 +18,7 @@ import { housesInit } from './houses.js';
 import { cityInit } from './city.js';
 import { initGrowth } from './hill-life.js';
 import { callRain, SOIL, CAPACITY, LAYOUTS, GROUND, bareHill, buryRocks, carve, foodSpot, livingSpot, openSoil, fillSoil, setMark, linkMarks, isDigger, roomToDig } from './hill.js';
+import './spoil.js';
 import { setWater, copyWater, putWater, wetAt, ALGAE, aquaticBite } from './water.js';
 import { ecoInit, ecoDerive, ecoChain, ecoMates, ecoBegin, ecoScan, ecoMob, ecoReflex, ecoAct, ecoBuilt, ecoBitten, ecoBlood, ecoGraze, ecoRest, ecoCanBreed, ecoStep, ecoSample, ecoSoil, ecoLand, ecoSave, ecoLoad, layEgg, roleOf, ecoSite, ecoOurs, ecoKin, ecoReady, TOWN, PEST, GROOM, HUNT } from './eco.js';
 export const R = 700;                    // dish radius
@@ -689,6 +690,7 @@ function kill(w, m, why, killer) {
   if (m.fav) { jCheat(w, m, why); if (why !== 'old age') m.e = Math.max(m.e, m.cap * 0.35); return false; }
   if (w.mercy && (why === 'starved' || why === 'old age') && w.motes.length - w.deadN < 14) { m.e = m.cap * 0.5; m.age *= 0.6; return false; }
   m.dead = true; m.why = why; m.killer = killer || 0; w.deadN++;
+  hooks.died(w, m, why);
   w.counters.deaths++;
   if (m.sick > 0) { w.sick--; w.plagueDead++; }
   giveNut(w, m.x, m.y, NUT.body * (0.6 + m.r / 9));       // a body returns its minerals to the ground
@@ -828,7 +830,7 @@ function burrow(w, m, ch, sh, dt, steered) {
       if (dx * dx + dy * dy > rad * rad) continue;
       steered.digging = w.t;
       w.hp[i] = Math.max(0, w.hp[i] - bite);
-      if (!w.hp[i]) { openSoil(w, i); w.counters.dug++; m.e -= 0.2; milestone(w, 'dig', `${m.name} broke through into new ground.`); }
+      if (!w.hp[i]) { openSoil(w, i); w.counters.dug++; hooks.dug(w, m); m.e -= 0.2; milestone(w, 'dig', `${m.name} broke through into new ground.`); }
     }
 }
 function body(w, m, dt, tempG) {
@@ -1262,7 +1264,7 @@ function think(w, m, i, dtt) {
     if (ti >= 0 && w.st[ti] === SOIL) {                    // earth: claws take a bite when there is a reason to
       if ((isDigger(m) && (w.mark[ti] || (o[OUT.DIG] > 0.5 && m.crowd > 4 && rand() < 0.2 && (w.open || 0) < roomToDig(w)))) || (w.steer && w.steer.id === m.id)) {
         w.hp[ti] = Math.max(0, w.hp[ti] - (w.steer && w.steer.id === m.id ? 60 : 20)); m.e -= 0.5; m.cdD = 1.2;
-        if (!w.hp[ti]) { openSoil(w, ti); w.counters.dug++; if (w.steer && w.steer.id === m.id) { w.steer.dig = false; w.steer.did = 'dug'; } milestone(w, 'dig', `${m.name} broke through into new ground.`); }
+        if (!w.hp[ti]) { openSoil(w, ti); w.counters.dug++; hooks.dug(w, m); if (w.steer && w.steer.id === m.id) { w.steer.dig = false; w.steer.did = 'dug'; } milestone(w, 'dig', `${m.name} broke through into new ground.`); }
       } else m.cdD = 1;
     } else if (o[OUT.DIG] > 0.5 && ti >= 0 && w.st[ti] > 0 && w.st[ti] < 255 && w.hp[ti] < 255 && !(w.own[ti] && (w.own[ti] === m.ln || ecoOurs(w, m, w.own[ti]) || hooks.friendly(m, w.own[ti]) || (m.e > m.cap * 0.4 && !(w.steer && w.steer.id === m.id))))) { /* nobody tears down their own packs work, and only a hungry stranger bothers with another's: it takes several goes (yours, steering, just one) */ const mine = w.steer && w.steer.id === m.id; const slow = !mine && w.own[ti]; m.e -= 1; m.cdD = slow ? 3 : 1.2; if (slow && w.hp[ti] > 30) w.hp[ti] -= 30; else { w.st[ti] = 0; w.hp[ti] = 0; w.counters.dug++; if (mine) { w.steer.dig = false; w.steer.did = 'dug'; } w.stCount--; milestone(w, 'dig', `${m.name} tore down a structure.`); } }
   }

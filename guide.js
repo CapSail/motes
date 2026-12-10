@@ -132,6 +132,7 @@ export function guideHTML() {
 
 <details><summary>What's new</summary>
 <ul>
+<li><b>The hill keeps what happens to it.</b> Dig, live and die in it long enough and it shows.</li>
 <li><b>A much wider hill.</b> Over half as much room again, with the camera framed for an upright or a sideways phone. A hill you already had grows new meadow and earth on both sides.</li>
 <li><b>Faces up.</b> Eyes ride the top side, so nobody walks with one under their chin.</li>
 <li><b>Smoother.</b> Motion glides between steps, in Director too. Loose food and falling water pour instead of hopping.</li>

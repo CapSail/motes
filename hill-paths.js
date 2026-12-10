@@ -132,7 +132,7 @@ function downhill(w, d, x, y) {
   return at(i);
 }
 
-function go(w, m, ch, sh, d, kt, kr) {
+export function go(w, m, ch, sh, d, kt, kr) {
   const p = downhill(w, d, m.x, m.y); if (!p) return false;
   toward(m, ch, sh, p[0], p[1], kt, kr); return true;
 }

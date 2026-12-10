@@ -8,6 +8,7 @@ import { FEATURE_TEXT, isMonarch } from './features.js';
 import { makeDirector } from './director.js';
 import { drawBodyPlan, drawFarPlan, bodyShadow, hasOwnTail, dietRole, LEAF, HUNTER } from './bodies.js';
 import { drawSide } from './side.js';
+import { drawShells, drawPellet } from './spoil.js';
 import { LEFT, RIGHT, TOP, BOTTOM } from './hill-shape.js';
 import { ask, askText, tell } from './dialog.js';
 import { drawFace } from './faces.js';
@@ -1803,10 +1804,12 @@ function drawLife() {
   const nowMs = performance.now(), showG = layers.icons && cam.z >= 1.25;
   const vx0 = cam.x - W / 2 / cam.z - 40, vx1 = cam.x + W / 2 / cam.z + 40, vy0 = cam.y - H / 2 / cam.z - 40, vy1 = cam.y + H / 2 / cam.z + 40;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  drawShells(ctx, w, false, cam.z);
   for (const m of w.motes) {
     if (m.x < vx0 - 80 || m.x > vx1 + 80 || m.y < vy0 - 80 || m.y > vy1 + 80) continue;     // off screen: nothing to draw (keeps phones smooth)
     if (spot) ctx.globalAlpha = m.sp === spot ? 1 : 0.28; else if (m.lurk && m.id !== selId) ctx.globalAlpha = 0.5;      // lying in wait
         stampCreature(m, dtv);
+    drawPellet(ctx, m, cam.z);
     if (cam.z >= 0.8) drawMarkings(ctx, m);
     if (spot && m.sp === spot) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / cam.z + 0.5; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 2.2 + 4 + Math.sin(nowMs / 250) * 1.5, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
@@ -1824,6 +1827,7 @@ function drawLife() {
       if (gl) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.72; ctx.font = sz + 'px sans-serif'; ctx.fillText(gl, m.x + (m.fav ? sz * 0.5 : 0), m.y - m.r * 2.1 - 2); ctx.globalAlpha = ga; }
     }
   }
+  drawShells(ctx, w, true, cam.z);
   drawBusy(ctx, w);
   drawEggs(true);
   if (cam.z >= 0.45) { drawBiteFx(); drawLeech(); }
