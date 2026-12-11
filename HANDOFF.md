@@ -366,3 +366,13 @@ local branch `hill-28-parked` (never push it).
   tricks. Save format v2 (reads v1). Service worker cache `motes-x-2`.
 - Checks: `node scripts/test.mjs`, `node scripts/evolve.mjs 40 1 2 5`. Not yet tried on a real phone.
 - Cap's taste: the surprise of what a brain can do is the point. Never script evolution. Nothing may lag or glitch.
+- Live head `04e21c8` (adds: phone back gesture closes screens). Paused 2026-12-11 about 2:15 AM at 86% of the 5-hour window;
+  one-shot timer set for 5:07. Still to check: service worker registration (failed inside the desktop preview pane only,
+  sw.js itself serves 200), backup save/load and "new world" buttons, a real phone.
+
+## 2026-12-11 early morning polish
+- Word news is one note at a time now (it had been burying the evolution news); backup save/load, new world and offline
+  caching checked; tapped creatures are no longer hidden behind their card; narrow-phone top bar fits. Cache `motes-x-3`.
+- Brain size: upkeep cost 0.002 / 0.004 / 0.008 per neuron makes no difference over 2 hours (average about 5.5, and it can
+  fall back later). Bigger brains only learn faster, which is too small an edge. To make brains matter they need an
+  ability people can see. Ask Cap before adding one.

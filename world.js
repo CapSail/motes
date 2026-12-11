@@ -66,7 +66,7 @@ function makeHunter(w, p, from) {
 function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
 
 export function createWorld(seed = (Math.random() * 1e9) | 0) {
-  const w = { seed, rs: seed | 1, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0 };
+  const w = { seed, rs: seed | 1, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0 };
   const r = () => rng(w);
   // which berries are good here is different on every planet, and nobody is born knowing
   const order = [0, 1, 2, 3].sort(() => r() - 0.5);
@@ -391,13 +391,20 @@ export function step(w, dt) {
   if (w.tick % 400 === 0) {
     prune(w);
     if (w.hunters.length < 2) { let p, k = 0; do p = randomPoint(() => rng(w)); while (k++ < 80 && (!isLand(w, p) || w.people.some(m => dist(m.p, p) < 0.3))); makeHunter(w, p); }
-    for (let mn = 0; mn < 2; mn++) {
-      const d = dialects(w);
-      for (const v of d) { const word = v.words[mn]; if (word >= 0 && !w.firsts[`w${mn}:${word}:${v.key}`]) { w.firsts[`w${mn}:${word}:${v.key}`] = w.t; log(w, `Around ${v.name}, “${WORDS[word]}” now means ${MEANINGS[mn]}.`, v.p, 'word'); } }
-    }
+    wordNews(w);
   }
 }
 
+// say when a place settles on a word, and again only if it truly changes: never a running commentary
+function wordNews(w) {
+  for (const v of dialects(w)) for (let mn = 0; mn < 2; mn++) {
+    const word = v.words[mn]; if (word < 0 || w.t - w.talkAt < DAY * 2) continue;
+    const where = v.p.map(x => Math.round(x * 3)).join() + ':' + mn, was = w.talk[where];
+    if (was && (was[0] === word || w.t - was[1] < DAY * 8)) continue;
+    w.talk[where] = [word, w.t]; w.talkAt = w.t;
+    log(w, `Around ${v.name}, “${WORDS[word]}” now means ${MEANINGS[mn]}.`, v.p, 'word');
+  }
+}
 // ---------- evolution, and telling you about it ----------
 function newborn(w, kid) {
   const g = kid.mind.g;
@@ -472,7 +479,7 @@ export function dialects(w) {
 // ---------- keeping it ----------
 const r3 = v => Math.round(v * 1000) / 1000, arr = a => Array.from(a, r3);
 export function serialize(w) {
-  return JSON.stringify({ v: 2, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
+  return JSON.stringify({ v: 2, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
     bushes: w.bushes.map(b => [...arr(b.p), b.c, b.n, b.tree ? 1 : 0, r3(b.size), b.sea ? 1 : 0]), huts: w.huts, fires: w.fires, hunters: w.hunters,
     people: w.people.map(m => { const g = m.mind.g; return { ...m, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
       g: { ...g, w: packBorn(g) }, w: pack(m.mind.w), wo: pack(m.mind.wo), q: arr(m.mind.q), lex: arr(m.mind.lex) }; }) });
@@ -489,7 +496,8 @@ function oldBrain(flat) {
 }
 export function deserialize(str) {
   const d = JSON.parse(str); if (d.v !== 1 && d.v !== 2) throw new Error('not a world');
-  const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, ...d, byId: new Map(), drops: [], voices: [], fx: [], you: null };
+  const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, talk: {}, talkAt: 0, ...d, byId: new Map(), drops: [], voices: [], fx: [], you: null };
+  for (const k of Object.keys(w.firsts)) if (/^w\d:/.test(k)) delete w.firsts[k];   // earlier worlds kept one note per word forever
   w.bushes = d.bushes.map(a => ({ p: [a[0], a[1], a[2]], c: a[3], n: a[4], t: 0, tree: !!a[5], size: a[6], sea: !!a[7] }));
   w.people = d.people.map(o => {
     const g = old ? { ...o.g, n: 12, traits: 0, w: oldBrain(o.g.w) } : { ...o.g, w: unpack(o.g.w) }, mind = newMind(g, () => 0.5);

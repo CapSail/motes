@@ -298,6 +298,14 @@ function tap(sx, sy) {
     closeMind(); selId = 0; follow = false;
   }
   renderCard();
+  if (best && !follow) keepInView(best);
+}
+// if the card would sit on top of whoever was just tapped, bring them out into the open
+function keepInView(m) {
+  const el = $('card'); if (el.style.display !== 'block') return;
+  const q = proj(at(m));
+  const hidden = sideways() ? q[0] + liftX - el.offsetWidth / 2 > el.offsetLeft - 30 : q[1] + liftY - Math.max(0, H_ / 2 - (el.offsetTop + 70) / 2) > el.offsetTop - 30;
+  if (hidden) goTo(m.p);
 }
 const ptrs = new Map(); let down = null, pinch = null;
 cv.addEventListener('pointerdown', e => {
@@ -420,7 +428,7 @@ function mindText(m) {
 // ---------- pages ----------
 let page = '', trail = [];
 const TITLES = { menu: 'Motes X', evo: 'Evolution', family: 'Family', gift: 'Give a gift', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
-const STILL = new Set(['menu', 'settings', 'family', 'gift']);          // the world waits while you are on these
+const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
@@ -611,7 +619,7 @@ function frame(now) {
   if (!paused && !STILL.has(page)) {
     acc = Math.min(acc + dt * speed, 0.5);
     const t0 = performance.now();
-    while (acc >= 0.05 && performance.now() - t0 < 24) { remember(); W.step(w, 0.05); acc -= 0.05; }
+    while (acc >= 0.05 && performance.now() - t0 < 9) { remember(); W.step(w, 0.05); acc -= 0.05; }
   }
   glide(Math.min(1, acc / 0.05));
   if (page) return;                                                  // pages cover the whole screen
