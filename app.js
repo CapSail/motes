@@ -175,7 +175,7 @@ $('toast').onclick = () => { if (!toastItem) return; const n = toastItem; $('toa
 function visit(p, id) {
   const m = id && w.byId.get(id);
   closePage(); closeMind();
-  selId = m ? m.id : 0; follow = !!m; goTo(m ? m.p : p, R_NEAR()); renderCard();
+  selId = m ? m.id : 0; follow = !!m; goTo(m ? m.p : p, R_NEAR()); renderCard(); if (m) hold();
 }
 const BIG = new Set(['evo', 'kind', 'season', 'first']);
 function news() {
@@ -290,7 +290,7 @@ function tap(sx, sy) {
   let best = null, bd = Math.max(30, cam.R * 0.011);
   for (const m of w.people) { const q = proj(at(m)); if (q[2] < 0.2) continue; const d = Math.hypot(q[0] - sx, q[1] - cam.R * 0.006 - sy); if (d < bd) { bd = d; best = m; } }
   if (best) {
-    selId = best.id; tone(500, 760, 0.08, 'triangle', 0.05); if (follow || mindOpen) { follow = true; cam.goalC = best.p; }
+    selId = best.id; hold(); tone(500, 760, 0.08, 'triangle', 0.05); if (follow || mindOpen) { follow = true; cam.goalC = best.p; }
     if (mindOpen) showMind(); else if (!store.get('motesx.mind')) toast('Tap <b>Mind</b> to see inside their head.');
   } else {
     const h = w.hunters.find(h => { const q = proj(at(h)); return Math.hypot(q[0] - sx, q[1] - sy) < 34; });
@@ -354,7 +354,7 @@ function openMind() {
   const m = w.byId.get(selId); if (!m) return;
   closePage(); mindOpen = true; store.set('motesx.mind', '1');
   $('mind').style.display = 'flex'; $('dock').style.visibility = 'hidden'; follow = true; goTo(m.p, Math.max(cam.R, R_NEAR() * 0.85));
-  showMind(); renderCard();
+  showMind(); renderCard(); hold();
 }
 function closeMind() {
   if (!mindOpen) return;
@@ -425,7 +425,7 @@ function openPage(name, back) {
   if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
   page = name; $('page').style.display = 'flex'; $('pTitle').textContent = TITLES[name]; $('pBack').style.visibility = trail.length ? 'visible' : 'hidden';
-  const b = $('body'); b.scrollTop = 0; b.innerHTML = PAGE[name](); paintPage(); renderCard();
+  const b = $('body'); b.scrollTop = 0; b.innerHTML = PAGE[name](); paintPage(); renderCard(); hold();
 }
 function closePage() { if (!page) return; page = ''; trail = []; $('page').style.display = 'none'; $('body').innerHTML = ''; renderCard(); }
 $('pClose').onclick = closePage;
@@ -551,6 +551,18 @@ $('body').onchange = async e => {
   else if (t.id === 'cCount') { try { localStorage.setItem('motes.countOpens', t.checked ? 'yes' : 'no'); } catch (_) { t.checked = false; toast('This browser could not save your privacy choice.'); return; } if (t.checked) countOpen(); }
   else if (t.id === 'sFile' && t.files[0]) { try { const nw = W.deserialize(await t.files[0].text()); closePage(); newWorld(nw); goTo(nw.people[0]?.p || nw.camps[0], R_NEAR()); toast('World loaded.'); } catch (_) { toast('That file is not a Motes X world.'); } }
 };
+
+// ---------- the phone's back gesture steps out of whatever is open, instead of leaving the app ----------
+let held = false;
+function hold() { if (!held) { held = true; history.pushState({ motes: 1 }, ''); } }
+addEventListener('popstate', () => {
+  held = false;
+  if (mindOpen) closeMind();
+  else if (page) { if (trail.length) openPage(trail.pop(), true); else closePage(); }
+  else if (selId) { selId = 0; follow = false; renderCard(); }
+  else return history.back();
+  if (page || mindOpen || selId) hold();
+});
 
 // ---------- first sight ----------
 function intro() {
