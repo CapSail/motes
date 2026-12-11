@@ -13,6 +13,14 @@ export const skin = (hue, l = 66, s = 72) => `hsl(${hue | 0} ${s}% ${l}%)`;
 // a person, feet at (x, y). s is half their height in pixels
 export function person(c, m, x, y, s, dir, t, day, now) {
   if (!m.wet) return body_(c, m, x, y, s, dir, t, day, now);
+  if (m.skills.has('raft')) {                               // afloat on a few lashed logs
+    const lit = 0.7 + 0.3 * day, bob = Math.sin(t * 2.1 + m.id) * s * 0.08;
+    c.strokeStyle = 'rgba(220,248,255,.6)'; c.lineWidth = Math.max(1, s * 0.1); c.beginPath(); c.ellipse(x - dir * s * 0.5, y + bob + s * 0.12, s * 1.5, s * 0.46, 0, 0, TAU); c.stroke();
+    c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) line(c, [x - s * 1.1, y - s * 0.22 + k * s * 0.24 + bob, x + s * 1.1, y - s * 0.22 + k * s * 0.24 + bob], `hsl(28 ${40 + k * 4}% ${(30 + (k % 2) * 8) * lit}%)`, s * 0.26);
+    for (const q of [-0.65, 0.65]) line(c, [x + q * s, y - s * 0.34 + bob, x + q * s, y + s * 0.38 + bob], `hsl(45 40% ${55 * lit}%)`, Math.max(1, s * 0.09));
+    return body_(c, m, x, y - s * 0.12 + bob, s, dir, t, day, now);
+  }
   // swimming, or floundering: only what is above the water shows
   c.save(); c.beginPath(); c.rect(x - s * 5, y - s * 8, s * 10, s * 7.4); c.clip();
   body_(c, m, x, y + s * 0.35, s, dir, t, day, now); c.restore();
@@ -24,12 +32,15 @@ export function person(c, m, x, y, s, dir, t, day, now) {
 function body_(c, m, x, y, s, dir, t, day, now) {
   const g = m.mind.g, has = k => (g.traits & TI[k]) !== 0, big = 1 + Math.max(0, Math.min(g.n - 3, 26)) * 0.014, lit = 0.7 + 0.3 * day, hue = g.hue;
   const body = skin(hue, 62 * lit, 70), dark = skin(hue, 24 * lit + 4, 45), pale = skin(hue, 82 * lit, 75), deep = skin((hue + 40) % 360, 44 * lit, 60);
+  const knows = k => !!m.skills?.has(k), drumming = m.drum > now, dancing = !drumming && m.dance > now, eureka = m.act === 'idea' && now - m.actT < 2.5;
   const act = now - m.actT < 0.9 ? m.act : null, walking = !m.asleep && m.v > 0.004, ph = m.walk;
   const young = Math.min(1, 0.62 + m.age / 260); s *= young;
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (has('glow') && day < 0.75) glow(c, x, y - s, s * 3.2, `${hueRgb(hue + 90)}`, (0.75 - day) * 0.7);
   let bob = walking ? Math.abs(Math.sin(ph)) * s * 0.16 : Math.sin(t * 2 + m.id) * s * 0.035;
   if (act === 'happy' || act === 'love') bob += Math.abs(Math.sin((now - m.actT) * 12)) * s * 0.7;
+  if (dancing) { bob += Math.abs(Math.sin(t * 7 + m.id)) * s * 0.45; x += Math.sin(t * 3.5 + m.id) * s * 0.28; }
+  if (eureka) bob += Math.abs(Math.sin((now - m.actT) * 9)) * s * 0.6;
   if (act === 'hurt' || act === 'sick') x += Math.sin(t * 45) * s * 0.1;
   if (m.asleep) {                                            // curled up
     oval(c, x, y - s * 0.42, s * 0.9, s * 0.5, 0, body); ball(c, x + dir * s * 0.62, y - s * 0.55, s * 0.5, body);
@@ -40,6 +51,12 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   const hip = y - s * 0.55 - bob, hx = x + dir * s * 0.12, head = y - s * 1.5 - bob - s * (big - 1) * 0.5, hr = s * 0.68 * big;
   const swing = walking ? Math.sin(ph) : 0;
   if (g.tail) { c.beginPath(); c.moveTo(x - dir * s * 0.35, hip); c.quadraticCurveTo(x - dir * s * 1.1, hip + s * 0.1, x - dir * s * 1.0, hip - s * (0.55 + Math.sin(t * 3 + m.id) * 0.18)); c.strokeStyle = deep; c.lineWidth = s * 0.19; c.stroke(); }
+  if (knows('basket')) {
+    const bx = x - dir * s * 0.62, by = hip - s * 0.35;
+    for (let i = 0; i < m.stash; i++) ball(c, bx + (i - 1) * s * 0.18, by - s * 0.3, s * 0.15, BERRY[(m.id + i) % 3]);
+    c.beginPath(); c.moveTo(bx - s * 0.36, by - s * 0.28); c.lineTo(bx + s * 0.36, by - s * 0.28); c.lineTo(bx + s * 0.24, by + s * 0.34); c.lineTo(bx - s * 0.24, by + s * 0.34); c.closePath(); c.fillStyle = `hsl(34 58% ${42 * lit}%)`; c.fill();
+    line(c, [bx - s * 0.32, by - s * 0.06, bx + s * 0.32, by - s * 0.06], `hsl(34 50% ${28 * lit}%)`, Math.max(1, s * 0.08));
+  }
   if (has('wings')) for (const q of [-1, 1]) { const flap = Math.sin(t * (walking ? 16 : 5) + m.id) * 0.35; c.save(); c.translate(x + q * s * 0.3, hip - s * 0.5); c.rotate(q * (-0.55 + flap)); oval(c, q * s * 0.55, 0, s * 0.66, s * 0.3, 0, `rgba(205,235,255,${0.55 + 0.2 * lit})`); line(c, [0, 0, q * s * 1.0, -s * 0.04], 'rgba(90,130,200,.8)', Math.max(1, s * 0.06)); c.restore(); }
   if (has('spikes')) for (let k = 0; k < 5; k++) { const a = -1.9 + k * 0.52, bx = x - dir * Math.cos(a) * s * 0.46, by = hip - s * 0.2 + Math.sin(a) * s * 0.56; c.beginPath(); c.moveTo(bx - s * 0.04, by - s * 0.14); c.lineTo(bx - dir * s * 0.46, by - s * 0.1); c.lineTo(bx - s * 0.02, by + s * 0.14); c.fillStyle = skin((hue + 40) % 360, 78 * lit, 35); c.fill(); }
   for (const q of [-1, 1]) {                                 // legs
@@ -84,12 +101,49 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   if (act === 'eat' || act === 'sick') { ax = ex; ay = head + s * 0.42; }
   else if (act === 'share') { ax = x + dir * s * 1.0; ay = hip - s * 0.4; }
   else if (act === 'hit' || act === 'build') { const a = Math.sin((now - m.actT) * 16); ax = x + dir * s * (0.8 + a * 0.3); ay = hip - s * (0.7 + a * 0.5); }
+  if (dancing || eureka) { const a = Math.sin(t * 9 + m.id); ax = x + dir * s * (0.75 + a * 0.15); ay = head - s * (0.25 + a * 0.2); }
+  if (drumming) {
+    const dx = x + dir * s * 0.82, beat = Math.sin(t * 13) > 0;
+    oval(c, dx, y - s * 0.3, s * 0.46, s * 0.38, 0, `hsl(14 55% ${36 * lit}%)`); oval(c, dx, y - s * 0.6, s * 0.46, s * 0.18, 0, `hsl(40 55% ${78 * lit}%)`);
+    ax = dx - dir * s * 0.16; ay = y - s * (beat ? 0.66 : 1.05);
+    line(c, [x - dir * s * 0.1, hip - s * 0.42, dx + dir * s * 0.18, y - s * (beat ? 1.05 : 0.66)], body, s * 0.2);
+    c.fillStyle = '#fff3b0'; c.font = `${s * 0.75}px system-ui`;
+    for (const k of [0, 0.5]) { const q = (t * 0.8 + k + m.id * 0.31) % 1; c.globalAlpha = 1 - q; c.fillText(k ? '♫' : '♪', x + Math.sin(q * 6 + k * 7) * s * 1.2, head - s * (0.6 + q * 2.2)); }
+    c.globalAlpha = 1;
+  }
+  const spearing = knows('spear') && !m.carry && !drumming && !dancing;
+  if (spearing) {
+    const thrust = act === 'hit', px = thrust ? ax - dir * s * 0.5 : ax, py = thrust ? ay : ay + s * 0.5, qx = thrust ? ax + dir * s * 1.2 : ax + dir * s * 0.16, qy = thrust ? ay - s * 0.2 : ay - s * 1.9;
+    line(c, [px, py, qx, qy], `hsl(30 42% ${44 * lit}%)`, Math.max(1, s * 0.13));
+    const L = Math.hypot(qx - px, qy - py) || 1, ux = (qx - px) / L, uy = (qy - py) / L;
+    c.beginPath(); c.moveTo(qx + ux * s * 0.42, qy + uy * s * 0.42); c.lineTo(qx - uy * s * 0.18, qy + ux * s * 0.18); c.lineTo(qx + uy * s * 0.18, qy - ux * s * 0.18); c.closePath(); c.fillStyle = `hsl(210 20% ${82 * lit}%)`; c.fill();
+  }
   line(c, [x + dir * s * 0.3, hip - s * 0.42, ax, ay], body, s * 0.2); ball(c, ax, ay, s * 0.13, pale);
   if (m.carry) {
     if (m.carry.wood) { line(c, [ax - s * 0.5, ay + s * 0.2, ax + s * 0.5, ay - s * 0.35], skin(28, 34 * lit, 50), s * 0.2); line(c, [ax + s * 0.1, ay - s * 0.14, ax + s * 0.2, ay - s * 0.45], skin(28, 34 * lit, 50), s * 0.12); }
     else ball(c, ax, ay - s * 0.16, s * 0.19, BERRY[m.carry.seed]);
   }
   if (m.fav) { c.fillStyle = '#ffd34d'; c.font = `${s * 0.7}px system-ui`; c.fillText('★', hx, head - s * 1.45); }
+}
+
+// what is on their mind, read straight out of their head
+export function thought(c, x, y, r, icon, dot, t, id) {
+  const yy = y + Math.sin(t * 2.4 + id) * r * 0.12;
+  c.fillStyle = 'rgba(255,255,255,.94)';
+  ball(c, x - r * 0.75, yy + r * 1.5, r * 0.2, c.fillStyle); ball(c, x - r * 0.35, yy + r * 1.05, r * 0.32, c.fillStyle); ball(c, x, yy, r, c.fillStyle);
+  if (dot) { ball(c, x, yy, r * 0.5, dot); ball(c, x - r * 0.16, yy - r * 0.16, r * 0.14, '#fff'); return; }
+  c.font = `${r * 1.15}px system-ui`; c.fillStyle = '#111'; c.fillText(icon, x, yy + r * 0.08);
+}
+export function stone(c, x, y, s, k, day) {
+  const lit = 0.55 + 0.45 * day, h = s * (1.5 + (k % 3) * 0.28), w = s * 0.42;
+  oval(c, x, y, w * 1.25, w * 0.4, 0, 'rgba(0,0,0,.22)');
+  c.beginPath(); c.moveTo(x - w, y); c.lineTo(x - w * 0.82, y - h * 0.78); c.quadraticCurveTo(x - w * 0.2, y - h * 1.08, x + w * 0.74, y - h * 0.82); c.lineTo(x + w, y); c.closePath(); c.fillStyle = `hsl(220 10% ${(52 + (k % 2) * 8) * lit}%)`; c.fill();
+  line(c, [x - w * 0.5, y - h * 0.15, x - w * 0.42, y - h * 0.74], `hsl(220 14% ${72 * lit}%)`, Math.max(1, w * 0.22));
+}
+export function lantern(c, x, y, s, hue) {
+  glow(c, x, y, s * 4, '255,170,80', 0.55);
+  oval(c, x, y, s * 0.82, s, 0, '#ffb35c'); oval(c, x, y + s * 0.12, s * 0.44, s * 0.62, 0, '#fff1c2');
+  line(c, [x - s * 0.5, y + s, x + s * 0.5, y + s], skin(hue, 45, 60), Math.max(1, s * 0.22));
 }
 
 export function bubble(c, x, y, word, hue, age) {
@@ -166,7 +220,7 @@ export function makeDecor(seed) {
   for (let k = 0; k < 70000; k++) {
     const z = rnd() * 2 - 1, a = rnd() * TAU, q = Math.sqrt(1 - z * z), p = [Math.cos(a) * q, z, Math.sin(a) * q], h = height(seed, p);
     const roll = rnd(), size = 0.6 + rnd() * 0.8, tint = rnd();
-    if (h <= 0.003) continue;
+    if (h <= 0.003) { if (h < -0.05 && roll < 0.035) { const c = key(((p[0] + 1) * N) | 0, ((p[1] + 1) * N) | 0, ((p[2] + 1) * N) | 0); let list = cells.get(c); if (!list) cells.set(c, list = []); list.push({ p, kind: 5, size, tint }); } continue; }
     const m = moisture(seed, p), lat = Math.abs(p[1]);
     let kind = 0;                                                         // grass
     if (h > 0.4 || lat > 0.86) { if (roll > 0.3) continue; kind = 3; }     // pebbles up high and in the cold
@@ -184,12 +238,14 @@ export function makeDecor(seed) {
     draw(c, proj, cam, reach, R, dayAt, t, W, H) {
       const fade = Math.min(1, (R - 1500) / 700); if (fade <= 0) return;      // too small to see from higher up
       const u = R * 0.0034, lo = i => Math.max(0, ((cam.c[i] - reach + 1) * N) | 0), hi = i => ((cam.c[i] + reach + 1) * N) | 0;
-      const grass = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], ferns = [new Path2D(), new Path2D()], rest = [];
+      const grass = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], ferns = [new Path2D(), new Path2D()], rest = [], flies = [];
       for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) for (let z = lo(2); z <= hi(2); z++) {
         const list = cells.get(key(x, y, z)); if (!list) continue;
         for (const d of list) {
           const q = proj(d.p); if (q[2] < 0.2 || q[0] < -20 || q[0] > W + 20 || q[1] < -20 || q[1] > H + 20) continue;
           const X = q[0], Y = q[1], k = u * d.size, day = dayAt(d.p), sway = Math.sin(t * 1.6 + d.tint * 30) * k * 0.25;
+          if (d.kind === 5) { rest.push([d, X, Y, k, 0.6 + 0.4 * day, 0]); continue; }
+          if ((d.tint * 97) % 1 < (day > 0.65 && d.kind === 1 ? 0.3 : day < 0.35 && d.kind !== 1 ? 0.05 : 0)) flies.push([d, X, Y, k, day]);
           if (d.kind === 0) { const g = grass[(day < 0.5 ? 0 : 3) + ((d.tint * 3) | 0)]; for (const [dx, dy, lean] of BLADES) { g.moveTo(X + dx * k, Y); g.quadraticCurveTo(X + dx * k, Y - dy * k * 0.7, X + (dx + lean) * k + sway, Y - dy * k); } }
           else if (d.kind === 2) { const g = ferns[day < 0.5 ? 0 : 1]; for (let i = -2; i <= 2; i++) { g.moveTo(X, Y); g.quadraticCurveTo(X + i * k * 0.6, Y - k * 2.1 + Math.abs(i) * k * 0.4, X + i * k * 1.25 + sway, Y - k * 1.1 + Math.abs(i) * k * 0.45); } }
           else rest.push([d, X, Y, k, 0.6 + 0.4 * day, sway]);
@@ -201,9 +257,28 @@ export function makeDecor(seed) {
       c.lineWidth = Math.max(1, u * 0.32);
       ferns.forEach((g, i) => { c.strokeStyle = `hsl(145 45% ${28 * (i ? 1 : 0.68)}%)`; c.stroke(g); });
       for (const [d, X, Y, k, lit, sway] of rest) {
-        if (d.kind === 1) { line(c, [X, Y, X + sway, Y - k * 1.2], `hsl(110 40% ${30 * lit}%)`, Math.max(1, k * 0.2)); const col = `hsl(${d.tint < 0.33 ? 48 : d.tint < 0.66 ? 330 : 205} 85% ${72 * lit}%)`; for (let i = 0; i < 5; i++) ball(c, X + sway + Math.cos(i * 1.257) * k * 0.35, Y - k * 1.2 + Math.sin(i * 1.257) * k * 0.35, k * 0.26, col); ball(c, X + sway, Y - k * 1.2, k * 0.2, `hsl(40 90% ${55 * lit}%)`); }
+        if (d.kind === 5) {                                     // something lives under there, and now and then it jumps
+          const q = (t / 11 + d.tint * 7) % 1;
+          if (q > 0.12) continue;
+          const a = q / 0.12, fx = X + (a - 0.5) * k * 6, fy = Y - Math.sin(a * Math.PI) * k * 4;
+          c.strokeStyle = `rgba(225,250,255,${0.7 * (1 - a)})`; c.lineWidth = Math.max(1, k * 0.2); c.beginPath(); c.ellipse(X - k * 3, Y, k * (0.6 + a * 2.4), k * (0.24 + a * 0.9), 0, 0, TAU); c.stroke();
+          oval(c, fx, fy, k * 0.95, k * 0.4, (a - 0.5) * 2.2, `hsl(${190 + d.tint * 40} 60% ${72 * lit}%)`);
+          const tx = fx - Math.cos((a - 0.5) * 2.2) * k * 1.1, ty = fy - Math.sin((a - 0.5) * 2.2) * k * 1.1; oval(c, tx, ty, k * 0.26, k * 0.5, (a - 0.5) * 2.2, `hsl(${190 + d.tint * 40} 60% ${58 * lit}%)`);
+        }
+        else if (d.kind === 1) { line(c, [X, Y, X + sway, Y - k * 1.2], `hsl(110 40% ${30 * lit}%)`, Math.max(1, k * 0.2)); const col = `hsl(${d.tint < 0.33 ? 48 : d.tint < 0.66 ? 330 : 205} 85% ${72 * lit}%)`; for (let i = 0; i < 5; i++) ball(c, X + sway + Math.cos(i * 1.257) * k * 0.35, Y - k * 1.2 + Math.sin(i * 1.257) * k * 0.35, k * 0.26, col); ball(c, X + sway, Y - k * 1.2, k * 0.2, `hsl(40 90% ${55 * lit}%)`); }
         else if (d.kind === 3) { oval(c, X, Y - k * 0.3, k * 0.8, k * 0.5, d.tint - 0.5, `hsl(${25 + d.tint * 20} 12% ${42 * lit}%)`); oval(c, X - k * 0.2, Y - k * 0.48, k * 0.38, k * 0.2, d.tint - 0.5, `hsl(30 14% ${62 * lit}%)`); }
         else { line(c, [X, Y, X, Y - k * 1.6, X - k * 0.6, Y - k * 2.1], `hsl(60 30% ${36 * lit}%)`, Math.max(1, k * 0.3)); line(c, [X, Y - k, X + k * 0.6, Y - k * 1.5], `hsl(60 30% ${36 * lit}%)`, Math.max(1, k * 0.22)); }
+      }
+      for (const [d, X, Y, k, day] of flies) {
+        const a = d.tint * 40;
+        if (day > 0.5) {
+          const x = X + Math.sin(t * 0.9 + a) * k * 3.2 + Math.sin(t * 2.3 + a) * k, y = Y - k * 3.4 + Math.cos(t * 1.7 + a) * k * 1.1, flap = Math.abs(Math.sin(t * 13 + a)), col = `hsl(${(d.tint * 3600) % 360} 88% 68%)`;
+          for (const q of [-1, 1]) oval(c, x + q * k * 0.34 * (0.35 + flap), y, k * 0.42 * (0.3 + flap), k * 0.52, q * 0.5, col);
+          line(c, [x, y - k * 0.35, x, y + k * 0.35], '#2a1c30', Math.max(1, k * 0.16));
+        } else {
+          const x = X + Math.sin(t * 0.6 + a) * k * 4, y = Y - k * 2.5 + Math.sin(t * 1.1 + a * 2) * k * 2, on = Math.max(0, Math.sin(t * 1.9 + a * 3));
+          c.globalAlpha = fade * on * 0.28; ball(c, x, y, k * 1.5, '#e9ff7a'); c.globalAlpha = fade * on; ball(c, x, y, Math.max(1, k * 0.34), '#faffd0'); c.globalAlpha = fade;
+        }
       }
       c.restore();
     },

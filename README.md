@@ -14,7 +14,11 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Words.** Eight sounds with no meanings. Each village settles on its own, and you can teach yours.
 - **Evolution.** Children get a mix of both parents' brains and bodies, with mistakes. Brains can gain neurons (now and then a genius), and eight new body parts can turn up: webbed feet, night eyes, big eyes, wings, fur, leaf skin, spines, a glow. Each helps and costs something. People who share them become a named kind.
 - **Watching it happen.** The Evolve page charts brains and bodies over time. Every person has a family tree. Open a mind and play tricks on its senses. Give someone a gift and see whether it spreads.
-- **Inventions.** Fire, homes and planting are worked out by somebody and copied by whoever watches.
+- **Memory.** A bigger brain holds on to the places where a meal was good, and for longer. Tap someone to see them.
+- **Inventions.** Fire, homes and planting are worked out by somebody and copied by whoever watches. Spears, baskets, rafts, drums, sky lanterns and standing stones only fit in a big enough head. If the last one who knows dies, it is forgotten.
+- **Big brains win.** In a crowded world those who know more tend to have children first.
+- **Thoughts.** Come close and little bubbles show what is on their minds.
+- **Pick them up.** Set someone down among strangers and their words and ideas may catch on.
 
 ## Files
 

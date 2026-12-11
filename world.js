@@ -1,6 +1,6 @@
 // A small round world. Everything lives on the surface of a sphere: a position is a unit vector, a heading is a unit
 // vector lying flat on the ground. No screen code here, so the whole world can be run and tested on its own.
-import { NIN, ACTS, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
+import { NIN, ACTS, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
 
 export const DAY = 150, MAXP = 130, MAXH = 7, SEA = 0;
 const SIGHT = 0.16, REACH = 0.017, HEAR = 0.22;
@@ -47,7 +47,7 @@ const record = (w, m, a, b) => { const g = m.mind.g; w.fam[m.id] = [m.name, a ? 
 function makePerson(w, genome, p, parents) {
   const r = () => rng(w), mind = newMind(genome, r), [a, b] = parents || [];
   const m = { id: w.nextId++, name: babyName(r, a, b), p: p.slice(), h: tangent(p, r), v: 0, e: 0.7, hp: 1, age: 0, life: DAY * (3.4 + r() * 1.6), gen: a ? Math.max(a.gen, b.gen) + 1 : 1, kids: 0,
-    mind, home: p.slice(), friends: new Map(), skills: new Set(), carry: null, said: null, asleep: false, parents: a ? [a.name, b.name] : null, bred: -99, act: null, actT: -9, walk: r() * 6, yours: 0 };
+    mind, home: p.slice(), friends: new Map(), skills: new Set(), mem: [], stash: 0, recall: null, carry: null, said: null, asleep: false, parents: a ? [a.name, b.name] : null, bred: -99, act: null, actT: -9, walk: r() * 6, yours: 0 };
   if (a) {
     // a child grows up hearing its parents, and learns their tastes and words
     for (let i = 0; i < mind.q.length; i++) mind.q[i] = (a.mind.q[i] + b.mind.q[i]) * 0.3;
@@ -66,7 +66,7 @@ function makeHunter(w, p, from) {
 function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
 
 export function createWorld(seed = (Math.random() * 1e9) | 0) {
-  const w = { seed, rs: seed | 1, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0 };
+  const w = { seed, rs: seed | 1, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0 };
   const r = () => rng(w);
   // which berries are good here is different on every planet, and nobody is born knowing
   const order = [0, 1, 2, 3].sort(() => r() - 0.5);
@@ -96,6 +96,7 @@ export function createWorld(seed = (Math.random() * 1e9) | 0) {
     const hue = r() * 360;
     for (let k = 0; k < 18; k++) {
       const g = newGenome(r); g.hue = (hue + (r() - 0.5) * 40 + 360) % 360;
+      if (!k) g.n = 7;                                                  // every band has one who is a bit sharper
       const m = makePerson(w, g, nearbyLand(w, c, 0.12)); m.age = r() * DAY; m.home = c.slice();
     }
   }
@@ -181,6 +182,13 @@ export function youFeed(w, p) {
   for (const o of w.people) if (dist(o.p, p) < SIGHT) { if (teach(w, o, 0)) taught++; o.yours = clamp(o.yours + 0.12, -1, 1); }
   return taught;
 }
+// pick someone up and set them down somewhere else: they bring their words and ideas with them
+export function youCarry(w, m, p) {
+  if (!isLand(w, p) && !has(m.mind.g, 'swim') && !m.skills.has('raft')) return false;
+  w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }, { k: 'lift', p: p.slice(), t: w.t });
+  m.p = p.slice(); m.h = tangent(p, () => rng(w)); m.v = 0; m.alt = height(w.seed, p); m.wet = m.alt <= SEA - 0.004; m.asleep = false; m.heard = null;
+  return true;
+}
 export function youPet(w, m) { reward(m.mind, 1.4); m.yours = clamp(m.yours + 0.35, -1, 1); m.act = 'happy'; m.actT = w.t; m.asleep = false; teach(w, m, 2); }
 export function youScold(w, m) {
   reward(m.mind, -1.6); m.yours = clamp(m.yours - 0.45, -1, 1); m.act = 'hurt'; m.actT = w.t; m.asleep = false; teach(w, m, 1);
@@ -193,13 +201,65 @@ export function youStrike(w, p) {
 }
 
 // ---------- culture: things one of them works out and the others copy ----------
-export const SKILLS = { fire: 'make fire', hut: 'build a home', farm: 'plant berries' };
+// The big ideas only fit in a big enough head: so many neurons to think of it, one fewer to be shown it.
+export const IDEAS = [
+  { key: 'spear', can: 'make spears', need: 6, icon: '🔱', does: 'Drives off prowlers, and a hunted prowler is a feast.' },
+  { key: 'basket', can: 'weave baskets', need: 7, icon: '🧺', does: 'Berries saved for hungry times.' },
+  { key: 'raft', can: 'build rafts', need: 9, icon: '🛶', does: 'Out to sea, where the food nobody else can reach grows.' },
+  { key: 'drum', can: 'drum', need: 11, icon: '🥁', does: 'Night dances by the fire, and fast friends.' },
+  { key: 'lantern', can: 'fly lanterns', need: 14, icon: '🏮', does: 'Lights in the night sky that prowlers will not come near.' },
+  { key: 'stones', can: 'raise standing stones', need: 17, icon: '🗿', does: 'The stones tell the seasons: berries nearby grow back twice as fast.' },
+];
+export const IDEA = Object.fromEntries(IDEAS.map(i => [i.key, i]));
+export const SKILLS = { fire: 'make fire', hut: 'build a home', farm: 'plant berries', ...Object.fromEntries(IDEAS.map(i => [i.key, i.can])) };
+export const fits = (g, key) => !IDEA[key] || g.n >= IDEA[key].need - 1;
 function discover(w, m, skill) {
   if (m.skills.has(skill)) return;
   m.skills.add(skill);
-  if (!w.firsts[skill]) { w.firsts[skill] = w.t; log(w, `${m.name} worked out how to ${SKILLS[skill]}. Nobody here had ever done that.`, m.p, 'first'); }
+  const idea = IDEA[skill];
+  if (idea) { m.act = 'idea'; m.actT = w.t; w.fx.push({ k: 'idea', p: m.p.slice(), t: w.t }); }
+  if (w.firsts['lost:' + skill]) { delete w.firsts['lost:' + skill]; log(w, `${m.name} has worked out how to ${SKILLS[skill]} again.`, m.p, 'evo', m.id); }
+  else if (!w.firsts[skill]) {
+    w.firsts[skill] = w.t;
+    log(w, idea ? `💡 ${m.name}, with ${m.mind.g.n} neurons, worked out how to ${idea.can}. ${idea.does}` : `${m.name} worked out how to ${SKILLS[skill]}. Nobody here had ever done that.`, m.p, idea ? 'evo' : 'first', m.id);
+  }
 }
-function watchAndCopy(w, m, skill, G) { around(G.people, m.p, 0.09, o => { if (o !== m && !o.asleep && !o.skills.has(skill) && rng(w) < 0.25 * o.mind.g.learn) o.skills.add(skill); }); }
+const canCopy = (w, o, skill) => !o.asleep && !o.skills.has(skill) && fits(o.mind.g, skill) && rng(w) < 0.25 * o.mind.g.learn;
+function watchAndCopy(w, m, skill, G) { around(G.people, m.p, 0.09, o => { if (o !== m && canCopy(w, o, skill)) o.skills.add(skill); }); }
+// now and then someone with room in their head has a new thought, if the moment is right for it
+function wonder(w, m, dt, s, G) {
+  const r = () => rng(w), g = m.mind.g, x = m.mind.in;
+  // being shown: stay near someone who knows, and you may catch on
+  if (s.friend && s.frd < 0.06 && r() < dt * 0.12) for (const k of s.friend.skills) if (IDEA[k] && canCopy(w, m, k)) { m.skills.add(k); break; }
+  const eager = (m.spark > w.t ? 60 : 1) * (0.35 + g.curious);
+  for (const i of IDEAS) {
+    if (g.n < i.need || m.skills.has(i.key)) continue;
+    const moment = i.key === 'spear' ? x[7] || x[8] || x[9] || m.carry?.wood : i.key === 'basket' ? x[14] || x[1] || x[2] || x[3] : i.key === 'raft' ? x[10] || x[11] || x[12] || m.wet : i.key === 'drum' || i.key === 'lantern' ? s.night > 0.4 : s.friend;
+    if ((moment || m.spark > w.t) && r() < dt * 0.0003 * eager * (1 + 0.35 * (g.n - i.need))) { discover(w, m, i.key); m.spark = 0; return; }
+  }
+}
+// ---------- memory: a bigger head holds more good places, for longer ----------
+export const memoryOf = g => (g.n < 5 ? 0 : g.n < 9 ? 1 : g.n < 14 ? 2 : 3);
+const memorySpan = g => DAY * Math.min(3, 0.15 * g.n);
+function remember(w, m, b) {
+  const room = memoryOf(m.mind.g); if (!room) return;
+  m.mem = m.mem.filter(q => dist(q.p, b.p) > 0.07);
+  m.mem.unshift({ p: [r3(b.p[0]), r3(b.p[1]), r3(b.p[2])], c: b.c, t: Math.round(w.t) });
+  if (m.mem.length > room) m.mem.length = room;
+}
+function recall(w, m, x) {
+  m.recall = null;
+  if (!m.mem.length) return;
+  const span = memorySpan(m.mind.g), hungry = m.e < 0.75 && !x[1] && !x[2] && !x[3];
+  for (let i = 0; i < m.mem.length; i++) {
+    const q = m.mem[i], age = w.t - q.t, d = dist(q.p, m.p);
+    if (age > span || m.mind.q[q.c] < -0.2 || (d < 0.011 && !x[14] && age > 20)) { m.mem.splice(i--, 1); continue; }   // faded, gone off it, or got there and found nothing
+    if (hungry && !m.recall && d > 0.03) {
+      const [f, s] = bearing(m, q.p), pull = clamp(1.35 - m.e, 0, 1) * (1 - age / span * 0.5);
+      x[26] = s * pull; x[27] = f * pull; m.recall = q;
+    }
+  }
+}
 
 // ---------- one person, one moment ----------
 function senses(w, m, G) {
@@ -227,7 +287,7 @@ function senses(w, m, G) {
   });
   around(G.hunters, m.p, see, (h, d) => { sector(x, 7, m, h.p, 1 - d / see); if (d < hd) { hunter = h; hd = d; } });
   const l = cross(m.p, m.h);
-  if (!has(g, 'swim')) for (const [i, f, s] of [[10, 0.7, 0.7], [11, 1, 0], [12, 0.7, -0.7]]) {
+  if (!has(g, 'swim') && !m.skills.has('raft')) for (const [i, f, s] of [[10, 0.7, 0.7], [11, 1, 0], [12, 0.7, -0.7]]) {
     const q = norm([m.p[0] + (m.h[0] * f + l[0] * s) * 0.03, m.p[1] + (m.h[1] * f + l[1] * s) * 0.03, m.p[2] + (m.h[2] * f + l[2] * s) * 0.03]);
     if (height(w.seed, q) <= SEA) x[i] = 1;
   }
@@ -239,16 +299,20 @@ function senses(w, m, G) {
     else if (m.heard.m === 1) { x[20] = (s || 0.3) * fresh; x[21] = fresh; }
     else if (m.heard.m === 2) { x[24] = s * fresh; x[25] = fresh; }
   }
+  recall(w, m, x);
   x[22] = ready(w, m) ? 1 : 0; x[23] = m.carry ? 1 : 0;
   if (w.you && w.t - w.you.t < 14 && dist(w.you.p, m.p) < HEAR * 1.5 && m.yours > 0.05) { const [f, s] = bearing(m, w.you.p); x[24] = s * m.yours; x[25] = m.yours; }
   if (m.pretend) for (const k in m.pretend) x[k] = m.pretend[k];       // you are playing tricks on their senses
   return { food, friend, frd, mate, hunter, hd, night };
 }
 const ready = (w, m) => m.age > DAY * 0.7 && m.e > 0.62 && w.t - m.bred > DAY * 0.45;
+// in a full world there is little room for children, and those with more to teach are courted first
+const knowsHow = m => IDEAS.reduce((n, i) => n + (m.skills.has(i.key) ? 1 : 0), 0);
+const courted = (w, a, b, r, dt) => w.people.length < 100 || r < dt * 0.1 * (1 + 5 * (knowsHow(a) + knowsHow(b)));
 
 function eat(w, m, b, G) {
   const val = w.berry[b.c];
-  if (b.n !== undefined) b.n--; else b.gone = true;
+  if (b.n !== undefined) { b.n--; if (val > 0) remember(w, m, b); } else b.gone = true;
   m.e = clamp(m.e + (val > 0 ? (b.sea ? 0.4 : 0.28) * val : 0.04), 0, 1); m.act = val > 0 ? 'eat' : 'sick'; m.actT = w.t;
   if (val < 0) { m.hp -= 0.3; m.cause = 'bad berries'; }
   m.mind.q[b.c] = clamp(m.mind.q[b.c] + (val - m.mind.q[b.c]) * 0.5, -1, 1);
@@ -265,8 +329,8 @@ function liveOne(w, m, dt, G) {
   const s = senses(w, m, G), out = think(m.mind, r);
   const O = n => out[ACTS.indexOf(n)];
   const wasAsleep = m.asleep;
-  m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18;
-  const g = m.mind.g, swims = has(g, 'swim'), cold = Math.abs(m.p[1]) > 0.72 || m.alt > 0.34;
+  m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
+  const g = m.mind.g, swims = has(g, 'swim') || m.skills.has('raft'), cold = Math.abs(m.p[1]) > 0.72 || m.alt > 0.34;
   const cost = (1 + 0.008 * (g.n - 3)) * (has(g, 'wings') ? 1.1 : 1) * (has(g, 'far') ? 1.06 : 1) * (has(g, 'spikes') ? 1.05 : 1) * (has(g, 'glow') ? 1.04 : 1) * (has(g, 'night') ? 1.03 : 1) * (swims ? 1.03 : 1) * (has(g, 'fur') ? (cold ? 1 : 1.04) : cold ? 1.5 : 1);
   m.e -= dt / DAY * (m.asleep ? 0.18 : 0.5) * (0.6 + 0.4 * g.size * g.speed) * cost;
   if (has(g, 'sun') && m.v < 0.016) { const l = light(w, m.p); if (l > 0.15) m.e = Math.min(1, m.e + dt / DAY * 0.42 * l); }
@@ -278,6 +342,12 @@ function liveOne(w, m, dt, G) {
     m.v = walk * 0.028 * g.speed * (m.age < DAY * 0.4 ? 0.75 : 1) * (has(g, 'wings') ? 1.35 : 1) * (has(g, 'sun') ? 0.86 : 1) * (m.wet ? (swims ? 0.85 : 0.45) : 1);
     if (m.v > 0.002) { if (!move(w, m, m.v * dt, swims)) reward(m.mind, -0.05); m.walk += m.v * dt * 700; m.e -= m.v * dt * 0.16 * g.speed;
       if (m.wet && swims && !w.firsts.swam) { w.firsts.swam = w.t; log(w, `${m.name} walked into the sea and swam. Nobody has ever done that.`, m.p, 'evo', m.id); } }
+    // a basket: put some by while full, and eat it when there is nothing about
+    if (m.skills.has('basket')) {
+      const b = s.food;
+      if (b && b.n > 0 && m.stash < 3 && m.e > 0.62 && w.berry[b.c] > 0 && m.mind.q[b.c] > 0.2 && w.t - m.actT > 0.8) { b.n--; m.stash++; m.act = 'pick'; m.actT = w.t; remember(w, m, b); watchAndCopy(w, m, 'basket', G); }
+      else if (m.stash && !s.food && m.e < 0.4 && w.t - m.actT > 1) { m.stash--; m.e = clamp(m.e + 0.26, 0, 1); m.act = 'eat'; m.actT = w.t; }
+    }
     // eating
     if (s.food && O('eat') > 0 && m.e < 0.93 && w.t - m.actT > 0.5) { eat(w, m, s.food, G); if (w.berry[s.food.c] > 0 && O('speak') > -0.2 && r() < 0.35 && !w.voices.some(v => v.meaning === 0 && w.t - v.t < 1.6 && dist(v.p, m.p) < HEAR)) speak(w, m, 0, G); }
     // speaking up
@@ -291,8 +361,13 @@ function liveOne(w, m, dt, G) {
       s.friend.friends.set(m.id, clamp((s.friend.friends.get(m.id) || 0) + 0.3, -1, 1)); m.friends.set(s.friend.id, clamp((m.friends.get(s.friend.id) || 0) + 0.1, -1, 1));
       reward(s.friend.mind, 0.5); reward(m.mind, 0.15 * m.mind.g.social);
     }
+    // a spear does the work before teeth get close
+    if (s.hunter && !s.hunter.dead && s.hd < 0.04 && m.skills.has('spear') && w.t - m.actT > 0.8) {
+      m.act = 'hit'; m.actT = w.t; s.hunter.e -= 0.3; watchAndCopy(w, m, 'spear', G);
+      if (s.hunter.e <= 0) { s.hunter.dead = true; reward(m.mind, 1); m.e = clamp(m.e + 0.4, 0, 1); around(G.people, m.p, 0.07, o => { if (o !== m) o.e = clamp(o.e + 0.2, 0, 1); }); log(w, `${m.name} speared a prowler. Everyone near ate well.`, m.p, 'event', m.id); }
+    }
     // standing and fighting
-    if (s.hunter && s.hd < 0.028 && O('hit') > 0 && w.t - m.actT > 0.7) {
+    if (s.hunter && !s.hunter.dead && s.hd < 0.028 && O('hit') > 0 && w.t - m.actT > 0.7) {
       m.act = 'hit'; m.actT = w.t;
       let mob = 0; around(G.people, m.p, 0.06, o => { if (o !== m && !o.asleep) mob++; });
       s.hunter.e -= 0.1 * m.mind.g.size + 0.03 * mob;
@@ -302,6 +377,20 @@ function liveOne(w, m, dt, G) {
     if (!m.carry && O('carry') > 0.15 && m.e > 0.5 && r() < dt * 0.5) {
       around(G.bushes, m.p, 0.022, b => { if (m.carry) return; if (b.tree) m.carry = { wood: true }; else if (b.n > 0 && w.berry[b.c] > 0 && m.mind.q[b.c] > 0.3 && m.skills.has('farm')) { b.n--; m.carry = { seed: b.c }; } });
     }
+  }
+  if (!m.asleep) {
+    // drumming: sit by a fire after dark and everyone near gets up to dance
+    if (m.skills.has('drum')) {
+      if (!(m.drum > w.t) && s.night > 0.4 && r() < dt * 0.05 && w.fires.some(f => dist(f.p, m.p) < 0.09) && !w.people.some(o => o.drum > w.t && dist(o.p, m.p) < 0.18)) { m.drum = w.t + 9; watchAndCopy(w, m, 'drum', G); }
+      if (m.drum > w.t) { m.v = 0; around(G.people, m.p, 0.07, o => { o.dance = w.t + 0.3; if (o.asleep) return; if (o !== m && r() < dt * 0.3) { o.friends.set(m.id, clamp((o.friends.get(m.id) || 0) + 0.2, -1, 1)); reward(o.mind, 0.15); o.hp = Math.min(1, o.hp + 0.05); } }); }
+    }
+    if (m.skills.has('lantern') && s.night > 0.55 && r() < dt * 0.012 && w.lanterns.length < 40) { w.lanterns.push({ p: m.p.slice(), t: w.t, hue: m.mind.g.hue }); m.act = 'build'; m.actT = w.t; watchAndCopy(w, m, 'lantern', G); }
+    if (m.skills.has('stones') && !m.wet && r() < dt * 0.02) {
+      let ring = w.stones.find(o => dist(o.p, m.p) < 0.1);
+      if (!ring && w.stones.length < 6 && !w.stones.some(o => dist(o.p, m.p) < 0.5)) { w.stones.push(ring = { p: m.p.slice(), n: 0, name: m.name }); if (w.stones.length === 1) log(w, `${m.name} stood a great stone on its end. Others are coming to help.`, m.p, 'evo', m.id); }
+      if (ring && ring.n < 8) { ring.n++; m.act = 'build'; m.actT = w.t; watchAndCopy(w, m, 'stones', G); if (ring.n === 8) log(w, `${ring.name}'s circle of standing stones is finished.`, ring.p, w.stones.filter(o => o.n >= 8).length > 1 ? 'event' : 'evo'); }
+    }
+    wonder(w, m, dt, s, G);
   }
   // things worked out by trying: fire in the cold dark, a roof, a planted seed
   const bright = 0.35 + m.mind.g.curious;
@@ -321,12 +410,12 @@ function liveOne(w, m, dt, G) {
   // a home drifts to where life is good
   if (m.act === 'eat' && w.t === m.actT && !w.huts.some(h => dist(h.p, m.home) < 0.1)) { m.home = norm([m.home[0] * 0.9 + m.p[0] * 0.1, m.home[1] * 0.9 + m.p[1] * 0.1, m.home[2] * 0.9 + m.p[2] * 0.1]); }
   // love
-  if (s.mate && m.id < s.mate.id && w.people.length < MAXP) {
+  if (s.mate && m.id < s.mate.id && w.people.length < MAXP && courted(w, m, s.mate, r(), dt)) {
     const o = s.mate; m.e -= 0.26; o.e -= 0.26; m.bred = o.bred = w.t; m.act = o.act = 'love'; m.actT = o.actT = w.t;
     m.friends.set(o.id, 1); o.friends.set(m.id, 1); reward(m.mind, 0.6); reward(o.mind, 0.6);
     const kid = makePerson(w, breed(m.mind.g, o.mind.g, r), m.p, [m, o]); kid.e = 0.55; w.born++;
     if (kid.gen > (w.deepest || 1)) { w.deepest = kid.gen; if (kid.gen % 3 === 0) log(w, `${kid.name} is born, the first of generation ${kid.gen}.`, kid.p, 'event'); }
-    for (const sk of ['fire', 'hut', 'farm']) if ((m.skills.has(sk) || o.skills.has(sk)) && r() < 0.7) kid.skills.add(sk);
+    for (const sk in SKILLS) if ((m.skills.has(sk) || o.skills.has(sk)) && fits(kid.mind.g, sk) && r() < 0.7) kid.skills.add(sk);
     newborn(w, kid);
   }
   if (m.e <= 0) { m.hp -= dt * 0.05; m.e = 0; m.cause = 'hunger'; }
@@ -340,6 +429,7 @@ function liveHunter(w, h, dt, G) {
   let prey = null, pd = 0.17 * h.sight;
   around(G.people, h.p, pd * 1.35, (m, d) => { const seen = d / (has(m.mind.g, 'glow') ? 1.35 : 1); if (seen < pd) { prey = m; pd = seen; } });
   let fire = null; for (const f of w.fires) if (dist(f.p, h.p) < 0.1) fire = f;
+  for (const f of w.lanterns) if (dist(f.p, h.p) < 0.13) fire = f;
   const hungry = h.e < 0.6;
   if (fire && h.bold < 0.9) { const [f, s] = bearing(h, fire.p); turn(h, (s > 0 ? -1 : 1) * dt * 5 * (f > -0.3 ? 1 : 0.2)); }
   else if (prey && hungry) { const [f, s] = bearing(h, prey.p); turn(h, clamp(Math.atan2(s, f), -1, 1) * dt * 3); }
@@ -381,11 +471,12 @@ export function step(w, dt) {
   if (gone) w.people = w.people.filter(m => m.hp > 0);
   if (w.hunters.some(h => h.dead)) w.hunters = w.hunters.filter(h => !h.dead);
   // the land grows back
-  for (const b of w.bushes) if (!b.tree && b.n < 3 && (b.t += dt) > DAY * 0.12) { b.t = 0; if (light(w, b.p) > -0.2) b.n++; }
+  for (const b of w.bushes) if (!b.tree && b.n < 3 && (b.t += dt * (w.stones.some(o => o.n >= 8 && dist(o.p, b.p) < 0.14) ? 2 : 1)) > DAY * 0.12) { b.t = 0; if (light(w, b.p) > -0.2) b.n++; }
   if (w.drops.length) w.drops = w.drops.filter(d => !d.gone && w.t - d.t < DAY * 0.4);
   if (w.fires.length) { for (const f of w.fires) f.t -= dt; w.fires = w.fires.filter(f => f.t > 0); }
   if (w.voices.length) w.voices = w.voices.filter(v => w.t - v.t < 2.2);
   if (w.fx.length) w.fx = w.fx.filter(f => w.t - f.t < 2.5);
+  if (w.lanterns.length) w.lanterns = w.lanterns.filter(f => w.t - f.t < 22);
   if (w.t > w.season) seasonTurns(w);
   if (w.tick % 200 === 0) census(w);
   if (w.tick % 400 === 0) {
@@ -429,6 +520,14 @@ export function census(w) {
     w.kinds[mask] = { name: elder.name, t: w.t, id: elder.id };
     log(w, `A new kind of people: ${elder.name}'s kind, with ${traitList(mask).map(t => t.name).join(' and ')}.`, elder.p, 'kind', elder.id);
   }
+  // an idea lives only as long as somebody who has it
+  // only something that had caught on is worth mourning: a thought that dies with its first thinker passes quietly
+  for (const i of IDEAS) {
+    if (!w.firsts[i.key]) continue;
+    const know = w.people.reduce((a, m) => a + (m.skills.has(i.key) ? 1 : 0), 0);
+    if (know >= 5) w.firsts['wide:' + i.key] ||= w.t;
+    else if (!know && w.firsts['wide:' + i.key]) { delete w.firsts['wide:' + i.key]; w.firsts['lost:' + i.key] = w.t; log(w, `Nobody alive knows how to ${i.can} any more.`, null, 'evo'); }
+  }
   TRAITS.forEach((t, i) => { if (tr[i] >= 25 && !w.firsts['s:' + t.key]) { w.firsts['s:' + t.key] = w.t; const m = w.people.find(m => has(m.mind.g, t.key)); log(w, `${t.name[0].toUpperCase() + t.name.slice(1)} ${/s$/.test(t.name) ? 'are' : 'is'} spreading: ${tr[i]} people now.`, m.p, 'evo', m.id); } });
 }
 // keep family records for the living and five generations behind them
@@ -451,7 +550,7 @@ function seasonTurns(w) {
 // your gifts: they keep them, and their children may be born with them
 export function youGift(w, m, key) {
   const g = m.mind.g, t = TRAITS.find(t => t.key === key);
-  if (key === 'brain') { g.n = Math.min(NHMAX, g.n + 4); w.maxN = Math.max(w.maxN, g.n); log(w, `You grew ${m.name}'s brain to ${g.n} neurons.`, m.p, 'evo', m.id); }
+  if (key === 'brain') { g.n = Math.min(NHMAX, g.n + 4); m.spark = w.t + 90; w.maxN = Math.max(w.maxN, g.n); log(w, `You grew ${m.name}'s brain to ${g.n} neurons.`, m.p, 'evo', m.id); }
   else { g.traits ^= TI[key]; if (g.traits & TI[key]) { w.firsts['t:' + key] = w.firsts['t:' + key] || w.t; log(w, `You gave ${m.name} ${t.name}.`, m.p, 'evo', m.id); } }
   if (w.fam[m.id]) { w.fam[m.id][4] = g.traits; w.fam[m.id][5] = g.n; }
   m.act = 'happy'; m.actT = w.t; m.asleep = false;
@@ -479,30 +578,41 @@ export function dialects(w) {
 // ---------- keeping it ----------
 const r3 = v => Math.round(v * 1000) / 1000, arr = a => Array.from(a, r3);
 export function serialize(w) {
-  return JSON.stringify({ v: 2, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
+  return JSON.stringify({ v: 3, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
     bushes: w.bushes.map(b => [...arr(b.p), b.c, b.n, b.tree ? 1 : 0, r3(b.size), b.sea ? 1 : 0]), huts: w.huts, fires: w.fires, hunters: w.hunters,
-    people: w.people.map(m => { const g = m.mind.g; return { ...m, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
+    people: w.people.map(m => { const g = m.mind.g; return { ...m, recall: null, drum: 0, dance: 0, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
       g: { ...g, w: packBorn(g) }, w: pack(m.mind.w), wo: pack(m.mind.wo), q: arr(m.mind.q), lex: arr(m.mind.lex) }; }) });
 }
 // what someone was born with never changes, so it is packed once
 const born = new WeakMap();
 const packBorn = g => { let s = born.get(g.w); if (!s) born.set(g.w, s = pack(g.w)); return s; };
+// worlds saved before there was memory had 26 senses: make room for the two new ones, silent
+const N2 = 26, IH2 = N2 * 8, HH2 = IH2 + NHMAX * N2, HO2 = HH2 + NHMAX * NHMAX, NW2 = HO2 + 8 * NHMAX;
+function widen(flat) {
+  const w = new Float32Array(NW);
+  for (let a = 0; a < 8; a++) for (let i = 0; i < N2; i++) w[a * NIN + i] = flat[a * N2 + i];
+  if (flat.length === NW2) { for (let k = 0; k < NHMAX; k++) for (let i = 0; i < N2; i++) w[IH + k * NIN + i] = flat[IH2 + k * N2 + i]; w.set(flat.subarray(HH2, HO2), HH); w.set(flat.subarray(HO2, NW2), HO); }
+  return w;
+}
+// ...and give them the same faint nudge toward a remembered meal that new people are born with
+const nudge = w => { w[0 * NIN + 26] = 1; w[1 * NIN + 27] = 0.4; return w; };
 // worlds made by the very first release had a fixed twelve neurons: move them into the new shape
 function oldBrain(flat) {
-  const w = new Float32Array(NW);
-  w.set(flat.slice(0, IH));
-  for (let k = 0; k < 12; k++) { for (let i = 0; i < NIN; i++) w[IH + k * NIN + i] = flat[208 + k * NIN + i]; for (let j = 0; j < 12; j++) w[HH + k * NHMAX + j] = flat[520 + k * 12 + j]; for (let a = 0; a < 8; a++) w[HO + a * NHMAX + k] = flat[664 + a * 12 + k]; }
+  const w = new Float32Array(NW2);
+  w.set(flat.slice(0, IH2));
+  for (let k = 0; k < 12; k++) { for (let i = 0; i < N2; i++) w[IH2 + k * N2 + i] = flat[208 + k * N2 + i]; for (let j = 0; j < 12; j++) w[HH2 + k * NHMAX + j] = flat[520 + k * 12 + j]; for (let a = 0; a < 8; a++) w[HO2 + a * NHMAX + k] = flat[664 + a * 12 + k]; }
   return w;
 }
 export function deserialize(str) {
-  const d = JSON.parse(str); if (d.v !== 1 && d.v !== 2) throw new Error('not a world');
-  const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, talk: {}, talkAt: 0, ...d, byId: new Map(), drops: [], voices: [], fx: [], you: null };
+  const d = JSON.parse(str); if (d.v !== 1 && d.v !== 2 && d.v !== 3) throw new Error('not a world');
+  const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, talk: {}, talkAt: 0, stones: [], ...d, byId: new Map(), drops: [], voices: [], fx: [], lanterns: [], you: null };
   for (const k of Object.keys(w.firsts)) if (/^w\d:/.test(k)) delete w.firsts[k];   // earlier worlds kept one note per word forever
   w.bushes = d.bushes.map(a => ({ p: [a[0], a[1], a[2]], c: a[3], n: a[4], t: 0, tree: !!a[5], size: a[6], sea: !!a[7] }));
   w.people = d.people.map(o => {
-    const g = old ? { ...o.g, n: 12, traits: 0, w: oldBrain(o.g.w) } : { ...o.g, w: unpack(o.g.w) }, mind = newMind(g, () => 0.5);
-    mind.w.set(old ? o.w : unpack(o.w)); if (!old) mind.wo.set(unpack(o.wo)); mind.q.set(o.q); mind.lex.set(o.lex);
-    const m = { ...o, mind, friends: new Map(o.friends), skills: new Set(o.skills) }; delete m.g; delete m.w; delete m.wo; delete m.q; delete m.lex;
+    const early = d.v < 3, born = old ? oldBrain(o.g.w) : unpack(o.g.w);
+    const g = { ...o.g, ...(old ? { n: 12, traits: 0 } : null), w: early ? nudge(widen(born)) : born }, mind = newMind(g, () => 0.5);
+    const now = old ? o.w : unpack(o.w); mind.w.set(early ? nudge(widen(now)).subarray(0, SKIP) : now); if (!old) mind.wo.set(unpack(o.wo)); mind.q.set(o.q); mind.lex.set(o.lex);
+    const m = { mem: [], stash: 0, recall: null, ...o, mind, friends: new Map(o.friends), skills: new Set(o.skills) }; delete m.g; delete m.w; delete m.wo; delete m.q; delete m.lex;
     w.byId.set(m.id, m); if (!w.fam[m.id]) record(w, m); return m;
   });
   return w;

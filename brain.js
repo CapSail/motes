@@ -11,7 +11,7 @@
 export const SENSES = ['always', 'berry left', 'berry ahead', 'berry right', 'friend left', 'friend ahead', 'friend right',
   'hunter left', 'hunter ahead', 'hunter right', 'water left', 'water ahead', 'water right', 'hunger', 'food in reach', 'night',
   'home side', 'home ahead', '"food" side', '"food" heard', '"danger" side', '"danger" heard', 'ready for love', 'hands full',
-  'your side', 'your pull'];
+  'your side', 'your pull', 'remembered side', 'remembered ahead'];
 export const ACTS = ['turn', 'walk', 'eat', 'share', 'hit', 'speak', 'carry', 'sleep'];
 export const NIN = SENSES.length, NOUT = ACTS.length, NHMAX = 32, NHSTART = 3;
 export const WORDS = ['ka', 'mo', 'ri', 'tu', 'po', 'shi', 'na', 'bo'];
@@ -48,6 +48,8 @@ const INSTINCT = [
   ['home side', 'turn', 0.35], ['"food" side', 'turn', 2], ['"food" heard', 'walk', 0.8], ['"danger" side', 'turn', -2.2], ['"danger" heard', 'walk', 1.5],
   ['friend left', 'turn', 0.45], ['friend right', 'turn', -0.45], ['ready for love', 'walk', 0.3],
   ['your side', 'turn', 2.2], ['your pull', 'walk', 0.8],
+  // only a faint nudge toward a remembered meal: living and breeding can sharpen it or wipe it out
+  ['remembered side', 'turn', 1], ['remembered ahead', 'walk', 0.4],
   ['hunter ahead', 'hit', 1], ['always', 'hit', -2.2], ['friend ahead', 'share', 1], ['hunger', 'share', -2.5], ['always', 'share', -0.6],
   ['hunter ahead', 'speak', 2.5], ['berry ahead', 'speak', 1.3], ['friend ahead', 'speak', 0.7], ['always', 'speak', -1.2],
   ['always', 'carry', 0.2], ['hunger', 'carry', -1.4],

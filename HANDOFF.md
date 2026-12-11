@@ -376,3 +376,17 @@ local branch `hill-28-parked` (never push it).
 - Brain size: upkeep cost 0.002 / 0.004 / 0.008 per neuron makes no difference over 2 hours (average about 5.5, and it can
   fall back later). Bigger brains only learn faster, which is too small an edge. To make brains matter they need an
   ability people can see. Ask Cap before adding one.
+
+## 2026-12-11 morning: big brains matter now
+Cap: "add what you think is missing" - entertained and awestruck first, then fun to mess with, all powered by the brains.
+- Memory: two new senses (26 -> 28). A bigger brain holds 1-3 places where a meal was good. Dotted lines when selected.
+- Ideas that only fit a big head (`IDEAS` in world.js): spears 6, baskets 7, rafts 9, drumming 11, sky lanterns 14,
+  standing stones 17 neurons. One fewer neuron is enough to be shown. Forgotten if the last one who knows dies.
+- Courting rule (a designed rule, told to Cap): above 100 people, couples who know more ideas conceive sooner. Without
+  it births went to whoever was first in line and brain size only drifted (about 5-6). With it: 9-10 at 90 min,
+  12-14 at 4 h. Upkeep cost and an energy threshold made no difference when tried.
+- Also: thought bubbles, Pick up (move a person), Ideas section on Evolve, butterflies / fireflies / jumping fish,
+  softer surf, one sharper founder (7 neurons) per camp, a brain gift gives a burst of new thought.
+- Save format v3 (reads v1 and v2: same mind gives the same answers after conversion). Cache `motes-x-4`.
+- Checks: `node scripts/test.mjs` (all pass, includes the new features), three 4 h soaks clean.
+  The preview pane stops animating when hidden: step with `__x.W.step` + `__x.draw()`. Not tried on a real phone.

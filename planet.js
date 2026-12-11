@@ -69,7 +69,9 @@ void main(){
     col = mix(vec3(0.17, 0.62, 0.68), vec3(0.025, 0.13, 0.32), sqrt(deep));
     float wave = noise(w * 130.0 + vec3(uT * 0.35, 0.0, uT * 0.22)) * noise(w * 310.0 - vec3(0.0, uT * 0.5, 0.0));
     col += wave * 0.14;
-    col += vec3(0.8) * smoothstep(0.045, 0.0, -h) * smoothstep(0.45, 0.8, noise(w * 420.0 + uT * 0.6));   // surf
+    float swell = 0.017 + 0.009 * sin(uT * 1.1 + noise(w * 40.0) * 6.28);                    // surf: a bright edge, and a line rolling in
+    float foam = smoothstep(0.007, 0.001, -h) * (0.16 + 0.42 * smoothstep(0.35, 0.75, noise(w * 260.0 + uT * 0.5))) + smoothstep(0.005, 0.0, abs(-h - swell)) * 0.22 * smoothstep(0.35, 0.75, noise(w * 150.0 - uT * 0.25));
+    col = mix(col, vec3(0.93, 0.98, 1.0), foam);
     vec3 half_ = normalize(uSun + uM * vec3(0.0, 0.0, 1.0));
     col += vec3(1.0, 0.9, 0.65) * pow(max(dot(normalize(w + (wave - 0.2) * 0.12), half_), 0.0), 90.0) * 0.8 * day;
   }

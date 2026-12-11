@@ -17,7 +17,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const glCv = $('gl'), cv = $('c'), ctx = cv.getContext('2d');
 let W_ = 0, H_ = 0, dpr = 1, w = null, planet = null, decor = null;
 const anchors = new Map();
-let tool = 'look', selId = 0, follow = false, paused = false, speed = 1, lastWord = 0, villages = [], villageAt = 0, mindOpen = false;
+let tool = 'look', selId = 0, lifting = 0, follow = false, paused = false, speed = 1, lastWord = 0, villages = [], villageAt = 0, mindOpen = false;
 const cam = { c: [0, 0, 1], up: [0, 1, 0], R: 160, goalC: null, goalR: null, vx: 0, vy: 0 };
 const R_MIN = () => Math.min(W_, H_) * 0.42, R_MAX = 5600, R_NEAR = () => clamp(Math.min(W_, H_) * 8, 2400, 4600);
 
@@ -93,6 +93,11 @@ function draw(t) {
   const add = (list, fn) => { for (const o of list) { const q = see(o.p, S * 6); if (q) items.push([q[1], q, o, fn, o.p]); } };
   const addWalkers = (list, fn) => { for (const o of list) { const p = at(o), q = see(p, S * 6); if (q) items.push([q[1], q, o, (o, x, y, k, day) => { const g = gh(o), real = o.walk; o.walk = g.walk; fn(o, x, y, k, day, facing(o)); o.walk = real; }, p]); } };
   if (near) {
+    for (const o of w.stones) for (let k = 0; k < o.n; k++) {          // a ring of stones, each sorted with whoever walks among them
+      const a = k / 8 * 6.2832 + 0.4, q = see(o.p, R * 0.05); if (!q) continue;
+      const x = q[0] + Math.cos(a) * R * 0.019, y = q[1] + Math.sin(a) * R * 0.011;
+      items.push([y, [x, y, q[2]], k, (i, X, Y, s, day) => { if (day < 0.5) D.glow(c, X, Y - R * 0.006, R * 0.012, '130,180,255', (0.5 - day) * 0.7); D.stone(c, X, Y, R * 0.0056 * s, i, day); }, o.p]);
+    }
     add(w.bushes, (o, x, y, k, day) => D.bush(c, o, x, y, R * 0.0078 * k, day, t));
     add(w.huts, (o, x, y, k, day) => { D.hut(c, o, x, y, R * 0.0092 * k, day); if (day < 0.55) lights.push([x, y - R * 0.004, R * 0.022, '255,180,90', (0.55 - day) * 0.8]); });
   } else if (S > 1.2) for (const b of w.bushes) { if (!b.tree) continue; const q = see(b.p, 10); if (q) D.ball(c, q[0], q[1], S * 0.9, `hsl(140 40% ${12 + 16 * dayAt(b.p, sun)}%)`); }
@@ -104,6 +109,15 @@ function draw(t) {
   }
   items.sort((a, b) => a[0] - b[0]);
   const sel = selId && w.byId.get(selId);
+  if (sel && near && sel.mem.length) {                    // the places they remember
+    const a = proj(at(sel));
+    for (const spot of sel.mem) {
+      const q = proj(spot.p); if (q[2] < 0.3) continue;
+      c.strokeStyle = D.BERRY[spot.c]; c.globalAlpha = spot === sel.recall ? 0.95 : 0.55; c.lineWidth = spot === sel.recall ? 3 : 2;
+      c.setLineDash([3, 8]); c.lineDashOffset = -t * 18; c.beginPath(); c.moveTo(a[0], a[1] - S * 0.6); c.lineTo(q[0], q[1] - S * 0.4); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(q[0], q[1] - S * 0.4, Math.max(6, S * 0.9), 0, 6.2832); c.stroke(); c.globalAlpha = 1;
+    }
+  }
   if (sel) { const q = see(at(sel), 50); if (q) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.lineDashOffset = -t * 14; c.beginPath(); c.ellipse(q[0], q[1], Math.max(9, S * 1.5), Math.max(5, S * 0.7), 0, 0, 6.2832); c.stroke(); c.setLineDash([]); } }
   for (const [, q, o, fn, p] of items) fn(o, q[0], q[1], 0.45 + 0.55 * q[2], dayAt(p, sun));
   if (!near) {                                             // from far up, a person is a mote of their family's colour
@@ -114,17 +128,34 @@ function draw(t) {
     }
     for (const h of w.hunters) { const q = see(at(h), 6); if (q) D.ball(c, q[0], q[1], Math.max(1.6, S * 0.9), '#ff4fd0'); }
     for (const o of w.huts) { const q = see(o.p, 6); if (q && dayAt(o.p, sun) < 0.5) lights.push([q[0], q[1], Math.max(4, R * 0.018), '255,190,100', 0.55]); }
+    for (const o of w.stones) { const q = see(o.p, 10); if (q && o.n >= 3) { D.ball(c, q[0], q[1], Math.max(1.6, S * 1.2), '#c7d2ee'); if (dayAt(o.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(8, R * 0.035), '130,180,255', 0.6]); } }
+  }
+  // lanterns climb into the night, and can be seen from space
+  for (const f of w.lanterns) {
+    const q = see(f.p, S * 30); if (!q) continue; const age = w.t - f.t, rise = age * Math.max(2.2, S * 1.1), x = q[0] + Math.sin(age * 0.8 + f.hue) * Math.max(2, S * 0.9), y = q[1] - rise - S * 2;
+    c.globalAlpha = clamp(age * 2, 0, 1) * clamp((22 - age) / 4, 0, 1); D.lantern(c, x, y, Math.max(2, S * 0.55), f.hue); c.globalAlpha = 1;
   }
   c.save(); c.globalCompositeOperation = 'lighter';
   for (const [x, y, r, rgb, a] of lights) D.glow(c, x, y, r, rgb, a);
   for (const f of w.fx) {
     const q = see(f.p, 60); if (!q) continue; const age = w.t - f.t;
-    if (f.k === 'soul') { D.glow(c, q[0], q[1] - age * 34, Math.max(6, S * 1.6), '190,200,255', Math.max(0, 0.8 - age * 0.32)); }
+    if (f.k === 'idea' || f.k === 'lift') {                    // a new thought: it rings out
+      if (age < 1.6) { const gold = f.k === 'idea'; D.glow(c, q[0], q[1] - S, Math.max(20, S * 5), gold ? '255,220,100' : '170,190,255', 0.9 * (1 - age / 1.6)); c.strokeStyle = gold ? `rgba(255,220,100,${1 - age / 1.6})` : `rgba(190,200,255,${1 - age / 1.6})`; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1] - S, 8 + age * Math.max(40, S * 7), 0, 6.2832); c.stroke(); }
+    }
+    else if (f.k === 'soul') { D.glow(c, q[0], q[1] - age * 34, Math.max(6, S * 1.6), '190,200,255', Math.max(0, 0.8 - age * 0.32)); }
     else if (age < 0.5) { D.glow(c, q[0], q[1], Math.max(30, R * 0.05), '255,240,190', 1 - age * 2); c.strokeStyle = '#fff6cc'; c.lineWidth = 3; c.beginPath(); let x = q[0], y = q[1]; c.moveTo(x, y); while (y > -20) { y -= 28; x += Math.sin(y * 3.7 + f.t) * 14; c.lineTo(x, y); } c.stroke(); }
   }
   if (w.you && w.t - w.you.t < 1.2) { const q = see(w.you.p, 80); if (q) { const a = w.t - w.you.t; c.strokeStyle = `rgba(190,175,255,${1 - a / 1.2})`; c.lineWidth = 3; for (const k of [0, 0.25]) { c.beginPath(); c.arc(q[0], q[1], 12 + (a + k) * R * 0.06, 0, 6.2832); c.stroke(); } } }
   c.restore();
   c.textAlign = 'center'; c.textBaseline = 'middle';
+  const bubbled = [];
+  if (S > 5.5) for (const m of w.people) {                 // close enough to see what they are thinking
+    if (m.asleep) continue; const th = onMind(m); if (!th) continue;
+    const q = see(at(m), 40); if (!q || (m.said && w.t - m.said.t < 1.6)) continue;
+    const x = q[0] + S * 1.25, y = q[1] - S * 3.5, r = clamp(S * 0.68, 7, 20);
+    if (bubbled.length >= 7 || (th[0] !== '💡' && bubbled.some(b => Math.hypot(b[0] - x, b[1] - y) < r * 3))) continue;       // a few at a time, never in a heap
+    bubbled.push([x, y]); D.thought(c, x, y, r, th[0], th[1], t, m.id);
+  }
   for (const v of w.voices) {
     const m = v.id ? w.byId.get(v.id) : null; if (v.id && (!m || !near)) continue;
     const q = see(m ? at(m) : v.p, 40); if (q) D.bubble(c, q[0], q[1] - (m ? S * 2.9 : 20), v.word, m ? m.mind.g.hue : null, w.t - v.t);
@@ -137,6 +168,18 @@ function draw(t) {
     c.font = '700 14px system-ui'; c.lineWidth = 4; c.strokeStyle = '#060818cc'; c.strokeText(text, q[0], q[1] - 26); c.fillStyle = '#fff'; c.fillText(text, q[0], q[1] - 26);
     c.font = '12px system-ui'; c.strokeText(sub, q[0], q[1] - 11); c.fillStyle = '#ffd98a'; c.fillText(sub, q[0], q[1] - 11);
   }
+}
+// the one thing most on their mind, if anything stands out
+function onMind(m) {
+  const x = m.mind.in, act = w.t - m.actT < 2.5 ? m.act : null;
+  if (act === 'idea') return ['💡'];
+  if (act === 'love') return ['❤️'];
+  if (act === 'sick') return ['🤢'];
+  if (x[7] > 0.3 || x[8] > 0.3 || x[9] > 0.3) return ['❗'];
+  if (m.recall) return ['', D.BERRY[m.recall.c]];
+  if (x[25] > 0.35) return ['👀'];
+  if (m.e < 0.2) return ['🍽️'];
+  return null;
 }
 function label(m, S) {
   const q = proj(at(m)); ctx.font = '700 14px system-ui'; ctx.lineWidth = 4; ctx.strokeStyle = '#060818cc'; ctx.strokeText(m.name, q[0], q[1] + S * 0.9 + 12); ctx.fillStyle = '#fff'; ctx.fillText(m.name, q[0], q[1] + S * 0.9 + 12);
@@ -154,8 +197,13 @@ function tone(f, to, len, type, vol, when = 0) {
 }
 const say = (word, vol, pitch = 1) => { const f = NOTE[word] * pitch; tone(f, f * (word & 1 ? 1.25 : 0.82), 0.09, 'triangle', vol); tone(f * (word & 2 ? 1.5 : 1.12), f * 1.1, 0.11, 'sine', vol * 0.8, 0.095); };
 const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.05, i * 0.09));
+let beatAt = 0, beats = 0;
 function chatter() {
   if (!sndOn || !AC || cam.R < 900) return;
+  if (performance.now() - beatAt > 330) {
+    beatAt = performance.now(); beats++;
+    if (!paused && w.people.some(m => { if (!(m.drum > w.t)) return false; const q = proj(m.p); return q[2] > 0.5 && Math.hypot(q[0] - cx, q[1] - cy) < Math.max(W_, H_) * 0.5; })) tone(beats % 4 ? 150 : 105, 60, 0.13, 'sine', beats % 4 ? 0.05 : 0.09);
+  }
   for (const v of w.voices) {
     if (v.t <= heardUpTo || !v.id) continue; heardUpTo = v.t;
     const q = proj(v.p), d = Math.hypot(q[0] - cx, q[1] - cy); if (q[2] < 0.5 || d > Math.max(W_, H_) * 0.5) continue;
@@ -193,12 +241,15 @@ const O = (m, n) => m.mind.out[B.ACTS.indexOf(n)];
 function doing(m) {
   const act = w.t - m.actT < 2 ? m.act : null;
   if (m.asleep) return 'Asleep.';
-  if (act) return { eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.' }[act] || 'Busy.';
+  if (m.drum > w.t) return 'Drumming by the fire.';
+  if (m.dance > w.t) return 'Dancing.';
+  if (act) return { idea: 'Has just had an idea!', pick: 'Putting a berry by for later.', eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.' }[act] || 'Busy.';
   const top = B.why(m.mind, Math.abs(O(m, 'turn')) > 0.35 ? B.ACTS.indexOf('turn') : B.ACTS.indexOf('walk'), 4);
   const names = [...new Set(top.map(x => x.name))];
   const has = k => names.some(n => n.startsWith(k));
   if (m.wet) return B.has(m.mind.g, 'swim') ? 'Swimming.' : 'Struggling in the water.';
   if (has('hunter')) return 'Getting away from a prowler.';
+  if (m.recall) return `Going back to where they remember ${B.COLORS[m.recall.c]} berries.`;
   if (m.carry) return m.carry.wood ? 'Carrying a stick.' : 'Carrying a berry home to plant.';
   if (has('"danger"')) return 'Heard a warning, and is leaving.';
   if (has('"food"')) return 'Heard that there is food, and is going to see.';
@@ -209,22 +260,26 @@ function doing(m) {
   if (has('friend')) return 'Going to see a friend.';
   return m.e < 0.4 ? 'Hungry, and searching.' : 'Wandering.';
 }
+const SKILL_ICON = { fire: '🔥', hut: '🛖', farm: '🌱', ...Object.fromEntries(W.IDEAS.map(i => [i.key, i.icon])) };
+const SKILL_WORD = { fire: 'fire', hut: 'homes', farm: 'planting', spear: 'spears', basket: 'baskets', raft: 'rafts', drum: 'drumming', lantern: 'lanterns', stones: 'stones' };
+// on the card, someone who knows a lot is shown with just the pictures so they do not fill the screen
+const skillChips = (m, short) => [...m.skills].map(k => `<span class="chip" title="${W.SKILLS[k]}">${SKILL_ICON[k]}${short && m.skills.size > 3 ? '' : ' ' + SKILL_WORD[k]}</span>`).join('');
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
-  if (!m || tool === 'speak' || mindOpen || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
+  if (!m || tool === 'speak' || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
   const age = (m.age / W.DAY).toFixed(1);
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
     el.dataset.id = selId;
     el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="fav"></button><button class="x" data-a="x">✕</button></h3><div class="dim" data-s="sub"></div><div data-s="traits"></div><div class="bar"><i data-s="e"></i></div><div class="now" data-s="now"></div>
       <div class="btns"><button data-a="mind" class="on">🧠 Mind</button><button data-a="follow"></button><button data-a="pet">Pet</button><button data-a="scold">Scold</button></div>
-      <div class="btns two"><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Give a gift</button></div>`;
+      <div class="btns two"><button data-a="lift">✋ Pick up</button><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Gift</button></div>`;
   }
   el.querySelector('h3 b').textContent = m.name;
   const s = k => el.querySelector(`[data-s="${k}"]`);
-  s('sub').textContent = `Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}${m.skills.size ? ' · can ' + [...m.skills].map(k => W.SKILLS[k]).join(', ') : ''}`;
-  const chips = traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
+  s('sub').textContent = `Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
+  const chips = skillChips(m, true) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
   el.querySelector('[data-a="follow"]').textContent = follow ? 'Stop' : 'Follow';
@@ -237,6 +292,7 @@ $('card').onclick = e => {
   else if (a === 'family' || a === 'gift') return openPage(a);
   else if (a === 'follow') { follow = !follow; if (follow) goTo(m.p, Math.max(cam.R, R_NEAR())); else cam.goalC = null; }
   else if (a === 'fav') m.fav = !m.fav;
+  else if (a === 'lift') { lifting = m.id; follow = false; cam.goalC = null; hold(); toast(`You have ${esc(m.name)}. Move the world, then tap where to put them down.`, 9000); }
   else if (a === 'pet') { W.youPet(w, m); tone(620, 990, 0.18, 'sine', 0.08); buzz(14); toast(`${esc(m.name)} liked that. Whatever they were just doing, they will do more of.`); }
   else if (a === 'scold') { W.youScold(w, m); tone(240, 120, 0.18, 'sawtooth', 0.05); buzz([20, 40, 20]); toast(`${esc(m.name)} flinches. Whatever they were just doing, they will do less of.`); }
   renderCard();
@@ -270,6 +326,7 @@ $('words').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) retu
 // ---------- tools and touch ----------
 const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.' };
 function setTool(t) {
+  lifting = 0;
   if (t === 'evo') { closeMind(); return openPage('evo'); }
   closeMind();
   if (t === 'globe') { follow = false; selId = 0; cam.goalC = null; goTo(cam.c, R_MIN()); t = 'look'; }
@@ -283,6 +340,12 @@ $('dock').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { audi
 
 function tap(sx, sy) {
   const p = unproj(sx, sy); if (!p) return;
+  if (lifting) {
+    const m = w.byId.get(lifting); if (!m) { lifting = 0; return renderCard(); }
+    if (cam.R < 900) { goTo(p, R_NEAR()); return; }
+    if (!W.youCarry(w, m, p)) return toast(`${esc(m.name)} cannot swim. Pick dry land.`);
+    const g = gh(m); g.was = g.at = m.p; lifting = 0; selId = m.id; tone(300, 900, 0.25, 'sine', 0.07); buzz(18); toast(`${esc(m.name)} looks around.`); return renderCard();
+  }
   if (cam.R < 900 && tool === 'look') { follow = false; goTo(p, R_NEAR()); return; }
   if (tool === 'feed') { const n = W.youFeed(w, p); tone(420, 700, 0.12, 'sine', 0.07); buzz(10); if (n) toast(`${n} heard you say “${B.WORDS[lastWord]}” and then saw food. They are learning that it means food.`); return; }
   if (tool === 'zap') { W.youStrike(w, p); tone(900, 60, 0.4, 'sawtooth', 0.1); buzz([40, 20, 60]); return; }
@@ -346,7 +409,7 @@ $('bMenu').onclick = () => { closeMind(); openPage('menu'); };
 $('pill').onclick = () => { closeMind(); openPage('evo'); };
 
 // ---------- inside a head: the world stays in view while their mind runs ----------
-const TRICKS = [['Berry left', [1]], ['Berry right', [3]], ['Prowler ahead', [8]], ['Starving', [13]], ['Night', [15]], ['Hears “food”', [18, 19]], ['Hears “danger”', [20, 21]], ['Water ahead', [11]]];
+const TRICKS = [['Berry left', [1]], ['Berry right', [3]], ['Prowler ahead', [8]], ['Starving', [13]], ['Night', [15]], ['Hears “food”', [18, 19]], ['Hears “danger”', [20, 21]], ['Water ahead', [11]], ['Remembers a meal', [26]]];
 const tricks = new Set();
 let tricked = null, mindAt = 0;
 function playTricks() {
@@ -418,7 +481,10 @@ function mindText(m) {
   const words = B.MEANINGS.map((n, i) => { const k = B.knownWord(mind, i); return `<span class="chip">${k < 0 ? '<span class="dim">no word</span>' : `<b>${B.WORDS[k]}</b>`} ${n}</span>`; }).join('');
   const changed = B.learned(mind, 4).map(l => `<span class="chip">${l.d > 0 ? 'more' : 'less'} “${l.to}” when “${esc(l.from)}”</span>`).join('') || '<span class="dim">Nothing much yet.</span>';
   const friends = [...m.friends].filter(([id, v]) => v > 0.3 && w.byId.has(id)).map(([id]) => `<span class="chip">${esc(w.byId.get(id).name)}</span>`).slice(-8).join('') || '<span class="dim">Nobody close yet.</span>';
+  const places = m.mem.map(q => `<span class="chip"><b style="color:${D.BERRY[q.c]}">●</b> ${((w.t - q.t) / W.DAY).toFixed(1)} days ago</span>`).join('') || `<span class="dim">${W.memoryOf(g) ? 'No good meal worth remembering yet.' : 'Their head is too small to hold on to a place.'}</span>`;
+  const knows = skillChips(m) || '<span class="dim">Nothing yet.</span>';
   const html = `<p class="dim">Green wires push, red hold back, gold changed during this life. Tap someone else to read them.</p>
+    <h4>REMEMBERS ${m.mem.length} OF ${W.memoryOf(g)} PLACES</h4>${places}<h4>KNOWS HOW TO</h4>${knows}
     <h4>BERRIES</h4>${berries}<h4>WORDS</h4>${words}<h4>REWIRED BY LIFE</h4>${changed}
     ${g.traits ? `<h4>BORN DIFFERENT</h4>${traitChips(g)}` : ''}<h4>CLOSE TO</h4>${friends}<h4>ABOUT YOU</h4><p>${m.yours > 0.3 ? 'Trusts you.' : m.yours < -0.2 ? 'Is wary of you.' : 'Has not made up their mind about you.'}</p>
     <div class="btns"><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Give a gift</button></div>`;
@@ -479,6 +545,8 @@ const PAGE = {
     const none = have.filter(h => !h.list.length).map(h => h.t.name);
     return `<div class="stats"><div><b>${w.deepest || 1}</b>generations</div><div><b>${avg.toFixed(1)}</b>neurons on average</div><div><b>${clever ? clever.mind.g.n : 0}</b>biggest brain alive</div></div>
       ${clever ? `<div class="item">${holder(clever.id, lookOf(clever), 64)}<div><b>${esc(clever.name)}</b><br><span class="dim">The biggest brain alive</span></div><button data-go="${clever.id}">Meet</button></div>` : ''}
+      <h4>IDEAS THAT NEED A BIG HEAD</h4><p class="dim">Give someone a bigger brain and see what they come up with.</p>
+      ${W.IDEAS.map(i => { const list = w.people.filter(m => m.skills.has(i.key)), seen = w.firsts[i.key]; return `<div class="item${seen ? '' : ' locked'}"><span class="ico">${seen ? i.icon : '❔'}</span><div><b>${seen ? i.can[0].toUpperCase() + i.can.slice(1) : 'Not thought of yet'}</b> <span class="dim">${i.need}+ neurons</span><br><span class="dim">${!seen ? 'Somebody has to be clever enough.' : list.length ? `${list.length} ${list.length === 1 ? 'knows' : 'know'} how. ${i.does}` : 'Forgotten. Nobody alive knows how.'}</span></div>${list.length ? `<button data-go="${list[0].id}">Find</button>` : ''}</div>`; }).join('')}
       <h4>BRAINS</h4><canvas id="chBrain" class="chart"></canvas>
       <h4>NEW BODIES</h4><canvas id="chBody" class="chart"></canvas>
       ${have.filter(h => h.list.length).sort((a, b) => b.list.length - a.list.length).map(h => `<div class="item">${holder(h.list[0].id, lookOf(h.list[0]), 56)}<div><b style="color:${TRAIT_COLOR[h.t.key]}">${h.t.name}</b><br><span class="dim">${h.list.length} alive. Whoever has it ${h.t.can}.</span></div><button data-go="${h.list[0].id}">Find</button></div>`).join('') || '<p class="dim">Everyone is still born the same. Give it a few generations.</p>'}
@@ -507,7 +575,7 @@ const PAGE = {
   gift: () => {
     const m = w.byId.get(selId); if (!m) return '<p class="dim">They are gone.</p>';
     return `<div class="gen">${holder(m.id, lookOf(m), 104)}</div><p style="text-align:center"><b>${esc(m.name)}</b>, ${plural(m.mind.g.n, 'neuron', 'neurons')}</p><p class="dim">What you give, their children may be born with. Then it is up to the world whether it spreads. Tap one they already have to take it back.</p>
-      <button class="big" data-gift="brain">🧠 A bigger brain<small>Four more neurons. Learns faster, eats more.</small></button>
+      <button class="big" data-gift="brain">🧠 A bigger brain<small>Four more neurons. Remembers more, may think of something new. Eats more.</small></button>
       ${B.TRAITS.map(t => `<button class="big${B.has(m.mind.g, t.key) ? ' on' : ''}" data-gift="${t.key}">${t.name[0].toUpperCase() + t.name.slice(1)}${B.has(m.mind.g, t.key) ? ' ✓' : ''}<small>Whoever has it ${t.can}.</small></button>`).join('')}`;
   },
   people: () => {
@@ -528,7 +596,10 @@ const PAGE = {
     <h4>YOU CAN TEACH THEM</h4><p>Choose <b>Speak</b> and say a word near them. Then <b>Feed</b> them, and the word starts to mean food. Zap nearby and it starts to mean danger. Say it again later and watch.</p>
     <h4>BRAINS EVOLVE</h4><p>Children get a mix of both parents’ networks, with mistakes. Sometimes a child has more neurons than either parent. A bigger brain picks things up faster and needs more food.</p>
     <h4>SO DO BODIES</h4><p>Once in a while someone is born with something new: webbed feet, night eyes, big eyes, little wings, thick fur, leaf skin, spines or a glow. Each helps somewhere and costs something. The world decides what spreads.</p>
-    <h4>THEY INVENT</h4><p>Fire, homes and planting are worked out by somebody trying, then copied by whoever watches.</p>`,
+    <h4>THEY REMEMBER</h4><p>A bigger head holds more of the places where a meal was good, and for longer. Tap someone to see the dotted lines.</p>
+    <h4>THEY INVENT</h4><p>Fire, homes and planting are worked out by somebody trying, then copied by whoever watches. Some ideas only fit in a big enough head: spears, baskets, rafts, drums, lanterns, standing stones. If the last one who knows dies, it is forgotten.</p>
+    <h4>THE CLEVER ARE COURTED</h4><p>When the world is crowded there is little room for children, and those who know more tend to have them first. So big brains spread, if their ideas survive.</p>
+    <h4>YOU CAN MOVE THEM</h4><p>Tap someone, then <b>Pick up</b>. Set them down among strangers and their words and ideas may catch on.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
     <h4>YOUR WORLD</h4><p class="dim">It saves itself on this device.</p>
@@ -567,6 +638,7 @@ addEventListener('popstate', () => {
   held = false;
   if (mindOpen) closeMind();
   else if (page) { if (trail.length) openPage(trail.pop(), true); else closePage(); }
+  else if (lifting) { lifting = 0; toast('Never mind. They stay where they are.', 2000); renderCard(); }
   else if (selId) { selId = 0; follow = false; renderCard(); }
   else return history.back();
   if (page || mindOpen || selId) hold();
@@ -587,7 +659,7 @@ function intro() {
 const idb = (mode, fn) => new Promise((res, rej) => { const r = indexedDB.open('motesx', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, q = fn(db.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => { res(q.result); db.close(); }; q.onerror = () => { rej(q.error); db.close(); }; }; });
 let savedAt = 0;
 function save() { if (!w || catching) return; savedAt = performance.now(); idb('readwrite', s => s.put({ world: W.serialize(w), at: Date.now(), cam: { c: cam.c, R: cam.R } }, 'world')).catch(() => {}); }
-function newWorld(nw) { closeMind(); w = nw; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); renderCard(); save(); }
+function newWorld(nw) { closeMind(); w = nw; lifting = 0; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); renderCard(); save(); }
 let catching = null;
 function catchUp(away) {
   if (away < 90 || catching) return;

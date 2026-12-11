@@ -29,4 +29,17 @@ for (const seed of seeds) {
   const m = near()[0], was = B.why(m.mind, 1, 40).length; for (let i = 0; i < 6; i++) { for (let k = 0; k < 10; k++) W.step(w, 0.05); W.youScold(w, m); }
   ok('scolding rewires', B.learned(m.mind, 40).length > 0, `${B.learned(m.mind, 40).length} wires changed`);
 }
+{ // memory, big ideas, and being carried somewhere new
+  const w = W.createWorld(7); let recalled = 0;
+  for (let k = 0; k < 6 * 1200; k++) { W.step(w, 0.05); if (k % 20 === 0) recalled += w.people.filter(m => m.recall).length; }
+  ok('big heads remember where food was', recalled > 0 && w.people.some(m => m.mem.length), `${recalled} moments of going back`);
+  const few = w.people.filter(m => !m.asleep).slice(0, 12); for (const m of few) { W.youGift(w, m, 'brain'); W.youGift(w, m, 'brain'); W.youGift(w, m, 'brain'); }
+  for (let k = 0; k < 3 * 1200; k++) W.step(w, 0.05);
+  const got = W.IDEAS.filter(i => w.firsts[i.key]).map(i => i.key);
+  ok('a gift of brains brings new ideas', got.length >= 2, got.join(' '));
+  const m = w.people[0], to = W.nearbyLand(w, w.camps[2], 0.1);
+  ok('you can carry someone', W.youCarry(w, m, to) && W.dist(m.p, to) < 1e-9);
+  const v = W.deserialize(W.serialize(w));
+  ok('ideas and memories are saved', v.people.some(m => m.skills.size > 3) && v.people.some(m => m.mem.length) && v.stones.length === w.stones.length);
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
