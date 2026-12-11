@@ -1,0 +1,415 @@
+// A small round world. Everything lives on the surface of a sphere: a position is a unit vector, a heading is a unit
+// vector lying flat on the ground. No screen code here, so the whole world can be run and tested on its own.
+import { NIN, NOUT, ACTS, WORDS, MEANINGS, COLORS, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
+
+export const DAY = 150, MAXP = 130, MAXH = 7, SEA = 0;
+const SIGHT = 0.16, REACH = 0.017, HEAR = 0.22;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// ---------- terrain ----------
+const hash = (x, y, z, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) + Math.imul(s, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function noise(x, y, z, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), f = t => t * t * (3 - 2 * t), u = f(x - xi), v = f(y - yi), w = f(z - zi);
+  const L = (a, b, t) => a + (b - a) * t;
+  return L(L(L(hash(xi, yi, zi, s), hash(xi + 1, yi, zi, s), u), L(hash(xi, yi + 1, zi, s), hash(xi + 1, yi + 1, zi, s), u), v),
+    L(L(hash(xi, yi, zi + 1, s), hash(xi + 1, yi, zi + 1, s), u), L(hash(xi, yi + 1, zi + 1, s), hash(xi + 1, yi + 1, zi + 1, s), u), v), w);
+}
+export function fbm(p, s, f, oct) { let a = 0.5, sum = 0, norm_ = 0; for (let i = 0; i < oct; i++) { sum += a * noise(p[0] * f + 11, p[1] * f + 23, p[2] * f + 37, s + i); norm_ += a; a *= 0.5; f *= 2.1; } return sum / norm_; }
+// above zero is land. Continents from slow noise, coasts from fast
+export const height = (seed, p) => (fbm(p, seed, 1.5, 5) - 0.52) * 2.4;
+export const moisture = (seed, p) => fbm(p, seed + 90, 2.3, 3);
+
+// ---------- a world ----------
+function rng(w) { w.rs = (Math.imul(w.rs ^ (w.rs >>> 15), 2246822519) + 374761393) | 0; return ((w.rs ^ (w.rs >>> 13)) >>> 0) / 4294967296; }
+const randomPoint = r => { const z = r() * 2 - 1, a = r() * 6.2832, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s]; };
+export const tangent = (p, r) => { let v; do { v = [r() - 0.5, r() - 0.5, r() - 0.5]; const d = dot(v, p); v = [v[0] - p[0] * d, v[1] - p[1] * d, v[2] - p[2] * d]; } while (Math.hypot(...v) < 0.05); return norm(v); };
+export const isLand = (w, p) => height(w.seed, p) > SEA;
+export function nearbyLand(w, p, spread) {
+  const r = () => rng(w);
+  for (let k = 0; k < 60; k++) { const q = norm([p[0] + (r() - 0.5) * spread, p[1] + (r() - 0.5) * spread, p[2] + (r() - 0.5) * spread]); if (isLand(w, q)) return q; spread *= 1.03; }
+  return p.slice();
+}
+const A = ['Ka', 'Mo', 'Ri', 'Tu', 'Po', 'Shi', 'Na', 'Bo', 'Lu', 'Fe', 'Zi', 'Ama', 'Oro', 'Ni', 'Sa', 'Ve'], B = ['ka', 'mi', 'ro', 'tu', 'pi', 'sha', 'no', 'bu', 'la', 'ni', 'zo', 'wen', 'li', 'ra'];
+const babyName = (r, a, b) => a && b && r() < 0.6 ? a.name.slice(0, a.name.length > 3 ? 3 : 2) + b.name.slice(-2) : A[(r() * A.length) | 0] + B[(r() * B.length) | 0];
+
+export function log(w, text, p, kind = 'life') { w.news.push({ t: w.t, text, p: p ? p.slice() : null, kind }); if (w.news.length > 120) w.news.shift(); }
+
+function makePerson(w, genome, p, parents) {
+  const r = () => rng(w), mind = newMind(genome, r), [a, b] = parents || [];
+  const m = { id: w.nextId++, name: babyName(r, a, b), p: p.slice(), h: tangent(p, r), v: 0, e: 0.7, hp: 1, age: 0, life: DAY * (3.4 + r() * 1.6), gen: a ? Math.max(a.gen, b.gen) + 1 : 1, kids: 0,
+    mind, home: p.slice(), friends: new Map(), skills: new Set(), carry: null, said: null, asleep: false, parents: a ? [a.name, b.name] : null, bred: -99, act: null, actT: -9, walk: r() * 6, yours: 0 };
+  if (a) {
+    // a child grows up hearing its parents, and learns their tastes and words
+    for (let i = 0; i < mind.q.length; i++) mind.q[i] = (a.mind.q[i] + b.mind.q[i]) * 0.3;
+    for (let i = 0; i < mind.lex.length; i++) mind.lex[i] = Math.max(a.mind.lex[i], b.mind.lex[i]) * 0.75;
+    m.home = a.home.slice(); a.kids++; b.kids++;
+  }
+  w.people.push(m); w.byId.set(m.id, m);
+  return m;
+}
+function makeHunter(w, p, from) {
+  const r = () => rng(w);
+  const h = { id: w.nextId++, p: p.slice(), h: tangent(p, r), v: 0, e: 0.75, age: 0, life: DAY * 4, walk: r() * 6, bred: -99,
+    sp: from ? clamp(from.sp + (r() - 0.5) * 0.12, 0.7, 1.5) : 1, sight: from ? clamp(from.sight + (r() - 0.5) * 0.12, 0.7, 1.5) : 1, bold: from ? clamp(from.bold + (r() - 0.5) * 0.15, 0, 1) : 0.4 };
+  w.hunters.push(h); return h;
+}
+function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
+
+export function createWorld(seed = (Math.random() * 1e9) | 0) {
+  const w = { seed, rs: seed | 1, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [] };
+  const r = () => rng(w);
+  // which berries are good here is different on every planet, and nobody is born knowing
+  const order = [0, 1, 2, 3].sort(() => r() - 0.5);
+  w.berry = [0, 0, 0, 0]; w.berry[order[0]] = 1; w.berry[order[1]] = 0.7; w.berry[order[2]] = 0.8; w.berry[order[3]] = -1;
+  // groves: patches of one colour, with trees mixed in
+  for (let g = 0, tries = 0; g < 62 && tries < 900; tries++) {
+    const c = randomPoint(r); if (height(w.seed, c) < 0.03 || Math.abs(c[1]) > 0.86) continue;
+    const color = g % 4; g++;
+    for (let k = 0; k < 9; k++) addBush(w, nearbyLand(w, c, 0.14), color, k > 6);
+  }
+  // three far-apart bands of first people: left alone, they grow different words
+  const camps = [];
+  for (let tries = 0; camps.length < 3 && tries < 4000; tries++) {
+    const c = randomPoint(r), h = height(w.seed, c); if (h < 0.03 || h > 0.24 || Math.abs(c[1]) > 0.55 || (tries < 2500 && moisture(w.seed, c) < 0.47) || camps.some(o => dist(o, c) < (tries < 3200 ? 1.1 : 0.6))) continue;
+    camps.push(c);
+  }
+  while (camps.length < 3) camps.push(nearbyLand(w, [1, 0, 0], 1));
+  w.t = ((Math.atan2(camps[0][2], camps[0][0]) - 0.6) / 6.2832 * DAY + DAY * 2) % DAY;      // you arrive on a bright morning
+  for (const c of camps) {
+    for (let k = 0; k < 9; k++) addBush(w, nearbyLand(w, c, 0.2), (r() * 4) | 0);
+    const hue = r() * 360;
+    for (let k = 0; k < 18; k++) {
+      const g = newGenome(r); g.hue = (hue + (r() - 0.5) * 40 + 360) % 360;
+      const m = makePerson(w, g, nearbyLand(w, c, 0.12)); m.age = r() * DAY; m.home = c.slice();
+    }
+  }
+  for (let k = 0; k < 3; k++) { let p; do p = randomPoint(r); while (!isLand(w, p) || camps.some(o => dist(o, p) < 0.5)); makeHunter(w, p); }
+  w.camps = camps;
+  log(w, 'The first people wake up.', camps[0], 'first');
+  return w;
+}
+
+// ---------- looking around ----------
+const KEY = (p, n = 12) => ((p[0] * n + n) | 0) + 32 * (((p[1] * n + n) | 0) + 32 * ((p[2] * n + n) | 0));
+function grid(list) {
+  const g = new Map();
+  for (const o of list) { const k = KEY(o.p); let c = g.get(k); if (!c) g.set(k, c = []); c.push(o); }
+  return g;
+}
+function around(g, p, rad, fn) {
+  const n = 12, lo = i => Math.max(0, ((p[i] - rad) * n + n) | 0), hi = i => ((p[i] + rad) * n + n) | 0;
+  for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) for (let z = lo(2); z <= hi(2); z++) { const c = g.get(x + 32 * (y + 32 * z)); if (c) for (const o of c) { const d = dist(o.p, p); if (d < rad) fn(o, d); } }
+}
+// where something is from where you stand: forward and leftward parts
+export function bearing(m, q) {
+  const l = cross(m.p, m.h), v = [q[0] - m.p[0], q[1] - m.p[1], q[2] - m.p[2]], f = dot(v, m.h), s = dot(v, l), n = Math.hypot(f, s) || 1;
+  return [f / n, s / n];
+}
+// left, ahead, right
+function sector(x, at, m, q, strength) {
+  const [f, s] = bearing(m, q);
+  if (f > 0.8) x[at + 1] = Math.max(x[at + 1], strength);
+  else { const k = s > 0 ? 0 : 2, behind = f < -0.5 ? 0.7 : 1; x[at + k] = Math.max(x[at + k], strength * behind); }
+}
+export function turn(m, a) {
+  const l = cross(m.p, m.h), c = Math.cos(a), s = Math.sin(a);
+  m.h = [m.h[0] * c + l[0] * s, m.h[1] * c + l[1] * s, m.h[2] * c + l[2] * s];
+}
+function move(w, m, d) {
+  const q = norm([m.p[0] + m.h[0] * d, m.p[1] + m.h[1] * d, m.p[2] + m.h[2] * d]);
+  if (height(w.seed, q) <= SEA - 0.02) { turn(m, (m.id & 1 ? 1 : -1) * 1.6); return false; }
+  m.p = q; const k = dot(m.h, q); m.h = norm([m.h[0] - q[0] * k, m.h[1] - q[1] * k, m.h[2] - q[2] * k]);
+  return true;
+}
+export const light = (w, p) => dot(p, sunDir(w));
+export const sunDir = w => { const a = w.t / DAY * 6.2832; return [Math.cos(a), 0.25, Math.sin(a)].map(v => v / 1.0308); };
+
+// ---------- speaking ----------
+function speak(w, m, meaning, G) {
+  const r = () => rng(w), word = wordFor(m.mind, meaning, r);
+  m.said = { word, t: w.t, meaning };
+  w.voices.push({ id: m.id, word, meaning, p: m.p.slice(), t: w.t });
+  around(G.people, m.p, HEAR, o => {
+    if (o === m || o.asleep) return;
+    // a listener who can see what this is about picks the word up
+    const sees = meaning === 1 ? o.mind.in[7] || o.mind.in[8] || o.mind.in[9] : meaning === 0 ? o.mind.in[1] || o.mind.in[2] || o.mind.in[3] : dist(o.p, m.p) < 0.07;
+    if (sees) hearWord(o.mind, meaning, word, 0.8);
+    const knows = meaningOf(o.mind, word);
+    if (knows >= 0) o.heard = { m: knows, p: m.p.slice(), t: w.t };
+  });
+  m.mind.lex[meaning * WORDS.length + word] += 0.02 * (1 - m.mind.lex[meaning * WORDS.length + word]);
+}
+// you speak to them in their own words
+export function youSay(w, word, p) {
+  w.voices.push({ id: 0, word, p: p.slice(), t: w.t });
+  let understood = 0, heard = 0;
+  for (const o of w.people) {
+    if (dist(o.p, p) > HEAR * 1.3) continue;
+    heard++; o.asleep = false;
+    const knows = meaningOf(o.mind, word);
+    if (knows >= 0) { o.heard = { m: knows, p: p.slice(), t: w.t }; understood++; }
+    o.youSaid = { word, t: w.t };
+  }
+  w.you = { p: p.slice(), t: w.t };
+  return { heard, understood };
+}
+// pairing what you said with what you did next is how they learn your meaning
+function teach(w, o, meaning) { if (o.youSaid && w.t - o.youSaid.t < 8) { hearWord(o.mind, meaning, o.youSaid.word, 2); return true; } return false; }
+
+export function youFeed(w, p) {
+  const best = w.berry.indexOf(Math.max(...w.berry));
+  for (let k = 0; k < 5; k++) w.drops.push({ p: nearbyLand(w, p, 0.035), c: best, t: w.t, yours: true });
+  w.you = { p: p.slice(), t: w.t };
+  let taught = 0;
+  for (const o of w.people) if (dist(o.p, p) < SIGHT) { if (teach(w, o, 0)) taught++; o.yours = clamp(o.yours + 0.12, -1, 1); }
+  return taught;
+}
+export function youPet(w, m) { reward(m.mind, 1.4); m.yours = clamp(m.yours + 0.35, -1, 1); m.act = 'happy'; m.actT = w.t; m.asleep = false; teach(w, m, 2); }
+export function youScold(w, m) {
+  reward(m.mind, -1.6); m.yours = clamp(m.yours - 0.45, -1, 1); m.act = 'hurt'; m.actT = w.t; m.asleep = false; teach(w, m, 1);
+  w.you = { p: m.p.slice(), t: w.t };
+}
+export function youStrike(w, p) {
+  w.fx.push({ k: 'bolt', p: p.slice(), t: w.t });
+  for (const h of w.hunters) if (dist(h.p, p) < 0.05) h.dead = true;
+  for (const o of w.people) { const d = dist(o.p, p); if (d < 0.035) { o.hp -= 1.2; o.cause = 'lightning'; } else if (d < SIGHT) { o.heard = { m: 1, p: p.slice(), t: w.t }; teach(w, o, 1); } }
+}
+
+// ---------- culture: things one of them works out and the others copy ----------
+export const SKILLS = { fire: 'make fire', hut: 'build a home', farm: 'plant berries' };
+function discover(w, m, skill) {
+  if (m.skills.has(skill)) return;
+  m.skills.add(skill);
+  if (!w.firsts[skill]) { w.firsts[skill] = w.t; log(w, `${m.name} worked out how to ${SKILLS[skill]}. Nobody here had ever done that.`, m.p, 'first'); }
+}
+function watchAndCopy(w, m, skill, G) { around(G.people, m.p, 0.09, o => { if (o !== m && !o.asleep && !o.skills.has(skill) && rng(w) < 0.25 * o.mind.g.learn) o.skills.add(skill); }); }
+
+// ---------- one person, one moment ----------
+function senses(w, m, G) {
+  const x = m.mind.in; x.fill(0);
+  x[0] = 1; x[13] = clamp(1 - m.e, 0, 1);
+  let food = null, fd = 1e9;
+  const see = SIGHT * (m.asleep ? 0.4 : 1);
+  const look = (b, d) => {
+    if (b.gone || (b.n !== undefined && b.n <= 0)) return;
+    const worth = clamp(0.55 + m.mind.q[b.c] * 0.9, 0, 1.2); if (worth <= 0.02) return;
+    const s = worth * (1 - d / see);
+    sector(x, 1, m, b.p, s);
+    if (d < REACH && d < fd) { food = b; fd = d; }
+  };
+  around(G.bushes, m.p, see, look); around(G.drops, m.p, see, look);
+  if (food) x[14] = 1;
+  let friend = null, frd = 1e9, mate = null, hunter = null, hd = 1e9;
+  around(G.people, m.p, see * 0.8, (o, d) => {
+    if (o === m) return;
+    const like = m.friends.get(o.id) || 0;
+    sector(x, 4, m, o.p, (1 - d / (see * 0.8)) * clamp((d - 0.018) / 0.03, 0, 1) * clamp(0.5 + like, 0, 1.2) * m.mind.g.social);
+    if (d < frd) { friend = o; frd = d; }
+    if (d < 0.03 && ready(w, m) && ready(w, o) && (!mate || d < dist(mate.p, m.p))) mate = o;
+  });
+  around(G.hunters, m.p, see, (h, d) => { sector(x, 7, m, h.p, 1 - d / see); if (d < hd) { hunter = h; hd = d; } });
+  const l = cross(m.p, m.h);
+  for (const [i, f, s] of [[10, 0.7, 0.7], [11, 1, 0], [12, 0.7, -0.7]]) {
+    const q = norm([m.p[0] + (m.h[0] * f + l[0] * s) * 0.03, m.p[1] + (m.h[1] * f + l[1] * s) * 0.03, m.p[2] + (m.h[2] * f + l[2] * s) * 0.03]);
+    if (height(w.seed, q) <= SEA) x[i] = 1;
+  }
+  const night = clamp(-light(w, m.p) * 3 + 0.2, 0, 1);
+  x[15] = night;
+  if (dist(m.home, m.p) > 0.05) { const [f, s] = bearing(m, m.home), pull = clamp(dist(m.home, m.p) * 3 + night * 0.6, 0, 1.2); x[16] = s * pull; x[17] = f * pull; }
+  if (m.heard && w.t - m.heard.t < 5) {
+    const [f, s] = bearing(m, m.heard.p), fresh = 1 - (w.t - m.heard.t) / 5;
+    if (m.heard.m === 0) { if (m.e < 0.8 && dist(m.heard.p, m.p) > 0.04) { x[18] = s * fresh; x[19] = fresh; } }
+    else if (m.heard.m === 1) { x[20] = (s || 0.3) * fresh; x[21] = fresh; }
+    else if (m.heard.m === 2) { x[24] = s * fresh; x[25] = fresh; }
+  }
+  x[22] = ready(w, m) ? 1 : 0; x[23] = m.carry ? 1 : 0;
+  if (w.you && w.t - w.you.t < 14 && dist(w.you.p, m.p) < HEAR * 1.5 && m.yours > 0.05) { const [f, s] = bearing(m, w.you.p); x[24] = s * m.yours; x[25] = m.yours; }
+  return { food, friend, frd, mate, hunter, hd, night };
+}
+const ready = (w, m) => m.age > DAY * 0.7 && m.e > 0.62 && w.t - m.bred > DAY * 0.45;
+
+function eat(w, m, b, G) {
+  const val = w.berry[b.c];
+  if (b.n !== undefined) b.n--; else b.gone = true;
+  m.e = clamp(m.e + (val > 0 ? 0.28 * val : 0.04), 0, 1); m.act = val > 0 ? 'eat' : 'sick'; m.actT = w.t;
+  if (val < 0) { m.hp -= 0.3; m.cause = 'bad berries'; }
+  m.mind.q[b.c] = clamp(m.mind.q[b.c] + (val - m.mind.q[b.c]) * 0.5, -1, 1);
+  reward(m.mind, val > 0 ? val * (0.4 + (1 - m.e)) : -1.5);
+  // everyone watching learns something about that colour without having to taste it
+  around(G.people, m.p, 0.07, o => { if (o !== m && !o.asleep) o.mind.q[b.c] = clamp(o.mind.q[b.c] + (val - o.mind.q[b.c]) * 0.16 * o.mind.g.learn, -1, 1); });
+  if (val < 0 && !w.firsts.sick) { w.firsts.sick = w.t; log(w, `${m.name} ate a ${COLORS[b.c]} berry and was very sick. Those who saw will remember.`, m.p, 'first'); }
+  if (b.yours) { m.yours = clamp(m.yours + 0.2, -1, 1); }
+}
+
+function liveOne(w, m, dt, G) {
+  const r = () => rng(w);
+  m.age += dt;
+  const s = senses(w, m, G), out = think(m.mind, r);
+  const O = n => out[ACTS.indexOf(n)];
+  const wasAsleep = m.asleep;
+  m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18;
+  m.e -= dt / DAY * (m.asleep ? 0.18 : 0.5) * (0.6 + 0.4 * m.mind.g.size * m.mind.g.speed);
+  if (m.asleep) { m.hp = Math.min(1, m.hp + dt * 0.02); m.v *= 0.8; }
+  else {
+    turn(m, clamp(O('turn'), -1, 1) * 3.4 * dt);
+    const walk = clamp(O('walk') * 0.8 + 0.25, 0, 1);
+    m.v = walk * 0.028 * m.mind.g.speed * (m.age < DAY * 0.4 ? 0.75 : 1);
+    if (m.v > 0.002) { if (!move(w, m, m.v * dt)) reward(m.mind, -0.05); m.walk += m.v * dt * 700; m.e -= m.v * dt * 0.16 * m.mind.g.speed; }
+    // eating
+    if (s.food && O('eat') > 0 && m.e < 0.93 && w.t - m.actT > 0.5) { eat(w, m, s.food, G); if (w.berry[s.food.c] > 0 && O('speak') > -0.2 && r() < 0.35 && !w.voices.some(v => v.meaning === 0 && w.t - v.t < 1.6 && dist(v.p, m.p) < HEAR)) speak(w, m, 0, G); }
+    // speaking up
+    if (O('speak') > 0.25 && (!m.said || w.t - m.said.t > 3) && r() < dt * 1.6) {
+      const meaning = s.hunter && s.hd < SIGHT * 0.7 ? 1 : m.mind.in[2] > 0.2 ? 0 : ready(w, m) ? 2 : s.friend ? 3 : -1;
+      if (meaning >= 0 && !w.voices.some(v => v.meaning === meaning && w.t - v.t < 1.6 && dist(v.p, m.p) < HEAR)) speak(w, m, meaning, G);
+    }
+    // sharing a meal
+    if (s.friend && s.frd < 0.025 && O('share') > 0.2 && m.e > 0.55 && s.friend.e < 0.5 && w.t - m.actT > 1) {
+      m.e -= 0.12; s.friend.e = clamp(s.friend.e + 0.12, 0, 1); m.act = 'share'; m.actT = w.t;
+      s.friend.friends.set(m.id, clamp((s.friend.friends.get(m.id) || 0) + 0.3, -1, 1)); m.friends.set(s.friend.id, clamp((m.friends.get(s.friend.id) || 0) + 0.1, -1, 1));
+      reward(s.friend.mind, 0.5); reward(m.mind, 0.15 * m.mind.g.social);
+    }
+    // standing and fighting
+    if (s.hunter && s.hd < 0.028 && O('hit') > 0 && w.t - m.actT > 0.7) {
+      m.act = 'hit'; m.actT = w.t;
+      let mob = 0; around(G.people, m.p, 0.06, o => { if (o !== m && !o.asleep) mob++; });
+      s.hunter.e -= 0.1 * m.mind.g.size + 0.03 * mob;
+      if (s.hunter.e <= 0 && !s.hunter.dead) { s.hunter.dead = true; reward(m.mind, 1); log(w, `${m.name} brought down a prowler${mob > 1 ? ' with the others at their back' : ''}.`, m.p, 'event'); }
+    }
+    // hands: pick up a stick or a berry to take somewhere
+    if (!m.carry && O('carry') > 0.15 && m.e > 0.5 && r() < dt * 0.5) {
+      around(G.bushes, m.p, 0.022, b => { if (m.carry) return; if (b.tree) m.carry = { wood: true }; else if (b.n > 0 && w.berry[b.c] > 0 && m.mind.q[b.c] > 0.3 && m.skills.has('farm')) { b.n--; m.carry = { seed: b.c }; } });
+    }
+  }
+  // things worked out by trying: fire in the cold dark, a roof, a planted seed
+  const bright = 0.35 + m.mind.g.curious;
+  if (m.carry && m.carry.wood) {
+    if (s.night > 0.5 && !m.skills.has('fire') && r() < dt * 0.004 * bright) discover(w, m, 'fire');
+    if (!m.skills.has('hut') && r() < dt * 0.0016 * bright) discover(w, m, 'hut');
+    if (s.night > 0.45 && m.skills.has('fire') && !w.fires.some(f => dist(f.p, m.p) < 0.1)) { w.fires.push({ p: m.p.slice(), t: DAY * 0.5 }); m.carry = null; m.act = 'build'; m.actT = w.t; reward(m.mind, 0.6); watchAndCopy(w, m, 'fire', G); }
+    else if (m.skills.has('hut') && dist(m.home, m.p) < 0.09 && w.huts.filter(h => dist(h.p, m.home) < 0.14).length < 6 && !w.huts.some(h => dist(h.p, m.p) < 0.03) && w.huts.length < 90) {
+      w.huts.push({ p: m.p.slice(), hue: m.mind.g.hue, t: w.t }); m.carry = null; m.act = 'build'; m.actT = w.t; reward(m.mind, 0.7); watchAndCopy(w, m, 'hut', G);
+      if (w.huts.length === 1) log(w, `${m.name} put up the first home on this world.`, m.p, 'first');
+    }
+  }
+  if (!m.skills.has('farm') && s.food && w.berry[s.food.c] > 0 && m.age > DAY && r() < dt * 0.0012 * bright) discover(w, m, 'farm');
+  // a garden only holds so much: a seed with no room is simply eaten
+  if (m.carry && m.carry.seed !== undefined && dist(m.home, m.p) < 0.1 && r() < dt * 0.3 && w.bushes.length < 700 && w.bushes.filter(b => dist(b.p, m.p) < 0.07).length >= 8) { m.carry = null; m.e = clamp(m.e + 0.1, 0, 1); }
+  if (m.carry && m.carry.seed !== undefined && dist(m.home, m.p) < 0.1 && r() < dt * 0.3 && w.bushes.length < 700) { addBush(w, m.p, m.carry.seed); m.carry = null; m.act = 'build'; m.actT = w.t; reward(m.mind, 0.4); watchAndCopy(w, m, 'farm', G); }
+  // a home drifts to where life is good
+  if (m.act === 'eat' && w.t === m.actT && !w.huts.some(h => dist(h.p, m.home) < 0.1)) { m.home = norm([m.home[0] * 0.9 + m.p[0] * 0.1, m.home[1] * 0.9 + m.p[1] * 0.1, m.home[2] * 0.9 + m.p[2] * 0.1]); }
+  // love
+  if (s.mate && m.id < s.mate.id && w.people.length < MAXP) {
+    const o = s.mate; m.e -= 0.26; o.e -= 0.26; m.bred = o.bred = w.t; m.act = o.act = 'love'; m.actT = o.actT = w.t;
+    m.friends.set(o.id, 1); o.friends.set(m.id, 1); reward(m.mind, 0.6); reward(o.mind, 0.6);
+    const kid = makePerson(w, breed(m.mind.g, o.mind.g, r), m.p, [m, o]); kid.e = 0.55; w.born++;
+    if (kid.gen > (w.deepest || 1)) { w.deepest = kid.gen; if (kid.gen % 3 === 0) log(w, `${kid.name} is born, the first of generation ${kid.gen}.`, kid.p, 'event'); }
+    for (const sk of ['fire', 'hut', 'farm']) if ((m.skills.has(sk) || o.skills.has(sk)) && r() < 0.7) kid.skills.add(sk);
+  }
+  if (m.e <= 0) { m.hp -= dt * 0.05; m.e = 0; m.cause = 'hunger'; }
+  else if (!m.asleep && m.hp < 1) m.hp = Math.min(1, m.hp + dt * 0.006);
+  if (m.age > m.life) { m.hp = 0; m.cause = 'old age'; }
+}
+
+function liveHunter(w, h, dt, G) {
+  const r = () => rng(w);
+  h.age += dt; h.e -= dt / DAY * 0.33;
+  let prey = null, pd = 0.17 * h.sight;
+  around(G.people, h.p, pd, (m, d) => { if (d < pd) { prey = m; pd = d; } });
+  let fire = null; for (const f of w.fires) if (dist(f.p, h.p) < 0.1) fire = f;
+  const hungry = h.e < 0.6;
+  if (fire && h.bold < 0.9) { const [f, s] = bearing(h, fire.p); turn(h, (s > 0 ? -1 : 1) * dt * 5 * (f > -0.3 ? 1 : 0.2)); }
+  else if (prey && hungry) { const [f, s] = bearing(h, prey.p); turn(h, clamp(Math.atan2(s, f), -1, 1) * dt * 3); }
+  else turn(h, (r() - 0.5) * dt * 4);
+  h.v = (prey && hungry ? 0.027 : 0.013) * h.sp;
+  if (move(w, h, h.v * dt)) h.walk += h.v * dt * 700;
+  if (prey && hungry && pd < 0.016) {
+    prey.hp -= dt * 0.9; prey.cause = 'a prowler'; prey.act = 'hurt'; prey.actT = w.t; prey.asleep = false; reward(prey.mind, -0.12);
+    if (prey.hp <= 0) { h.e = clamp(h.e + 0.5, 0, 1); }
+  }
+  if (h.e > 0.82 && h.age > DAY && w.t - h.bred > DAY && w.hunters.length < MAXH && w.people.length > 40) { h.bred = w.t; h.e -= 0.35; makeHunter(w, h.p, h); }
+  if (h.e <= 0 || h.age > h.life) h.dead = true;
+}
+
+export function step(w, dt) {
+  w.t += dt; w.tick++;
+  const G = { people: grid(w.people), hunters: grid(w.hunters), bushes: grid(w.bushes), drops: grid(w.drops) };
+  for (let i = 0, n = w.people.length; i < n; i++) liveOne(w, w.people[i], dt, G);
+  for (let i = 0, n = w.hunters.length; i < n; i++) liveHunter(w, w.hunters[i], dt, G);
+  // nobody stands inside anybody else
+  for (const m of w.people) around(G.people, m.p, 0.012, (o, d) => {
+    if (o === m) return;
+    const v = [m.p[0] - o.p[0], m.p[1] - o.p[1], m.p[2] - o.p[2]], n = Math.hypot(v[0], v[1], v[2]);
+    const dir = n > 1e-6 ? v.map(a => a / n) : m.id < o.id ? m.h : o.h, push = (0.012 - d) * Math.min(1, dt * 9) * 0.5;
+    const q = [m.p[0] + dir[0] * push, m.p[1] + dir[1] * push, m.p[2] + dir[2] * push], l = Math.hypot(q[0], q[1], q[2]);
+    q[0] /= l; q[1] /= l; q[2] /= l;
+    if (!isLand(w, q)) return;
+    m.p = q; const k = dot(m.h, q); m.h = norm([m.h[0] - q[0] * k, m.h[1] - q[1] * k, m.h[2] - q[2] * k]);
+  });
+  // the departed
+  let gone = false;
+  for (const m of w.people) if (m.hp <= 0) {
+    gone = true; w.byId.delete(m.id); w.died++; w.fx.push({ k: 'soul', p: m.p.slice(), t: w.t, hue: m.mind.g.hue });
+    if (m.kids >= 5 || m.fav) log(w, `${m.name} died of ${m.cause}, leaving ${m.kids} children.`, m.p);
+    // grief is also a lesson: those close by learn that this was bad
+    around(G.people, m.p, 0.08, o => { if (o !== m && o.hp > 0 && (o.friends.get(m.id) || 0) > 0.3) { reward(o.mind, -0.4); o.act = 'hurt'; o.actT = w.t; } });
+  }
+  if (gone) w.people = w.people.filter(m => m.hp > 0);
+  if (w.hunters.some(h => h.dead)) w.hunters = w.hunters.filter(h => !h.dead);
+  // the land grows back
+  for (const b of w.bushes) if (!b.tree && b.n < 3 && (b.t += dt) > DAY * 0.12) { b.t = 0; if (light(w, b.p) > -0.2) b.n++; }
+  if (w.drops.length) w.drops = w.drops.filter(d => !d.gone && w.t - d.t < DAY * 0.4);
+  if (w.fires.length) { for (const f of w.fires) f.t -= dt; w.fires = w.fires.filter(f => f.t > 0); }
+  if (w.voices.length) w.voices = w.voices.filter(v => w.t - v.t < 2.2);
+  if (w.fx.length) w.fx = w.fx.filter(f => w.t - f.t < 2.5);
+  if (w.tick % 400 === 0) {
+    if (w.hunters.length < 2) { let p, k = 0; do p = randomPoint(() => rng(w)); while (k++ < 80 && (!isLand(w, p) || w.people.some(m => dist(m.p, p) < 0.3))); makeHunter(w, p); }
+    for (let mn = 0; mn < 2; mn++) {
+      const d = dialects(w);
+      for (const v of d) { const word = v.words[mn]; if (word >= 0 && !w.firsts[`w${mn}:${word}:${v.key}`]) { w.firsts[`w${mn}:${word}:${v.key}`] = w.t; log(w, `Around ${v.name}, “${WORDS[word]}” now means ${MEANINGS[mn]}.`, v.p, 'word'); } }
+    }
+  }
+}
+
+// ---------- villages and what their words mean ----------
+export function dialects(w) {
+  const groups = [];
+  for (const m of w.people) {
+    let g = groups.find(g => dist(g.p, m.p) < 0.42);
+    if (!g) groups.push(g = { p: m.p.slice(), list: [] });
+    g.list.push(m);
+  }
+  return groups.filter(g => g.list.length >= 5).map(g => {
+    const elder = g.list.reduce((a, b) => (b.age > a.age ? b : a)), words = MEANINGS.map((_, mn) => {
+      let best = -1, bv = g.list.length * 0.3;
+      for (let k = 0; k < WORDS.length; k++) { let s = 0; for (const m of g.list) if (meaningOf(m.mind, k) === mn) s++; if (s > bv) { bv = s; best = k; } }
+      return best;
+    });
+    const mid = [0, 1, 2].map(i => g.list.reduce((a, m) => a + m.p[i], 0)), l = Math.hypot(...mid) || 1;
+    return { p: mid.map(a => a / l), n: g.list.length, name: elder.name, key: elder.id, words };
+  });
+}
+
+// ---------- keeping it ----------
+const r3 = v => Math.round(v * 1000) / 1000, arr = a => Array.from(a, r3);
+export function serialize(w) {
+  return JSON.stringify({ v: 1, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
+    bushes: w.bushes.map(b => [...arr(b.p), b.c, b.n, b.tree ? 1 : 0, r3(b.size)]), huts: w.huts, fires: w.fires, hunters: w.hunters,
+    people: w.people.map(m => { const g = m.mind.g; return { ...m, said: null, heard: null, youSaid: null, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
+      g: { ...g, w: arr(g.w) }, w: arr(m.mind.w), q: arr(m.mind.q), lex: arr(m.mind.lex) }; }) });
+}
+export function deserialize(str) {
+  const d = JSON.parse(str); if (d.v !== 1) throw new Error('old save');
+  const w = { ...d, byId: new Map(), drops: [], voices: [], fx: [], you: null };
+  w.bushes = d.bushes.map(a => ({ p: [a[0], a[1], a[2]], c: a[3], n: a[4], t: 0, tree: !!a[5], size: a[6] }));
+  w.people = d.people.map(o => {
+    const g = { ...o.g, w: Float32Array.from(o.g.w) }, mind = newMind(g, () => 0.5);
+    mind.w.set(o.w); mind.q.set(o.q); mind.lex.set(o.lex);
+    const m = { ...o, mind, friends: new Map(o.friends), skills: new Set(o.skills) }; delete m.g; delete m.w; delete m.q; delete m.lex;
+    w.byId.set(m.id, m); return m;
+  });
+  return w;
+}

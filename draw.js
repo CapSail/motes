@@ -1,0 +1,182 @@
+// The little people and everything around them, painted over the globe. Each thing is upright on the screen, as if you
+// were looking down at an angle, and dims with the sun on its own patch of ground.
+import { WORDS } from './brain.js';
+import { height, moisture, dist } from './world.js';
+
+const TAU = 6.2832;
+const ball = (c, x, y, r, fill) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); };
+const oval = (c, x, y, a, b, rot, fill) => { c.beginPath(); c.ellipse(x, y, a, b, rot, 0, TAU); c.fillStyle = fill; c.fill(); };
+const line = (c, pts, col, w) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+export const BERRY = ['#ff4d5e', '#4f9bff', '#ffc933', '#b46bff'];
+export const skin = (hue, l = 66, s = 72) => `hsl(${hue | 0} ${s}% ${l}%)`;
+
+// a person, feet at (x, y). s is half their height in pixels
+export function person(c, m, x, y, s, dir, t, day, now) {
+  const g = m.mind.g, lit = 0.7 + 0.3 * day, hue = g.hue;
+  const body = skin(hue, 62 * lit, 70), dark = skin(hue, 24 * lit + 4, 45), pale = skin(hue, 82 * lit, 75), deep = skin((hue + 40) % 360, 44 * lit, 60);
+  const act = now - m.actT < 0.9 ? m.act : null, walking = !m.asleep && m.v > 0.004, ph = m.walk;
+  const young = Math.min(1, 0.62 + m.age / 260); s *= young;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  let bob = walking ? Math.abs(Math.sin(ph)) * s * 0.16 : Math.sin(t * 2 + m.id) * s * 0.035;
+  if (act === 'happy' || act === 'love') bob += Math.abs(Math.sin((now - m.actT) * 12)) * s * 0.7;
+  if (act === 'hurt' || act === 'sick') x += Math.sin(t * 45) * s * 0.1;
+  if (m.asleep) {                                            // curled up
+    oval(c, x, y - s * 0.42, s * 0.9, s * 0.5, 0, body); ball(c, x + dir * s * 0.62, y - s * 0.55, s * 0.5, body);
+    line(c, [x + dir * s * 0.62, y - s * 0.55, x + dir * s * 0.86, y - s * 0.55], dark, Math.max(1, s * 0.1));
+    if (s > 7) { c.fillStyle = pale; c.font = `700 ${s * 0.55}px system-ui`; const z = (t * 0.6 + m.id * 0.3) % 1; c.globalAlpha = 1 - z; c.fillText('z', x + dir * s * (0.9 + z * 0.6), y - s * (1.1 + z)); c.globalAlpha = 1; }
+    return;
+  }
+  const hip = y - s * 0.55 - bob, hx = x + dir * s * 0.12, head = y - s * 1.5 - bob;
+  const swing = walking ? Math.sin(ph) : 0;
+  if (g.tail) { c.beginPath(); c.moveTo(x - dir * s * 0.35, hip); c.quadraticCurveTo(x - dir * s * 1.1, hip + s * 0.1, x - dir * s * 1.0, hip - s * (0.55 + Math.sin(t * 3 + m.id) * 0.18)); c.strokeStyle = deep; c.lineWidth = s * 0.19; c.stroke(); }
+  for (const q of [-1, 1]) {                                 // legs
+    const fx = x + q * s * 0.2 + dir * swing * q * s * 0.34, fy = y - Math.max(0, walking ? Math.cos(ph) * q : 0) * s * 0.18;
+    line(c, [x + q * s * 0.17, hip, fx, fy], dark, s * 0.24); oval(c, fx + dir * s * 0.07, fy, s * 0.18, s * 0.1, 0, dark);
+  }
+  line(c, [x - s * 0.34, hip - s * 0.42, x - s * 0.62 - dir * swing * s * 0.2, hip - s * 0.04], deep, s * 0.18);   // far arm
+  oval(c, x, hip - s * 0.2, s * 0.52, s * 0.62, 0, body);
+  oval(c, x + dir * s * 0.1, hip - s * 0.08, s * 0.28, s * 0.38, 0, pale);
+  // ears
+  if (g.ears === 1) for (const q of [-1, 1]) { ball(c, hx + q * s * 0.58, head - s * 0.34, s * 0.25, body); ball(c, hx + q * s * 0.58, head - s * 0.34, s * 0.12, deep); }
+  else if (g.ears === 2) for (const q of [-1, 1]) { c.beginPath(); c.moveTo(hx + q * s * 0.3, head - s * 0.45); c.lineTo(hx + q * s * 0.92, head - s * 0.86 - Math.sin(t * 1.7 + m.id + q) * s * 0.05); c.lineTo(hx + q * s * 0.66, head - s * 0.1); c.closePath(); c.fillStyle = body; c.fill(); }
+  ball(c, hx, head, s * 0.68, body);
+  // what grows on top
+  const top = head - s * 0.64, sway = Math.sin(t * 2.2 + m.id) * s * 0.12 - dir * (walking ? s * 0.14 : 0);
+  if (g.crest === 0) { line(c, [hx, top, hx + sway, top - s * 0.42], skin(100, 34 * lit, 55), s * 0.11); oval(c, hx + sway + s * 0.2, top - s * 0.47, s * 0.26, s * 0.13, -0.5, skin(105, 52 * lit, 60)); oval(c, hx + sway - s * 0.2, top - s * 0.45, s * 0.22, s * 0.11, 0.5, skin(105, 44 * lit, 60)); }
+  else if (g.crest === 1) { for (const q of [-1, 1]) { line(c, [hx + q * s * 0.2, top + s * 0.1, hx + q * s * 0.42 + sway, top - s * 0.46], dark, s * 0.09); ball(c, hx + q * s * 0.42 + sway, top - s * 0.46, s * 0.13, skin((hue + 180) % 360, 70 * lit, 90)); } }
+  else if (g.crest === 2) { for (let k = -2; k <= 2; k++) line(c, [hx + k * s * 0.18, top + s * 0.14, hx + k * s * 0.27 + sway, top - s * (0.3 - Math.abs(k) * 0.07)], deep, s * 0.16); }
+  else if (g.crest === 3) { for (const q of [-1, 1]) { c.beginPath(); c.moveTo(hx + q * s * 0.2, top + s * 0.1); c.quadraticCurveTo(hx + q * s * 0.55, top - s * 0.2, hx + q * s * 0.38, top - s * 0.42); c.quadraticCurveTo(hx + q * s * 0.28, top - s * 0.1, hx + q * s * 0.48, top + s * 0.2); c.fillStyle = skin(42, 80 * lit, 55); c.fill(); } }
+  else { oval(c, hx, top + s * 0.08, s * 0.52, s * 0.24, 0, deep); ball(c, hx + sway * 0.5, top - s * 0.14, s * 0.14, pale); }
+  // eyes look where they are going, and blink
+  const blink = (t * 0.45 + m.id * 0.173) % 1 < 0.04, ex = hx + dir * s * 0.17;
+  for (const q of [-1, 1]) {
+    const px = ex + q * s * 0.25;
+    if (blink || act === 'eat' || act === 'happy') { c.beginPath(); c.arc(px, head, s * 0.14, act === 'happy' ? Math.PI : 0, act === 'happy' ? TAU : Math.PI); c.strokeStyle = dark; c.lineWidth = s * 0.1; c.stroke(); continue; }
+    oval(c, px, head - s * 0.02, s * 0.19, s * 0.23, 0, '#fff'); ball(c, px + dir * s * 0.06, head + s * 0.01, s * 0.12, '#1b1230'); ball(c, px + dir * s * 0.02, head - s * 0.06, s * 0.045, '#fff');
+  }
+  const speaking = m.said && now - m.said.t < 0.7;
+  if (speaking || act === 'eat') oval(c, ex, head + s * 0.36, s * 0.12, s * (0.05 + Math.abs(Math.sin(t * 14)) * 0.12), 0, dark);
+  // near arm, and whatever it is doing
+  let ax = x + s * 0.62 * dir + swing * dir * s * 0.18, ay = hip - s * 0.02;
+  if (act === 'eat' || act === 'sick') { ax = ex; ay = head + s * 0.42; }
+  else if (act === 'share') { ax = x + dir * s * 1.0; ay = hip - s * 0.4; }
+  else if (act === 'hit' || act === 'build') { const a = Math.sin((now - m.actT) * 16); ax = x + dir * s * (0.8 + a * 0.3); ay = hip - s * (0.7 + a * 0.5); }
+  line(c, [x + dir * s * 0.3, hip - s * 0.42, ax, ay], body, s * 0.2); ball(c, ax, ay, s * 0.13, pale);
+  if (m.carry) {
+    if (m.carry.wood) { line(c, [ax - s * 0.5, ay + s * 0.2, ax + s * 0.5, ay - s * 0.35], skin(28, 34 * lit, 50), s * 0.2); line(c, [ax + s * 0.1, ay - s * 0.14, ax + s * 0.2, ay - s * 0.45], skin(28, 34 * lit, 50), s * 0.12); }
+    else ball(c, ax, ay - s * 0.16, s * 0.19, BERRY[m.carry.seed]);
+  }
+  if (m.fav) { c.fillStyle = '#ffd34d'; c.font = `${s * 0.7}px system-ui`; c.fillText('★', hx, head - s * 1.45); }
+}
+
+export function bubble(c, x, y, word, hue, age) {
+  const k = Math.min(1, age * 7), fade = Math.min(1, (1.6 - age) * 2); if (fade <= 0) return;
+  c.globalAlpha = fade; c.font = `800 ${13 * (0.7 + 0.3 * k)}px system-ui,sans-serif`;
+  const w = c.measureText(WORDS[word]).width + 14, yy = y - age * 7;
+  c.fillStyle = '#fff'; c.beginPath(); if (c.roundRect) c.roundRect(x - w / 2, yy - 20, w, 20, 10); else c.rect(x - w / 2, yy - 20, w, 20); c.moveTo(x - 4, yy - 1); c.lineTo(x, yy + 6); c.lineTo(x + 5, yy - 1); c.fill();
+  c.fillStyle = hue === null ? '#7a5200' : skin(hue, 30, 70); c.fillText(WORDS[word], x, yy - 9.5); c.globalAlpha = 1;
+}
+
+export function hunter(c, h, x, y, s, dir, t, day) {
+  const lit = 0.7 + 0.3 * day, fur = `hsl(280 30% ${20 * lit + 5}%)`, spine = `hsl(330 55% ${34 * lit}%)`, ph = h.walk;
+  c.lineCap = 'round';
+  for (let k = 0; k < 4; k++) { const bx = x + (k - 1.5) * s * 0.55, sw = Math.sin(ph + k * 1.9) * s * 0.3; line(c, [bx, y - s * 0.6, bx + sw * 0.5 + (k < 2 ? -1 : 1) * s * 0.18, y - s * 0.35, bx + sw, y], fur, s * 0.2); }
+  c.beginPath(); c.moveTo(x - dir * s * 0.9, y - s * 0.8); c.quadraticCurveTo(x - dir * s * 1.9, y - s * 0.6, x - dir * s * 1.8, y - s * (1.4 + Math.sin(t * 4 + h.id) * 0.2)); c.strokeStyle = fur; c.lineWidth = s * 0.25; c.stroke();
+  oval(c, x, y - s * 0.78, s * 1.15, s * 0.62, 0, fur);
+  for (let k = 0; k < 5; k++) { const bx = x + (k - 2) * s * 0.38; c.beginPath(); c.moveTo(bx - s * 0.16, y - s * 1.28); c.lineTo(bx - dir * s * 0.1, y - s * (1.8 - Math.abs(k - 2) * 0.12)); c.lineTo(bx + s * 0.16, y - s * 1.28); c.fillStyle = spine; c.fill(); }
+  const hx = x + dir * s * 1.1, hy = y - s * 0.9;
+  ball(c, hx, hy, s * 0.55, fur);
+  for (const q of [-1, 1]) { c.beginPath(); c.moveTo(hx + q * s * 0.15, hy - s * 0.4); c.lineTo(hx + q * s * 0.5, hy - s * 0.95); c.lineTo(hx + q * s * 0.52, hy - s * 0.2); c.fill(); }
+  for (const q of [-1, 1]) { oval(c, hx + dir * s * 0.14 + q * s * 0.2, hy - s * 0.1, s * 0.13, s * 0.08, q * 0.35, '#ffe14d'); }
+  c.fillStyle = '#f6efe2'; for (let k = 0; k < 4; k++) { const bx = hx + dir * s * 0.05 + (k - 1.5) * s * 0.16; c.beginPath(); c.moveTo(bx - s * 0.06, hy + s * 0.2); c.lineTo(bx, hy + s * 0.42); c.lineTo(bx + s * 0.06, hy + s * 0.2); c.fill(); }
+}
+
+export function bush(c, b, x, y, s, day, t) {
+  const lit = 0.64 + 0.36 * day; s *= b.size;
+  if (b.tree) {
+    const sway = Math.sin(t * 1.1 + b.p[0] * 90) * s * 0.08;
+    line(c, [x, y, x, y - s * 1.2], `hsl(26 36% ${24 * lit}%)`, s * 0.34);
+    for (const [dx, dy, r, l] of [[-0.55, -1.35, 0.7, 24], [0.55, -1.4, 0.68, 27], [0, -1.95, 0.82, 33], [0.1, -1.45, 0.62, 30]]) ball(c, x + dx * s + sway, y + dy * s, r * s, `hsl(142 40% ${l * lit}%)`);
+    ball(c, x - s * 0.2 + sway, y - s * 2.2, s * 0.3, `hsl(120 44% ${44 * lit}%)`);
+    return;
+  }
+  for (const [dx, dy, r, l] of [[-0.45, -0.3, 0.46, 28], [0.45, -0.3, 0.46, 31], [0, -0.6, 0.56, 36]]) ball(c, x + dx * s, y + dy * s, r * s, `hsl(128 42% ${l * lit}%)`);
+  const spots = [[-0.4, -0.45], [0.38, -0.5], [0.02, -0.88]];
+  for (let k = 0; k < b.n; k++) { const [dx, dy] = spots[k]; ball(c, x + dx * s, y + dy * s, s * 0.22, BERRY[b.c]); ball(c, x + dx * s - s * 0.07, y + dy * s - s * 0.07, s * 0.07, 'rgba(255,255,255,.85)'); }
+}
+
+export function hut(c, h, x, y, s, day) {
+  const lit = 0.62 + 0.38 * day;
+  c.beginPath(); c.moveTo(x - s * 1.15, y); c.bezierCurveTo(x - s * 1.2, y - s * 1.5, x + s * 1.2, y - s * 1.5, x + s * 1.15, y); c.closePath();
+  c.fillStyle = skin(h.hue, 46 * lit, 42); c.fill(); c.strokeStyle = skin(h.hue, 22 * lit, 36); c.lineWidth = s * 0.1; c.stroke();
+  for (const k of [0.72, 0.42]) { c.beginPath(); c.moveTo(x - s * k * 1.4, y - s * (1.18 - k)); c.quadraticCurveTo(x, y - s * (1.5 - k * 0.55), x + s * k * 1.4, y - s * (1.18 - k)); c.stroke(); }
+  c.beginPath(); c.moveTo(x - s * 0.34, y); c.lineTo(x - s * 0.34, y - s * 0.38); c.arc(x, y - s * 0.38, s * 0.34, Math.PI, 0); c.lineTo(x + s * 0.34, y); c.fillStyle = day < 0.5 ? '#ffc766' : '#2a1a14'; c.fill();
+  line(c, [x, y - s * 1.12, x + s * 0.05, y - s * 1.45], skin(28, 30 * lit, 45), s * 0.09);
+}
+
+export function fire(c, x, y, s, t, seed) {
+  for (const [dx, dy] of [[-0.6, 0], [0.6, 0], [-0.25, 0.18], [0.28, 0.18]]) ball(c, x + dx * s, y + dy * s, s * 0.22, '#6d6660');
+  for (const [col, k] of [['#e8451f', 1], ['#ff9b22', 0.68], ['#ffe780', 0.38]]) {
+    c.beginPath();
+    for (let q = -1; q <= 1; q++) { const bx = x + q * s * 0.3, h = s * (1.2 + 0.45 * Math.sin(t * 12 + seed + q * 2.1)) * k * (q ? 0.75 : 1.15), w = s * 0.34 * (0.5 + k * 0.5), lean = Math.sin(t * 7 + seed + q) * s * 0.22; c.moveTo(bx - w, y); c.quadraticCurveTo(bx - w * 0.8, y - h * 0.5, bx + lean, y - h); c.quadraticCurveTo(bx + w * 0.8, y - h * 0.4, bx + w, y); }
+    c.fillStyle = col; c.fill();
+  }
+}
+export function glow(c, x, y, r, rgb, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+export { ball, oval, line };
+
+// ---------- the little things on the ground: only scenery, so it is made here and never saved ----------
+const BLADES = [[-0.35, 1.05, -0.75], [0, 1.55, 0.1], [0.35, 0.95, 0.8]];
+export function makeDecor(seed) {
+  let s = seed >>> 0 || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const N = 16, cells = new Map(), key = (x, y, z) => x + 40 * (y + 40 * z);
+  for (let k = 0; k < 70000; k++) {
+    const z = rnd() * 2 - 1, a = rnd() * TAU, q = Math.sqrt(1 - z * z), p = [Math.cos(a) * q, z, Math.sin(a) * q], h = height(seed, p);
+    const roll = rnd(), size = 0.6 + rnd() * 0.8, tint = rnd();
+    if (h <= 0.003) continue;
+    const m = moisture(seed, p), lat = Math.abs(p[1]);
+    let kind = 0;                                                         // grass
+    if (h > 0.4 || lat > 0.86) { if (roll > 0.3) continue; kind = 3; }     // pebbles up high and in the cold
+    else if (h < 0.025) { if (roll > 0.25) continue; kind = 3; }
+    else if (m < 0.4) { if (roll > 0.35) continue; kind = roll < 0.12 ? 3 : 4; }
+    else if (roll < 0.1) kind = 1;                                        // flower
+    else if (roll < 0.15) kind = 3;
+    else if (m > 0.56 && roll < 0.32) kind = 2;                            // fern
+    const c = key(((p[0] + 1) * N) | 0, ((p[1] + 1) * N) | 0, ((p[2] + 1) * N) | 0);
+    let list = cells.get(c); if (!list) cells.set(c, list = []);
+    list.push({ p, kind, size, tint });
+  }
+  return {
+    // Grass and ferns go into a handful of shared paths, so a whole meadow costs a few strokes.
+    draw(c, proj, cam, reach, R, dayAt, t, W, H) {
+      const fade = Math.min(1, (R - 1500) / 700); if (fade <= 0) return;      // too small to see from higher up
+      const u = R * 0.0034, lo = i => Math.max(0, ((cam.c[i] - reach + 1) * N) | 0), hi = i => ((cam.c[i] + reach + 1) * N) | 0;
+      const grass = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], ferns = [new Path2D(), new Path2D()], rest = [];
+      for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) for (let z = lo(2); z <= hi(2); z++) {
+        const list = cells.get(key(x, y, z)); if (!list) continue;
+        for (const d of list) {
+          const q = proj(d.p); if (q[2] < 0.2 || q[0] < -20 || q[0] > W + 20 || q[1] < -20 || q[1] > H + 20) continue;
+          const X = q[0], Y = q[1], k = u * d.size, day = dayAt(d.p), sway = Math.sin(t * 1.6 + d.tint * 30) * k * 0.25;
+          if (d.kind === 0) { const g = grass[(day < 0.5 ? 0 : 3) + ((d.tint * 3) | 0)]; for (const [dx, dy, lean] of BLADES) { g.moveTo(X + dx * k, Y); g.quadraticCurveTo(X + dx * k, Y - dy * k * 0.7, X + (dx + lean) * k + sway, Y - dy * k); } }
+          else if (d.kind === 2) { const g = ferns[day < 0.5 ? 0 : 1]; for (let i = -2; i <= 2; i++) { g.moveTo(X, Y); g.quadraticCurveTo(X + i * k * 0.6, Y - k * 2.1 + Math.abs(i) * k * 0.4, X + i * k * 1.25 + sway, Y - k * 1.1 + Math.abs(i) * k * 0.45); } }
+          else rest.push([d, X, Y, k, 0.6 + 0.4 * day, sway]);
+        }
+      }
+      c.save(); c.globalAlpha = fade; c.lineCap = 'round';
+      c.lineWidth = Math.max(1, u * 0.2);
+      grass.forEach((g, i) => { const lit = i < 3 ? 0.68 : 1, tint = (i % 3 + 0.5) / 3; c.strokeStyle = `hsla(${80 + tint * 50} 46% ${33 * lit + tint * 11}% / .8)`; c.stroke(g); });
+      c.lineWidth = Math.max(1, u * 0.32);
+      ferns.forEach((g, i) => { c.strokeStyle = `hsl(145 45% ${28 * (i ? 1 : 0.68)}%)`; c.stroke(g); });
+      for (const [d, X, Y, k, lit, sway] of rest) {
+        if (d.kind === 1) { line(c, [X, Y, X + sway, Y - k * 1.2], `hsl(110 40% ${30 * lit}%)`, Math.max(1, k * 0.2)); const col = `hsl(${d.tint < 0.33 ? 48 : d.tint < 0.66 ? 330 : 205} 85% ${72 * lit}%)`; for (let i = 0; i < 5; i++) ball(c, X + sway + Math.cos(i * 1.257) * k * 0.35, Y - k * 1.2 + Math.sin(i * 1.257) * k * 0.35, k * 0.26, col); ball(c, X + sway, Y - k * 1.2, k * 0.2, `hsl(40 90% ${55 * lit}%)`); }
+        else if (d.kind === 3) { oval(c, X, Y - k * 0.3, k * 0.8, k * 0.5, d.tint - 0.5, `hsl(${25 + d.tint * 20} 12% ${42 * lit}%)`); oval(c, X - k * 0.2, Y - k * 0.48, k * 0.38, k * 0.2, d.tint - 0.5, `hsl(30 14% ${62 * lit}%)`); }
+        else { line(c, [X, Y, X, Y - k * 1.6, X - k * 0.6, Y - k * 2.1], `hsl(60 30% ${36 * lit}%)`, Math.max(1, k * 0.3)); line(c, [X, Y - k, X + k * 0.6, Y - k * 1.5], `hsl(60 30% ${36 * lit}%)`, Math.max(1, k * 0.22)); }
+      }
+      c.restore();
+    },
+  };
+}

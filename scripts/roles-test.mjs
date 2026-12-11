@@ -1,5 +1,0 @@
-// do the new roles last? node scripts/roles-test.mjs seed mins
-import * as S from '../sim.js'; import { roleOf } from '../eco.js';
-const w = S.createWorld(+process.argv[2] || 182); w.noLog = true; w.maxPop = 450; const row = [];
-for (let m = 1; m <= (+process.argv[3] || 40); m++) { for (let i = 0; i < 300; i++) S.step(w, 0.2); if (m % 5 === 0 || m === 1) { const r = { G: 0, O: 0, H: 0, A: 0, P: 0, E: 0, S: 0 }; for (const x of w.motes) r[{ 'Vegan Hippie': 'G', 'Buffet Regular': 'O', 'Grill Master': 'H', 'Hostile CEO': 'A', 'Freeloader': 'P', 'Porch Pirate': 'E', 'Sunbather': 'S' }[roleOf(x)]]++; row.push(`${m}m n${w.motes.length} ` + Object.entries(r).filter(e => e[1]).map(e => e[0] + e[1]).join(' ')); } if (!w.motes.length && !w.eggs.length) { row.push('EXTINCT'); break; } }
-const c = w.counters; console.log(process.argv[2], row.join(' | '), '| leeched', Math.round(c.leeched || 0), 'eggs', c.eggsLaid, 'eaten', c.eggsEaten || 0, 'nests', w.st.filter(v => v === 3).length, 'walls', w.st.filter(v => v === 1).length, 'homed', w.motes.filter(m => m.home).length);
