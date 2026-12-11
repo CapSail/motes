@@ -409,3 +409,7 @@ then "are gathering and shelter properly working? can families stick together, f
   card has icons, "Following" toggle and a collapse button (default collapsed on short screens); hunger bubble is now a drooling face;
   names agree everywhere (Evolve, Gift, Find).
 - Save format v4 (reads v1-v3; old minds get typical tool guesses). Cache `motes-x-5`.
+
+## 2026-12-11 evening: install-as-app checked and finished
+- Manifest and service worker were already valid. Fixed: maskable icons are now their own files (`icon-maskable-192/512.png`, globe at 80% so nothing is cropped), `any` icons kept separate, added manifest `id` and `categories`, iOS web-app meta tags. SW cache `motes-x-6`.
+- New "Get the app" card (app.js `GET`): shows ~25 s after opening, only in a browser tab, never when installed (standalone) or inside in-app browsers; Android/Chrome = Install button using `beforeinstallprompt`; iPhone/iPad = Share → Add to Home Screen steps; dismissal remembered 14 days (`motesx.install`). Settings → "On your phone" also has an Install button / the steps.

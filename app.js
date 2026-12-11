@@ -214,6 +214,57 @@ function chatter() {
 }
 const buzz = p => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(p); } catch (_) {} };
 
+// ---------- get the app: a small card in a browser tab, never inside the installed app ----------
+const GET = (() => {
+  const ua = navigator.userAgent, SKIP = 14 * 864e5, YEAR = 365 * 864e5;
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/.test(ua);
+  const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="#6ab4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  let ev = null, shown = false;
+  const hidden = () => +store.get('motesx.install') > Date.now() - SKIP;
+  const steps = `<ol><li>Tap ${SHARE} <b>Share</b> at the bottom of Safari</li><li>Scroll and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>`;
+  const close = remember => {
+    const e = $('install'); e.classList.remove('show'); shown = false;
+    setTimeout(() => { if (!e.classList.contains('show')) e.style.display = 'none'; }, 400);
+    if (remember) store.set('motesx.install', String(Date.now()));
+  };
+  async function install() {
+    if (!ev) return;
+    const e = ev; ev = null; e.prompt();
+    try {
+      const r = await e.userChoice;
+      if (r.outcome === 'accepted') { store.set('motesx.install', String(Date.now() + YEAR)); close(false); toast('Installed. Look for Motes X on your home screen.', 5000); } else close(true);
+    } catch (_) { close(true); }
+  }
+  function show() {
+    if (shown || standalone() || inApp || hidden() || !(ev || ios)) return false;
+    shown = true; const e = $('install');
+    e.innerHTML = `<img src="icon-192.png" alt=""><div class="t"><b>Get the app</b>${ev ? 'Opens full screen, like a real app, and keeps going without a connection.<div class="row2"><button class="warm" id="iGet">Install</button><button id="iNo">Not now</button></div>' : 'Add it to your home screen: full screen, like a real app.' + steps}</div><button class="x" id="iX" aria-label="Close">✕</button>`;
+    e.style.display = 'flex'; requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show')));
+    $('iX').onclick = () => close(true);
+    if (ev) { $('iGet').onclick = install; $('iNo').onclick = () => close(true); }
+    return true;
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; });
+  addEventListener('appinstalled', () => { ev = null; store.set('motesx.install', String(Date.now() + YEAR)); close(false); });
+  // wait until they have had a little time with the world and nothing else is on screen
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (standalone() || ++tries > 120 || (tries > 4 && hidden())) return clearInterval(timer);
+    if (tries < 5 || $('intro').style.display === 'flex' || page || mindOpen || selId || performance.now() - toastAt < 6000 || $('toast').classList.contains('show')) return;
+    if (show()) clearInterval(timer);
+  }, 5000);
+  return {
+    install,
+    show: () => show(),
+    settings: () => standalone() ? '<p class="dim">This is the installed app.</p>'
+      : ev ? '<p class="dim">Opens full screen and keeps going without a connection.</p><button class="big warm" id="sInstall">Install Motes X</button>'
+      : ios ? `<p class="dim">Add it to your home screen:</p>${steps}`
+      : '<p class="dim">In your browser’s menu choose “Add to Home screen” or “Install app”. It then opens full screen and works without a connection.</p>',
+  };
+})();
+
 // ---------- messages ----------
 let toastT = 0, newsSeen = 0, toastAt = 0, toastItem = null;
 function toast(html, ms = 4200, item = null) {
@@ -640,7 +691,7 @@ const PAGE = {
     <button class="big" id="sBackup">Save a backup file</button>
     <button class="big" id="sLoad">Load a backup file</button><input type="file" id="sFile" accept=".json,application/json" hidden>
     <button class="big bad" id="sNew">Make a new world<small>This one will be gone</small></button>
-    <h4>ON YOUR PHONE</h4><p class="dim">In your browser’s menu choose “Add to Home screen” or “Install app”. It then opens full screen and works without a connection.</p>`,
+    <h4>ON YOUR PHONE</h4>${GET.settings()}`,
   about: () => `<p><b>Motes X</b></p><p>A small world of small minds. Each one learns, talks and dies, and passes something on.</p><p class="dim">It runs entirely on your device.</p>`,
 };
 $('body').onclick = e => {
@@ -666,7 +717,8 @@ $('body').onclick = e => {
     const m = w.byId.get(selId); if (!m) return;
     W.youGift(w, m, t.dataset.gift); fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save();
     const top = $('body').scrollTop; $('body').innerHTML = PAGE.gift(); paintPage(); $('body').scrollTop = top;
-  } else if (t.id === 'sBackup') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([W.serialize(w)], { type: 'application/json' })); a.download = 'motes-x-world.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  } else if (t.id === 'sInstall') GET.install();
+  else if (t.id === 'sBackup') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([W.serialize(w)], { type: 'application/json' })); a.download = 'motes-x-world.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   else if (t.id === 'sLoad') $('sFile').click();
   else if (t.id === 'sNew') { if (t.dataset.sure) { closePage(); newWorld(W.createWorld()); intro(); } else { t.dataset.sure = 1; t.firstChild.textContent = 'Tap again to make a new world'; } }
 };

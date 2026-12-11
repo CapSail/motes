@@ -8,6 +8,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Motes X">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Motes X</title>
 <style>
 :root{color-scheme:dark;--glass:#0e1226d9;--edge:#ffffff1f;--soft:#9aa6c8;--gold:#ffd34d}
@@ -56,6 +60,16 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(-6px);top:calc(max(8px,env(safe-area-inset-top)) + 62px);max-width:92vw;width:max-content;padding:10px 16px;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:6;font-size:14px}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.tap{pointer-events:auto;cursor:pointer}
+#install{position:fixed;left:50%;transform:translateX(-50%) translateY(-8px);top:calc(max(8px,env(safe-area-inset-top)) + 62px);width:min(430px,94vw);padding:12px;display:none;opacity:0;transition:opacity .35s,transform .35s;z-index:5;gap:12px;align-items:flex-start}
+#install.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#install img{width:52px;height:52px;border-radius:14px;flex:none;box-shadow:0 4px 14px #0008}
+#install .t{flex:1;min-width:0;font-size:13px;line-height:1.4}
+#install .t>b{font-size:16px;display:block}
+#install .t ol{margin:6px 0 0;padding-left:20px}
+#install .t svg{width:17px;height:17px;vertical-align:-3px}
+#install .row2{display:flex;gap:8px;margin-top:8px}
+#install .row2 button{min-height:44px;padding:6px 16px;font-size:14px}
+#install .x{min-width:44px;min-height:44px;padding:0;border-radius:22px;background:transparent;border-color:transparent;color:var(--soft);font-size:18px;flex:none}
 #toast .go{min-height:36px;padding:4px 18px;margin-top:6px;font-size:14px}
 #intro{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:12vh 24px calc(8vh + env(safe-area-inset-bottom));z-index:8;background:linear-gradient(#04050bcc,#04050b00 34%,#04050b00 62%,#04050bdd)}
 #intro h1{margin:0;font-size:min(17vw,76px);letter-spacing:.1em;font-weight:800;background:linear-gradient(180deg,#fff,#a99bff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -103,6 +117,7 @@ label.chk input{width:22px;height:22px}
 <canvas id="c" class="full"></canvas>
 <div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bMenu" aria-label="Menu">☰</button></div>
 <div id="toast" class="glass"></div>
+<div id="install" class="glass"></div>
 <div id="words" class="glass"></div>
 <div id="card" class="glass"></div>
 <div id="dock" class="glass">
