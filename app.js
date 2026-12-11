@@ -11,12 +11,13 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+const TRAIT_COLOR = { swim: '#37d6e6', night: '#d8ff4a', far: '#8fb4ff', wings: '#f2f6ff', fur: '#ffc48a', sun: '#5fe39a', spikes: '#ff6b81', glow: '#ffd34d' };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const glCv = $('gl'), cv = $('c'), ctx = cv.getContext('2d');
-let W_ = 0, H_ = 0, dpr = 1, w = null, planet = null;
+let W_ = 0, H_ = 0, dpr = 1, w = null, planet = null, decor = null;
 const anchors = new Map();
-let tool = 'look', selId = 0, follow = false, paused = false, speed = 1, lastWord = 0, villages = [], villageAt = 0;
-let decor = null;
+let tool = 'look', selId = 0, follow = false, paused = false, speed = 1, lastWord = 0, villages = [], villageAt = 0, mindOpen = false;
 const cam = { c: [0, 0, 1], up: [0, 1, 0], R: 160, goalC: null, goalR: null, vx: 0, vy: 0 };
 const R_MIN = () => Math.min(W_, H_) * 0.42, R_MAX = 5600, R_NEAR = () => clamp(Math.min(W_, H_) * 8, 2400, 4600);
 
@@ -77,7 +78,7 @@ function camTick(dt) {
 // ---------- drawing the living things ----------
 const dayAt = (p, sun) => clamp((dot(p, sun) + 0.16) / 0.46, 0, 1);
 function draw(t) {
-  const panel = $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
+  const panel = mindOpen ? $('mind') : $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
   const wantX = panel && sideways() ? panel.offsetWidth / 2 : 0, wantY = panel && !sideways() ? Math.max(0, H_ / 2 - (panel.offsetTop + 70) / 2) : 0;
   liftX += (wantX - liftX) * 0.12; liftY += (wantY - liftY) * 0.12;
   R3 = right(); cx = W_ / 2 - liftX; cy = H_ / 2 - liftY;
@@ -89,14 +90,14 @@ function draw(t) {
   const items = [], lights = [];
   if (near && decor) decor.draw(c, proj, cam, Math.hypot(W_, H_) / 2 / R, R, p => dayAt(p, sun), t, W_, H_);
   const see = (p, margin) => { const q = proj(p); if (q[2] < 0.12 || q[0] < -margin || q[0] > W_ + margin || q[1] < -margin || q[1] > H_ + margin * 2) return null; return q; };
-  const add = (list, fn) => { for (const o of list) { const q = see(o.p, S * 6); if (q) items.push([q[1], q, o, fn]); } };
-  const addWalkers = (list, fn) => { for (const o of list) { const p = at(o), q = see(p, S * 6); if (q) items.push([q[1], q, o, (o, x, y, k) => { const g = gh(o), real = o.walk; o.walk = g.walk; fn(o, x, y, k, dayAt(p, sun), facing(o)); o.walk = real; }, p]); } };
+  const add = (list, fn) => { for (const o of list) { const q = see(o.p, S * 6); if (q) items.push([q[1], q, o, fn, o.p]); } };
+  const addWalkers = (list, fn) => { for (const o of list) { const p = at(o), q = see(p, S * 6); if (q) items.push([q[1], q, o, (o, x, y, k, day) => { const g = gh(o), real = o.walk; o.walk = g.walk; fn(o, x, y, k, day, facing(o)); o.walk = real; }, p]); } };
   if (near) {
     add(w.bushes, (o, x, y, k, day) => D.bush(c, o, x, y, R * 0.0078 * k, day, t));
     add(w.huts, (o, x, y, k, day) => { D.hut(c, o, x, y, R * 0.0092 * k, day); if (day < 0.55) lights.push([x, y - R * 0.004, R * 0.022, '255,180,90', (0.55 - day) * 0.8]); });
   } else if (S > 1.2) for (const b of w.bushes) { if (!b.tree) continue; const q = see(b.p, 10); if (q) D.ball(c, q[0], q[1], S * 0.9, `hsl(140 40% ${12 + 16 * dayAt(b.p, sun)}%)`); }
-  for (const f of w.fires) { const q = see(f.p, S * 8); if (!q) continue; const day = dayAt(f.p, sun); if (near) items.push([q[1], q, f, (o, x, y, k) => D.fire(c, x, y, R * 0.006 * k, t, o.p[0] * 100)]); lights.push([q[0], q[1], Math.max(5, R * 0.034), '255,150,50', 0.25 + (1 - day) * 0.4]); }
-  for (const d of w.drops) { const q = see(d.p, 20); if (q) items.push([q[1], q, d, (o, x, y) => { D.ball(c, x, y - S * 0.2, Math.max(1.2, S * 0.22), D.BERRY[o.c]); }]); }
+  for (const f of w.fires) { const q = see(f.p, S * 8); if (!q) continue; const day = dayAt(f.p, sun); if (near) items.push([q[1], q, f, (o, x, y, k) => D.fire(c, x, y, R * 0.006 * k, t, o.p[0] * 100), f.p]); lights.push([q[0], q[1], Math.max(5, R * 0.034), '255,150,50', 0.25 + (1 - day) * 0.4]); }
+  for (const d of w.drops) { const q = see(d.p, 20); if (q) items.push([q[1], q, d, (o, x, y) => { D.ball(c, x, y - S * 0.2, Math.max(1.2, S * 0.22), D.BERRY[o.c]); }, d.p]); }
   if (near) {
     addWalkers(w.people, (m, x, y, k, day, f) => D.person(c, m, x, y, R * 0.0066 * m.mind.g.size * k, f, t, day, w.t));
     addWalkers(w.hunters, (h, x, y, k, day, f) => D.hunter(c, h, x, y, R * 0.0072 * k, f, t, day));
@@ -104,9 +105,13 @@ function draw(t) {
   items.sort((a, b) => a[0] - b[0]);
   const sel = selId && w.byId.get(selId);
   if (sel) { const q = see(at(sel), 50); if (q) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.lineDashOffset = -t * 14; c.beginPath(); c.ellipse(q[0], q[1], Math.max(9, S * 1.5), Math.max(5, S * 0.7), 0, 0, 6.2832); c.stroke(); c.setLineDash([]); } }
-  for (const [, q, o, fn] of items) fn(o, q[0], q[1], 0.45 + 0.55 * q[2], dayAt(o.p, sun));
+  for (const [, q, o, fn, p] of items) fn(o, q[0], q[1], 0.45 + 0.55 * q[2], dayAt(p, sun));
   if (!near) {                                             // from far up, a person is a mote of their family's colour
-    for (const m of w.people) { const q = see(at(m), 6); if (q) D.ball(c, q[0], q[1], Math.max(1.4, S * 0.8), D.skin(m.mind.g.hue, 68, 85)); }
+    for (const m of w.people) {
+      const q = see(at(m), 6); if (!q) continue;
+      D.ball(c, q[0], q[1], Math.max(1.4, S * 0.8), D.skin(m.mind.g.hue, 68, 85));
+      if (B.has(m.mind.g, 'glow') && dayAt(m.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(6, R * 0.022), '150,255,200', 0.55]);   // the glowing ones light up the night side
+    }
     for (const h of w.hunters) { const q = see(at(h), 6); if (q) D.ball(c, q[0], q[1], Math.max(1.6, S * 0.9), '#ff4fd0'); }
     for (const o of w.huts) { const q = see(o.p, 6); if (q && dayAt(o.p, sun) < 0.5) lights.push([q[0], q[1], Math.max(4, R * 0.018), '255,190,100', 0.55]); }
   }
@@ -148,6 +153,7 @@ function tone(f, to, len, type, vol, when = 0) {
   o.connect(g).connect(a.destination); o.start(at); o.stop(at + len + 0.02);
 }
 const say = (word, vol, pitch = 1) => { const f = NOTE[word] * pitch; tone(f, f * (word & 1 ? 1.25 : 0.82), 0.09, 'triangle', vol); tone(f * (word & 2 ? 1.5 : 1.12), f * 1.1, 0.11, 'sine', vol * 0.8, 0.095); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.05, i * 0.09));
 function chatter() {
   if (!sndOn || !AC || cam.R < 900) return;
   for (const v of w.voices) {
@@ -159,12 +165,26 @@ function chatter() {
 const buzz = p => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(p); } catch (_) {} };
 
 // ---------- messages ----------
-let toastT = 0, newsSeen = 0, toastAt = 0;
-function toast(text, ms = 4200) { const el = $('toast'); el.innerHTML = text; el.classList.add('show'); clearTimeout(toastT); toastAt = performance.now(); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+let toastT = 0, newsSeen = 0, toastAt = 0, toastItem = null;
+function toast(html, ms = 4200, item = null) {
+  const el = $('toast'); toastItem = item;
+  el.innerHTML = item ? `${html}<br><button class="go">Show me</button>` : html;
+  el.classList.add('show'); el.classList.toggle('tap', !!item); clearTimeout(toastT); toastAt = performance.now(); toastT = setTimeout(() => el.classList.remove('show', 'tap'), ms);
+}
+$('toast').onclick = () => { if (!toastItem) return; const n = toastItem; $('toast').classList.remove('show', 'tap'); toastItem = null; visit(n.p, n.id); };
+function visit(p, id) {
+  const m = id && w.byId.get(id);
+  closePage(); closeMind();
+  selId = m ? m.id : 0; follow = !!m; goTo(m ? m.p : p, R_NEAR()); renderCard();
+}
+const BIG = new Set(['evo', 'kind', 'season', 'first']);
 function news() {
-  if ($('intro').style.display === 'flex' || performance.now() - toastAt < 9000) return;
-  const fresh = w.news.find(n => n.t > newsSeen && n.kind !== 'life'); if (!fresh) return;
-  newsSeen = fresh.t; toast(esc(fresh.text), 5200);
+  if ($('intro').style.display === 'flex' || page || performance.now() - toastAt < 7000) return;
+  const waiting = w.news.filter(n => n.t > newsSeen && n.kind !== 'life'); if (!waiting.length) return;
+  const n = waiting.find(n => BIG.has(n.kind)) || waiting[waiting.length - 1];       // a first beats everyday news
+  newsSeen = n.t;
+  if (n.kind === 'evo' || n.kind === 'kind') { fanfare(); buzz([12, 40, 12]); }
+  toast(esc(n.text), n.kind === 'word' ? 4500 : 7500, n.p && n.kind !== 'word' ? n : null);
 }
 
 // ---------- the card: who is this, and what are they up to ----------
@@ -177,6 +197,7 @@ function doing(m) {
   const top = B.why(m.mind, Math.abs(O(m, 'turn')) > 0.35 ? B.ACTS.indexOf('turn') : B.ACTS.indexOf('walk'), 4);
   const names = [...new Set(top.map(x => x.name))];
   const has = k => names.some(n => n.startsWith(k));
+  if (m.wet) return B.has(m.mind.g, 'swim') ? 'Swimming.' : 'Struggling in the water.';
   if (has('hunter')) return 'Getting away from a prowler.';
   if (m.carry) return m.carry.wood ? 'Carrying a stick.' : 'Carrying a berry home to plant.';
   if (has('"danger"')) return 'Heard a warning, and is leaving.';
@@ -188,19 +209,22 @@ function doing(m) {
   if (has('friend')) return 'Going to see a friend.';
   return m.e < 0.4 ? 'Hungry, and searching.' : 'Wandering.';
 }
+const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
-  if (!m || tool === 'speak' || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
+  if (!m || tool === 'speak' || mindOpen || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
   const age = (m.age / W.DAY).toFixed(1);
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
     el.dataset.id = selId;
-    el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="x">✕</button></h3><div class="dim" data-s="sub"></div><div class="bar"><i data-s="e"></i></div><div class="now" data-s="now"></div>
-      <div class="btns"><button data-a="brain" class="on">🧠 Mind</button><button data-a="follow"></button><button data-a="pet">Pet</button><button data-a="scold">Scold</button><button data-a="fav"></button></div>`;
+    el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="fav"></button><button class="x" data-a="x">✕</button></h3><div class="dim" data-s="sub"></div><div data-s="traits"></div><div class="bar"><i data-s="e"></i></div><div class="now" data-s="now"></div>
+      <div class="btns"><button data-a="mind" class="on">🧠 Mind</button><button data-a="follow"></button><button data-a="pet">Pet</button><button data-a="scold">Scold</button></div>
+      <div class="btns two"><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Give a gift</button></div>`;
   }
   el.querySelector('h3 b').textContent = m.name;
   const s = k => el.querySelector(`[data-s="${k}"]`);
-  s('sub').textContent = `Generation ${m.gen} · ${age} days old · ${m.kids} ${m.kids === 1 ? 'child' : 'children'}${m.skills.size ? ' · can ' + [...m.skills].map(k => W.SKILLS[k]).join(', ') : ''}`;
+  s('sub').textContent = `Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}${m.skills.size ? ' · can ' + [...m.skills].map(k => W.SKILLS[k]).join(', ') : ''}`;
+  const chips = traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
   el.querySelector('[data-a="follow"]').textContent = follow ? 'Stop' : 'Follow';
@@ -209,7 +233,8 @@ function renderCard() {
 $('card').onclick = e => {
   const a = e.target.closest('[data-a]')?.dataset.a, m = w.byId.get(selId); if (!a) return;
   if (a === 'x' || !m) { selId = 0; follow = false; }
-  else if (a === 'brain') openPage('mind');
+  else if (a === 'mind') return openMind();
+  else if (a === 'family' || a === 'gift') return openPage(a);
   else if (a === 'follow') { follow = !follow; if (follow) goTo(m.p, Math.max(cam.R, R_NEAR())); else cam.goalC = null; }
   else if (a === 'fav') m.fav = !m.fav;
   else if (a === 'pet') { W.youPet(w, m); tone(620, 990, 0.18, 'sine', 0.08); buzz(14); toast(`${esc(m.name)} liked that. Whatever they were just doing, they will do more of.`); }
@@ -222,7 +247,7 @@ let kept = null;
 function farewell() {
   const m = selId && w.byId.get(selId);
   if (m) { kept = m; return; }
-  if (selId && kept && kept.id === selId) { toast(`${esc(kept.name)} died${kept.cause ? ' of ' + esc(kept.cause) : ''}. ${kept.kids ? `${kept.kids} ${kept.kids === 1 ? 'child carries' : 'children carry'} on.` : ''}`, 6000); selId = 0; follow = false; if (page === 'mind') closePage(); }
+  if (selId && kept && kept.id === selId) { toast(`${esc(kept.name)} died${kept.cause ? ' of ' + esc(kept.cause) : ''}. ${kept.kids ? `${kept.kids} ${kept.kids === 1 ? 'child carries' : 'children carry'} on.` : ''}`, 6000); selId = 0; follow = false; closeMind(); }
 }
 
 // ---------- speaking their language ----------
@@ -243,13 +268,15 @@ function speakAt(k, p) {
 $('words').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
 
 // ---------- tools and touch ----------
-const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.', look: 'Tap anyone to meet them.' };
+const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.' };
 function setTool(t) {
+  if (t === 'evo') { closeMind(); return openPage('evo'); }
+  closeMind();
   if (t === 'globe') { follow = false; selId = 0; cam.goalC = null; goTo(cam.c, R_MIN()); t = 'look'; }
   tool = t;
   for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === t);
   if (t !== 'look' && cam.R < 900) goTo(cam.c, R_NEAR());
-  if (TIPS[t] && t !== 'look') toast(TIPS[t]);
+  if (TIPS[t]) toast(TIPS[t]);
   renderWords(); renderCard();
 }
 $('dock').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { audio(); setTool(b.dataset.t); } };
@@ -262,11 +289,13 @@ function tap(sx, sy) {
   if (tool === 'speak') { speakAt(lastWord, p); return; }
   let best = null, bd = Math.max(30, cam.R * 0.011);
   for (const m of w.people) { const q = proj(at(m)); if (q[2] < 0.2) continue; const d = Math.hypot(q[0] - sx, q[1] - cam.R * 0.006 - sy); if (d < bd) { bd = d; best = m; } }
-  if (best) { selId = best.id; tone(500, 760, 0.08, 'triangle', 0.05); if (follow) cam.goalC = best.p; if (!store.get('motesx.mind')) toast('Tap <b>Mind</b> to see inside their head.'); }
-  else {
+  if (best) {
+    selId = best.id; tone(500, 760, 0.08, 'triangle', 0.05); if (follow || mindOpen) { follow = true; cam.goalC = best.p; }
+    if (mindOpen) showMind(); else if (!store.get('motesx.mind')) toast('Tap <b>Mind</b> to see inside their head.');
+  } else {
     const h = w.hunters.find(h => { const q = proj(at(h)); return Math.hypot(q[0] - sx, q[1] - sy) < 34; });
     if (h) toast('A prowler. It hunts the people, and fears fire.');
-    selId = 0; follow = false;
+    closeMind(); selId = 0; follow = false;
   }
   renderCard();
 }
@@ -305,32 +334,177 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.goalR = null; cam.R 
 
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('bSpeed').textContent = speed + '×'; };
-$('bMenu').onclick = () => openPage('menu');
+$('bMenu').onclick = () => { closeMind(); openPage('menu'); };
+$('pill').onclick = () => { closeMind(); openPage('evo'); };
+
+// ---------- inside a head: the world stays in view while their mind runs ----------
+const TRICKS = [['Berry left', [1]], ['Berry right', [3]], ['Prowler ahead', [8]], ['Starving', [13]], ['Night', [15]], ['Hears “food”', [18, 19]], ['Hears “danger”', [20, 21]], ['Water ahead', [11]]];
+const tricks = new Set();
+let tricked = null, mindAt = 0;
+function playTricks() {
+  const m = w.byId.get(selId);
+  if (tricked && tricked !== m) tricked.pretend = undefined;
+  tricked = m; if (!m) return;
+  if (!tricks.size) { m.pretend = undefined; return; }
+  m.pretend = {}; for (const k of tricks) for (const i of TRICKS[k][1]) m.pretend[i] = 1;
+}
+function renderTricks() { $('pretend').innerHTML = `<h4>PLAY A TRICK ON THEIR SENSES</h4>${TRICKS.map(([n], k) => `<button data-k="${k}" class="${tricks.has(k) ? 'on' : ''}">${n}</button>`).join('')}`; }
+function showMind() { tricks.clear(); playTricks(); renderTricks(); mindAt = 0; $('mScroll').scrollTop = 0; }
+function openMind() {
+  const m = w.byId.get(selId); if (!m) return;
+  closePage(); mindOpen = true; store.set('motesx.mind', '1');
+  $('mind').style.display = 'flex'; $('dock').style.visibility = 'hidden'; follow = true; goTo(m.p, Math.max(cam.R, R_NEAR() * 0.85));
+  showMind(); renderCard();
+}
+function closeMind() {
+  if (!mindOpen) return;
+  mindOpen = false; tricks.clear(); if (tricked) tricked.pretend = undefined; tricked = null;
+  $('mind').style.display = 'none'; $('dock').style.visibility = 'visible'; renderCard();
+}
+$('mClose').onclick = closeMind;
+$('pretend').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k; if (!tricks.delete(k)) tricks.add(k); playTricks(); renderTricks(); buzz(8); if (paused) toast('The world is paused. Press ▶ to see what they do.'); };
+$('mindText').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) { closeMind(); openPage(a); } };
+
+// what they sense on the left, their neurons in the middle (more of them in bigger brains), what they do on the right
+function drawBrain(t) {
+  const m = w.byId.get(selId), el = $('brainCv'); if (!m) return closeMind();
+  const wd = el.clientWidth, ht = 300; if (!wd) return;
+  if (el.width !== Math.round(wd * dpr)) { el.width = wd * dpr; el.height = ht * dpr; el.style.height = ht + 'px'; }
+  const c = el.getContext('2d'), mind = m.mind, g = mind.g, n = g.n;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, wd, ht);
+  const sensed = []; for (let i = 1; i < B.NIN; i++) if (Math.abs(mind.in[i]) > 0.04) sensed.push(i);
+  sensed.sort((a, b) => Math.abs(mind.in[b]) - Math.abs(mind.in[a])); sensed.length = Math.min(sensed.length, 9); sensed.sort((a, b) => a - b);
+  const ix = 98, ox = wd - 86, mx = (ix + ox) / 2, my = ht / 2 - 6;
+  const sy = j => my + (j - (sensed.length - 1) / 2) * 30, oy = a => 24 + a * (ht - 48) / (B.NOUT - 1);
+  const spread = Math.min(17, 66 / Math.sqrt(n));
+  const hp = k => { const r = spread * Math.sqrt(k + (n === 1 ? 0 : 0.6)), a = k * 2.39996; return [mx + Math.cos(a) * r, my + Math.sin(a) * r * 1.15]; };
+  const wires = [], push = (x0, y0, x1, y1, v, min, gold) => { if (Math.abs(v) > min) wires.push([x0, y0, x1, y1, v, gold]); };
+  sensed.forEach((i, j) => {
+    for (let a = 0; a < B.NOUT; a++) { const k = a * B.NIN + i; push(ix, sy(j), ox, oy(a), mind.w[k] * mind.in[i], 0.28, Math.abs(mind.w[k] - g.w[k]) > 0.25); }
+    for (let h = 0; h < n; h++) { const p = hp(h); push(ix, sy(j), p[0], p[1], g.w[B.IH + h * B.NIN + i] * mind.in[i], 0.4); }
+  });
+  for (let a = 0; a < B.NOUT; a++) for (let h = 0; h < n; h++) { const k = a * B.NHMAX + h, p = hp(h); push(p[0], p[1], ox, oy(a), mind.wo[k] * mind.h[h], 0.22, Math.abs(mind.wo[k] - g.w[B.HO + k]) > 0.25); }
+  wires.sort((a, b) => Math.abs(b[4]) - Math.abs(a[4])); if (wires.length > 44) wires.length = 44;
+  for (const [x0, y0, x1, y1, v, gold] of wires) {
+    const s = Math.min(1, Math.abs(v) / 2);
+    c.beginPath(); c.moveTo(x0, y0); c.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1);
+    c.strokeStyle = gold ? `rgba(255,211,77,${0.3 + s * 0.6})` : v > 0 ? `rgba(95,227,154,${0.18 + s * 0.65})` : `rgba(255,107,129,${0.18 + s * 0.65})`; c.lineWidth = 0.7 + s * 3.2; c.stroke();
+    c.setLineDash([2, 15]); c.lineDashOffset = -t * 40; c.strokeStyle = `rgba(255,255,255,${0.15 + s * 0.6})`; c.lineWidth = 1.6; c.stroke(); c.setLineDash([]);
+  }
+  const node = (x, y, r, v, rgb) => { const s = Math.min(1, Math.abs(v)); if (s > 0.05) D.glow(c, x, y, r * 3, rgb, s * 0.55); D.ball(c, x, y, r, s > 0.05 ? `rgb(${rgb})` : '#333a66'); };
+  c.textBaseline = 'middle';
+  sensed.forEach((i, j) => { node(ix, sy(j), 5.5, mind.in[i], m.pretend && m.pretend[i] !== undefined ? '255,159,69' : '140,190,255'); c.textAlign = 'right'; c.font = '700 12px system-ui'; c.fillStyle = m.pretend && m.pretend[i] !== undefined ? '#ffb878' : '#fff'; c.fillText(B.SENSES[i], ix - 11, sy(j)); });
+  if (!sensed.length) { c.textAlign = 'right'; c.font = '12px system-ui'; c.fillStyle = '#7c85ad'; c.fillText('all quiet', ix - 4, my); }
+  for (let h = 0; h < n; h++) { const p = hp(h); node(p[0], p[1], Math.min(7, 3 + spread * 0.26), mind.h[h], mind.h[h] > 0 ? '190,160,255' : '255,120,170'); }
+  for (let a = 0; a < B.NOUT; a++) {
+    const v = mind.out[a], on = a === 0 ? Math.abs(v) > 0.3 : v > 0.2; node(ox, oy(a), 8, on ? v : 0, '255,211,77');
+    c.textAlign = 'left'; c.font = `${on ? 800 : 400} 13px system-ui`; c.fillStyle = on ? '#ffd34d' : '#7c85ad'; c.fillText(a === 0 && on ? (v > 0 ? 'turn left' : 'turn right') : B.ACTS[a], ox + 13, oy(a));
+  }
+  c.textAlign = 'center'; c.font = '12px system-ui'; c.fillStyle = '#aab3de'; c.fillText(plural(n, 'neuron', 'neurons'), mx, ht - 10);
+  if (performance.now() - mindAt > 900) { mindAt = performance.now(); mindText(m); }
+}
+function mindText(m) {
+  const mind = m.mind, g = mind.g, taste = mind.q;
+  $('mName').textContent = m.name; $('mSay').textContent = doing(m);
+  const berries = B.COLORS.map((n, i) => `<span class="chip"><b style="color:${D.BERRY[i]}">●</b> ${n}: ${taste[i] > 0.25 ? 'good' : taste[i] < -0.25 ? 'poison' : 'not sure'}</span>`).join('');
+  const words = B.MEANINGS.map((n, i) => { const k = B.knownWord(mind, i); return `<span class="chip">${k < 0 ? '<span class="dim">no word</span>' : `<b>${B.WORDS[k]}</b>`} ${n}</span>`; }).join('');
+  const changed = B.learned(mind, 4).map(l => `<span class="chip">${l.d > 0 ? 'more' : 'less'} “${l.to}” when “${esc(l.from)}”</span>`).join('') || '<span class="dim">Nothing much yet.</span>';
+  const friends = [...m.friends].filter(([id, v]) => v > 0.3 && w.byId.has(id)).map(([id]) => `<span class="chip">${esc(w.byId.get(id).name)}</span>`).slice(-8).join('') || '<span class="dim">Nobody close yet.</span>';
+  const html = `<p class="dim">Green wires push, red hold back, gold changed during this life. Tap someone else to read them.</p>
+    <h4>BERRIES</h4>${berries}<h4>WORDS</h4>${words}<h4>REWIRED BY LIFE</h4>${changed}
+    ${g.traits ? `<h4>BORN DIFFERENT</h4>${traitChips(g)}` : ''}<h4>CLOSE TO</h4>${friends}<h4>ABOUT YOU</h4><p>${m.yours > 0.3 ? 'Trusts you.' : m.yours < -0.2 ? 'Is wary of you.' : 'Has not made up their mind about you.'}</p>
+    <div class="btns"><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Give a gift</button></div>`;
+  if ($('mindText').dataset.html !== html) { $('mindText').innerHTML = html; $('mindText').dataset.html = html; }
+}
 
 // ---------- pages ----------
-let page = '', trail = [], mindAt = 0;
-const TITLES = { menu: 'Motes X', mind: 'Mind', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+let page = '', trail = [];
+const TITLES = { menu: 'Motes X', evo: 'Evolution', family: 'Family', gift: 'Give a gift', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const STILL = new Set(['menu', 'settings', 'family', 'gift']);          // the world waits while you are on these
 function openPage(name, back) {
+  if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
   page = name; $('page').style.display = 'flex'; $('pTitle').textContent = TITLES[name]; $('pBack').style.visibility = trail.length ? 'visible' : 'hidden';
-  const b = $('body'); b.scrollTop = 0; b.innerHTML = PAGE[name](); renderCard();
-  if (name === 'mind') { store.set('motesx.mind', '1'); mindAt = 0; }
+  const b = $('body'); b.scrollTop = 0; b.innerHTML = PAGE[name](); paintPage(); renderCard();
 }
-function closePage() { page = ''; trail = []; $('page').style.display = 'none'; renderCard(); }
+function closePage() { if (!page) return; page = ''; trail = []; $('page').style.display = 'none'; $('body').innerHTML = ''; renderCard(); }
 $('pClose').onclick = closePage;
 $('pBack').onclick = () => openPage(trail.pop() || 'menu', true);
 
 const when = t => `day ${1 + Math.floor(t / W.DAY)}`;
+const lookOf = m => ({ ...m.mind.g, w: undefined });
+const lookRec = r => ({ traits: r[4], n: r[5], hue: r[6], crest: r[7], ears: r[8], tail: r[9], size: r[10] });
+const holder = (id, look, size) => `<canvas data-look="${esc(JSON.stringify([look.n, look.traits, Math.round(look.hue), look.crest, look.ears, look.tail, look.size]))}" data-size="${size}"></canvas>`;
+function paintPage() {
+  for (const el of $('body').querySelectorAll('canvas[data-look]')) { const [n, traits, hue, crest, ears, tail, size] = JSON.parse(el.dataset.look); D.portrait(el, { n, traits, hue, crest, ears, tail, size }, +el.dataset.size); }
+  if (page === 'evo') charts();
+}
+function chart(el, lines, label) {
+  const wd = el.clientWidth, ht = 120; el.width = wd * dpr; el.height = ht * dpr; el.style.height = ht + 'px';
+  const c = el.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hist = w.hist, top = Math.max(1, ...lines.flatMap(l => l.v)) * 1.15, X = i => 8 + i / Math.max(1, hist.length - 1) * (wd - 16), Y = v => ht - 18 - v / top * (ht - 34);
+  c.strokeStyle = '#ffffff14'; c.lineWidth = 1; for (const f of [0, 0.5, 1]) { c.beginPath(); c.moveTo(8, Y(top * f)); c.lineTo(wd - 8, Y(top * f)); c.stroke(); }
+  for (const l of lines) { c.beginPath(); l.v.forEach((v, i) => (i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)))); c.strokeStyle = l.color; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke(); D.ball(c, X(l.v.length - 1), Y(l.v[l.v.length - 1]), 3.5, l.color); }
+  c.font = '11px system-ui'; c.fillStyle = '#9aa6c8'; c.textAlign = 'left'; c.fillText(label, 10, 12); c.textAlign = 'right'; c.fillText(`${when(hist[0].t)} to ${when(hist[hist.length - 1].t)}`, wd - 8, ht - 4);
+}
+function charts() {
+  if (w.hist.length < 2) return;
+  const now = w.hist[w.hist.length - 1];
+  chart($('chBrain'), [{ v: w.hist.map(h => h.mx || h.br), color: '#ffd34d' }, { v: w.hist.map(h => h.br), color: '#bda4ff' }], `neurons: biggest ${now.mx || '?'} (gold), average ${now.br.toFixed(1)}`);
+  const lines = B.TRAITS.map((t, i) => ({ v: w.hist.map(h => h.tr[i]), color: TRAIT_COLOR[t.key] })).filter(l => l.v.some(v => v > 1));
+  const el = $('chBody'); if (lines.length) chart(el, lines, 'how many have each new body'); else el.style.display = 'none';
+}
 const PAGE = {
-  menu: () => `<button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
+  menu: () => `<button class="big" data-p="evo">🧬 Evolution<small>Brains, new bodies, new kinds</small></button>
+    <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
     <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
     <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
     <button class="big" data-p="how">✨ How it works<small>What is really going on in their heads</small></button>
     <button class="big" data-p="settings">⚙️ Settings<small>Sound, backups, a new world</small></button>
     <button class="big" data-p="about">About</button>`,
+  evo: () => {
+    const clever = w.people.reduce((a, b) => (b.mind.g.n > a.mind.g.n ? b : a), w.people[0]);
+    const avg = w.people.reduce((a, m) => a + m.mind.g.n, 0) / (w.people.length || 1);
+    const have = B.TRAITS.map((t, i) => ({ t, list: w.people.filter(m => m.mind.g.traits & (1 << i)) }));
+    const kinds = new Map(); for (const m of w.people) { let k = kinds.get(m.mind.g.traits); if (!k) kinds.set(m.mind.g.traits, k = []); k.push(m); }
+    const named = [...kinds].filter(([mask, l]) => mask && l.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 8);
+    const none = have.filter(h => !h.list.length).map(h => h.t.name);
+    return `<div class="stats"><div><b>${w.deepest || 1}</b>generations</div><div><b>${avg.toFixed(1)}</b>neurons on average</div><div><b>${clever ? clever.mind.g.n : 0}</b>biggest brain alive</div></div>
+      ${clever ? `<div class="item">${holder(clever.id, lookOf(clever), 64)}<div><b>${esc(clever.name)}</b><br><span class="dim">The biggest brain alive</span></div><button data-go="${clever.id}">Meet</button></div>` : ''}
+      <h4>BRAINS</h4><canvas id="chBrain" class="chart"></canvas>
+      <h4>NEW BODIES</h4><canvas id="chBody" class="chart"></canvas>
+      ${have.filter(h => h.list.length).sort((a, b) => b.list.length - a.list.length).map(h => `<div class="item">${holder(h.list[0].id, lookOf(h.list[0]), 56)}<div><b style="color:${TRAIT_COLOR[h.t.key]}">${h.t.name}</b><br><span class="dim">${h.list.length} alive. Whoever has it ${h.t.can}.</span></div><button data-go="${h.list[0].id}">Find</button></div>`).join('') || '<p class="dim">Everyone is still born the same. Give it a few generations.</p>'}
+      ${none.length && none.length < 8 ? `<p class="dim">Not alive right now: ${none.join(', ')}.</p>` : ''}
+      ${named.length ? `<h4>KINDS OF PEOPLE</h4>${named.map(([mask, list]) => `<div class="item">${holder(list[0].id, lookOf(list[0]), 56)}<div><b>${w.kinds[mask] ? esc(w.kinds[mask].name) + '’s kind' : 'A new mix'}</b> <span class="dim">${list.length}</span><br><span class="dim">${B.traitList(mask).map(t => t.name).join(', ')}</span></div><button data-go="${list[0].id}">Find</button></div>`).join('')}` : ''}
+      ${w.evo.length ? `<h4>FIRSTS</h4>${w.evo.map((n, i) => `<div class="item"><div>${esc(n.text)}<br><span class="dim">${when(n.t)}</span></div>${n.p ? `<button data-evo="${i}">Go</button>` : ''}</div>`).reverse().join('')}` : ''}`;
+  },
+  family: () => {
+    const rec = w.fam[selId]; if (!rec) return '<p class="dim">Nobody picked.</p>';
+    const card = (id, size) => {
+      const r = w.fam[id]; if (!r) return '';
+      const born = r[1] ? r[4] & ~((w.fam[r[1]]?.[4] || 0) | (w.fam[r[2]]?.[4] || 0)) : 0, alive = w.byId.has(id);
+      return `<button class="kin" ${alive ? `data-go="${id}"` : ''}>${holder(id, lookRec(r), size)}<b>${esc(r[0])}</b><small>${plural(r[5], 'neuron', 'neurons')}${alive ? '' : ' · gone'}</small>${born ? `<small class="new">first with ${B.traitList(born).map(t => t.name).join(', ')}</small>` : ''}</button>`;
+    };
+    let level = [selId], html = '';
+    const names = ['', 'PARENTS', 'GRANDPARENTS', 'GREAT-GRANDPARENTS', 'GREAT-GREAT-GRANDPARENTS'], sizes = [104, 80, 62, 52, 48];
+    for (let depth = 0; depth < 5 && level.length; depth++) {
+      const cards = level.map(id => card(id, sizes[depth])).join('');
+      if (!cards) break;
+      html += `${names[depth] ? `<h4>${names[depth]}</h4>` : ''}<div class="gen">${cards}</div>`;
+      level = [...new Set(level.flatMap(id => (w.fam[id]?.[1] ? [w.fam[id][1], w.fam[id][2]] : [])))].slice(0, 8);
+    }
+    const kids = w.people.filter(m => { const r = w.fam[m.id]; return r && (r[1] === selId || r[2] === selId); });
+    return html + (rec[1] ? '' : '<p class="dim">One of the first people. Nobody came before them.</p>') + (kids.length ? `<h4>CHILDREN</h4><div class="gen">${kids.slice(0, 12).map(m => card(m.id, 56)).join('')}</div>` : '');
+  },
+  gift: () => {
+    const m = w.byId.get(selId); if (!m) return '<p class="dim">They are gone.</p>';
+    return `<div class="gen">${holder(m.id, lookOf(m), 104)}</div><p style="text-align:center"><b>${esc(m.name)}</b>, ${plural(m.mind.g.n, 'neuron', 'neurons')}</p><p class="dim">What you give, their children may be born with. Then it is up to the world whether it spreads. Tap one they already have to take it back.</p>
+      <button class="big" data-gift="brain">🧠 A bigger brain<small>Four more neurons. Learns faster, eats more.</small></button>
+      ${B.TRAITS.map(t => `<button class="big${B.has(m.mind.g, t.key) ? ' on' : ''}" data-gift="${t.key}">${t.name[0].toUpperCase() + t.name.slice(1)}${B.has(m.mind.g, t.key) ? ' ✓' : ''}<small>Whoever has it ${t.can}.</small></button>`).join('')}`;
+  },
   people: () => {
     const list = w.people.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || b.kids - a.kids || b.age - a.age);
-    return list.slice(0, 80).map(m => `<div class="item"><span style="width:16px;height:16px;border-radius:50%;background:${D.skin(m.mind.g.hue)}"></span><div><b>${m.fav ? '★ ' : ''}${esc(m.name)}</b><br><span class="dim">Generation ${m.gen} · ${m.kids} children${m.parents ? ' · child of ' + esc(m.parents.join(' and ')) : ''}</span></div><button data-go="${m.id}">Find</button></div>`).join('');
+    return list.slice(0, 80).map(m => `<div class="item"><span style="width:16px;height:16px;border-radius:50%;background:${D.skin(m.mind.g.hue)}"></span><div><b>${m.fav ? '★ ' : ''}${esc(m.name)}</b><br><span class="dim">Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${plural(m.kids, 'child', 'children')}${m.mind.g.traits ? ' · ' + B.traitList(m.mind.g.traits).map(t => t.name).join(', ') : ''}</span></div><button data-go="${m.id}">Find</button></div>`).join('');
   },
   words: () => {
     villages = W.dialects(w);
@@ -339,12 +513,13 @@ const PAGE = {
       villages.map((v, i) => `<div class="item"><div><b>${esc(v.name)}'s people</b> <span class="dim">${v.n}</span><br>${v.words.map((x, k) => `<span class="chip">${x < 0 ? '<span class="dim">no word yet</span>' : `<b>${B.WORDS[x]}</b>`} ${B.MEANINGS[k]}</span>`).join('')}</div><button data-village="${i}">Visit</button></div>`).join('');
   },
   story: () => w.news.length ? w.news.slice().reverse().map((n, i) => `<div class="item"><div>${esc(n.text)}<br><span class="dim">${when(n.t)}</span></div>${n.p ? `<button data-news="${w.news.length - 1 - i}">Go</button>` : ''}</div>`).join('') : '<p class="dim">Nothing yet.</p>',
-  how: () => `<p>Every person here has their own <b>neural network</b>. It takes in what they see, hear and feel, and decides what to do. Nothing they do is scripted. Tap someone, then <b>Mind</b>, to watch it work.</p>
+  how: () => `<p>Every person here has their own <b>neural network</b>. It takes in what they see, hear and feel, and decides what to do. Nothing they do is scripted. Tap someone, then <b>Mind</b>, to watch it work and to play tricks on their senses.</p>
     <h4>THEY LEARN WHILE THEY LIVE</h4><p>Good things strengthen whatever led to them. Pain weakens it. You can do both yourself with <b>Pet</b> and <b>Scold</b>.</p>
-    <h4>THEY LEARN FROM EACH OTHER</h4><p>One berry colour on this world is poisonous, and nobody is born knowing which. Whoever sees somebody get sick remembers.</p>
+    <h4>THEY LEARN FROM EACH OTHER</h4><p>One berry colour is poisonous, and nobody is born knowing which. Every so often the land turns and it is a different one.</p>
     <h4>THEY MAKE UP WORDS</h4><p>There are eight sounds and no meanings. Meanings grow when one says something and another can see what they meant.</p>
     <h4>YOU CAN TEACH THEM</h4><p>Choose <b>Speak</b> and say a word near them. Then <b>Feed</b> them, and the word starts to mean food. Zap nearby and it starts to mean danger. Say it again later and watch.</p>
-    <h4>THEY CHANGE OVER GENERATIONS</h4><p>Children get a mix of both parents’ networks, with small mistakes. What works gets passed on.</p>
+    <h4>BRAINS EVOLVE</h4><p>Children get a mix of both parents’ networks, with mistakes. Sometimes a child has more neurons than either parent. A bigger brain picks things up faster and needs more food.</p>
+    <h4>SO DO BODIES</h4><p>Once in a while someone is born with something new: webbed feet, night eyes, big eyes, little wings, thick fur, leaf skin, spines or a glow. Each helps somewhere and costs something. The world decides what spreads.</p>
     <h4>THEY INVENT</h4><p>Fire, homes and planting are worked out by somebody trying, then copied by whoever watches.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
@@ -354,18 +529,19 @@ const PAGE = {
     <button class="big bad" id="sNew">Make a new world<small>This one will be gone</small></button>
     <h4>ON YOUR PHONE</h4><p class="dim">In your browser’s menu choose “Add to Home screen” or “Install app”. It then opens full screen and works without a connection.</p>`,
   about: () => `<p><b>Motes X</b></p><p>A small world of small minds. Each one learns, talks and dies, and passes something on.</p><p class="dim">It runs entirely on your device.</p>`,
-  mind: () => {
-    const m = w.byId.get(selId); if (!m) return '<p class="dim">They are gone.</p>';
-    return `<p style="margin:0 0 8px"><b style="font-size:19px">${esc(m.name)}</b> <span class="dim">is thinking, right now</span></p><canvas id="brainCv"></canvas><div id="mindText"></div>`;
-  },
 };
 $('body').onclick = e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.p) return openPage(t.dataset.p);
-  if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (!m) return; closePage(); selId = m.id; follow = true; goTo(m.p, R_NEAR()); renderCard(); }
-  else if (t.dataset.village) { const v = villages[+t.dataset.village]; closePage(); follow = false; selId = 0; goTo(v.p, R_NEAR()); }
-  else if (t.dataset.news) { const n = w.news[+t.dataset.news]; closePage(); follow = false; selId = 0; goTo(n.p, R_NEAR()); }
-  else if (t.id === 'sBackup') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([W.serialize(w)], { type: 'application/json' })); a.download = 'motes-x-world.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (m) visit(m.p, m.id); }
+  else if (t.dataset.village) { const v = villages[+t.dataset.village]; visit(v.p, 0); }
+  else if (t.dataset.news) { const n = w.news[+t.dataset.news]; if (n) visit(n.p, n.id); }
+  else if (t.dataset.evo) { const n = w.evo[+t.dataset.evo]; if (n) visit(n.p, n.id); }
+  else if (t.dataset.gift) {
+    const m = w.byId.get(selId); if (!m) return;
+    W.youGift(w, m, t.dataset.gift); fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save();
+    const top = $('body').scrollTop; $('body').innerHTML = PAGE.gift(); paintPage(); $('body').scrollTop = top;
+  } else if (t.id === 'sBackup') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([W.serialize(w)], { type: 'application/json' })); a.download = 'motes-x-world.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   else if (t.id === 'sLoad') $('sFile').click();
   else if (t.id === 'sNew') { if (t.dataset.sure) { closePage(); newWorld(W.createWorld()); intro(); } else { t.dataset.sure = 1; t.firstChild.textContent = 'Tap again to make a new world'; } }
 };
@@ -376,48 +552,9 @@ $('body').onchange = async e => {
   else if (t.id === 'sFile' && t.files[0]) { try { const nw = W.deserialize(await t.files[0].text()); closePage(); newWorld(nw); goTo(nw.people[0]?.p || nw.camps[0], R_NEAR()); toast('World loaded.'); } catch (_) { toast('That file is not a Motes X world.'); } }
 };
 
-// the network, drawn as it fires: senses on the left, memory in the middle, what it does on the right
-function drawMind(t) {
-  const m = w.byId.get(selId), el = $('brainCv'); if (!m || !el) return;
-  const wd = el.clientWidth, ht = 640; if (el.width !== Math.round(wd * dpr)) { el.width = wd * dpr; el.height = ht * dpr; el.style.height = ht + 'px'; }
-  const c = el.getContext('2d'), mind = m.mind, NI = B.NIN;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, wd, ht);
-  const ix = 104, ox = wd - 62, mx = (ix + ox) / 2, iy = i => 22 + i * (ht - 36) / (NI - 1), hy = k => 120 + k * (ht - 240) / (B.NH - 1), oy = a => 60 + a * (ht - 120) / (B.NOUT - 1);
-  const wire = (x0, y0, x1, y1, v, gold) => {
-    const s = Math.min(1, Math.abs(v) / 2); if (s < 0.08) return;
-    c.beginPath(); c.moveTo(x0, y0); c.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1);
-    c.strokeStyle = gold ? `rgba(255,211,77,${0.35 + s * 0.6})` : v > 0 ? `rgba(95,227,154,${0.15 + s * 0.65})` : `rgba(255,107,129,${0.15 + s * 0.65})`; c.lineWidth = 0.6 + s * 3.4; c.stroke();
-    c.beginPath(); c.setLineDash([2, 14]); c.lineDashOffset = -t * 34; c.moveTo(x0, y0); c.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1); c.strokeStyle = `rgba(255,255,255,${s * 0.7})`; c.lineWidth = 1.6; c.stroke(); c.setLineDash([]);
-  };
-  for (let a = 0; a < B.NOUT; a++) {
-    for (let i = 1; i < NI; i++) if (mind.in[i]) { const k = a * NI + i, v = mind.w[k] * mind.in[i]; if (Math.abs(v) > 0.22) wire(ix, iy(i), ox, oy(a), v, Math.abs(mind.w[k] - mind.g.w[k]) > 0.25); }
-    for (let k = 0; k < B.NH; k++) { const v = mind.g.w[B.NIN * B.NOUT + B.NH * B.NIN + B.NH * B.NH + a * B.NH + k] * mind.h[k]; if (Math.abs(v) > 0.35) wire(mx, hy(k), ox, oy(a), v); }
-  }
-  const node = (x, y, r, v, rgb) => { const s = Math.min(1, Math.abs(v)); if (s > 0.05) D.glow(c, x, y, r * 3, rgb, s * 0.55); D.ball(c, x, y, r, s > 0.05 ? `rgb(${rgb})` : '#2a3158'); };
-  c.textBaseline = 'middle';
-  for (let i = 0; i < NI; i++) { const v = mind.in[i]; node(ix, iy(i), 4.5, v, v < 0 ? '255,150,110' : '140,190,255'); c.textAlign = 'right'; c.font = `${Math.abs(v) > 0.05 ? 700 : 400} 11.5px system-ui`; c.fillStyle = Math.abs(v) > 0.05 ? '#fff' : '#666f96'; c.fillText(B.SENSES[i], ix - 10, iy(i)); }
-  for (let k = 0; k < B.NH; k++) node(mx, hy(k), 5.5, mind.h[k], mind.h[k] > 0 ? '190,160,255' : '255,120,170');
-  for (let a = 0; a < B.NOUT; a++) {
-    const v = mind.out[a], on = a === 0 ? Math.abs(v) > 0.3 : v > 0.2; node(ox, oy(a), 8, on ? v : 0, '255,211,77');
-    c.textAlign = 'left'; c.font = `${on ? 800 : 400} 13px system-ui`; c.fillStyle = on ? '#ffd34d' : '#7c85ad'; c.fillText(a === 0 && on ? (v > 0 ? 'turn left' : 'turn right') : B.ACTS[a], ox + 12, oy(a));
-  }
-  c.textAlign = 'center'; c.font = '11px system-ui'; c.fillStyle = '#8d97c4'; c.fillText('memory', mx, 100);
-  if (performance.now() - mindAt > 800) { mindAt = performance.now(); mindText(m); }
-}
-function mindText(m) {
-  const el = $('mindText'); if (!el) return;
-  const mind = m.mind, taste = mind.q;
-  const berries = B.COLORS.map((n, i) => `<span class="chip"><b style="color:${D.BERRY[i]}">●</b> ${n}: ${taste[i] > 0.25 ? 'good' : taste[i] < -0.25 ? 'poison' : 'not sure'}</span>`).join('');
-  const words = B.MEANINGS.map((n, i) => { const k = B.knownWord(mind, i); return `<span class="chip">${k < 0 ? '<span class="dim">no word</span>' : `<b>${B.WORDS[k]}</b>`} ${n}</span>`; }).join('');
-  const changed = B.learned(mind, 4).map(l => `<div class="chip">${l.d > 0 ? 'more' : 'less'} “${l.to}” when “${esc(l.from)}”</div>`).join('') || '<span class="dim">Nothing much yet. They are young.</span>';
-  const friends = [...m.friends].filter(([id, v]) => v > 0.3 && w.byId.has(id)).map(([id]) => `<span class="chip">${esc(w.byId.get(id).name)}</span>`).slice(-8).join('') || '<span class="dim">Nobody close yet.</span>';
-  el.innerHTML = `<p class="dim" style="font-size:13px">${esc(doing(m))} Green wires push, red wires hold back, gold wires changed during this life.</p>
-    <h4>BERRIES</h4>${berries}<h4>WORDS</h4>${words}<h4>REWIRED BY LIFE</h4>${changed}<h4>CLOSE TO</h4>${friends}<h4>ABOUT YOU</h4><p>${m.yours > 0.3 ? 'Trusts you.' : m.yours < -0.2 ? 'Is wary of you.' : 'Has not made up their mind about you.'}</p>`;
-}
-
 // ---------- first sight ----------
 function intro() {
-  const el = $('intro'); cam.R = R_MIN(); cam.goalR = cam.goalC = null; selId = 0; follow = false; cam.c = w.camps[0].slice(); cam.up = [0, 1, 0]; levelUp();
+  const el = $('intro'); closeMind(); cam.R = R_MIN(); cam.goalR = cam.goalC = null; selId = 0; follow = false; cam.c = w.camps[0].slice(); cam.up = [0, 1, 0]; levelUp(); renderCard();
   el.style.display = 'flex'; $('top').style.visibility = $('dock').style.visibility = 'hidden';
   el.innerHTML = `<div><h1>MOTES X</h1><p>A small world. Real minds.<br>Nobody has told them anything.</p></div><div><button class="warm" id="down">Come down</button></div>`;
   $('down').onclick = () => {
@@ -430,19 +567,19 @@ function intro() {
 const idb = (mode, fn) => new Promise((res, rej) => { const r = indexedDB.open('motesx', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, q = fn(db.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => { res(q.result); db.close(); }; q.onerror = () => { rej(q.error); db.close(); }; }; });
 let savedAt = 0;
 function save() { if (!w || catching) return; savedAt = performance.now(); idb('readwrite', s => s.put({ world: W.serialize(w), at: Date.now(), cam: { c: cam.c, R: cam.R } }, 'world')).catch(() => {}); }
-function newWorld(nw) { w = nw; selId = 0; follow = false; villages = []; villageAt = 0; newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); save(); }
+function newWorld(nw) { closeMind(); w = nw; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); renderCard(); save(); }
 let catching = null;
 function catchUp(away) {
   if (away < 90 || catching) return;
-  const secs = Math.min(away * 0.25, 360), total = Math.floor(secs / 0.1), before = { born: w.born, died: w.died, t: w.t };
+  const secs = Math.min(away * 0.25, 420), total = Math.floor(secs / 0.1), before = { born: w.born, died: w.died, t: w.t };
   catching = { done: 0, total };
   const run = () => {
     const t0 = performance.now();
     while (catching.done < total && performance.now() - t0 < 60) { W.step(w, 0.1); catching.done++; }
     if (catching.done < total) { toast(`Bringing your world up to now… ${Math.round(catching.done / total * 100)}%`, 2000); return setTimeout(run, 0); }
     catching = null; newsSeen = w.t; heardUpTo = w.t; save();
-    const firsts = w.news.filter(n => n.t > before.t && n.kind !== 'life').slice(-2).map(n => esc(n.text)).join('<br>');
-    toast(`While you were away: ${w.born - before.born} born, ${w.died - before.died} died.${firsts ? '<br>' + firsts : ''}`, 9000);
+    const firsts = w.news.filter(n => n.t > before.t && BIG.has(n.kind)), last = firsts[firsts.length - 1];
+    toast(`While you were away: ${w.born - before.born} born, ${w.died - before.died} died.${last ? '<br>' + esc(last.text) : ''}`, 11000, last?.p ? last : null);
   };
   run();
 }
@@ -459,15 +596,15 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!w || document.hidden) return;
   if (catching) { glide(1); camTick(dt); draw(now / 1000); pill(); return; }      // you can look around while the world catches up
-  if (!paused && page !== 'menu' && page !== 'settings') {
+  if (!paused && !STILL.has(page)) {
     acc = Math.min(acc + dt * speed, 0.5);
     const t0 = performance.now();
     while (acc >= 0.05 && performance.now() - t0 < 24) { remember(); W.step(w, 0.05); acc -= 0.05; }
   }
   glide(Math.min(1, acc / 0.05));
-  if (page === 'mind') { drawMind(now / 1000); return; }
-  if (page) return;
+  if (page) return;                                                  // pages cover the whole screen
   camTick(dt); draw(now / 1000); chatter();
+  if (mindOpen) drawBrain(now / 1000);
   if (now - uiAt > 450) {
     uiAt = now;
     if (now - villageAt > 4000) { villageAt = now; villages = W.dialects(w); if (tool === 'speak') renderWords(); }
@@ -522,7 +659,7 @@ async function boot() {
   if (fresh || !store.get('motesx.seen')) intro();
   else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); catchUp((Date.now() - (rec?.at || Date.now())) / 1000); }
   requestAnimationFrame(frame); countOpen();
-  if (location.hostname === 'localhost') window.__x = { draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, save, sel: id => { selId = id; renderCard(); } };
+  if (location.hostname === 'localhost') window.__x = { draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, sel: id => { selId = id; renderCard(); } };
 }
 boot();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});

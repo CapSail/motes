@@ -354,3 +354,15 @@ redrawn each frame. Keep new per-frame creature drawing inside `drawSquiggle`. F
 food around is a bit higher than in the dish. A long run can still dip hard after a plague.
 
 **2026-12-10:** this chat's role is in `CLAUDE.md` (kept on this PC only, not in the repo); live is `motes-v2.2.0-hill-27`. Cap's latest rules: the same detailed bug at every zoom (no blobby stand-ins), no shadows, smooth on the phone, and swimmers never haul in `spoil.js`.
+
+## 2026-12-11 overnight: MOTES X (everything above is about the old ant hill)
+
+Cap asked for a restart from scratch, "Motes X", published to the same app. The notes above no longer describe the live app;
+the old code is in git (local tag `motes-classic`), old saves on the phone were left alone, and the unpublished hill work is on
+local branch `hill-28-parked` (never push it).
+
+- Live 1: commit `20cffcd` (planet, people with their own nets, words, learning).
+- Live 2: brains that grow (`NHMAX` 32), eight heritable bodies, kinds, Evolve page, family tree, gifts, the mind sheet with sense
+  tricks. Save format v2 (reads v1). Service worker cache `motes-x-2`.
+- Checks: `node scripts/test.mjs`, `node scripts/evolve.mjs 40 1 2 5`. Not yet tried on a real phone.
+- Cap's taste: the surprise of what a brain can do is the point. Never script evolution. Nothing may lag or glitch.

@@ -1,9 +1,10 @@
 // The mind of a mote. Every one carries its own small recurrent neural network, born from its parents' weights and then
-// changed by what happens to it. Nothing here is scripted behaviour: the senses go in, the network answers, and rewards
-// and pain rewire the connections that were just in use.
+// changed by what happens to it. The senses go in, the network answers, and rewards and pain rewire the connections that
+// were just in use. Nothing here is scripted behaviour.
 //
-// Three kinds of learning in one life:
-//   1. wiring    reward-modulated Hebbian learning on the sense -> action connections
+// What can change over generations: every connection, HOW MANY neurons there are, and a handful of rare new bodies.
+// What changes during one life:
+//   1. wiring    reward-modulated Hebbian learning on the connections that end in an action
 //   2. tasting   a value for each berry colour, learned by eating (or by watching someone else eat)
 //   3. words     what each sound means, learned by hearing it while seeing what it was about
 
@@ -12,15 +13,30 @@ export const SENSES = ['always', 'berry left', 'berry ahead', 'berry right', 'fr
   'home side', 'home ahead', '"food" side', '"food" heard', '"danger" side', '"danger" heard', 'ready for love', 'hands full',
   'your side', 'your pull'];
 export const ACTS = ['turn', 'walk', 'eat', 'share', 'hit', 'speak', 'carry', 'sleep'];
-export const NIN = SENSES.length, NH = 12, NOUT = ACTS.length;
+export const NIN = SENSES.length, NOUT = ACTS.length, NHMAX = 32, NHSTART = 3;
 export const WORDS = ['ka', 'mo', 'ri', 'tu', 'po', 'shi', 'na', 'bo'];
 export const MEANINGS = ['food', 'danger', 'come', 'hello'];
 export const COLORS = ['red', 'blue', 'gold', 'violet'];
+// rare new bodies. Each one helps somewhere and costs food, so the world decides whether it spreads
+export const TRAITS = [
+  { key: 'swim', name: 'webbed feet', can: 'can swim' },
+  { key: 'night', name: 'night eyes', can: 'sees in the dark' },
+  { key: 'far', name: 'big eyes', can: 'sees much farther' },
+  { key: 'wings', name: 'little wings', can: 'moves much faster' },
+  { key: 'fur', name: 'thick fur', can: 'is at home in the cold' },
+  { key: 'sun', name: 'leaf skin', can: 'can live partly on sunlight' },
+  { key: 'spikes', name: 'spines', can: 'hurts whatever bites them' },
+  { key: 'glow', name: 'a glow', can: 'shines in the dark' },
+];
+export const TI = Object.fromEntries(TRAITS.map((t, i) => [t.key, 1 << i]));
+export const has = (g, key) => (g.traits & TI[key]) !== 0;
+export const traitList = mask => TRAITS.filter((t, i) => mask & (1 << i));
 
-const SKIP = NIN * NOUT, IH = NIN * NH, HH = NH * NH, HO = NH * NOUT;
-export const NW = SKIP + IH + HH + HO;
+// weights: sense -> action, sense -> neuron, neuron -> neuron, neuron -> action
+export const SKIP = NIN * NOUT, IH = SKIP, HH = IH + NHMAX * NIN, HO = HH + NHMAX * NHMAX, NW = HO + NOUT * NHMAX;
 
 const gauss = rnd => { let u = 0, v = 0; while (!u) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2832 * v); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // what a newborn people can already do. Everything here can be changed by evolution and by living
 const INSTINCT = [
@@ -41,61 +57,82 @@ export function newGenome(rnd) {
   const w = new Float32Array(NW);
   for (let i = 0; i < SKIP; i++) w[i] = gauss(rnd) * 0.12;
   for (const [s, a, v] of INSTINCT) w[ACTS.indexOf(a) * NIN + SENSES.indexOf(s)] += v * (0.8 + rnd() * 0.4);
-  for (let i = SKIP; i < NW; i++) w[i] = gauss(rnd) * (i < SKIP + IH ? 0.35 : i < SKIP + IH + HH ? 0.3 : 0.18);
-  return { w, size: 0.9 + rnd() * 0.3, speed: 0.9 + rnd() * 0.2, curious: 0.2 + rnd() * 0.8, social: 0.2 + rnd() * 0.8, learn: 0.5 + rnd(),
-    hue: rnd() * 360, crest: (rnd() * 5) | 0, ears: (rnd() * 3) | 0, tail: rnd() < 0.5 ? 1 : 0 };
+  for (let i = SKIP; i < NW; i++) w[i] = gauss(rnd) * (i < HH ? 0.4 : i < HO ? 0.3 : 0.22);
+  return { w, n: 2 + ((rnd() * 3) | 0), size: 0.9 + rnd() * 0.3, speed: 0.9 + rnd() * 0.2, curious: 0.2 + rnd() * 0.8, social: 0.2 + rnd() * 0.8, learn: 0.5 + rnd(),
+    hue: rnd() * 360, crest: (rnd() * 5) | 0, ears: (rnd() * 3) | 0, tail: rnd() < 0.5 ? 1 : 0, traits: 0 };
 }
 
 export function breed(a, b, rnd) {
   const w = new Float32Array(NW);
+  const pick = () => (rnd() < 0.5 ? a : b);
   // inherit whole neurons from one parent or the other, so working circuits stay together
-  const block = (from, n, stride, each) => { for (let k = 0; k < n; k++) { const src = rnd() < 0.5 ? a.w : b.w; for (let j = 0; j < each; j++) { const i = from + k * stride + j; w[i] = src[i]; } } };
-  block(0, NOUT, NIN, NIN); block(SKIP, NH, NIN, NIN); block(SKIP + IH, NH, NH, NH); block(SKIP + IH + HH, NOUT, NH, NH);
-  for (let i = 0; i < NW; i++) if (rnd() < 0.06) w[i] = Math.max(-5, Math.min(5, w[i] + gauss(rnd) * 0.28));
-  const mix = k => ((rnd() < 0.5 ? a[k] : b[k]));
-  const nudge = (k, lo, hi) => Math.max(lo, Math.min(hi, mix(k) + gauss(rnd) * (hi - lo) * 0.04));
-  return { w, size: nudge('size', 0.7, 1.5), speed: nudge('speed', 0.7, 1.4), curious: nudge('curious', 0, 1), social: nudge('social', 0, 1), learn: nudge('learn', 0.2, 2),
-    hue: (mix('hue') + gauss(rnd) * 9 + 360) % 360, crest: rnd() < 0.04 ? (rnd() * 5) | 0 : mix('crest'), ears: rnd() < 0.04 ? (rnd() * 3) | 0 : mix('ears'), tail: rnd() < 0.04 ? 1 - mix('tail') : mix('tail') };
+  for (let o = 0; o < NOUT; o++) { const src = pick().w; for (let i = o * NIN; i < (o + 1) * NIN; i++) w[i] = src[i]; }
+  for (let k = 0; k < NHMAX; k++) { const src = pick().w; for (let i = IH + k * NIN; i < IH + (k + 1) * NIN; i++) w[i] = src[i]; for (let i = HH + k * NHMAX; i < HH + (k + 1) * NHMAX; i++) w[i] = src[i]; for (let o = 0; o < NOUT; o++) w[HO + o * NHMAX + k] = src[HO + o * NHMAX + k]; }
+  for (let i = 0; i < NW; i++) if (rnd() < 0.06) w[i] = clamp(w[i] + gauss(rnd) * 0.3, -5, 5);
+  // the size of the brain
+  const pa = pick(); let n = pa.n;
+  const leap = rnd() < 0.004;                                        // once in a long while, a genius
+  if (leap || rnd() < 0.16) {
+    n = Math.min(NHMAX, leap ? n * 2 + 2 : n + 1 + (rnd() < 0.15 ? 2 : 0));
+    for (let k = pa.n; k < n; k++) for (let o = 0; o < NOUT; o++) w[HO + o * NHMAX + k] *= 0.5;   // a new neuron arrives quietly
+  } else if (rnd() < 0.08) n = Math.max(1, n - 1);
+  // new bodies: rare to appear, usually passed on, sometimes lost
+  let traits = 0;
+  for (let t = 0; t < TRAITS.length; t++) {
+    const bit = 1 << t, both = (a.traits & bit) && (b.traits & bit), one = (a.traits & bit) || (b.traits & bit);
+    if (rnd() < (both ? 0.96 : one ? 0.58 : 0.006)) traits |= bit;
+  }
+  const mix = k => pick()[k];
+  const nudge = (k, lo, hi) => clamp(mix(k) + gauss(rnd) * (hi - lo) * 0.04, lo, hi);
+  return { w, n, size: nudge('size', 0.7, 1.5), speed: nudge('speed', 0.7, 1.4), curious: nudge('curious', 0, 1), social: nudge('social', 0, 1), learn: nudge('learn', 0.2, 2),
+    hue: (mix('hue') + gauss(rnd) * 9 + 360) % 360, crest: rnd() < 0.04 ? (rnd() * 5) | 0 : mix('crest'), ears: rnd() < 0.04 ? (rnd() * 3) | 0 : mix('ears'), tail: rnd() < 0.04 ? 1 - mix('tail') : mix('tail'), traits };
 }
 
 export function newMind(genome, rnd) {
   const mind = {
-    g: genome, w: Float32Array.from(genome.w.subarray(0, SKIP)),          // the wiring that changes during this life
-    in: new Float32Array(NIN), h: new Float32Array(NH), h2: new Float32Array(NH), out: new Float32Array(NOUT), noise: new Float32Array(NOUT),
-    trace: new Float32Array(SKIP), base: 0, q: new Float32Array(COLORS.length), lex: new Float32Array(MEANINGS.length * WORDS.length), lessons: 0,
+    g: genome, w: Float32Array.from(genome.w.subarray(0, SKIP)), wo: Float32Array.from(genome.w.subarray(HO, NW)),   // the wiring that changes during this life
+    in: new Float32Array(NIN), h: new Float32Array(NHMAX), h2: new Float32Array(NHMAX), out: new Float32Array(NOUT), noise: new Float32Array(NOUT),
+    trace: new Float32Array(SKIP), traceH: new Float32Array(NOUT * NHMAX), base: 0, q: new Float32Array(COLORS.length), lex: new Float32Array(MEANINGS.length * WORDS.length), lessons: 0,
   };
   for (let i = 0; i < mind.lex.length; i++) mind.lex[i] = rnd() * 0.05;
   return mind;
 }
+// a bigger brain picks things up faster
+export const wits = g => 0.75 + Math.min(g.n, NHMAX) * 0.05;
 
+const live = new Int16Array(NIN);
 export function think(mind, rnd) {
-  const { g, w, in: x, h, h2, out, noise, trace } = mind, W = g.w;
-  for (let k = 0; k < NH; k++) {
+  const { g, w, wo, in: x, h, h2, out, noise, trace, traceH } = mind, W = g.w, n = g.n;
+  let m = 0; for (let i = 0; i < NIN; i++) if (x[i]) live[m++] = i;            // most senses are quiet at any moment
+  for (let k = 0; k < n; k++) {
     let s = 0;
-    for (let i = 0; i < NIN; i++) if (x[i]) s += W[SKIP + k * NIN + i] * x[i];
-    for (let j = 0; j < NH; j++) s += W[SKIP + IH + k * NH + j] * h[j];
+    for (let j = 0; j < m; j++) s += W[IH + k * NIN + live[j]] * x[live[j]];
+    for (let j = 0; j < n; j++) s += W[HH + k * NHMAX + j] * h[j];
     h2[k] = Math.tanh(s);
   }
-  h.set(h2);
+  for (let k = 0; k < n; k++) h[k] = h2[k];
   for (let a = 0; a < NOUT; a++) {
     noise[a] = noise[a] * 0.9 + (rnd() - 0.5) * 0.12 * (0.4 + g.curious);       // restlessness: how new things get tried
     let s = noise[a] * (a < 2 ? 2.4 : 1.2);
-    for (let i = 0; i < NIN; i++) if (x[i]) s += w[a * NIN + i] * x[i];
-    for (let k = 0; k < NH; k++) s += W[SKIP + IH + HH + a * NH + k] * h[k];
-    out[a] = Math.tanh(s);
+    for (let j = 0; j < m; j++) s += w[a * NIN + live[j]] * x[live[j]];
+    for (let k = 0; k < n; k++) s += wo[a * NHMAX + k] * h[k];
+    const post = out[a] = Math.tanh(s);
     // remember which connections were just busy, and which way this action leaned
-    const post = out[a];
-    for (let i = 0; i < NIN; i++) { const t = a * NIN + i; trace[t] = trace[t] * 0.9 + (x[i] ? x[i] * post * 0.1 : 0); }
+    for (let i = a * NIN, e = i + NIN; i < e; i++) trace[i] *= 0.9;
+    for (let j = 0; j < m; j++) trace[a * NIN + live[j]] += x[live[j]] * post * 0.1;
+    for (let k = 0; k < n; k++) traceH[a * NHMAX + k] = traceH[a * NHMAX + k] * 0.9 + h[k] * post * 0.1;
   }
   return out;
 }
 
 // something good or bad just happened: strengthen or weaken whatever led to it
 export function reward(mind, r) {
-  const { w, trace, g } = mind, surprise = r - mind.base * 0.8;       // the same old good thing teaches less each time
+  const { w, wo, trace, traceH, g } = mind, surprise = r - mind.base * 0.8;       // the same old good thing teaches less each time
   mind.base += (r - mind.base) * 0.15;
   const rate = 0.09 * g.learn * surprise;
-  for (let i = 0; i < SKIP; i++) if (trace[i]) { const born = g.w[i]; w[i] = Math.max(born - 1.8, Math.min(born + 1.8, w[i] + rate * trace[i] - (w[i] - born) * 0.006)); }
+  const bend = (arr, i, tr, born) => { const v = arr[i] + rate * tr - (arr[i] - born) * 0.006; arr[i] = v > born + 1.8 ? born + 1.8 : v < born - 1.8 ? born - 1.8 : v; };
+  for (let i = 0; i < SKIP; i++) if (trace[i]) bend(w, i, trace[i], g.w[i]);
+  for (let a = 0; a < NOUT; a++) for (let k = 0; k < g.n; k++) { const i = a * NHMAX + k; bend(wo, i, traceH[i], g.w[HO + i]); }
   mind.lessons++;
 }
 // what has changed in the wiring since birth, biggest first
@@ -125,9 +162,23 @@ export function meaningOf(mind, word) {
 }
 // heard `word` while it was clear what was meant: make that link stronger and its rivals weaker
 export function hearWord(mind, meaning, word, strength = 1) {
-  const lex = mind.lex, rate = 0.16 * mind.g.learn * strength;
+  const lex = mind.lex, rate = Math.min(0.6, 0.16 * mind.g.learn * strength * wits(mind.g));
   for (let k = 0; k < WN; k++) if (k !== word) lex[meaning * WN + k] *= 1 - rate * 0.5;
   for (let m = 0; m < MEANINGS.length; m++) if (m !== meaning) lex[m * WN + word] *= 1 - rate * 0.5;
   lex[meaning * WN + word] += rate * (1 - lex[meaning * WN + word]);
 }
 export const knownWord = (mind, m) => { let b = -1, v = 0.3; for (let k = 0; k < WN; k++) if (mind.lex[m * WN + k] > v) { v = mind.lex[m * WN + k]; b = k; } return b; };
+
+// ---------- packing, so a whole world saves small ----------
+export function pack(arr) {
+  const ints = new Int16Array(arr.length);                       // a plain loop: this runs on every autosave
+  for (let i = 0; i < arr.length; i++) { const v = Math.round(arr[i] * 4000); ints[i] = v > 32000 ? 32000 : v < -32000 ? -32000 : v; }
+  const bytes = new Uint8Array(ints.buffer);
+  let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(s);
+}
+export function unpack(str) {
+  const s = atob(str), bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  const ints = new Int16Array(bytes.buffer), out = new Float32Array(ints.length); for (let i = 0; i < ints.length; i++) out[i] = ints[i] / 4000;
+  return out;
+}

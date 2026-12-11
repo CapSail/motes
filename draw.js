@@ -1,6 +1,6 @@
 // The little people and everything around them, painted over the globe. Each thing is upright on the screen, as if you
 // were looking down at an angle, and dims with the sun on its own patch of ground.
-import { WORDS } from './brain.js';
+import { WORDS, TI } from './brain.js';
 import { height, moisture, dist } from './world.js';
 
 const TAU = 6.2832;
@@ -12,11 +12,22 @@ export const skin = (hue, l = 66, s = 72) => `hsl(${hue | 0} ${s}% ${l}%)`;
 
 // a person, feet at (x, y). s is half their height in pixels
 export function person(c, m, x, y, s, dir, t, day, now) {
-  const g = m.mind.g, lit = 0.7 + 0.3 * day, hue = g.hue;
+  if (!m.wet) return body_(c, m, x, y, s, dir, t, day, now);
+  // swimming, or floundering: only what is above the water shows
+  c.save(); c.beginPath(); c.rect(x - s * 5, y - s * 8, s * 10, s * 7.4); c.clip();
+  body_(c, m, x, y + s * 0.35, s, dir, t, day, now); c.restore();
+  c.strokeStyle = 'rgba(220,248,255,.75)'; c.lineWidth = Math.max(1, s * 0.1);
+  for (const k of [0, 0.5]) { const q = (t * 0.7 + k + m.id * 0.37) % 1; c.globalAlpha = 1 - q; c.beginPath(); c.ellipse(x, y - s * 0.6, s * (0.7 + q * 0.9), s * (0.22 + q * 0.28), 0, 0, TAU); c.stroke(); }
+  c.globalAlpha = 1;
+}
+// the bodies evolution comes up with are drawn on top of the basic person
+function body_(c, m, x, y, s, dir, t, day, now) {
+  const g = m.mind.g, has = k => (g.traits & TI[k]) !== 0, big = 1 + Math.max(0, Math.min(g.n - 3, 26)) * 0.014, lit = 0.7 + 0.3 * day, hue = g.hue;
   const body = skin(hue, 62 * lit, 70), dark = skin(hue, 24 * lit + 4, 45), pale = skin(hue, 82 * lit, 75), deep = skin((hue + 40) % 360, 44 * lit, 60);
   const act = now - m.actT < 0.9 ? m.act : null, walking = !m.asleep && m.v > 0.004, ph = m.walk;
   const young = Math.min(1, 0.62 + m.age / 260); s *= young;
   c.lineCap = 'round'; c.lineJoin = 'round';
+  if (has('glow') && day < 0.75) glow(c, x, y - s, s * 3.2, `${hueRgb(hue + 90)}`, (0.75 - day) * 0.7);
   let bob = walking ? Math.abs(Math.sin(ph)) * s * 0.16 : Math.sin(t * 2 + m.id) * s * 0.035;
   if (act === 'happy' || act === 'love') bob += Math.abs(Math.sin((now - m.actT) * 12)) * s * 0.7;
   if (act === 'hurt' || act === 'sick') x += Math.sin(t * 45) * s * 0.1;
@@ -26,22 +37,29 @@ export function person(c, m, x, y, s, dir, t, day, now) {
     if (s > 7) { c.fillStyle = pale; c.font = `700 ${s * 0.55}px system-ui`; const z = (t * 0.6 + m.id * 0.3) % 1; c.globalAlpha = 1 - z; c.fillText('z', x + dir * s * (0.9 + z * 0.6), y - s * (1.1 + z)); c.globalAlpha = 1; }
     return;
   }
-  const hip = y - s * 0.55 - bob, hx = x + dir * s * 0.12, head = y - s * 1.5 - bob;
+  const hip = y - s * 0.55 - bob, hx = x + dir * s * 0.12, head = y - s * 1.5 - bob - s * (big - 1) * 0.5, hr = s * 0.68 * big;
   const swing = walking ? Math.sin(ph) : 0;
   if (g.tail) { c.beginPath(); c.moveTo(x - dir * s * 0.35, hip); c.quadraticCurveTo(x - dir * s * 1.1, hip + s * 0.1, x - dir * s * 1.0, hip - s * (0.55 + Math.sin(t * 3 + m.id) * 0.18)); c.strokeStyle = deep; c.lineWidth = s * 0.19; c.stroke(); }
+  if (has('wings')) for (const q of [-1, 1]) { const flap = Math.sin(t * (walking ? 16 : 5) + m.id) * 0.35; c.save(); c.translate(x + q * s * 0.3, hip - s * 0.5); c.rotate(q * (-0.55 + flap)); oval(c, q * s * 0.55, 0, s * 0.66, s * 0.3, 0, `rgba(205,235,255,${0.55 + 0.2 * lit})`); line(c, [0, 0, q * s * 1.0, -s * 0.04], 'rgba(90,130,200,.8)', Math.max(1, s * 0.06)); c.restore(); }
+  if (has('spikes')) for (let k = 0; k < 5; k++) { const a = -1.9 + k * 0.52, bx = x - dir * Math.cos(a) * s * 0.46, by = hip - s * 0.2 + Math.sin(a) * s * 0.56; c.beginPath(); c.moveTo(bx - s * 0.04, by - s * 0.14); c.lineTo(bx - dir * s * 0.46, by - s * 0.1); c.lineTo(bx - s * 0.02, by + s * 0.14); c.fillStyle = skin((hue + 40) % 360, 78 * lit, 35); c.fill(); }
   for (const q of [-1, 1]) {                                 // legs
     const fx = x + q * s * 0.2 + dir * swing * q * s * 0.34, fy = y - Math.max(0, walking ? Math.cos(ph) * q : 0) * s * 0.18;
-    line(c, [x + q * s * 0.17, hip, fx, fy], dark, s * 0.24); oval(c, fx + dir * s * 0.07, fy, s * 0.18, s * 0.1, 0, dark);
+    line(c, [x + q * s * 0.17, hip, fx, fy], dark, s * 0.24);
+    if (has('swim')) { c.beginPath(); c.moveTo(fx - dir * s * 0.1, fy - s * 0.1); c.lineTo(fx + dir * s * 0.46, fy - s * 0.12); c.lineTo(fx + dir * s * 0.34, fy + s * 0.02); c.lineTo(fx + dir * s * 0.44, fy + s * 0.14); c.lineTo(fx - dir * s * 0.1, fy + s * 0.1); c.closePath(); c.fillStyle = `hsl(188 85% ${52 * lit}%)`; c.fill(); }
+    else oval(c, fx + dir * s * 0.07, fy, s * 0.18, s * 0.1, 0, dark);
   }
   line(c, [x - s * 0.34, hip - s * 0.42, x - s * 0.62 - dir * swing * s * 0.2, hip - s * 0.04], deep, s * 0.18);   // far arm
+  if (has('fur')) { const f = skin(hue, 76 * lit, 55); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU; ball(c, x + Math.cos(a) * s * 0.5, hip - s * 0.2 + Math.sin(a) * s * 0.58, s * 0.17, f); } }
   oval(c, x, hip - s * 0.2, s * 0.52, s * 0.62, 0, body);
   oval(c, x + dir * s * 0.1, hip - s * 0.08, s * 0.28, s * 0.38, 0, pale);
+  if (has('sun')) for (let k = 0; k < 7; k++) { const a = Math.PI * (0.86 + k * 0.214) + Math.sin(t * 1.5 + k + m.id) * 0.05; oval(c, hx + Math.cos(a) * hr * 1.12, head + Math.sin(a) * hr * 1.12, s * 0.34, s * 0.16, a, `hsl(${100 + (k % 2) * 22} 62% ${(42 + (k % 2) * 8) * lit}%)`); }
+  if (has('fur')) { const f = skin(hue, 76 * lit, 55); for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; ball(c, hx + Math.cos(a) * hr, head + Math.sin(a) * hr, s * 0.17, f); } }
   // ears
   if (g.ears === 1) for (const q of [-1, 1]) { ball(c, hx + q * s * 0.58, head - s * 0.34, s * 0.25, body); ball(c, hx + q * s * 0.58, head - s * 0.34, s * 0.12, deep); }
   else if (g.ears === 2) for (const q of [-1, 1]) { c.beginPath(); c.moveTo(hx + q * s * 0.3, head - s * 0.45); c.lineTo(hx + q * s * 0.92, head - s * 0.86 - Math.sin(t * 1.7 + m.id + q) * s * 0.05); c.lineTo(hx + q * s * 0.66, head - s * 0.1); c.closePath(); c.fillStyle = body; c.fill(); }
-  ball(c, hx, head, s * 0.68, body);
+  ball(c, hx, head, hr, body);
   // what grows on top
-  const top = head - s * 0.64, sway = Math.sin(t * 2.2 + m.id) * s * 0.12 - dir * (walking ? s * 0.14 : 0);
+  const top = head - hr * 0.94, sway = Math.sin(t * 2.2 + m.id) * s * 0.12 - dir * (walking ? s * 0.14 : 0);
   if (g.crest === 0) { line(c, [hx, top, hx + sway, top - s * 0.42], skin(100, 34 * lit, 55), s * 0.11); oval(c, hx + sway + s * 0.2, top - s * 0.47, s * 0.26, s * 0.13, -0.5, skin(105, 52 * lit, 60)); oval(c, hx + sway - s * 0.2, top - s * 0.45, s * 0.22, s * 0.11, 0.5, skin(105, 44 * lit, 60)); }
   else if (g.crest === 1) { for (const q of [-1, 1]) { line(c, [hx + q * s * 0.2, top + s * 0.1, hx + q * s * 0.42 + sway, top - s * 0.46], dark, s * 0.09); ball(c, hx + q * s * 0.42 + sway, top - s * 0.46, s * 0.13, skin((hue + 180) % 360, 70 * lit, 90)); } }
   else if (g.crest === 2) { for (let k = -2; k <= 2; k++) line(c, [hx + k * s * 0.18, top + s * 0.14, hx + k * s * 0.27 + sway, top - s * (0.3 - Math.abs(k) * 0.07)], deep, s * 0.16); }
@@ -49,10 +67,15 @@ export function person(c, m, x, y, s, dir, t, day, now) {
   else { oval(c, hx, top + s * 0.08, s * 0.52, s * 0.24, 0, deep); ball(c, hx + sway * 0.5, top - s * 0.14, s * 0.14, pale); }
   // eyes look where they are going, and blink
   const blink = (t * 0.45 + m.id * 0.173) % 1 < 0.04, ex = hx + dir * s * 0.17;
+  const eye = has('far') ? 1.45 : has('night') ? 1.22 : 1;
+  if (has('night') && day < 0.6) for (const q of [-1, 1]) glow(c, ex + q * s * 0.25 * eye, head, s * 0.75, '210,255,90', (0.6 - day) * 1.1);
   for (const q of [-1, 1]) {
-    const px = ex + q * s * 0.25;
+    const px = ex + q * s * 0.25 * (eye > 1 ? 1.12 : 1);
     if (blink || act === 'eat' || act === 'happy') { c.beginPath(); c.arc(px, head, s * 0.14, act === 'happy' ? Math.PI : 0, act === 'happy' ? TAU : Math.PI); c.strokeStyle = dark; c.lineWidth = s * 0.1; c.stroke(); continue; }
-    oval(c, px, head - s * 0.02, s * 0.19, s * 0.23, 0, '#fff'); ball(c, px + dir * s * 0.06, head + s * 0.01, s * 0.12, '#1b1230'); ball(c, px + dir * s * 0.02, head - s * 0.06, s * 0.045, '#fff');
+    oval(c, px, head - s * 0.02, s * 0.19 * eye, s * 0.23 * eye, 0, has('night') ? '#e4ff5c' : '#fff');
+    if (has('night')) oval(c, px + dir * s * 0.05, head, s * 0.05 * eye, s * 0.17 * eye, 0, '#1b1230'); else ball(c, px + dir * s * 0.06, head + s * 0.01, s * 0.12 * eye, '#1b1230');
+    ball(c, px + dir * s * 0.02, head - s * 0.06 * eye, s * 0.045 * eye, '#fff');
+    if (has('far')) { c.beginPath(); c.arc(px, head - s * 0.02, s * 0.27, 0, TAU); c.strokeStyle = dark; c.lineWidth = Math.max(1, s * 0.05); c.stroke(); }
   }
   const speaking = m.said && now - m.said.t < 0.7;
   if (speaking || act === 'eat') oval(c, ex, head + s * 0.36, s * 0.12, s * (0.05 + Math.abs(Math.sin(t * 14)) * 0.12), 0, dark);
@@ -93,6 +116,12 @@ export function hunter(c, h, x, y, s, dir, t, day) {
 
 export function bush(c, b, x, y, s, day, t) {
   const lit = 0.64 + 0.36 * day; s *= b.size;
+  if (b.sea) {                                               // lily pads out in the shallows
+    const bob = Math.sin(t * 1.4 + b.p[0] * 90) * s * 0.07;
+    for (const [dx, dy, r] of [[-0.55, 0.05, 0.62], [0.5, 0.15, 0.55], [0.02, -0.32, 0.5]]) { c.beginPath(); c.moveTo(x + dx * s, y + dy * s + bob); c.ellipse(x + dx * s, y + dy * s + bob, r * s, r * s * 0.55, 0, -1.2, 4.6); c.fillStyle = `hsl(155 52% ${34 * lit}%)`; c.fill(); }
+    for (let i = 0; i < b.n; i++) { const a = i * 2.1 + 0.4; ball(c, x + Math.cos(a) * s * 0.42, y - s * 0.2 + Math.sin(a) * s * 0.22 + bob, s * 0.24, BERRY[b.c]); ball(c, x + Math.cos(a) * s * 0.42 - s * 0.07, y - s * 0.27 + Math.sin(a) * s * 0.22 + bob, s * 0.07, 'rgba(255,255,255,.8)'); }
+    return;
+  }
   if (b.tree) {
     const sway = Math.sin(t * 1.1 + b.p[0] * 90) * s * 0.08;
     line(c, [x, y, x, y - s * 1.2], `hsl(26 36% ${24 * lit}%)`, s * 0.34);
@@ -179,4 +208,14 @@ export function makeDecor(seed) {
       c.restore();
     },
   };
+}
+
+// hue to an "r,g,b" string, for glows
+function hueRgb(h) { const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (0.62 - 0.36 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return `${f(0)},${f(8)},${f(4)}`; }
+// a still picture of someone, for family trees and the pages about kinds
+export function portrait(cv, look, size = 64) {
+  const d = Math.min(2, window.devicePixelRatio || 1); cv.width = size * d; cv.height = size * d; cv.style.width = cv.style.height = size + 'px';
+  const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
+  const g = { n: look.n, traits: look.traits, hue: look.hue, crest: look.crest, ears: look.ears, tail: look.tail };
+  body_(c, { mind: { g }, actT: -9, act: null, asleep: false, v: 0, walk: 0, age: 999, id: 1, said: null, carry: null, fav: false }, size / 2, size * 0.92, size * 0.3 * Math.min(1.1, look.size || 1), 1, 0.3, 1, 0);
 }

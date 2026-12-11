@@ -41,7 +41,8 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 #card{padding:14px}
 #card h3{margin:0 0 2px;font-size:21px;display:flex;align-items:center;gap:8px}
 #card h3 span{width:14px;height:14px;border-radius:50%}
-#card .x{margin-left:auto;min-height:40px;width:44px;padding:0}
+#card .x{min-height:40px;width:44px;padding:0}
+#card h3 b{flex:1}
 #card .now{margin:8px 0 10px;font-size:15px}
 .btns{display:flex;gap:6px}
 .btns button{flex:1;padding:0 4px;font-size:14px}
@@ -49,6 +50,8 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff7a59,#ffd34d,#5fe39a)}
 #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(-6px);top:calc(max(8px,env(safe-area-inset-top)) + 62px);max-width:92vw;width:max-content;padding:10px 16px;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:6;font-size:14px}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.tap{pointer-events:auto;cursor:pointer}
+#toast .go{min-height:36px;padding:4px 18px;margin-top:6px;font-size:14px}
 #intro{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:12vh 24px calc(8vh + env(safe-area-inset-bottom));z-index:8;background:linear-gradient(#04050bcc,#04050b00 34%,#04050b00 62%,#04050bdd)}
 #intro h1{margin:0;font-size:min(17vw,76px);letter-spacing:.1em;font-weight:800;background:linear-gradient(180deg,#fff,#a99bff);-webkit-background-clip:text;background-clip:text;color:transparent}
 #intro p{margin:6px 0 0;font-size:17px;color:#c8d0f0}
@@ -65,6 +68,25 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 .big small{display:block;font-weight:400;color:var(--soft)}
 .chip{display:inline-block;padding:4px 10px;margin:3px 4px 3px 0;border-radius:14px;background:#1b2247;border:1px solid var(--edge);font-size:13px}
 #brainCv{width:100%;display:block;border-radius:18px;background:#0b0e22;border:1px solid var(--edge)}
+#mind{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(520px,100vw);height:64vh;display:none;flex-direction:column;z-index:5;border-radius:22px 22px 0 0}
+#mind header{display:flex;align-items:center;gap:10px;padding:10px 12px 6px}
+#mind header div{flex:1;min-width:0}
+#mind header b{font-size:19px;display:block}
+#mind header span{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mind header button{width:48px;padding:0}
+#mScroll{flex:1;overflow:auto;padding:0 10px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+#pretend button{min-height:42px;padding:6px 12px;margin:0 5px 6px 0;font-size:13px}
+#pretend button.on{background:linear-gradient(180deg,#ff9f45,#e2682a);border-color:#ffc48a;color:#241003}
+@media (orientation:landscape) and (max-height:520px){#mind{left:auto;right:0;transform:none;width:min(440px,54vw);height:100vh;border-radius:22px 0 0 22px}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:#141a36;border:1px solid var(--edge);border-radius:16px;padding:10px 4px;text-align:center;font-size:12px;color:var(--soft)}
+.stats b{display:block;font-size:26px;color:#eef1ff}
+.chart{width:100%;display:block;border-radius:16px;background:#0b0e22;border:1px solid var(--edge);margin-bottom:6px}
+.gen{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.kin{background:#141a36;padding:6px 8px;min-width:84px;display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.kin small{font-weight:400;color:var(--soft);font-size:11px}
+.kin small.new{color:var(--gold)}
+.btns.two{margin-top:6px}
 h4{margin:18px 0 6px;font-size:12px;letter-spacing:.14em;color:var(--soft)}
 label.chk{display:flex;gap:10px;align-items:center;min-height:48px}
 label.chk input{width:22px;height:22px}
@@ -82,8 +104,10 @@ label.chk input{width:22px;height:22px}
   <button data-t="feed"><i>🫐</i>Feed</button>
   <button data-t="speak"><i>💬</i>Speak</button>
   <button data-t="zap"><i>⚡</i>Zap</button>
+  <button data-t="evo"><i>🧬</i>Evolve</button>
   <button data-t="globe"><i>🌍</i>Planet</button>
 </div>
+<div id="mind" class="glass"><header><div><b id="mName"></b><span id="mSay" class="dim"></span></div><button id="mClose">✕</button></header><div id="mScroll"><canvas id="brainCv"></canvas><div id="pretend"></div><div id="mindText"></div></div></div>
 <div id="intro"></div>
 <div id="page"><header><button id="pBack">←</button><b id="pTitle"></b><button id="pClose">✕</button></header><div id="body"></div></div>
 <script type="module" src="app.js"></script>

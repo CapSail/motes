@@ -12,7 +12,8 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Learning while alive.** What turns out well gets stronger, what hurts gets weaker. Pet or scold them and you steer it yourself.
 - **Learning from each other.** One berry colour is poisonous and nobody is born knowing which.
 - **Words.** Eight sounds with no meanings. Each village settles on its own, and you can teach yours.
-- **Evolution.** Children get a mix of both parents' brains and bodies, with mistakes.
+- **Evolution.** Children get a mix of both parents' brains and bodies, with mistakes. Brains can gain neurons (now and then a genius), and eight new body parts can turn up: webbed feet, night eyes, big eyes, wings, fur, leaf skin, spines, a glow. Each helps and costs something. People who share them become a named kind.
+- **Watching it happen.** The Evolve page charts brains and bodies over time. Every person has a family tree. Open a mind and play tricks on its senses. Give someone a gift and see whether it spreads.
 - **Inventions.** Fire, homes and planting are worked out by somebody and copied by whoever watches.
 
 ## Files
@@ -30,6 +31,7 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 ```
 node serve.mjs 5200
 node scripts/test.mjs
+node scripts/evolve.mjs 40 1 2 3
 node scripts/crowd.mjs
 ```
 
