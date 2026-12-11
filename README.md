@@ -15,7 +15,10 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Evolution.** Children get a mix of both parents' brains and bodies, with mistakes. Brains can gain neurons (now and then a genius), and eight new body parts can turn up: webbed feet, night eyes, big eyes, wings, fur, leaf skin, spines, a glow. Each helps and costs something. People who share them become a named kind.
 - **Watching it happen.** The Evolve page charts brains and bodies over time. Every person has a family tree. Open a mind and play tricks on its senses. Give someone a gift and see whether it spreads.
 - **Memory.** A bigger brain holds on to the places where a meal was good, and for longer. Tap someone to see them.
-- **Inventions.** Fire, homes and planting are worked out by somebody and copied by whoever watches. Spears, baskets, rafts, drums, sky lanterns and standing stones only fit in a big enough head. If the last one who knows dies, it is forgotten.
+- **Inventions.** Fire, homes and planting are worked out by somebody and copied by whoever watches. Spears, baskets, rafts, medicine, drums, sky lanterns and standing stones only fit in a big enough head, and every world deals out the head sizes in its own order. If the last one who knows dies, it is forgotten.
+- **Using them is up to the brain.** A new output, "use a tool", is decided by each person's own network. Some reach for the spear at exactly the right moment, some wave it at nothing and tire themselves out. Children are born with their parents' guesses. The Mind sheet shows what makes each one reach, and the handy ones get a badge.
+- **Shelter and families.** A roof keeps off the cold and the teeth and helps you sleep. Children stay by their parents until grown, then go off with their brothers and sisters to found a camp or join a small one.
+- **Shake things up.** Send prowlers, turn the land so a different berry is poison, grow a grove, show someone an idea.
 - **Big brains win.** In a crowded world those who know more tend to have children first.
 - **Thoughts.** Come close and little bubbles show what is on their minds.
 - **Pick them up.** Set someone down among strangers and their words and ideas may catch on.

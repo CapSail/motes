@@ -13,7 +13,7 @@ export const skin = (hue, l = 66, s = 72) => `hsl(${hue | 0} ${s}% ${l}%)`;
 // a person, feet at (x, y). s is half their height in pixels
 export function person(c, m, x, y, s, dir, t, day, now) {
   if (!m.wet) return body_(c, m, x, y, s, dir, t, day, now);
-  if (m.skills.has('raft')) {                               // afloat on a few lashed logs
+  if (m.raft) {                                             // afloat on a few lashed logs
     const lit = 0.7 + 0.3 * day, bob = Math.sin(t * 2.1 + m.id) * s * 0.08;
     c.strokeStyle = 'rgba(220,248,255,.6)'; c.lineWidth = Math.max(1, s * 0.1); c.beginPath(); c.ellipse(x - dir * s * 0.5, y + bob + s * 0.12, s * 1.5, s * 0.46, 0, 0, TAU); c.stroke();
     c.lineCap = 'round';
@@ -100,7 +100,7 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   let ax = x + s * 0.62 * dir + swing * dir * s * 0.18, ay = hip - s * 0.02;
   if (act === 'eat' || act === 'sick') { ax = ex; ay = head + s * 0.42; }
   else if (act === 'share') { ax = x + dir * s * 1.0; ay = hip - s * 0.4; }
-  else if (act === 'hit' || act === 'build') { const a = Math.sin((now - m.actT) * 16); ax = x + dir * s * (0.8 + a * 0.3); ay = hip - s * (0.7 + a * 0.5); }
+  else if (act === 'hit' || act === 'build' || act === 'wave') { const a = Math.sin((now - m.actT) * 16); ax = x + dir * s * (0.8 + a * 0.3); ay = hip - s * (0.7 + a * 0.5); }
   if (dancing || eureka) { const a = Math.sin(t * 9 + m.id); ax = x + dir * s * (0.75 + a * 0.15); ay = head - s * (0.25 + a * 0.2); }
   if (drumming) {
     const dx = x + dir * s * 0.82, beat = Math.sin(t * 13) > 0;
@@ -119,6 +119,7 @@ function body_(c, m, x, y, s, dir, t, day, now) {
     c.beginPath(); c.moveTo(qx + ux * s * 0.42, qy + uy * s * 0.42); c.lineTo(qx - uy * s * 0.18, qy + ux * s * 0.18); c.lineTo(qx + uy * s * 0.18, qy - ux * s * 0.18); c.closePath(); c.fillStyle = `hsl(210 20% ${82 * lit}%)`; c.fill();
   }
   line(c, [x + dir * s * 0.3, hip - s * 0.42, ax, ay], body, s * 0.2); ball(c, ax, ay, s * 0.13, pale);
+  if (act === 'heal' || act === 'wave') { c.font = `700 ${s * 0.8}px system-ui`; c.fillStyle = act === 'heal' ? '#7dffb0' : '#ffd0a0'; c.fillText(act === 'heal' ? '✚' : '?', ax + dir * s * 0.3, ay - s * 0.6 - Math.abs(Math.sin((now - m.actT) * 6)) * s * 0.3); }
   if (m.carry) {
     if (m.carry.wood) { line(c, [ax - s * 0.5, ay + s * 0.2, ax + s * 0.5, ay - s * 0.35], skin(28, 34 * lit, 50), s * 0.2); line(c, [ax + s * 0.1, ay - s * 0.14, ax + s * 0.2, ay - s * 0.45], skin(28, 34 * lit, 50), s * 0.12); }
     else ball(c, ax, ay - s * 0.16, s * 0.19, BERRY[m.carry.seed]);

@@ -36,6 +36,10 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 @media (orientation:landscape) and (max-height:520px){#words,#card{left:auto;right:8px;transform:none;width:min(360px,46vw);max-height:calc(100vh - 160px);overflow:auto}}
 #words{padding:10px}
 #words .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#words .row.three{grid-template-columns:repeat(3,1fr)}
+#words .row.three button{font-size:15px;min-height:50px;padding:6px 2px}
+#card.min [data-s="sub"],#card.min [data-s="traits"],#card.min [data-s="more"]{display:none}
+#card .btns button{min-height:44px;font-size:13px}
 #words button{padding:4px 0;min-height:56px;font-size:19px}
 #words button span{display:block;font-size:11px;font-weight:500;color:var(--soft);min-height:15px}
 #words p{margin:0 0 8px;font-size:13px;text-align:center}

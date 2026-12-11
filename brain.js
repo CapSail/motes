@@ -11,8 +11,11 @@
 export const SENSES = ['always', 'berry left', 'berry ahead', 'berry right', 'friend left', 'friend ahead', 'friend right',
   'hunter left', 'hunter ahead', 'hunter right', 'water left', 'water ahead', 'water right', 'hunger', 'food in reach', 'night',
   'home side', 'home ahead', '"food" side', '"food" heard', '"danger" side', '"danger" heard', 'ready for love', 'hands full',
-  'your side', 'your pull', 'remembered side', 'remembered ahead'];
-export const ACTS = ['turn', 'walk', 'eat', 'share', 'hit', 'speak', 'carry', 'sleep'];
+  'your side', 'your pull', 'remembered side', 'remembered ahead', 'fire near', 'friend hurt'];
+export const ACTS = ['turn', 'walk', 'eat', 'share', 'hit', 'speak', 'carry', 'sleep', 'use'];
+// how the actions are named on screen
+export const ACT_WORD = { turn: 'turn', walk: 'walk', eat: 'eat', share: 'share', hit: 'fight', speak: 'speak', carry: 'pick up', sleep: 'sleep', use: 'use a tool' };
+export const USEI = ACTS.indexOf('use');
 export const NIN = SENSES.length, NOUT = ACTS.length, NHMAX = 32, NHSTART = 3;
 export const WORDS = ['ka', 'mo', 'ri', 'tu', 'po', 'shi', 'na', 'bo'];
 export const MEANINGS = ['food', 'danger', 'come', 'hello'];
@@ -55,10 +58,15 @@ const INSTINCT = [
   ['always', 'carry', 0.2], ['hunger', 'carry', -1.4],
 ];
 
+// When to reach for a tool is nobody's rule. Each person is born with their own guesses, and these are the typical ones.
+export const USE_BASE = [['always', -0.35], ['hunter ahead', 1], ['hunter left', 0.7], ['hunter right', 0.7], ['food in reach', 0.6], ['hunger', 0.4], ['night', 0.45], ['fire near', 0.5],
+  ['water left', 0.7], ['water ahead', 0.7], ['water right', 0.7], ['friend hurt', 1]];
+
 export function newGenome(rnd) {
   const w = new Float32Array(NW);
   for (let i = 0; i < SKIP; i++) w[i] = gauss(rnd) * 0.12;
   for (const [s, a, v] of INSTINCT) w[ACTS.indexOf(a) * NIN + SENSES.indexOf(s)] += v * (0.8 + rnd() * 0.4);
+  for (const [s, v] of USE_BASE) w[USEI * NIN + SENSES.indexOf(s)] += s === 'always' ? v + gauss(rnd) * 0.2 : v * (0.2 + rnd() * 1.4);
   for (let i = SKIP; i < NW; i++) w[i] = gauss(rnd) * (i < HH ? 0.4 : i < HO ? 0.3 : 0.22);
   return { w, n: 2 + ((rnd() * 3) | 0), size: 0.9 + rnd() * 0.3, speed: 0.9 + rnd() * 0.2, curious: 0.2 + rnd() * 0.8, social: 0.2 + rnd() * 0.8, learn: 0.5 + rnd(),
     hue: rnd() * 360, crest: (rnd() * 5) | 0, ears: (rnd() * 3) | 0, tail: rnd() < 0.5 ? 1 : 0, traits: 0 };

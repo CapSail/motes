@@ -173,12 +173,14 @@ function draw(t) {
 function onMind(m) {
   const x = m.mind.in, act = w.t - m.actT < 2.5 ? m.act : null;
   if (act === 'idea') return ['💡'];
+  if (act === 'wave') return ['🤷'];
+  if (act === 'heal') return ['🌿'];
   if (act === 'love') return ['❤️'];
   if (act === 'sick') return ['🤢'];
   if (x[7] > 0.3 || x[8] > 0.3 || x[9] > 0.3) return ['❗'];
   if (m.recall) return ['', D.BERRY[m.recall.c]];
   if (x[25] > 0.35) return ['👀'];
-  if (m.e < 0.2) return ['🍽️'];
+  if (m.e < 0.2) return ['🤤'];
   return null;
 }
 function label(m, S) {
@@ -236,18 +238,20 @@ function news() {
 }
 
 // ---------- the card: who is this, and what are they up to ----------
-let saidAt = 0, wordsShown = '';
+let saidAt = 0, wordsShown = '', cardMin = store.get('motesx.card') === null ? innerHeight < 760 : store.get('motesx.card') === '1';
 const O = (m, n) => m.mind.out[B.ACTS.indexOf(n)];
 function doing(m) {
   const act = w.t - m.actT < 2 ? m.act : null;
-  if (m.asleep) return 'Asleep.';
+  if (m.asleep) return m.roof ? 'Asleep in a hut.' : 'Asleep.';
   if (m.drum > w.t) return 'Drumming by the fire.';
+  const used = m.using && w.t - m.using.t < 1.6 ? m.using.k : null;
+  if (used) return { spear: 'Fighting a prowler with a spear.', medicine: 'Tending a hurt friend.', basket: 'Using a basket.', raft: 'Pushing a raft out to sea.', lantern: 'Sending up a lantern.', stones: 'Raising a standing stone.', drum: 'Drumming by the fire.', wave: 'Swinging a tool at nothing.' }[used];
   if (m.dance > w.t) return 'Dancing.';
   if (act) return { idea: 'Has just had an idea!', pick: 'Putting a berry by for later.', eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.' }[act] || 'Busy.';
   const top = B.why(m.mind, Math.abs(O(m, 'turn')) > 0.35 ? B.ACTS.indexOf('turn') : B.ACTS.indexOf('walk'), 4);
   const names = [...new Set(top.map(x => x.name))];
   const has = k => names.some(n => n.startsWith(k));
-  if (m.wet) return B.has(m.mind.g, 'swim') ? 'Swimming.' : 'Struggling in the water.';
+  if (m.wet) return m.raft ? 'Out on a raft.' : B.has(m.mind.g, 'swim') ? 'Swimming.' : 'Struggling in the water.';
   if (has('hunter')) return 'Getting away from a prowler.';
   if (m.recall) return `Going back to where they remember ${B.COLORS[m.recall.c]} berries.`;
   if (m.carry) return m.carry.wood ? 'Carrying a stick.' : 'Carrying a berry home to plant.';
@@ -261,9 +265,11 @@ function doing(m) {
   return m.e < 0.4 ? 'Hungry, and searching.' : 'Wandering.';
 }
 const SKILL_ICON = { fire: '🔥', hut: '🛖', farm: '🌱', ...Object.fromEntries(W.IDEAS.map(i => [i.key, i.icon])) };
-const SKILL_WORD = { fire: 'fire', hut: 'homes', farm: 'planting', spear: 'spears', basket: 'baskets', raft: 'rafts', drum: 'drumming', lantern: 'lanterns', stones: 'stones' };
+const SKILL_WORD = { fire: 'fire', hut: 'homes', farm: 'planting', spear: 'spears', basket: 'baskets', raft: 'rafts', drum: 'drumming', lantern: 'lanterns', stones: 'stones', medicine: 'medicine' };
 // on the card, someone who knows a lot is shown with just the pictures so they do not fill the screen
 const skillChips = (m, short) => [...m.skills].map(k => `<span class="chip" title="${W.SKILLS[k]}">${SKILL_ICON[k]}${short && m.skills.size > 3 ? '' : ' ' + SKILL_WORD[k]}</span>`).join('');
+const handy = m => m.hits >= 4 && m.hits >= m.misses;
+const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34d">🛠️ handy</span>' : '';
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
@@ -272,17 +278,18 @@ function renderCard() {
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
     el.dataset.id = selId;
-    el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="fav"></button><button class="x" data-a="x">✕</button></h3><div class="dim" data-s="sub"></div><div data-s="traits"></div><div class="bar"><i data-s="e"></i></div><div class="now" data-s="now"></div>
-      <div class="btns"><button data-a="mind" class="on">🧠 Mind</button><button data-a="follow"></button><button data-a="pet">Pet</button><button data-a="scold">Scold</button></div>
-      <div class="btns two"><button data-a="lift">✋ Pick up</button><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Gift</button></div>`;
+    el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="fav"></button><button class="x" data-a="min"></button><button class="x" data-a="x">✕</button></h3><div class="dim" data-s="sub"></div><div data-s="traits"></div><div class="bar"><i data-s="e"></i></div><div class="now" data-s="now"></div>
+      <div class="btns"><button data-a="mind" class="on">🧠 Mind</button><button data-a="follow"></button><button data-a="pet">🤗 Pet</button><button data-a="scold">😠 Scold</button></div>
+      <div class="btns two" data-s="more"><button data-a="lift">✋ Pick up</button><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Gift</button></div>`;
   }
   el.querySelector('h3 b').textContent = m.name;
   const s = k => el.querySelector(`[data-s="${k}"]`);
-  s('sub').textContent = `Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
-  const chips = skillChips(m, true) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
+  el.classList.toggle('min', cardMin); el.querySelector('[data-a="min"]').textContent = cardMin ? '▴' : '▾';
+  s('sub').textContent = `${m.tribe ? m.tribe + '’s tribe · ' : ''}Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
+  const chips = skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
-  el.querySelector('[data-a="follow"]').textContent = follow ? 'Stop' : 'Follow';
+  const fb = el.querySelector('[data-a="follow"]'); fb.textContent = follow ? '📍 Following' : '📍 Follow'; fb.classList.toggle('on', follow);
   el.querySelector('[data-a="fav"]').textContent = m.fav ? '★' : '☆';
 }
 $('card').onclick = e => {
@@ -290,14 +297,16 @@ $('card').onclick = e => {
   if (a === 'x' || !m) { selId = 0; follow = false; }
   else if (a === 'mind') return openMind();
   else if (a === 'family' || a === 'gift') return openPage(a);
+  else if (a === 'min') { cardMin = !cardMin; store.set('motesx.card', cardMin ? '1' : '0'); }
   else if (a === 'follow') { follow = !follow; if (follow) goTo(m.p, Math.max(cam.R, R_NEAR())); else cam.goalC = null; }
   else if (a === 'fav') m.fav = !m.fav;
-  else if (a === 'lift') { lifting = m.id; follow = false; cam.goalC = null; hold(); toast(`You have ${esc(m.name)}. Move the world, then tap where to put them down.`, 9000); }
+  else if (a === 'lift') startLift(m);
   else if (a === 'pet') { W.youPet(w, m); tone(620, 990, 0.18, 'sine', 0.08); buzz(14); toast(`${esc(m.name)} liked that. Whatever they were just doing, they will do more of.`); }
   else if (a === 'scold') { W.youScold(w, m); tone(240, 120, 0.18, 'sawtooth', 0.05); buzz([20, 40, 20]); toast(`${esc(m.name)} flinches. Whatever they were just doing, they will do less of.`); }
   renderCard();
 };
 
+function startLift(m) { lifting = m.id; follow = false; cam.goalC = null; hold(); toast(`You have ${esc(m.name)}. Move the world, then tap where to put them down.`, 9000); }
 // if the one you were with dies, say so
 let kept = null;
 function farewell() {
@@ -311,17 +320,27 @@ function renderWords() {
   const el = $('words'); if (tool !== 'speak') { el.style.display = 'none'; wordsShown = ''; return; }
   const here = nearestVillage(), mean = k => { const i = here ? here.words.indexOf(k) : -1; return i < 0 ? '' : B.MEANINGS[i]; };
   el.style.display = 'block';
-  const html = `<p class="dim">${here ? `What ${esc(here.name)}'s people mean by each word.` : 'Go near some people to hear what words mean to them.'} Say one, then Feed or Zap to teach it.</p><div class="row">${B.WORDS.map((s, k) => `<button data-w="${k}" class="${k === lastWord ? 'on' : ''}">${s}<span>${mean(k)}</span></button>`).join('')}</div>`;
+  const html = `<p class="dim">${here ? `What ${esc(here.name)}'s people mean by each word.` : 'Go near some people to hear what words mean to them.'} Say a word, then tell them what it means.</p><div class="row">${B.WORDS.map((s, k) => `<button data-w="${k}" class="${k === lastWord ? 'on' : ''}">${s}<span>${mean(k)}</span></button>`).join('')}</div>
+    <p class="dim" style="margin:10px 0 6px">What did you mean?</p><div class="row three"><button data-m="0">🫐 Food</button><button data-m="1">⚡ Danger</button><button data-m="2">🤗 Come</button></div>`;
   if (html !== wordsShown) el.innerHTML = wordsShown = html;
 }
 const nearestVillage = () => villages.filter(v => W.dist(v.p, cam.c) < 0.45).sort((a, b) => W.dist(a.p, cam.c) - W.dist(b.p, cam.c))[0];
+let lastSpoke = null;
 function speakAt(k, p) {
   lastWord = k; audio(); say(k, 0.13, 0.75); buzz(12);
-  const r = W.youSay(w, k, p);
-  toast(!r.heard ? 'Nobody is close enough to hear you.' : `${r.heard} heard “${B.WORDS[k]}”. ${r.understood ? `${r.understood} of them have a meaning for it.` : 'It means nothing to them yet. Feed them now and it will mean food.'}`);
+  const r = W.youSay(w, k, p); lastSpoke = r.heard ? { k, p: p.slice(), t: w.t } : null;
+  toast(!r.heard ? 'Nobody is close enough to hear you.' : `${r.heard} heard “${B.WORDS[k]}”. ${r.understood ? `${r.understood} of them have a meaning for it. Tell them what you meant.` : 'It means nothing to them yet. Tell them what you meant: Food, Danger or Come.'}`);
   renderWords();
 }
-$('words').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
+// the meaning goes right after the word, with no need to change tools
+function meant(k) {
+  if (!lastSpoke || w.t - lastSpoke.t > 8) return toast('Say a word near them first. Then tell them what it meant.');
+  const word = B.WORDS[lastSpoke.k], p = lastSpoke.p; audio(); buzz(12);
+  if (k === 0) { const n = W.youFeed(w, p); tone(420, 700, 0.12, 'sine', 0.07); toast(n ? `${n} heard “${word}” and then saw food. They are learning that it means food.` : `Nobody close enough saw the food. Say “${word}” nearer to them.`); }
+  else if (k === 1) { const n = W.youWarn(w, p); tone(900, 60, 0.4, 'sawtooth', 0.08); toast(n ? `${n} heard “${word}” and then saw lightning. They are learning that it means danger.` : `Nobody close enough saw it. Say “${word}” nearer to them.`); }
+  else { const n = W.youCall(w, p); tone(520, 780, 0.18, 'triangle', 0.07); toast(n ? `${n} heard “${word}” and are coming to you. Pet them when they arrive and it means come.` : `Nobody close enough heard it. Say “${word}” nearer to them.`); }
+}
+$('words').onclick = e => { const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
 
 // ---------- tools and touch ----------
 const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.' };
@@ -409,7 +428,7 @@ $('bMenu').onclick = () => { closeMind(); openPage('menu'); };
 $('pill').onclick = () => { closeMind(); openPage('evo'); };
 
 // ---------- inside a head: the world stays in view while their mind runs ----------
-const TRICKS = [['Berry left', [1]], ['Berry right', [3]], ['Prowler ahead', [8]], ['Starving', [13]], ['Night', [15]], ['Hears “food”', [18, 19]], ['Hears “danger”', [20, 21]], ['Water ahead', [11]], ['Remembers a meal', [26]]];
+const TRICKS = [['Berry left', [1]], ['Berry right', [3]], ['Prowler ahead', [8]], ['Starving', [13]], ['Night', [15]], ['Hears “food”', [18, 19]], ['Hears “danger”', [20, 21]], ['Water ahead', [11]], ['Remembers a meal', [26]], ['Fire nearby', [28]], ['Hurt friend', [29]]];
 const tricks = new Set();
 let tricked = null, mindAt = 0;
 function playTricks() {
@@ -434,7 +453,7 @@ function closeMind() {
 }
 $('mClose').onclick = closeMind;
 $('pretend').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k; if (!tricks.delete(k)) tricks.add(k); playTricks(); renderTricks(); buzz(8); if (paused) toast('The world is paused. Press ▶ to see what they do.'); };
-$('mindText').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) { closeMind(); openPage(a); } };
+$('mindText').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; const m = w.byId.get(selId); closeMind(); if (a === 'lift') { if (m) startLift(m); } else openPage(a); };
 
 // what they sense on the left, their neurons in the middle (more of them in bigger brains), what they do on the right
 function drawBrain(t) {
@@ -469,7 +488,7 @@ function drawBrain(t) {
   for (let h = 0; h < n; h++) { const p = hp(h); node(p[0], p[1], Math.min(7, 3 + spread * 0.26), mind.h[h], mind.h[h] > 0 ? '190,160,255' : '255,120,170'); }
   for (let a = 0; a < B.NOUT; a++) {
     const v = mind.out[a], on = a === 0 ? Math.abs(v) > 0.3 : v > 0.2; node(ox, oy(a), 8, on ? v : 0, '255,211,77');
-    c.textAlign = 'left'; c.font = `${on ? 800 : 400} 13px system-ui`; c.fillStyle = on ? '#ffd34d' : '#7c85ad'; c.fillText(a === 0 && on ? (v > 0 ? 'turn left' : 'turn right') : B.ACTS[a], ox + 13, oy(a));
+    c.textAlign = 'left'; c.font = `${on ? 800 : 400} 13px system-ui`; c.fillStyle = on ? '#ffd34d' : '#7c85ad'; c.fillText(a === 0 && on ? (v > 0 ? 'turn left' : 'turn right') : B.ACT_WORD[B.ACTS[a]], ox + 13, oy(a));
   }
   c.textAlign = 'center'; c.font = '12px system-ui'; c.fillStyle = '#aab3de'; c.fillText(plural(n, 'neuron', 'neurons'), mx, ht - 10);
   if (performance.now() - mindAt > 900) { mindAt = performance.now(); mindText(m); }
@@ -479,22 +498,26 @@ function mindText(m) {
   $('mName').textContent = m.name; $('mSay').textContent = doing(m);
   const berries = B.COLORS.map((n, i) => `<span class="chip"><b style="color:${D.BERRY[i]}">●</b> ${n}: ${taste[i] > 0.25 ? 'good' : taste[i] < -0.25 ? 'poison' : 'not sure'}</span>`).join('');
   const words = B.MEANINGS.map((n, i) => { const k = B.knownWord(mind, i); return `<span class="chip">${k < 0 ? '<span class="dim">no word</span>' : `<b>${B.WORDS[k]}</b>`} ${n}</span>`; }).join('');
-  const changed = B.learned(mind, 4).map(l => `<span class="chip">${l.d > 0 ? 'more' : 'less'} “${l.to}” when “${esc(l.from)}”</span>`).join('') || '<span class="dim">Nothing much yet.</span>';
+  const changed = B.learned(mind, 4).map(l => `<span class="chip">${l.d > 0 ? 'more' : 'less'} “${B.ACT_WORD[l.to]}” when “${esc(l.from)}”</span>`).join('') || '<span class="dim">Nothing much yet.</span>';
   const friends = [...m.friends].filter(([id, v]) => v > 0.3 && w.byId.has(id)).map(([id]) => `<span class="chip">${esc(w.byId.get(id).name)}</span>`).slice(-8).join('') || '<span class="dim">Nobody close yet.</span>';
   const places = m.mem.map(q => `<span class="chip"><b style="color:${D.BERRY[q.c]}">●</b> ${((w.t - q.t) / W.DAY).toFixed(1)} days ago</span>`).join('') || `<span class="dim">${W.memoryOf(g) ? 'No good meal worth remembering yet.' : 'Their head is too small to hold on to a place.'}</span>`;
   const knows = skillChips(m) || '<span class="dim">Nothing yet.</span>';
+  const tooly = W.IDEAS.some(i => m.skills.has(i.key));
+  const whens = []; for (let i = 1; i < B.NIN; i++) { const v = mind.w[B.USEI * B.NIN + i]; if (v > 0.5) whens.push([v, i]); }
+  const useChips = whens.sort((a, b) => b[0] - a[0]).slice(0, 4).map(([, i]) => `<span class="chip">“${esc(B.SENSES[i])}”</span>`).join('') || '<span class="dim">Hardly ever.</span>';
+  const tools = tooly ? `<h4>HOW THEY USE THEIR TOOLS</h4><p>${plural(m.hits, 'good use', 'good uses')}, ${m.misses} wasted. ${handy(m) ? '🛠️ Handy.' : ''}</p><p class="dim" style="margin:0 0 4px">They reach for a tool when they sense:</p>${useChips}` : '';
   const html = `<p class="dim">Green wires push, red hold back, gold changed during this life. Tap someone else to read them.</p>
-    <h4>REMEMBERS ${m.mem.length} OF ${W.memoryOf(g)} PLACES</h4>${places}<h4>KNOWS HOW TO</h4>${knows}
+    <h4>REMEMBERS ${m.mem.length} OF ${W.memoryOf(g)} PLACES</h4>${places}<h4>KNOWS HOW TO</h4>${knows}${tools}
     <h4>BERRIES</h4>${berries}<h4>WORDS</h4>${words}<h4>REWIRED BY LIFE</h4>${changed}
     ${g.traits ? `<h4>BORN DIFFERENT</h4>${traitChips(g)}` : ''}<h4>CLOSE TO</h4>${friends}<h4>ABOUT YOU</h4><p>${m.yours > 0.3 ? 'Trusts you.' : m.yours < -0.2 ? 'Is wary of you.' : 'Has not made up their mind about you.'}</p>
-    <div class="btns"><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Give a gift</button></div>`;
+    <div class="btns"><button data-a="lift">✋ Pick up</button><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Gift</button></div>`;
   if ($('mindText').dataset.html !== html) { $('mindText').innerHTML = html; $('mindText').dataset.html = html; }
 }
 
 // ---------- pages ----------
 let page = '', trail = [];
-const TITLES = { menu: 'Motes X', evo: 'Evolution', family: 'Family', gift: 'Give a gift', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
-const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
+const TITLES = { menu: 'Motes X', evo: 'Evolve', family: 'Family', gift: 'Gift', shake: 'Shake things up', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people', 'shake']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
@@ -529,7 +552,8 @@ function charts() {
   const el = $('chBody'); if (lines.length) chart(el, lines, 'how many have each new body'); else el.style.display = 'none';
 }
 const PAGE = {
-  menu: () => `<button class="big" data-p="evo">🧬 Evolution<small>Brains, new bodies, new kinds</small></button>
+  menu: () => `<button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
+    <button class="big" data-p="shake">🎲 Shake things up<small>Send prowlers, turn the land, grow a grove</small></button>
     <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
     <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
     <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
@@ -538,15 +562,17 @@ const PAGE = {
     <button class="big" data-p="about">About</button>`,
   evo: () => {
     const clever = w.people.reduce((a, b) => (b.mind.g.n > a.mind.g.n ? b : a), w.people[0]);
+    const tooly = w.people.reduce((a, b) => (b.hits > a.hits ? b : a), w.people[0]);
     const avg = w.people.reduce((a, m) => a + m.mind.g.n, 0) / (w.people.length || 1);
     const have = B.TRAITS.map((t, i) => ({ t, list: w.people.filter(m => m.mind.g.traits & (1 << i)) }));
     const kinds = new Map(); for (const m of w.people) { let k = kinds.get(m.mind.g.traits); if (!k) kinds.set(m.mind.g.traits, k = []); k.push(m); }
     const named = [...kinds].filter(([mask, l]) => mask && l.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 8);
     const none = have.filter(h => !h.list.length).map(h => h.t.name);
     return `<div class="stats"><div><b>${w.deepest || 1}</b>generations</div><div><b>${avg.toFixed(1)}</b>neurons on average</div><div><b>${clever ? clever.mind.g.n : 0}</b>biggest brain alive</div></div>
-      ${clever ? `<div class="item">${holder(clever.id, lookOf(clever), 64)}<div><b>${esc(clever.name)}</b><br><span class="dim">The biggest brain alive</span></div><button data-go="${clever.id}">Meet</button></div>` : ''}
+      ${clever ? `<div class="item">${holder(clever.id, lookOf(clever), 64)}<div><b>${esc(clever.name)}</b><br><span class="dim">The biggest brain alive</span></div><button data-go="${clever.id}">Find</button></div>` : ''}
+      ${tooly && tooly.hits >= 3 ? `<div class="item">${holder(tooly.id, lookOf(tooly), 64)}<div><b>${esc(tooly.name)}</b><br><span class="dim">Best with tools: ${plural(tooly.hits, 'good use', 'good uses')}, ${tooly.misses} wasted</span></div><button data-go="${tooly.id}">Find</button></div>` : ''}
       <h4>IDEAS THAT NEED A BIG HEAD</h4><p class="dim">Give someone a bigger brain and see what they come up with.</p>
-      ${W.IDEAS.map(i => { const list = w.people.filter(m => m.skills.has(i.key)), seen = w.firsts[i.key]; return `<div class="item${seen ? '' : ' locked'}"><span class="ico">${seen ? i.icon : '❔'}</span><div><b>${seen ? i.can[0].toUpperCase() + i.can.slice(1) : 'Not thought of yet'}</b> <span class="dim">${i.need}+ neurons</span><br><span class="dim">${!seen ? 'Somebody has to be clever enough.' : list.length ? `${list.length} ${list.length === 1 ? 'knows' : 'know'} how. ${i.does}` : 'Forgotten. Nobody alive knows how.'}</span></div>${list.length ? `<button data-go="${list[0].id}">Find</button>` : ''}</div>`; }).join('')}
+      ${W.IDEAS.slice().sort((a, b) => W.needOf(w, a.key) - W.needOf(w, b.key)).map(i => { const list = w.people.filter(m => m.skills.has(i.key)), seen = w.firsts[i.key]; return `<div class="item${seen ? '' : ' locked'}"><span class="ico">${seen ? i.icon : '❔'}</span><div><b>${seen ? i.can[0].toUpperCase() + i.can.slice(1) : 'Not thought of yet'}</b> <span class="dim">${W.needOf(w, i.key)}+ neurons</span><br><span class="dim">${!seen ? 'Somebody has to be clever enough.' : list.length ? `${list.length} ${list.length === 1 ? 'knows' : 'know'} how. ${i.does}` : 'Forgotten. Nobody alive knows how.'}</span></div>${list.length ? `<button data-go="${list[0].id}">Find</button>` : ''}</div>`; }).join('')}
       <h4>BRAINS</h4><canvas id="chBrain" class="chart"></canvas>
       <h4>NEW BODIES</h4><canvas id="chBody" class="chart"></canvas>
       ${have.filter(h => h.list.length).sort((a, b) => b.list.length - a.list.length).map(h => `<div class="item">${holder(h.list[0].id, lookOf(h.list[0]), 56)}<div><b style="color:${TRAIT_COLOR[h.t.key]}">${h.t.name}</b><br><span class="dim">${h.list.length} alive. Whoever has it ${h.t.can}.</span></div><button data-go="${h.list[0].id}">Find</button></div>`).join('') || '<p class="dim">Everyone is still born the same. Give it a few generations.</p>'}
@@ -576,8 +602,14 @@ const PAGE = {
     const m = w.byId.get(selId); if (!m) return '<p class="dim">They are gone.</p>';
     return `<div class="gen">${holder(m.id, lookOf(m), 104)}</div><p style="text-align:center"><b>${esc(m.name)}</b>, ${plural(m.mind.g.n, 'neuron', 'neurons')}</p><p class="dim">What you give, their children may be born with. Then it is up to the world whether it spreads. Tap one they already have to take it back.</p>
       <button class="big" data-gift="brain">🧠 A bigger brain<small>Four more neurons. Remembers more, may think of something new. Eats more.</small></button>
+      <h4>SHOW THEM AN IDEA</h4>${W.IDEAS.slice().sort((a, b) => W.needOf(w, a.key) - W.needOf(w, b.key)).map(i => m.skills.has(i.key) ? `<div class="item"><span class="ico">${i.icon}</span><div><b>${i.can[0].toUpperCase() + i.can.slice(1)}</b><br><span class="dim">Already knows how.</span></div></div>` : W.fits(w, m.mind.g, i.key) ? `<button class="big" data-show="${i.key}">${i.icon} ${i.can[0].toUpperCase() + i.can.slice(1)}<small>${i.does}</small></button>` : `<div class="item locked"><span class="ico">${i.icon}</span><div><b>${i.can[0].toUpperCase() + i.can.slice(1)}</b><br><span class="dim">Needs a head of ${W.needOf(w, i.key) - 1}+ neurons to be shown.</span></div></div>`).join('')}
+      <h4>NEW BODIES</h4>
       ${B.TRAITS.map(t => `<button class="big${B.has(m.mind.g, t.key) ? ' on' : ''}" data-gift="${t.key}">${t.name[0].toUpperCase() + t.name.slice(1)}${B.has(m.mind.g, t.key) ? ' ✓' : ''}<small>Whoever has it ${t.can}.</small></button>`).join('')}`;
   },
+  shake: () => `<p class="dim">Set them a problem and watch who solves it. It all happens where you are looking.</p>
+    <button class="big" data-shake="prey">🐺 Send prowlers<small>Two hungry prowlers arrive nearby. Who has a spear? Who runs? Who warns the others?</small></button>
+    <button class="big" data-shake="land">🍂 Turn the land<small>A different berry turns poisonous right now, and nobody knows which.</small></button>
+    <button class="big" data-shake="grove">🌳 Grow a grove<small>A new patch of the good berries sprouts here.</small></button>`,
   people: () => {
     const list = w.people.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || b.kids - a.kids || b.age - a.age);
     return list.slice(0, 80).map(m => `<div class="item"><span style="width:16px;height:16px;border-radius:50%;background:${D.skin(m.mind.g.hue)}"></span><div><b>${m.fav ? '★ ' : ''}${esc(m.name)}</b><br><span class="dim">Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${plural(m.kids, 'child', 'children')}${m.mind.g.traits ? ' · ' + B.traitList(m.mind.g.traits).map(t => t.name).join(', ') : ''}</span></div><button data-go="${m.id}">Find</button></div>`).join('');
@@ -593,11 +625,13 @@ const PAGE = {
     <h4>THEY LEARN WHILE THEY LIVE</h4><p>Good things strengthen whatever led to them. Pain weakens it. You can do both yourself with <b>Pet</b> and <b>Scold</b>.</p>
     <h4>THEY LEARN FROM EACH OTHER</h4><p>One berry colour is poisonous, and nobody is born knowing which. Every so often the land turns and it is a different one.</p>
     <h4>THEY MAKE UP WORDS</h4><p>There are eight sounds and no meanings. Meanings grow when one says something and another can see what they meant.</p>
-    <h4>YOU CAN TEACH THEM</h4><p>Choose <b>Speak</b> and say a word near them. Then <b>Feed</b> them, and the word starts to mean food. Zap nearby and it starts to mean danger. Say it again later and watch.</p>
+    <h4>YOU CAN TEACH THEM</h4><p>Choose <b>Speak</b> and say a word near them. Then, right there, tap <b>Food</b>, <b>Danger</b> or <b>Come</b> to show what you meant. Say it again later and watch.</p>
     <h4>BRAINS EVOLVE</h4><p>Children get a mix of both parents’ networks, with mistakes. Sometimes a child has more neurons than either parent. A bigger brain picks things up faster and needs more food.</p>
     <h4>SO DO BODIES</h4><p>Once in a while someone is born with something new: webbed feet, night eyes, big eyes, little wings, thick fur, leaf skin, spines or a glow. Each helps somewhere and costs something. The world decides what spreads.</p>
     <h4>THEY REMEMBER</h4><p>A bigger head holds more of the places where a meal was good, and for longer. Tap someone to see the dotted lines.</p>
-    <h4>THEY INVENT</h4><p>Fire, homes and planting are worked out by somebody trying, then copied by whoever watches. Some ideas only fit in a big enough head: spears, baskets, rafts, drums, lanterns, standing stones. If the last one who knows dies, it is forgotten.</p>
+    <h4>THEY INVENT</h4><p>Fire, homes and planting are worked out by somebody trying, then copied by whoever watches. Some ideas only fit in a big enough head: spears, baskets, rafts, drums, lanterns, standing stones. If the last one who knows dies, it is forgotten. Every world hands out the sizes of head in its own order.</p>
+    <h4>THEY DECIDE HOW</h4><p>Knowing how to make something is not using it well. Each person’s own network decides when to reach for a tool. Some use a spear at just the right moment. Some wave it at nothing and tire themselves out. Children are born with their parents’ guesses, so the handy ones spread. In <b>Mind</b> you can see what makes each one reach for theirs.</p>
+    <h4>FAMILIES AND CAMPS</h4><p>Children stay by their parents until they are grown. Then some go off with their brothers and sisters and start a camp of their own, or join a smaller one. A roof keeps off the cold and the teeth, and helps you sleep.</p>
     <h4>THE CLEVER ARE COURTED</h4><p>When the world is crowded there is little room for children, and those who know more tend to have them first. So big brains spread, if their ideas survive.</p>
     <h4>YOU CAN MOVE THEM</h4><p>Tap someone, then <b>Pick up</b>. Set them down among strangers and their words and ideas may catch on.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
@@ -616,6 +650,18 @@ $('body').onclick = e => {
   else if (t.dataset.village) { const v = villages[+t.dataset.village]; visit(v.p, 0); }
   else if (t.dataset.news) { const n = w.news[+t.dataset.news]; if (n) visit(n.p, n.id); }
   else if (t.dataset.evo) { const n = w.evo[+t.dataset.evo]; if (n) visit(n.p, n.id); }
+  else if (t.dataset.shake) {
+    const k = t.dataset.shake, here = cam.c.slice(); closePage(); fanfare(); buzz([20, 40, 20]);
+    if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
+    else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
+    else { const n = W.youGrove(w, here); toast(n ? 'A new grove has sprouted.' : 'There is no room for more here.'); }
+    newsSeen = w.t;
+  }
+  else if (t.dataset.show) {
+    const m = w.byId.get(selId); if (!m) return;
+    if (W.youShow(w, m, t.dataset.show)) { fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save(); }
+    const top = $('body').scrollTop; $('body').innerHTML = PAGE.gift(); paintPage(); $('body').scrollTop = top;
+  }
   else if (t.dataset.gift) {
     const m = w.byId.get(selId); if (!m) return;
     W.youGift(w, m, t.dataset.gift); fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save();

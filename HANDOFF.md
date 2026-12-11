@@ -390,3 +390,22 @@ Cap: "add what you think is missing" - entertained and awestruck first, then fun
 - Save format v3 (reads v1 and v2: same mind gives the same answers after conversion). Cache `motes-x-4`.
 - Checks: `node scripts/test.mjs` (all pass, includes the new features), three 4 h soaks clean.
   The preview pane stops animating when hidden: step with `__x.W.step` + `__x.draw()`. Not tried on a real phone.
+
+## 2026-12-11 midday: brains decide how to use ideas, shelter, families, clearer buttons
+Cap: yes to everything in the critique, "make sure the buttons are intuitive. If I say a word I shouldn't need to panic switch",
+then "are gathering and shelter properly working? can families stick together, form tribes and split at maturity?"
+- New action 'use' (ACTS 9) and two senses 'fire near', 'friend hurt' (NIN 30). `toolUse()` in world.js: the net says use, the
+  context decides what happens (spear, medicine, basket, raft launch, drum, lantern, stones). Using with nothing to do costs
+  energy, counts as a miss and makes that context less eager; a good use counts as a hit and makes it more eager. People
+  are born with random guesses (USE_BASE in brain.js x random 0.2-1.6), the discoverer / copiers / "Show them" get a teachUse bump.
+  `m.hits`, `m.misses`, "handy" badge (hits >= 4 and at least as many as misses), mind sheet "HOW THEY USE THEIR TOOLS".
+- Raft is a launch (`m.raft`), not a permanent swim. New idea: medicine (heals a hurt friend). Seven ideas now.
+- Every world deals out head sizes in its own order (`w.need`, `needOf`): the two smallest go to two of spear/basket/medicine/stones.
+- Shelter: a hut within 0.035 gives `m.roof`: no cold penalty, sleep costs less and heals twice as fast, prowler bites x0.4.
+- Families: children (`!m.grown`) take their parent's position as home until age 0.7 days, then `leaveHome()`: found a camp
+  (up to 9 tribes of 3+) with up to 3 siblings, or join a small camp. `m.tribe`, `m.pa`, `w.tribeSize` (set in census).
+- Powers: Shake things up page (send prowlers, turn the land, grow a grove), Gift page "Show them an idea" (`youShow`).
+- Buttons: Speak panel has Food / Danger / Come right under the words (`youFeed`, `youWarn` (bolt lands beside them), `youCall`);
+  card has icons, "Following" toggle and a collapse button (default collapsed on short screens); hunger bubble is now a drooling face;
+  names agree everywhere (Evolve, Gift, Find).
+- Save format v4 (reads v1-v3; old minds get typical tool guesses). Cache `motes-x-5`.

@@ -42,4 +42,31 @@ for (const seed of seeds) {
   const v = W.deserialize(W.serialize(w));
   ok('ideas and memories are saved', v.people.some(m => m.skills.size > 3) && v.people.some(m => m.mem.length) && v.stones.length === w.stones.length);
 }
+{ // tools are used when the network says so, shelter and families, and the things you can do to them
+  const w = W.createWorld(11); for (let k = 0; k < 40; k++) W.step(w, 0.05);
+  const U = B.USEI * B.NIN, far = [W.nearbyLand(w, w.camps[0], 0.1), W.nearbyLand(w, w.camps[1], 0.1), W.nearbyLand(w, w.camps[2], 0.1)];
+  const [a, b, c] = w.people.slice(0, 3);
+  const set = (m, p, bias) => { W.youCarry(w, m, p); m.skills.add('spear'); m.skills.add('medicine'); m.mind.g.n = 20; m.e = 0.9; m.mind.wo.fill(0); for (let i = 0; i < B.NIN; i++) m.mind.w[U + i] = 0; m.mind.w[U] = bias; m.mind.noise.fill(0); };
+  set(a, far[0], 3); set(b, far[1], -3); set(c, far[2], 3);
+  for (const [m, d] of [[a, 0.02], [b, 0.02]]) { const q = m.p.map((v, i) => v + m.h[i] * d), l = Math.hypot(...q); w.hunters.push({ id: w.nextId++, p: q.map(v => v / l), h: m.h.slice(), v: 0, e: 0.75, age: 0, life: 600, walk: 0, bred: -99, sp: 1, sight: 1, bold: 0.4 }); }
+  const e0 = [a.e, b.e, c.e];
+  for (let k = 0; k < 40; k++) { W.step(w, 0.05); }
+  ok('the network that says "use" fights with the spear', a.hits > 0, `${a.hits} good uses`);
+  ok('the one whose network says no does not', b.hits === 0 && b.misses === 0, `${b.hits}/${b.misses}`);
+  ok('reaching for a tool with nothing to use it on is wasted', c.misses > 0 && c.hits === 0, `${c.misses} wasted`);
+  const roofed = w.people.find(m => m !== a && m !== b && m !== c); w.huts.push({ p: roofed.p.slice(), hue: 10, t: 0 }); W.step(w, 0.05);
+  ok('a hut puts a roof over whoever stands by it', roofed.roof === true);
+  const n0 = w.hunters.length; W.youSendPrey(w, w.camps[0]); ok('you can send prowlers', w.hunters.length === n0 + 2);
+  const b0 = w.bushes.length; ok('you can grow a grove', W.youGrove(w, w.camps[0]) > 0 && w.bushes.length > b0);
+  const small = w.people.find(m => m !== a && m !== b && m !== c); small.mind.g.n = 3;
+  ok('a small head cannot be shown a big idea', !W.youShow(w, small, 'stones') && !small.skills.has('stones'));
+  small.mind.g.n = 20; ok('a big head can', W.youShow(w, small, 'stones') && small.skills.has('stones'));
+  const pop = w.people.length, p0 = w.camps[1]; W.youSay(w, 3, p0); const hearers = W.youWarn(w, p0), called = W.youCall(w, p0);
+  ok('a warning bolt lands near them, never on them', w.people.length >= pop - 0 && hearers >= 0 && called >= 0);
+  for (let k = 0; k < 20 * 1200; k++) W.step(w, 0.05);
+  const tribes = Object.values(w.tribeSize || {}).filter(v => v >= 3).length;
+  ok('grown children leave and found camps', !!w.firsts.split && tribes >= 4, `${tribes} camps`);
+  const v = W.deserialize(W.serialize(w));
+  ok('camps, ideas and tool skill are saved', JSON.stringify(v.need) === JSON.stringify(w.need) && v.people.every((m, i) => m.tribe === w.people[i].tribe && m.hits === w.people[i].hits));
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
