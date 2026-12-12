@@ -37,12 +37,14 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   const young = Math.min(1, 0.62 + m.age / 260); s *= young;
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (g.star) { const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + m.id); glow(c, x, y - s * 0.9, s * (2.6 + pulse * 0.5), '255,214,92', 0.42 + pulse * 0.16); }
+  if (m.sick > now) glow(c, x, y - s * 0.9, s * 1.9, '130,255,90', 0.3 + 0.1 * Math.sin(t * 5 + m.id));
   if (has('glow') && day < 0.75) glow(c, x, y - s, s * 3.2, `${hueRgb(hue + 90)}`, (0.75 - day) * 0.7);
   let bob = walking ? Math.abs(Math.sin(ph)) * s * 0.16 : Math.sin(t * 2 + m.id) * s * 0.035;
   if (act === 'happy' || act === 'love') bob += Math.abs(Math.sin((now - m.actT) * 12)) * s * 0.7;
   if (dancing) { bob += Math.abs(Math.sin(t * 7 + m.id)) * s * 0.45; x += Math.sin(t * 3.5 + m.id) * s * 0.28; }
   if (eureka) bob += Math.abs(Math.sin((now - m.actT) * 9)) * s * 0.6;
   if (act === 'hurt' || act === 'sick') x += Math.sin(t * 45) * s * 0.1;
+  else if (m.sick > now) x += Math.sin(t * 22 + m.id) * s * 0.05;
   if (m.asleep) {                                            // curled up
     oval(c, x, y - s * 0.42, s * 0.9, s * 0.5, 0, body); ball(c, x + dir * s * 0.62, y - s * 0.55, s * 0.5, body);
     line(c, [x + dir * s * 0.62, y - s * 0.55, x + dir * s * 0.86, y - s * 0.55], dark, Math.max(1, s * 0.1));
@@ -157,7 +159,8 @@ export function bubble(c, x, y, word, hue, age) {
 }
 
 export function hunter(c, h, x, y, s, dir, t, day) {
-  const lit = 0.7 + 0.3 * day, fur = `hsl(280 30% ${20 * lit + 5}%)`, spine = `hsl(330 55% ${34 * lit}%)`, ph = h.walk;
+  const a = !!h.alpha, lit = 0.7 + 0.3 * day, fur = a ? `hsl(350 34% ${17 * lit + 4}%)` : `hsl(280 30% ${20 * lit + 5}%)`, spine = a ? `hsl(2 80% ${46 * lit}%)` : `hsl(330 55% ${34 * lit}%)`, ph = h.walk;
+  if (a) { s *= 1.5; glow(c, x, y - s * 0.8, s * (2.5 + 0.25 * Math.sin(t * 3)), '255,50,40', 0.34); }
   c.lineCap = 'round';
   for (let k = 0; k < 4; k++) { const bx = x + (k - 1.5) * s * 0.55, sw = Math.sin(ph + k * 1.9) * s * 0.3; line(c, [bx, y - s * 0.6, bx + sw * 0.5 + (k < 2 ? -1 : 1) * s * 0.18, y - s * 0.35, bx + sw, y], fur, s * 0.2); }
   c.beginPath(); c.moveTo(x - dir * s * 0.9, y - s * 0.8); c.quadraticCurveTo(x - dir * s * 1.9, y - s * 0.6, x - dir * s * 1.8, y - s * (1.4 + Math.sin(t * 4 + h.id) * 0.2)); c.strokeStyle = fur; c.lineWidth = s * 0.25; c.stroke();
@@ -166,7 +169,7 @@ export function hunter(c, h, x, y, s, dir, t, day) {
   const hx = x + dir * s * 1.1, hy = y - s * 0.9;
   ball(c, hx, hy, s * 0.55, fur);
   for (const q of [-1, 1]) { c.beginPath(); c.moveTo(hx + q * s * 0.15, hy - s * 0.4); c.lineTo(hx + q * s * 0.5, hy - s * 0.95); c.lineTo(hx + q * s * 0.52, hy - s * 0.2); c.fill(); }
-  for (const q of [-1, 1]) { oval(c, hx + dir * s * 0.14 + q * s * 0.2, hy - s * 0.1, s * 0.13, s * 0.08, q * 0.35, '#ffe14d'); }
+  for (const q of [-1, 1]) { oval(c, hx + dir * s * 0.14 + q * s * 0.2, hy - s * 0.1, s * 0.13, s * 0.08, q * 0.35, a ? '#ff2a1a' : '#ffe14d'); }
   c.fillStyle = '#f6efe2'; for (let k = 0; k < 4; k++) { const bx = hx + dir * s * 0.05 + (k - 1.5) * s * 0.16; c.beginPath(); c.moveTo(bx - s * 0.06, hy + s * 0.2); c.lineTo(bx, hy + s * 0.42); c.lineTo(bx + s * 0.06, hy + s * 0.2); c.fill(); }
 }
 

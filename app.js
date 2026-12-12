@@ -126,7 +126,7 @@ function draw(t) {
       D.ball(c, q[0], q[1], Math.max(1.4, S * 0.8), D.skin(m.mind.g.hue, 68, 85));
       if (B.has(m.mind.g, 'glow') && dayAt(m.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(6, R * 0.022), '150,255,200', 0.55]);   // the glowing ones light up the night side
     }
-    for (const h of w.hunters) { const q = see(at(h), 6); if (q) D.ball(c, q[0], q[1], Math.max(1.6, S * 0.9), '#ff4fd0'); }
+    for (const h of w.hunters) { const q = see(at(h), 6); if (q) { if (h.alpha) D.glow(c, q[0], q[1], Math.max(10, S * 3), '255,40,40', 0.6); D.ball(c, q[0], q[1], Math.max(1.6, S * (h.alpha ? 1.5 : 0.9)), h.alpha ? '#ff2a2a' : '#ff4fd0'); } }
     for (const o of w.huts) { const q = see(o.p, 6); if (q && dayAt(o.p, sun) < 0.5) lights.push([q[0], q[1], Math.max(4, R * 0.018), '255,190,100', 0.55]); }
     for (const o of w.stones) { const q = see(o.p, 10); if (q && o.n >= 3) { D.ball(c, q[0], q[1], Math.max(1.6, S * 1.2), '#c7d2ee'); if (dayAt(o.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(8, R * 0.035), '130,180,255', 0.6]); } }
   }
@@ -143,6 +143,13 @@ function draw(t) {
       if (age < 1.6) { const gold = f.k === 'idea'; D.glow(c, q[0], q[1] - S, Math.max(20, S * 5), gold ? '255,220,100' : '170,190,255', 0.9 * (1 - age / 1.6)); c.strokeStyle = gold ? `rgba(255,220,100,${1 - age / 1.6})` : `rgba(190,200,255,${1 - age / 1.6})`; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1] - S, 8 + age * Math.max(40, S * 7), 0, 6.2832); c.stroke(); }
     }
     else if (f.k === 'rain' || f.k === 'dry') { if (age < 2.5) { const wet = f.k === 'rain'; D.glow(c, q[0], q[1], Math.max(60, R * 0.4), wet ? '110,170,255' : '255,170,80', 0.5 * (1 - age / 2.5)); if (wet) { c.strokeStyle = `rgba(170,210,255,${0.7 * (1 - age / 2.5)})`; c.lineWidth = 2; c.beginPath(); for (let k = 0; k < 40; k++) { const a = k * 2.4 + f.t, rr = (k % 9) / 9 * Math.max(50, R * 0.32), x = q[0] + Math.cos(a) * rr, y = q[1] + Math.sin(a * 1.7) * rr * 0.6 + ((age * 260 + k * 31) % 90) - 60; c.moveTo(x, y); c.lineTo(x - 3, y + 14); } c.stroke(); } } }
+    else if (f.k === 'hero') {                                  // a hero moment: a flash and rays
+      if (age < 1.5) { const k = 1 - age / 1.5; D.glow(c, q[0], q[1] - S, Math.max(34, S * 7), '255,246,200', 0.95 * k); c.strokeStyle = `rgba(255,236,150,${k})`; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.628 + age * 0.6, r0 = S * 1.2 + age * S * 2, r1 = r0 + S * (2.2 + 1.2 * (i & 1)); c.moveTo(q[0] + Math.cos(a) * r0, q[1] - S + Math.sin(a) * r0); c.lineTo(q[0] + Math.cos(a) * r1, q[1] - S + Math.sin(a) * r1); } c.stroke(); }
+    }
+    else if (f.k === 'clash') { if (age < 0.6) { const k = 1 - age / 0.6; D.glow(c, q[0], q[1] - S * 0.6, Math.max(14, S * 3), '255,90,70', 0.8 * k); c.strokeStyle = `rgba(255,200,140,${k})`; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * 1.05 + f.t * 9, r0 = S * 0.7 + age * S * 3; c.moveTo(q[0] + Math.cos(a) * r0, q[1] - S * 0.6 + Math.sin(a) * r0); c.lineTo(q[0] + Math.cos(a) * (r0 + S * 1.1), q[1] - S * 0.6 + Math.sin(a) * (r0 + S * 1.1)); } c.stroke(); } }
+    else if (f.k === 'comet') { if (age < 2.4) { const k = age / 2.4, e = k * k, hx = q[0] + (1 - e) * W_ * 0.45, hy = q[1] - (1 - e) * H_ * 0.75; c.strokeStyle = 'rgba(255,214,150,0.8)'; c.lineWidth = Math.max(4, S * 0.9); c.lineCap = 'round'; c.beginPath(); c.moveTo(hx + W_ * 0.08 * (1 + e), hy - H_ * 0.14 * (1 + e)); c.lineTo(hx, hy); c.stroke(); D.glow(c, hx, hy, 34, '255,235,180', 0.95); D.glow(c, q[0], q[1], Math.max(20, S * 4) * k, '255,160,80', 0.3 * k); } }
+    else if (f.k === 'boom') { if (age < 1.6) { const k = 1 - age / 1.6; D.glow(c, q[0], q[1], Math.max(60, R * 0.34) * (0.4 + age), '255,190,110', 0.85 * k); c.strokeStyle = `rgba(255,230,190,${k})`; c.lineWidth = 4; c.beginPath(); c.arc(q[0], q[1], age * R * 0.16, 0, 6.2832); c.stroke(); } }
+    else if (f.k === 'plague') { if (age < 2.5) { const k = 1 - age / 2.5; D.glow(c, q[0], q[1], Math.max(50, R * 0.26), '120,235,90', 0.45 * k); } }
     else if (f.k === 'soul') { D.glow(c, q[0], q[1] - age * 34, Math.max(6, S * 1.6), '190,200,255', Math.max(0, 0.8 - age * 0.32)); }
     else if (age < 0.5) { D.glow(c, q[0], q[1], Math.max(30, R * 0.05), '255,240,190', 1 - age * 2); c.strokeStyle = '#fff6cc'; c.lineWidth = 3; c.beginPath(); let x = q[0], y = q[1]; c.moveTo(x, y); while (y > -20) { y -= 28; x += Math.sin(y * 3.7 + f.t) * 14; c.lineTo(x, y); } c.stroke(); }
   }
@@ -177,7 +184,7 @@ function onMind(m) {
   if (act === 'wave') return ['🤷'];
   if (act === 'heal') return ['🌿'];
   if (act === 'love') return ['❤️'];
-  if (act === 'sick') return ['🤢'];
+  if (act === 'sick' || m.sick > w.t) return ['🤢'];
   if (x[7] > 0.3 || x[8] > 0.3 || x[9] > 0.3) return ['❗'];
   if (m.recall) return ['', D.BERRY[m.recall.c]];
   if (x[25] > 0.35) return ['👀'];
@@ -279,13 +286,14 @@ function visit(p, id) {
   closePage(); closeMind();
   selId = m ? m.id : 0; follow = !!m; goTo(m ? m.p : p, R_NEAR()); renderCard(); if (m) hold();
 }
-const BIG = new Set(['evo', 'kind', 'season', 'first']);
+const BIG = new Set(['evo', 'kind', 'season', 'first', 'drama', 'fav']);
 function news() {
   if ($('intro').style.display === 'flex' || page || performance.now() - toastAt < 7000) return;
   const waiting = w.news.filter(n => n.t > newsSeen && n.kind !== 'life'); if (!waiting.length) return;
   const n = waiting.find(n => BIG.has(n.kind)) || waiting[waiting.length - 1];       // a first beats everyday news
   newsSeen = n.t;
   if (n.kind === 'evo' || n.kind === 'kind') { fanfare(); buzz([12, 40, 12]); }
+  else if (n.kind === 'drama' || n.kind === 'fav') buzz(n.kind === 'fav' ? [30, 50, 30] : [20, 40, 20]);
   toast(esc(n.text), n.kind === 'word' ? 4500 : 7500, n.p && n.kind !== 'word' ? n : null);
 }
 
@@ -294,12 +302,14 @@ let saidAt = 0, wordsShown = '', cardMin = store.get('motesx.card') === null ? i
 const O = (m, n) => m.mind.out[B.ACTS.indexOf(n)];
 function doing(m) {
   const act = w.t - m.actT < 2 ? m.act : null;
-  if (m.asleep) return m.roof ? 'Asleep in a hut.' : 'Asleep.';
+  if (m.asleep) return m.sick > w.t ? 'Asleep, sick with a fever.' : m.roof ? 'Asleep in a hut.' : 'Asleep.';
   if (m.drum > w.t) return 'Drumming by the fire.';
   const used = m.using && w.t - m.using.t < 1.6 ? m.using.k : null;
   if (used) return { spear: 'Fighting a prowler with a spear.', medicine: 'Tending a hurt friend.', basket: 'Using a basket.', raft: 'Pushing a raft out to sea.', lantern: 'Sending up a lantern.', stones: 'Raising a standing stone.', drum: 'Drumming by the fire.', wave: 'Swinging a tool at nothing.' }[used];
   if (m.dance > w.t) return 'Dancing.';
-  if (act) return { idea: 'Has just had an idea!', pick: 'Putting a berry by for later.', eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.' }[act] || 'Busy.';
+  if (act === 'hit' && m.foeAt && w.t - m.foeAt < 2) return 'Fighting a rival over berries.';
+  if (m.sick > w.t && !act) return 'Sick with a fever.';
+  if (act) return { idea: 'Has just had an idea!', pick: 'Putting a berry by for later.', eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.', heal: 'Tending a hurt friend.' }[act] || 'Busy.';
   const top = B.why(m.mind, Math.abs(O(m, 'turn')) > 0.35 ? B.ACTS.indexOf('turn') : B.ACTS.indexOf('walk'), 4);
   const names = [...new Set(top.map(x => x.name))];
   const has = k => names.some(n => n.startsWith(k));
@@ -321,6 +331,11 @@ const SKILL_WORD = { fire: 'fire', hut: 'homes', farm: 'planting', spear: 'spear
 // on the card, someone who knows a lot is shown with just the pictures so they do not fill the screen
 const skillChips = (m, short) => [...m.skills].map(k => `<span class="chip" title="${W.SKILLS[k]}">${SKILL_ICON[k]}${short && m.skills.size > 3 ? '' : ' ' + SKILL_WORD[k]}</span>`).join('');
 const handy = m => m.hits >= 4 && m.hits >= m.misses;
+const bondChips = m => {
+  const pr = m.pair && w.byId.get(m.pair), foe = m.foe && w.t - (m.foeAt || -1e9) < W.DAY * 2 && w.byId.get(m.foe);
+  return (pr ? `<span class="chip" style="border-color:#ff8fb8">💞 ${esc(pr.name)}</span>` : '') + (foe ? `<span class="chip" style="border-color:#ff6b5a">⚔️ rival: ${esc(foe.name)}</span>` : '')
+    + (m.heroic ? `<span class="chip" style="border-color:#ffd34d">🦸 ${m.heroic === 1 ? 'a hero' : m.heroic + ' heroic moments'}</span>` : '') + (m.sick > w.t ? '<span class="chip" style="border-color:#8bea5a">🤒 fever</span>' : '');
+};
 const starChip = m => m.mind.g.star ? '<span class="chip" style="border-color:#ffd34d">⭐ super mote</span>' : '';
 const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34d">🛠️ handy</span>' : '';
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
@@ -339,7 +354,7 @@ function renderCard() {
   const s = k => el.querySelector(`[data-s="${k}"]`);
   el.classList.toggle('min', cardMin); el.querySelector('[data-a="min"]').textContent = cardMin ? '▴' : '▾';
   s('sub').textContent = `${m.tribe ? m.tribe + '’s tribe · ' : ''}Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
-  const chips = starChip(m) + skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
+  const chips = starChip(m) + bondChips(m) + skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
   const fb = el.querySelector('[data-a="follow"]'); fb.textContent = follow ? '📍 Following' : '📍 Follow'; fb.classList.toggle('on', follow);
@@ -373,7 +388,7 @@ function renderWords() {
   const el = $('words');
   if (tool === 'drop') {
     el.style.display = 'block';
-    const html = `<p class="dim">What do you want to drop in? Then tap the ground.</p><div class="row three">${DROPS.map(d => `<button data-d="${d[0]}" class="${d[0] === dropKind ? 'on' : ''}">${d[1]} ${d[2]}</button>`).join('')}</div><p class="dim" style="margin:8px 0 0">${DROPS.find(d => d[0] === dropKind)[3]}.</p>`;
+    const html = `<p class="dim">What do you want to drop in? Then tap the ground.</p><div class="row three">${DROPS.map(d => `<button data-d="${d[0]}" class="${d[0] === dropKind ? 'on' : ''}">${d[1]} ${d[2]}</button>`).join('')}</div><p class="dim" style="margin:8px 0 0">${DROPS.find(d => d[0] === dropKind)[3]}.</p>${canUndo() ? '<button data-undo="1" style="margin-top:8px;width:100%;min-height:44px;font-size:15px">↶ Undo that drop</button>' : ''}`;
     if (html !== wordsShown) el.innerHTML = wordsShown = html; return;
   }
   if (tool !== 'speak') { el.style.display = 'none'; wordsShown = ''; return; }
@@ -399,12 +414,13 @@ function meant(k) {
   else if (k === 1) { const n = W.youWarn(w, p); tone(900, 60, 0.4, 'sawtooth', 0.08); toast(n ? `${n} heard “${word}” and then saw lightning. They are learning that it means danger.` : `Nobody close enough saw it. Say “${word}” nearer to them.`); }
   else { const n = W.youCall(w, p); tone(520, 780, 0.18, 'triangle', 0.07); toast(n ? `${n} heard “${word}” and are coming to you. Pet them when they arrive and it means come.` : `Nobody close enough heard it. Say “${word}” nearer to them.`); }
 }
-$('words').onclick = e => { const db = e.target.closest('[data-d]'); if (db) { dropKind = db.dataset.d; audio(); return renderWords(); } const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
+$('words').onclick = e => { if (e.target.closest('[data-undo]')) { if (canUndo()) { const n = W.youUndoDrop(w, lastDrop.undo); selId = 0; tone(700, 300, 0.2, 'sine', 0.06); buzz(14); toast(n === 1 ? 'Taken back. It never happened.' : `Taken back. ${n} gone, as if they never came.`); } lastDrop = null; wordsShown = ''; renderWords(); renderCard(); return; } const db = e.target.closest('[data-d]'); if (db) { dropKind = db.dataset.d; audio(); return renderWords(); } const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
 
 // ---------- tools and touch ----------
 const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.', drop: 'Pick what to drop in, then tap the ground.' };
 const DROPS = [['new', '👶', 'New life', 'Three strangers with fresh minds'], ['wild', '🌀', 'Wild one', 'A strange body and a big, odd brain'], ['super', '⭐', 'Super', 'A super mote: a giant brain, every gift, every idea']];
-let dropKind = 'new';
+let dropKind = 'new', lastDrop = null;
+const canUndo = () => lastDrop && performance.now() - lastDrop.at < 90000 && lastDrop.undo.ids.some(id => w.byId.has(id));
 function setTool(t) {
   lifting = 0;
   if (t === 'evo') { closeMind(); return openPage('evo'); }
@@ -437,6 +453,7 @@ function tap(sx, sy) {
   if (tool === 'speak') { speakAt(lastWord, p); return; }
   if (tool === 'drop') {
     const r = W.youDrop(w, p, dropKind), m = r.made[0]; if (r.full) return toast('The world is full. Wait for some to pass on.');
+    lastDrop = { undo: r.undo, at: performance.now() }; wordsShown = ''; renderWords();
     tone(520, 1040, 0.3, 'sine', 0.08); buzz([20, 30, 20]); if (dropKind === 'super') fanfare();
     if (dropKind === 'new') toast(`${r.made.length} strangers arrived: ${r.made.map(m => esc(m.name)).join(', ')}. Nobody has told them anything yet.`);
     else { const tr = B.traitList(m.mind.g.traits).map(t => t.name); toast(dropKind === 'super' ? `⭐ ${esc(m.name)} is here. ${m.mind.g.n} neurons, ${tr.length} body gifts, every idea.` : `${esc(m.name)} is here: ${m.mind.g.n} neurons${tr.length ? ', ' + tr.join(', ') : ''}.`, 6000); }
@@ -449,7 +466,7 @@ function tap(sx, sy) {
     else if (!store.get('motesx.hold')) { store.set('motesx.hold', '1'); toast('Tip: hold a person, then drag to move them.', 5000); }
   } else {
     const h = w.hunters.find(h => { const q = proj(at(h)); return Math.hypot(q[0] - sx, q[1] - sy) < 34; });
-    if (h) toast('A prowler. It hunts the people, and fears fire.');
+    if (h) toast(h.alpha ? `The alpha prowler. ${h.kills ? 'It has killed ' + h.kills + '. ' : ''}It does not fear fire, and it remembers who hurt it.` : 'A prowler. It hunts the people, and fears fire.');
     closeMind(); selId = 0; follow = false;
   }
   renderCard();
@@ -529,13 +546,14 @@ function dirScore(m) {
   if (m.drum > w.t || m.dance > w.t) s += 2;
   if (m.age < W.DAY * 0.3) s += 1.5; if (m.asleep) s -= 3;
   s += m.mind.g.n * 0.05;
-  for (const h of w.hunters) if (W.dist(h.p, m.p) < 0.06) { s += 4; break; }
+  for (const h of w.hunters) if (W.dist(h.p, m.p) < 0.06) { s += h.alpha ? 8 : 4; break; }
+  if (m.sick > w.t) s += 2; if (m.foeAt && w.t - m.foeAt < 4) s += 4; if (w.t - (m.heroAt ?? -99) < 8) s += 5;
   const seen = DIR.seen.get(m.id); if (seen && w.t - seen < 45) s -= 8;
   return s;
 }
 function dirCut() {
   const now = performance.now(); let pick = null, why = '';
-  const item = w.news.find(n => n.t > DIR.newsAt && w.t - n.t < 14 && n.id && w.byId.has(n.id) && (n.kind === 'evo' || n.kind === 'kind' || n.kind === 'event'));
+  const item = w.news.find(n => n.t > DIR.newsAt && w.t - n.t < 14 && n.id && w.byId.has(n.id) && (n.kind === 'evo' || n.kind === 'kind' || n.kind === 'event' || n.kind === 'drama' || n.kind === 'fav'));
   if (item) { DIR.newsAt = item.t; pick = w.byId.get(item.id); why = item.text; }
   else { let bs = -1e9; for (const m of w.people) { const s = dirScore(m); if (s > bs) { bs = s; pick = m; } } }
   if (!pick) return;
@@ -692,7 +710,7 @@ function charts() {
 const PAGE = {
   menu: () => `<button class="big" data-dir="1">🎬 Director mode<small>Sit back. The camera follows whatever is happening and says what it is.</small></button>
     <button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
-    <button class="big" data-p="shake">🎲 Shake things up<small>Prowlers, rain, drought, grove, turn the land</small></button>
+    <button class="big" data-p="shake">🎲 Shake things up<small>Prowlers, storms, comets, plague, rain, drought</small></button>
     <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
     <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
     <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
@@ -753,6 +771,10 @@ const PAGE = {
     <button class="big" data-shake="prey">🐺 Send prowlers<small>Two hungry prowlers arrive nearby. Who has a spear? Who runs? Who warns the others?</small></button>
     <button class="big" data-shake="land">🍂 Turn the land<small>A different berry turns poisonous right now, and nobody knows which.</small></button>
     <button class="big" data-shake="grove">🌳 Grow a grove<small>A new patch of the good berries sprouts here.</small></button>
+    <button class="big" data-shake="alpha">🐺 Send the alpha<small>One huge prowler. Fire does not scare it, and it goes after whoever hurts it. Only one at a time.</small></button>
+    <button class="big" data-shake="storm">⛈️ Storm<small>A few seconds of lightning all round, never on anyone. The bushes fill up.</small></button>
+    <button class="big" data-shake="comet">☄️ Comet<small>It lands right here in two seconds. A crater, the hurt, and everyone nearby is struck with ideas.</small></button>
+    <button class="big" data-shake="plague">☠️ Plague<small>A fever starts in three people and goes round. Medicine breaks it. Whoever gets better is safe for a while.</small></button>
     <button class="big" data-shake="rain">🌧️ Make it rain<small>Every bush here fills up, and they grow back fast for a while.</small></button>
     <button class="big" data-shake="dry">☀️ Drought<small>The bushes here wither and stay bare for a while. Who goes looking farther?</small></button>`,
   people: () => {
@@ -781,6 +803,7 @@ const PAGE = {
     <h4>DROP IN NEW LIFE</h4><p>Tap <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
     <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
     <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
+    <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Shake things up</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
     <h4>WEATHER AND BLESSINGS</h4><p>In <b>Shake things up</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
@@ -803,6 +826,10 @@ $('body').onclick = e => {
     const k = t.dataset.shake, here = cam.c.slice(); closePage(); fanfare(); buzz([20, 40, 20]);
     if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
     else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
+    else if (k === 'alpha') toast(W.youSendAlpha(w, here) ? 'The alpha prowler has come. Watch what it does.' : 'There is already an alpha prowler out there.');
+    else if (k === 'storm') { const n = W.youStorm(w, here); tone(120, 50, 1.4, 'sawtooth', 0.07); toast('A storm. Lightning, and the bushes fill up.'); }
+    else if (k === 'comet') { W.youComet(w, here); tone(900, 90, 2.3, 'sine', 0.05); toast('A comet is coming. Step back.'); }
+    else if (k === 'plague') { const n = W.youPlague(w, here); toast(n ? `A fever starts in ${plural(n, 'person', 'people')}. Watch it go round.` : 'Nobody is close enough to catch it. Go near some people.'); }
     else if (k === 'rain') { const n = W.youRain(w, here); toast(n ? `It rains. ${plural(n, 'bush', 'bushes')} fill up.` : 'It rains, but there are no bushes here.'); }
     else if (k === 'dry') { const n = W.youDrought(w, here); toast(n ? `Drought. ${plural(n, 'bush', 'bushes')} wither.` : 'Dry, but there are no bushes here.'); }
     else { const n = W.youGrove(w, here); toast(n ? 'A new grove has sprouted.' : 'There is no room for more here.'); }

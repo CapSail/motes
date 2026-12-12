@@ -21,6 +21,7 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Shake things up.** Send prowlers, turn the land so a different berry is poison, grow a grove, show someone an idea.
 - **Director mode.** Menu → 🎬. The camera follows the most interesting thing going on and captions it; touch the screen to look around.
 - **Hold and drag** a person to move them. **Rain** and **drought** in Shake things up; **heal** and **longer life** on the Gift page.
+- **Drama.** An alpha prowler (huge, fearless, holds grudges, grows with every kill) turns up once enough prowlers have been brought down, or you can send it. Hungry people from two camps at one bare grove shove each other and feuds are remembered. Pairs, heroes (saving a friend on the edge), a fever you can start, storms, comets. Star someone with ☆ and you are told when they are in trouble. Drops can be undone.
 - **Drop in new life.** The Drop tool puts three strangers, a wild one with odd bodies, or a gold-glowing super mote (giant brain, every gift, every idea) wherever you tap.
 - **Big brains win.** In a crowded world those who know more tend to have children first.
 - **Thoughts.** Come close and little bubbles show what is on their minds.

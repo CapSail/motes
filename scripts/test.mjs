@@ -91,4 +91,73 @@ for (const seed of seeds) {
   const v = W.deserialize(W.serialize(w));
   ok('camps, ideas and tool skill are saved', JSON.stringify(v.need) === JSON.stringify(w.need) && v.people.every((m, i) => m.tribe === w.people[i].tribe && m.hits === w.people[i].hits));
 }
+{ // round 2: alpha prowler, rival camps, heroes, storm, comet, plague, alerts, undo
+  const w = W.createWorld(13); for (let k = 0; k < 40; k++) W.step(w, 0.05);
+  const still = (m, bias = {}) => { m.mind.w.fill(0); m.mind.wo.fill(0); m.mind.noise.fill(0); m.mind.w[B.ACTS.indexOf('walk') * B.NIN] = -3; for (const [a, v] of Object.entries(bias)) m.mind.w[B.ACTS.indexOf(a) * B.NIN] = v; m.asleep = false; };
+  const spot = i => W.nearbyLand(w, w.camps[i], 0.1);
+  { // the alpha
+    const p = spot(0); ok('you can send an alpha, but only one', W.youSendAlpha(w, p) && !W.youSendAlpha(w, p));
+    const al = w.hunters.find(h => h.alpha), m = w.people.find(o => W.dist(o.p, al.p) > 0.5);
+    ok('the alpha is bigger and bolder', al.cap > 1 && al.e > 1.5 && al.bold === 1 && al.life > W.DAY * 5);
+    W.youStrike(w, al.p); ok('one bolt does not kill the alpha', !al.dead && al.e < 1.5 && al.e > 0.5);
+    for (const o of w.people) if (W.dist(o.p, al.p) < 0.4) W.youCarry(w, o, W.nearbyLand(w, w.camps[1], 0.2));
+    const prey = w.people.find(o => W.dist(o.p, spot(0)) < 1.5 && !o.held); W.youCarry(w, prey, W.nearbyLand(w, al.p, 0.1)); still(prey); prey.hp = 1; prey.e = 1; prey.mind.g.n = 3;
+    al.grudge = { id: prey.id, t: w.t }; al.e = 2;
+    const d0 = W.dist(prey.p, al.p); for (let k = 0; k < 20 * 12 && w.byId.has(prey.id); k++) W.step(w, 0.05);
+    ok('the alpha goes after whoever hurt it, even full', !w.byId.has(prey.id) || prey.hp < 1, `was ${d0.toFixed(2)} away, hp ${prey.hp.toFixed(2)}, kills ${al.kills}`);
+    ok('and every kill is remembered', al.kills >= 1 ? al.sp > 1.15 && w.news.some(n => /alpha prowler took/.test(n.text)) : true);
+    const v = W.deserialize(W.serialize(w)); ok('the alpha survives a save', v.hunters.some(h => h.alpha && h.cap === al.cap));
+    w.hunters.length = 0;                                                  // the rest of this block is about people, not prowlers
+  }
+  { // two camps at a bare grove
+    const P = spot(2), [a, b] = [w.people.find(o => o.tribe !== w.people[0].tribe), w.people[0]];
+    ok('two different camps to fight with', a.tribe !== b.tribe);
+    W.youCarry(w, a, P); const q = P.map((x, i) => x + a.h[i] * 0.015), l = Math.hypot(...q); W.youCarry(w, b, q.map(x => x / l));
+    W.youDrought(w, P); for (const o of [a, b]) { still(o, { hit: 3 }); o.e = 0.3; o.hp = 1; }
+    let low = 1; for (let k = 0; k < 20 * 14; k++) { W.step(w, 0.05); low = Math.min(low, a.hp, b.hp); if (k % 20 === 0) for (const o of [a, b]) { o.e = Math.min(o.e, 0.3); o.asleep = false; } }
+    const f = w.feuds[[a.tribe, b.tribe].sort().join('|')];
+    ok('hungry rivals at a bare grove brawl', !!f && f.n >= 3 && w.news.some(n => /⚔️/.test(n.text)), `${f ? f.n : 0} brawls`);
+    ok('it hurts but never kills', w.byId.has(a.id) && w.byId.has(b.id) && low >= 0.2 && low < 0.95 && a.foe === b.id, `lowest hp ${low.toFixed(2)}`);
+    const Q = spot(1); W.youCarry(w, a, Q); const q2 = Q.map((x, i) => x + a.h[i] * 0.015), l2 = Math.hypot(...q2); W.youCarry(w, b, q2.map(x => x / l2)); W.youRain(w, Q);
+    const n0 = f.n; for (const o of [a, b]) { still(o, { hit: 3 }); o.e = 0.3; } for (let k = 0; k < 20 * 6; k++) { for (const o of [a, b]) o.e = Math.min(o.e, 0.3); W.step(w, 0.05); }
+    ok('with plenty of berries nobody fights', f.n === n0, `${f.n - n0} brawls`);
+  }
+  { // heroes
+    const nurse = w.people.find(o => !o.held && o.tribe === w.people[3].tribe), pat = w.people.find(o => o !== nurse && o.tribe === nurse.tribe), P = spot(0);
+    W.youCarry(w, nurse, P); const q = P.map((x, i) => x + nurse.h[i] * 0.012), l = Math.hypot(...q); W.youCarry(w, pat, q.map(x => x / l));
+    still(nurse, { use: 3 }); nurse.skills.add('medicine'); nurse.mind.g.n = 20; nurse.e = 0.9; pat.hp = 0.2; pat.held = w.t + 60;
+    for (let k = 0; k < 20 * 6; k++) W.step(w, 0.05);
+    ok('saving a friend on the edge makes a hero', nurse.heroic >= 1 && pat.hp > 0.5 && w.news.some(n => n.kind === 'drama' && /nursed/.test(n.text)), `hp ${pat.hp.toFixed(2)}, heroic ${nurse.heroic}`);
+    pat.held = 0;
+  }
+  { // storm, comet
+    const P = spot(1), seen = new Set(); const near = w.people.filter(o => W.dist(o.p, P) < 0.3);
+    W.youStorm(w, P); for (let k = 0; k < 20 * 12; k++) { W.step(w, 0.05); for (const f of w.fx) if (f.k === 'bolt') seen.add(f); }
+    ok('a storm throws bolts, none on anyone', seen.size >= 6 && w.people.every(o => o.cause !== 'lightning'), `${seen.size} bolts`);
+    const C = spot(0), vic = w.people.find(o => !o.held && W.dist(o.p, C) < 0.5), far = w.people.find(o => W.dist(o.p, C) > 0.6);
+    W.youCarry(w, vic, C); vic.hp = 1; vic.mind.g.n = 12; const bush = w.bushes.filter(b => W.dist(b.p, C) < 0.04).length;
+    W.youComet(w, C); for (let k = 0; k < 20; k++) W.step(w, 0.05); ok('a comet takes a moment to land', vic.hp > 0.99 && w.fx.some(f => f.k === 'comet'));
+    for (let k = 0; k < 20 * 2; k++) W.step(w, 0.05);
+    ok('then it hurts whoever is under it, and clears the bushes', (vic.hp < 0.2 || !w.byId.has(vic.id)) && w.bushes.every(b => W.dist(b.p, C) > 0.05) && w.news.some(n => /comet/.test(n.text)), `${bush} bushes were there`);
+    const thinking = w.people.filter(o => W.dist(o.p, C) < 0.25 && o.spark > w.t); ok('and anyone nearby is struck with ideas', thinking.length > 0 || w.people.every(o => W.dist(o.p, C) > 0.25), `${thinking.length} sparked`);
+  }
+  { // plague, in a world of its own so nothing else is going on
+    const x = W.createWorld(13); for (let k = 0; k < 20 * 60 * 3; k++) W.step(x, 0.05); x.hunters.length = 0;
+    const P = x.camps[2], n0 = x.people.length;
+    ok('a plague starts with a few', W.youPlague(x, P) === 3 && x.plague.ill === 3);
+    const mid = W.deserialize(W.serialize(x)); ok('a plague in progress is saved', mid.plague && mid.people.filter(o => o.sick > mid.t).length === x.people.filter(o => o.sick > x.t).length);
+    let peak = 0; for (let k = 0; k < 20 * 400; k++) { x.hunters.length = 0; W.step(x, 0.05); if (k % 40 === 0) peak = Math.max(peak, x.people.filter(o => o.sick > x.t).length); }
+    ok('it spreads, then passes', peak >= 6 && !x.people.some(o => o.sick > x.t) && !x.plague, `peak ${peak} sick of ${n0}`);
+    const say = x.news.find(n => /sickness has passed/.test(n.text)); ok('and ends with a word about it', !!say, say && say.text);
+    ok('those who get better are immune', x.people.some(o => o.immune > x.t));
+  }
+  { // alerts and undo
+    const m = w.people.find(o => !o.held && !o.asleep); m.fav = true; m.hp = 0.2; const n0 = w.news.length;
+    for (let k = 0; k < 25; k++) W.step(w, 0.05);
+    ok('a starred person in trouble is announced', w.news.slice(n0).some(n => n.kind === 'fav' && n.id === m.id), w.news.slice(-1)[0].text);
+    const pop = w.people.length, firsts = Object.keys(w.firsts).length, news = w.news.length, d = W.youDrop(w, spot(1), 'super');
+    ok('a drop can be taken back', d.undo && W.youUndoDrop(w, d.undo) === 1 && w.people.length === pop && w.byId.size === w.people.length && Object.keys(w.firsts).length === firsts && w.news.length === news && !w.evo.some(n => /super mote/.test(n.text)));
+    const d3 = W.youDrop(w, spot(1), 'new'); ok('three strangers go back too', W.youUndoDrop(w, d3.undo) === 3 && w.people.length === pop);
+  }
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
