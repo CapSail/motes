@@ -40,15 +40,14 @@ for (const seed of seeds) {
   const m = w.people[0], to = W.nearbyLand(w, w.camps[2], 0.1);
   ok('you can carry someone', W.youCarry(w, m, to) && W.dist(m.p, to) < 1e-9);
   const v = W.deserialize(W.serialize(w));
-  ok('ideas and memories are saved', v.people.some(m => m.skills.size > 3) && v.people.some(m => m.mem.length) && v.stones.length === w.stones.length);
+  ok('ideas and memories are saved', v.people.reduce((a, m) => a + m.skills.size, 0) === w.people.reduce((a, m) => a + m.skills.size, 0) && w.people.some(m => m.skills.size >= 2) && v.people.some(m => m.mem.length) && v.stones.length === w.stones.length);
 }
 { // tools are used when the network says so, shelter and families, and the things you can do to them
   const w = W.createWorld(11); for (let k = 0; k < 40; k++) W.step(w, 0.05);
-  const U = B.USEI * B.NIN, far = [W.nearbyLand(w, w.camps[0], 0.12), W.nearbyLand(w, w.camps[0], 0.12), W.nearbyLand(w, w.camps[0], 0.12)];
+  const U = B.USEI * B.NIN, far = [W.nearbyLand(w, w.camps[0], 0.1), W.nearbyLand(w, w.camps[1], 0.1), W.nearbyLand(w, w.camps[2], 0.1)];
   const [a, b, c] = w.people.slice(0, 3);
-  const set = (m, p, bias) => { W.youCarry(w, m, p); m.skills.add('spear'); m.skills.add('medicine'); m.mind.g.n = 20; m.e = 0.9; m.mind.wo.fill(0); for (let i = 0; i < B.NIN; i++) m.mind.w[U + i] = 0; m.mind.w[U] = bias; m.mind.noise.fill(0); };
+  const set = (m, p, bias) => { W.youCarry(w, m, p); m.skills.add('spear'); m.skills.add('medicine'); m.mind.g.n = 20; m.e = 0.9; m.mind.wo.fill(0); for (let i = 0; i < B.NIN; i++) m.mind.w[U + i] = 0; m.mind.w[U] = bias; m.mind.noise.fill(0); m.mind.w[B.ACTS.indexOf('sleep') * B.NIN + B.SENSES.indexOf('sleepy')] = 0; m.mind.w[B.ACTS.indexOf('sleep') * B.NIN + B.SENSES.indexOf('night')] = 0; };
   set(a, far[0], 3); set(b, far[1], -3); set(c, far[2], 3);
-  for (let k = 0; k < 300 && !(W.light(w, a.p) > 0.3 && W.light(w, b.p) > 0.3 && W.light(w, c.p) > 0.3); k++) w.t += 1;      // it is dark, they would be asleep: wait for daylight
   for (const [m, d] of [[a, 0.02], [b, 0.02]]) { const q = m.p.map((v, i) => v + m.h[i] * d), l = Math.hypot(...q); w.hunters.push({ id: w.nextId++, p: q.map(v => v / l), h: m.h.slice(), v: 0, e: 0.75, age: 0, life: 600, walk: 0, bred: -99, sp: 1, sight: 1, bold: 0.4 }); }
   const e0 = [a.e, b.e, c.e];
   for (let k = 0; k < 40; k++) { W.step(w, 0.05); }
@@ -207,5 +206,16 @@ for (const seed of seeds) {
   ok('people are stopped by the wall everywhere except the gate', blocked > tries * 0.6 && through > 0 && through < tries * 0.4, `${blocked} stopped, ${through} came through the gate`);
   const t = { kind: 'totem', p: c.slice(), tribe: 'T', need: { wood: 1, stone: 1 }, have: { wood: 1, stone: 1 }, by: [], done: true, t0: 0 }; w.works = [t]; W.rebuildSolids(w);
   const tg = (() => { const u = [c[1] * 0 - c[2] * 1, c[2] * 0 - c[0] * 0, c[0] * 1 - c[1] * 0], l = Math.hypot(...u); return u.map(x => x / l); })(), at = r => { const q = c.map((x, i) => x + tg[i] * r), l = Math.hypot(...q); return q.map(x => x / l); }; const near = W.stopAt(w, at(0.02), at(0.001)); ok('a totem is solid', d(near, c) >= 0.0065, d(near, c).toFixed(4));
+}
+{ // they see fences and gates, and feel tired in the dark: all as inputs
+  const w = W.createWorld(5); for (let k = 0; k < 40; k++) W.step(w, 0.05); w.hunters.length = 0;
+  const c = w.camps[0], o = { kind: 'wall', p: c.slice(), tribe: 'T', hue: 100, need: { wood: 6, stone: 2 }, have: { wood: 6, stone: 2 }, by: [], done: true, t0: 0 };
+  w.works.push(o); W.rebuildSolids(w); const F = W.FENCE.wall, ps = W.fencePosts(o), post = ps[Math.floor(ps.length / 2)].p, u = post.map((x, j) => x - c[j]), l = Math.hypot(...u);
+  const m = w.people[0], q = c.map((x, j) => x + u[j] / l * (F.r + 0.012)), n = Math.hypot(...q); m.p = q.map(x => x / n);
+  const toC = c.map((x, j) => x - m.p[j]), kk = toC[0] * m.p[0] + toC[1] * m.p[1] + toC[2] * m.p[2], hh = toC.map((x, j) => x - kk * m.p[j]), hl = Math.hypot(...hh); m.h = hh.map(x => x / hl); m.asleep = false; W.step(w, 0.05);
+  const x = m.mind.in, i0 = B.SENSES.indexOf('fence left'), g0 = B.SENSES.indexOf('gate left');
+  ok('facing a wall, they see the fence ahead', x[i0 + 1] > 0.3, x[i0 + 1].toFixed(2));
+  ok('and they see where the gate is', x[g0] + x[g0 + 1] + x[g0 + 2] > 0.3, [x[g0], x[g0 + 1], x[g0 + 2]].map(v => v.toFixed(2)).join(' '));
+  ok('tired is a sense that is high in the dark and zero by day', (() => { let hi = 0, lo = 1; const sl = B.SENSES.indexOf('sleepy'); for (let k = 0; k < 150; k++) { w.t += 1; W.step(w, 0.05); const v = m.mind.in[sl]; hi = Math.max(hi, v); lo = Math.min(lo, v); } return hi > 0.8 && lo < 0.05; })());
 }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

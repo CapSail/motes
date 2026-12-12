@@ -1,6 +1,6 @@
 // A small round world. Everything lives on the surface of a sphere: a position is a unit vector, a heading is a unit
 // vector lying flat on the ground. No screen code here, so the whole world can be run and tested on its own.
-import { NIN, NOUT, INSTINCT5, ACTS, USEI, USE_BASE, SENSES, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
+import { NIN, NOUT, INSTINCT5, INSTINCT6, ACTS, USEI, USE_BASE, SENSES, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
 
 export const DAY = 150, MAXP = 130, MAXH = 7, SEA = 0;
 const SIGHT = 0.16, REACH = 0.017, HEAR = 0.22;
@@ -213,6 +213,18 @@ export function fencePosts(o) {
   const [e1, e2] = basis(o.p), g = gateAt(o), out = [];
   for (let i = 0; i < f.n; i++) { const a = i / f.n * TAU2; if (angDiff(a, g) < f.gate) continue; out.push({ a, p: norm([o.p[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * f.r, o.p[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * f.r, o.p[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * f.r]) }); }
   return out;
+}
+const ringPoint = (o, a) => norm([o.p[0] + (o.e1[0] * Math.cos(a) + o.e2[0] * Math.sin(a)) * o.r, o.p[1] + (o.e1[1] * Math.cos(a) + o.e2[1] * Math.sin(a)) * o.r, o.p[2] + (o.e1[2] * Math.cos(a) + o.e2[2] * Math.sin(a)) * o.r]);
+// what a person sees of the fences about them: the nearest bit of fence, and where the gate is
+function seeFences(w, m, x) {
+  if (!w.solids || !w.solids.length) return;
+  for (const o of w.solids) {
+    const d = dist(o.p, m.p); if (d > (o.disc ? 0.06 : o.r + 0.06)) continue;
+    if (o.disc) { sector(x, 39, m, o.p, clamp(1 - d / 0.05, 0, 1)); continue; }
+    const v = [m.p[0] - o.p[0], m.p[1] - o.p[1], m.p[2] - o.p[2]], a = (Math.atan2(dot(v, o.e2), dot(v, o.e1)) + TAU2) % TAU2, near = clamp(1 - Math.abs(d - o.r) / 0.05, 0, 1);
+    if (angDiff(a, o.g) >= o.gate) sector(x, 39, m, ringPoint(o, a), near);
+    sector(x, 42, m, ringPoint(o, o.g), near * 0.9);
+  }
 }
 export function rebuildSolids(w) {
   w.solids = [];
@@ -680,6 +692,8 @@ function senses(w, m, G) {
   if (drive > 0.02) around(G.finds, m.p, see * 1.6, (f, d) => { if (f.gone) return; sector(x, 35, m, f.p, drive * (1 - d / (see * 1.6)) * 1.6); if (d < REACH * 1.4 && (!find || d < dist(find.p, m.p))) find = f; });
   if (m.busyT === undefined) m.busyT = w.t;
   x[38] = m.asleep || m.e < 0.45 ? 0 : clamp((w.t - m.busyT) / (DAY * 0.25), 0, 1) * (1 - night);
+  seeFences(w, m, x);
+  x[45] = clamp(night * 1.4 - 0.15, 0, 1) * (m.e > 0.3 ? 1 : 0.4) * 1.3;                 // tired, once it is dark
   recall(w, m, x);
   x[22] = ready(w, m) ? 1 : 0; x[23] = m.carry ? 1 : 0;
   if (w.you && w.t - w.you.t < 14 && dist(w.you.p, m.p) < HEAR * 1.5 && m.yours > 0.05) { const [f, s] = bearing(m, w.you.p); x[24] = s * m.yours; x[25] = m.yours; }
@@ -806,9 +820,7 @@ function liveOne(w, m, dt, G) {
   const s = senses(w, m, G), out = think(m.mind, r);
   const O = n => out[ACTS.indexOf(n)];
   const wasAsleep = m.asleep;
-  // when it gets dark they get tired, whatever else is on their minds (brains still decide the rest)
-  const tired = clamp(s.night * 1.4 - 0.15, 0, 1) * (m.e > 0.3 ? 1 : 0.4) * 1.3;
-  m.asleep = O('sleep') + tired > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
+  m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
   const g = m.mind.g, swims = has(g, 'swim') || !!m.raft, cold = (Math.abs(m.p[1]) > 0.72 || m.alt > 0.34) && !m.roof;
   const cost = (g.star ? 0.35 : 1) * (1 + 0.008 * (g.n - 3)) * (has(g, 'wings') ? 1.1 : 1) * (has(g, 'far') ? 1.06 : 1) * (has(g, 'spikes') ? 1.05 : 1) * (has(g, 'glow') ? 1.04 : 1) * (has(g, 'night') ? 1.03 : 1) * (swims ? 1.03 : 1) * (has(g, 'fur') ? (cold ? 1 : 1.04) : cold ? 1.5 : 1);
   m.e -= dt / DAY * (m.asleep ? (m.roof ? 0.12 : 0.18) : 0.5) * (0.6 + 0.4 * g.size * g.speed) * cost;
@@ -1098,7 +1110,7 @@ export function dialects(w) {
 // ---------- keeping it ----------
 const r3 = v => Math.round(v * 1000) / 1000, arr = a => Array.from(a, r3);
 export function serialize(w) {
-  return JSON.stringify({ v: 5, need: w.need, splitAt: w.splitAt, feuds: w.feuds, slain: w.slain, alphaAt: w.alphaAt, alphaSlain: w.alphaSlain, plague: w.plague, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
+  return JSON.stringify({ v: 6, need: w.need, splitAt: w.splitAt, feuds: w.feuds, slain: w.slain, alphaAt: w.alphaAt, alphaSlain: w.alphaSlain, plague: w.plague, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
     bushes: w.bushes.map(b => [...arr(b.p), b.c, b.n, b.tree ? 1 : 0, r3(b.size), b.sea ? 1 : 0, b.garden ? 1 : 0]), works: w.works, rocks: w.rocks.map(r => ({ p: r.p.map(r3), n: r.n })), finds: w.finds.filter(f => !f.gone), workAt: w.workAt, findAt: w.findAt, huts: w.huts, fires: w.fires, hunters: w.hunters,
     people: w.people.map(m => { const g = m.mind.g; return { ...m, goal: undefined, job: undefined, recall: null, drum: 0, dance: 0, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
       g: { ...g, w: packBorn(g) }, w: pack(m.mind.w), wo: pack(m.mind.wo), q: arr(m.mind.q), lex: arr(m.mind.lex) }; }) });
@@ -1119,6 +1131,7 @@ const nudge = (w, v) => {
   if (v < 3) { w[0 * NIN + 26] = 1; w[1 * NIN + 27] = 0.4; }
   if (v < 4) for (const [s, val] of USE_BASE) w[USEI * NIN + SENSES.indexOf(s)] = s === 'always' ? val : val * 1.15;
   if (v < 5) for (const [s, a, val] of INSTINCT5) w[ACTS.indexOf(a) * NIN + SENSES.indexOf(s)] += val;
+  if (v < 6) for (const [s, a, val] of INSTINCT6) w[ACTS.indexOf(a) * NIN + SENSES.indexOf(s)] += val;
   return w;
 };
 // worlds made by the very first release had a fixed twelve neurons: move them into the new shape
@@ -1129,12 +1142,12 @@ function oldBrain(flat) {
   return w;
 }
 export function deserialize(str) {
-  const d = JSON.parse(str); if (![1, 2, 3, 4, 5].includes(d.v)) throw new Error('not a world');
+  const d = JSON.parse(str); if (![1, 2, 3, 4, 5, 6].includes(d.v)) throw new Error('not a world');
   const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, talk: {}, talkAt: 0, stones: [], splitAt: -1e9, feuds: {}, slain: 0, works: [], workAt: {}, findAt: 0, ...d, byId: new Map(), drops: [], voices: [], fx: [], lanterns: [], you: null };
   for (const k of Object.keys(w.firsts)) if (/^w\d:/.test(k)) delete w.firsts[k];   // earlier worlds kept one note per word forever
   w.bushes = d.bushes.map(a => ({ p: [a[0], a[1], a[2]], c: a[3], n: a[4], t: 0, tree: !!a[5], size: a[6], sea: !!a[7], garden: !!a[8] }));
   w.people = d.people.map(o => {
-    const early = d.v < 5, nIn = d.v === 4 ? 30 : d.v === 3 ? 28 : 26, born = old ? oldBrain(o.g.w) : unpack(o.g.w);
+    const early = d.v < 6, nIn = d.v === 5 ? 39 : d.v === 4 ? 30 : d.v === 3 ? 28 : 26, born = old ? oldBrain(o.g.w) : unpack(o.g.w);
     const g = { ...o.g, ...(old ? { n: 12, traits: 0 } : null), w: early ? nudge(widen(born, nIn), d.v) : born }, mind = newMind(g, () => 0.5);
     const now = old ? o.w : unpack(o.w); mind.w.set(early ? nudge(widen(now, nIn), d.v).subarray(0, SKIP) : now); if (!old) mind.wo.set(unpack(o.wo)); mind.q.set(o.q); mind.lex.set(o.lex);
     const m = { mem: [], stash: 0, recall: null, hits: 0, misses: 0, ...o, mind, friends: new Map(o.friends), skills: new Set(o.skills) }; delete m.g; delete m.w; delete m.wo; delete m.q; delete m.lex;
