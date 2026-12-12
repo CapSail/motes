@@ -19,6 +19,8 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Using them is up to the brain.** A new output, "use a tool", is decided by each person's own network. Some reach for the spear at exactly the right moment, some wave it at nothing and tire themselves out. Children are born with their parents' guesses. The Mind sheet shows what makes each one reach, and the handy ones get a badge.
 - **Shelter and families.** A roof keeps off the cold and the teeth and helps you sleep. Children stay by their parents until grown, then go off with their brothers and sisters to found a camp or join a small one.
 - **Shake things up.** Send prowlers, turn the land so a different berry is poison, grow a grove, show someone an idea.
+- **Director mode.** Menu → 🎬. The camera follows the most interesting thing going on and captions it; touch the screen to look around.
+- **Hold and drag** a person to move them. **Rain** and **drought** in Shake things up; **heal** and **longer life** on the Gift page.
 - **Drop in new life.** The Drop tool puts three strangers, a wild one with odd bodies, or a gold-glowing super mote (giant brain, every gift, every idea) wherever you tap.
 - **Big brains win.** In a crowded world those who know more tend to have children first.
 - **Thoughts.** Come close and little bubbles show what is on their minds.

@@ -72,6 +72,17 @@ for (const seed of seeds) {
     w.people.length < 130 + W.DROP_ROOM || console.log('(full)'); for (let k = 0; k < 20; k++) W.youDrop(w, w.camps[2], 'new');
     ok('the world has a ceiling for drops', w.people.length <= 130 + W.DROP_ROOM + 2);
   }
+  {
+    const c = w.camps[w.camps.length - 1], near = w.bushes.filter(b => !b.tree && W.dist(b.p, c) < 0.3);
+    W.youDrought(w, c); ok('drought strips the bushes', near.length > 0 && near.every(b => b.n === 0));
+    for (let k = 0; k < 20 * 30; k++) W.step(w, 0.05); ok('and they stay bare for a while', near.every(b => b.n === 0));
+    W.youRain(w, c); ok('rain fills them again', near.every(b => b.n === 3));
+    const v = w.people[5], hp0 = v.life; v.hp = 0.2; v.e = 0.1; W.youGift(w, v, 'heal'); W.youGift(w, v, 'life');
+    ok('blessings heal, feed and lengthen life', v.hp === 1 && v.e === 1 && v.life > hp0 + W.DAY * 2.9);
+    const far = w.camps[0], ok1 = W.youDrag(w, v, far); const at = v.p.slice(); for (let k = 0; k < 10; k++) W.step(w, 0.05);
+    ok('held people stay in your hand', ok1 && v.p.every((x, i) => Math.abs(x - at[i]) < 1e-9));
+    for (let k = 0; k < 20 * 3; k++) W.step(w, 0.05); ok('and walk off again once let go', v.p.some((x, i) => Math.abs(x - at[i]) > 1e-6));
+  }
   const pop = w.people.length, p0 = w.camps[1]; W.youSay(w, 3, p0); const hearers = W.youWarn(w, p0), called = W.youCall(w, p0);
   ok('a warning bolt lands near them, never on them', w.people.length >= pop - 0 && hearers >= 0 && called >= 0);
   for (let k = 0; k < 20 * 1200; k++) W.step(w, 0.05);

@@ -71,6 +71,10 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 #install .row2{display:flex;gap:8px;margin-top:8px}
 #install .row2 button{min-height:44px;padding:6px 16px;font-size:14px}
 #install .x{min-width:44px;min-height:44px;padding:0;border-radius:22px;background:transparent;border-color:transparent;color:var(--soft);font-size:18px;flex:none}
+#cap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 10px);width:min(460px,96vw);display:none;align-items:center;gap:10px;padding:8px 8px 8px 16px;z-index:4;font-size:15px;line-height:1.35}
+#cap span{flex:1;min-width:0}
+#cap button{min-height:44px;padding:4px 14px;font-size:14px;flex:none}
+body.dir #dock,body.dir #words,body.dir #card{display:none!important}
 #toast .go{min-height:36px;padding:4px 18px;margin-top:6px;font-size:14px}
 #intro{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:12vh 24px calc(8vh + env(safe-area-inset-bottom));z-index:8;background:linear-gradient(#04050bcc,#04050b00 34%,#04050b00 62%,#04050bdd)}
 #intro h1{margin:0;font-size:min(17vw,76px);letter-spacing:.1em;font-weight:800;background:linear-gradient(180deg,#fff,#a99bff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -119,6 +123,7 @@ label.chk input{width:22px;height:22px}
 <div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bMenu" aria-label="Menu">☰</button></div>
 <div id="toast" class="glass"></div>
 <div id="install" class="glass"></div>
+<div id="cap" class="glass"><span id="capText"></span><button id="capStop">✕ Stop</button></div>
 <div id="words" class="glass"></div>
 <div id="card" class="glass"></div>
 <div id="dock" class="glass">

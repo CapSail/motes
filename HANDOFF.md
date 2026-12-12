@@ -416,3 +416,9 @@ then "are gathering and shelter properly working? can families stick together, f
 
 ## 2026-12-11 night: Drop tool (new life, wild ones, super motes)
 - New dock tool 🐣 Drop (7th button; dock tightened under 420 px). Pick New life / Wild one / Super, tap ground. `W.youDrop(w,p,kind)` in world.js: new = 3 strangers (fresh n 2-4 brains, one tribe), wild = n 6-14 random brain + 2-4 random bodies, super = breed of the best living mind with n >= 20 (max 32), all 8 body traits, size 1.4, learn 2, double life, knows every idea that fits + fire/hut/farm, `g.star = 1` (saved, gold aura in draw.js, ⭐ chip). Star motes burn food at 0.35x or they starved in tests. Drops allowed up to MAXP + DROP_ROOM (12). Tests added in scripts/test.mjs. sw cache motes-x-7.
+
+## 2026-12-11 late: round 1 of "more drama" (director, drag, weather, blessings)
+- Director mode (menu → 🎬): app.js `DIR`, `dirScore/dirCut/dirTick/dirStart/dirStop`. Scores people by recent act, tool use, hurt/starving, star/fav, hunters near, new news items with an id; avoids repeats for 45 s; caption bar `#cap` replaces dock/card (`body.dir`). Touch pauses it 9 s.
+- Hold (420 ms) a person in Look tool, then drag: `startDrag/dragTo/endDrag`, `W.youDrag` sets `m.held` so liveOne skips them; frame loop refreshes held. Fixed a bug I introduced mid-way where taps were swallowed (pointerdown else-branch).
+- `W.youRain/youDrought` (w.wet/w.dry transient, not saved; bushes grow 3x or not at all within 0.35 for 0.8 day), Shake page buttons. Gift page: BLESS THEM (heal, long life) via `youGift` keys 'heal'/'life'. sw cache motes-x-8.
+- NOT done yet (round 2): alpha prowler, rival camps, pairs/rivalries with names, hero moments, storm/comet/plague, favourites alerts, undo for drops, radial long-press menu (drag replaced it).

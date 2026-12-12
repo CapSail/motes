@@ -142,6 +142,7 @@ function draw(t) {
     if (f.k === 'idea' || f.k === 'lift') {                    // a new thought: it rings out
       if (age < 1.6) { const gold = f.k === 'idea'; D.glow(c, q[0], q[1] - S, Math.max(20, S * 5), gold ? '255,220,100' : '170,190,255', 0.9 * (1 - age / 1.6)); c.strokeStyle = gold ? `rgba(255,220,100,${1 - age / 1.6})` : `rgba(190,200,255,${1 - age / 1.6})`; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1] - S, 8 + age * Math.max(40, S * 7), 0, 6.2832); c.stroke(); }
     }
+    else if (f.k === 'rain' || f.k === 'dry') { if (age < 2.5) { const wet = f.k === 'rain'; D.glow(c, q[0], q[1], Math.max(60, R * 0.4), wet ? '110,170,255' : '255,170,80', 0.5 * (1 - age / 2.5)); if (wet) { c.strokeStyle = `rgba(170,210,255,${0.7 * (1 - age / 2.5)})`; c.lineWidth = 2; c.beginPath(); for (let k = 0; k < 40; k++) { const a = k * 2.4 + f.t, rr = (k % 9) / 9 * Math.max(50, R * 0.32), x = q[0] + Math.cos(a) * rr, y = q[1] + Math.sin(a * 1.7) * rr * 0.6 + ((age * 260 + k * 31) % 90) - 60; c.moveTo(x, y); c.lineTo(x - 3, y + 14); } c.stroke(); } } }
     else if (f.k === 'soul') { D.glow(c, q[0], q[1] - age * 34, Math.max(6, S * 1.6), '190,200,255', Math.max(0, 0.8 - age * 0.32)); }
     else if (age < 0.5) { D.glow(c, q[0], q[1], Math.max(30, R * 0.05), '255,240,190', 1 - age * 2); c.strokeStyle = '#fff6cc'; c.lineWidth = 3; c.beginPath(); let x = q[0], y = q[1]; c.moveTo(x, y); while (y > -20) { y -= 28; x += Math.sin(y * 3.7 + f.t) * 14; c.lineTo(x, y); } c.stroke(); }
   }
@@ -417,6 +418,11 @@ function setTool(t) {
 }
 $('dock').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { audio(); setTool(b.dataset.t); } };
 
+function personAt(sx, sy) {
+  let best = null, bd = Math.max(30, cam.R * 0.011);
+  for (const m of w.people) { const q = proj(at(m)); if (q[2] < 0.2) continue; const d = Math.hypot(q[0] - sx, q[1] - cam.R * 0.006 - sy); if (d < bd) { bd = d; best = m; } }
+  return best;
+}
 function tap(sx, sy) {
   const p = unproj(sx, sy); if (!p) return;
   if (lifting) {
@@ -436,11 +442,11 @@ function tap(sx, sy) {
     else { const tr = B.traitList(m.mind.g.traits).map(t => t.name); toast(dropKind === 'super' ? `⭐ ${esc(m.name)} is here. ${m.mind.g.n} neurons, ${tr.length} body gifts, every idea.` : `${esc(m.name)} is here: ${m.mind.g.n} neurons${tr.length ? ', ' + tr.join(', ') : ''}.`, 6000); }
     selId = m.id; renderCard(); return;
   }
-  let best = null, bd = Math.max(30, cam.R * 0.011);
-  for (const m of w.people) { const q = proj(at(m)); if (q[2] < 0.2) continue; const d = Math.hypot(q[0] - sx, q[1] - cam.R * 0.006 - sy); if (d < bd) { bd = d; best = m; } }
+  const best = personAt(sx, sy);
   if (best) {
     selId = best.id; hold(); tone(500, 760, 0.08, 'triangle', 0.05); if (follow || mindOpen) { follow = true; cam.goalC = best.p; }
     if (mindOpen) showMind(); else if (!store.get('motesx.mind')) toast('Tap <b>Mind</b> to see inside their head.');
+    else if (!store.get('motesx.hold')) { store.set('motesx.hold', '1'); toast('Tip: hold a person, then drag to move them.', 5000); }
   } else {
     const h = w.hunters.find(h => { const q = proj(at(h)); return Math.hypot(q[0] - sx, q[1] - sy) < 34; });
     if (h) toast('A prowler. It hunts the people, and fears fire.');
@@ -456,12 +462,31 @@ function keepInView(m) {
   const hidden = sideways() ? q[0] + liftX - el.offsetWidth / 2 > el.offsetLeft - 30 : q[1] + liftY - Math.max(0, H_ / 2 - (el.offsetTop + 70) / 2) > el.offsetTop - 30;
   if (hidden) goTo(m.p);
 }
-const ptrs = new Map(); let down = null, pinch = null;
+const ptrs = new Map(); let down = null, pinch = null, holdT = 0, drag = null;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+// hold a person, then drag them: they ride a little above your finger and stay where you let go
+function startDrag() {
+  if (!down || down.moved || ptrs.size !== 1 || tool !== 'look' || lifting || DIR.on || cam.R < 900 || page || mindOpen) return;
+  const m = personAt(down.x, down.y); if (!m) return;
+  drag = { m, last: m.p.slice() }; down.moved = true; selId = m.id; follow = false; cam.goalC = null; hold(); buzz(30); tone(380, 560, 0.1, 'sine', 0.06);
+  W.youDrag(w, m, m.p); renderCard();
+}
+function dragTo(x, y) {
+  const p = unproj(x, y - 46); if (!p) return;
+  const m = drag.m; if (!w.byId.has(m.id)) { drag = null; return; }
+  if (W.youDrag(w, m, p)) { const g = gh(m); g.was = g.at = m.p; drag.last = m.p.slice(); }
+}
+function endDrag() {
+  const m = drag.m; drag = null; if (!w.byId.has(m.id)) return;
+  m.held = 0; w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }); tone(300, 900, 0.2, 'sine', 0.06); buzz(14);
+  const g = gh(m); g.was = g.at = m.p; m.home = m.p.slice(); renderCard();
+}
 cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   ptrs.set(e.pointerId, [e.clientX, e.clientY]); cam.vx = cam.vy = 0; cam.goalR = null;
-  if (ptrs.size === 1) down = { x: e.clientX, y: e.clientY, moved: false, at: performance.now(), lx: e.clientX, ly: e.clientY, lt: performance.now() };
-  else { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), R: cam.R, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; if (down) down.moved = true; }
+  if (DIR.on) DIR.pauseUntil = performance.now() + 9000;
+  if (ptrs.size === 1) { down = { x: e.clientX, y: e.clientY, moved: false, at: performance.now(), lx: e.clientX, ly: e.clientY, lt: performance.now() }; clearTimeout(holdT); holdT = setTimeout(startDrag, 420); }
+  else { clearTimeout(holdT); const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), R: cam.R, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; if (down) down.moved = true; }
 });
 cv.addEventListener('pointermove', e => {
   const was = ptrs.get(e.pointerId); if (!was) return;
@@ -472,15 +497,18 @@ cv.addEventListener('pointermove', e => {
     if (!follow) { cam.goalC = null; pan(mx - pinch.mx, my - pinch.my); }
     pinch.mx = mx; pinch.my = my; return;
   }
+  if (drag) { dragTo(e.clientX, e.clientY); return; }
   if (!down) return;
-  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) down.moved = true;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) { down.moved = true; clearTimeout(holdT); }
   if (!down.moved) return;
   const now = performance.now(), dx = e.clientX - down.lx, dy = e.clientY - down.ly, dt = Math.max(8, now - down.lt) / 1000;
   follow = false; cam.goalC = null; pan(dx, dy);
   cam.vx = cam.vx * 0.5 + dx / dt * 0.5; cam.vy = cam.vy * 0.5 + dy / dt * 0.5; down.lx = e.clientX; down.ly = e.clientY; down.lt = now;
 });
 function up(e) {
+  clearTimeout(holdT);
   if (!ptrs.delete(e.pointerId)) return;
+  if (drag) { endDrag(); down = pinch = null; return; }
   if (ptrs.size) { pinch = null; const [a] = [...ptrs.values()]; if (down) { down.lx = a[0]; down.ly = a[1]; down.moved = true; down.lt = performance.now(); } cam.vx = cam.vy = 0; return; }
   if (down && !down.moved && e.type === 'pointerup') { audio(); tap(e.clientX, e.clientY); }
   else if (down && performance.now() - down.lt > 90) cam.vx = cam.vy = 0;
@@ -488,6 +516,49 @@ function up(e) {
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); cam.goalR = null; cam.R = clamp(cam.R * Math.exp(-e.deltaY * 0.0016), R_MIN(), R_MAX); }, { passive: false });
+
+
+// ---------- director mode: the camera follows whatever is going on, and says what it is ----------
+const DIR = { on: false, id: 0, until: 0, pauseUntil: 0, capAt: 0, newsAt: 0, seen: new Map(), msg: '', msgUntil: 0 };
+function dirScore(m) {
+  let s = Math.random() * 1.2; const ago = w.t - m.actT;
+  if (ago < 3) s += { idea: 6, hit: 5, love: 4, build: 2.5, happy: 1.5, hurt: 3, sick: 2, share: 2.5 }[m.act] || 0;
+  if (m.using && w.t - m.using.t < 3) s += 5;
+  if (m.hp < 0.45) s += 3; if (m.e < 0.12) s += 2;
+  if (m.mind.g.star) s += 3; if (m.fav) s += 2.5;
+  if (m.drum > w.t || m.dance > w.t) s += 2;
+  if (m.age < W.DAY * 0.3) s += 1.5; if (m.asleep) s -= 3;
+  s += m.mind.g.n * 0.05;
+  for (const h of w.hunters) if (W.dist(h.p, m.p) < 0.06) { s += 4; break; }
+  const seen = DIR.seen.get(m.id); if (seen && w.t - seen < 45) s -= 8;
+  return s;
+}
+function dirCut() {
+  const now = performance.now(); let pick = null, why = '';
+  const item = w.news.find(n => n.t > DIR.newsAt && w.t - n.t < 14 && n.id && w.byId.has(n.id) && (n.kind === 'evo' || n.kind === 'kind' || n.kind === 'event'));
+  if (item) { DIR.newsAt = item.t; pick = w.byId.get(item.id); why = item.text; }
+  else { let bs = -1e9; for (const m of w.people) { const s = dirScore(m); if (s > bs) { bs = s; pick = m; } } }
+  if (!pick) return;
+  DIR.id = pick.id; DIR.seen.set(pick.id, w.t); if (DIR.seen.size > 60) DIR.seen.delete(DIR.seen.keys().next().value);
+  DIR.until = now + 7000 + Math.random() * 4000; DIR.msg = why; DIR.msgUntil = why ? now + 6000 : 0;
+  selId = pick.id; follow = true; closeMind(); goTo(pick.p, Math.min(5400, R_NEAR() * (0.85 + Math.random() * 0.45)));
+}
+function dirTick(now) {
+  if (!DIR.on) return;
+  const cap = $('cap'), text = $('capText');
+  if (now < DIR.pauseUntil) { text.textContent = 'Paused while you look. Back in a moment.'; return; }
+  const m = w.byId.get(DIR.id);
+  if (!m || now > DIR.until || !follow) dirCut();
+  const t = w.byId.get(DIR.id); if (!t) return;
+  text.textContent = DIR.msg && now < DIR.msgUntil ? DIR.msg : `${t.name}: ${doing(t)}`;
+}
+function dirStart() {
+  closePage(); closeMind(); lifting = 0; tool = 'look'; for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === 'look');
+  DIR.on = true; DIR.until = 0; DIR.pauseUntil = 0; DIR.newsAt = w.t; document.body.classList.add('dir'); $('cap').style.display = 'flex';
+  renderWords(); renderCard(); dirTick(performance.now()); toast('Director mode. Touch the screen any time to look around.', 4500);
+}
+function dirStop() { DIR.on = false; document.body.classList.remove('dir'); $('cap').style.display = 'none'; selId = 0; follow = false; renderCard(); }
+$('capStop').onclick = dirStop;
 
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('bSpeed').textContent = speed + '×'; };
@@ -619,8 +690,9 @@ function charts() {
   const el = $('chBody'); if (lines.length) chart(el, lines, 'how many have each new body'); else el.style.display = 'none';
 }
 const PAGE = {
-  menu: () => `<button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
-    <button class="big" data-p="shake">🎲 Shake things up<small>Send prowlers, turn the land, grow a grove</small></button>
+  menu: () => `<button class="big" data-dir="1">🎬 Director mode<small>Sit back. The camera follows whatever is happening and says what it is.</small></button>
+    <button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
+    <button class="big" data-p="shake">🎲 Shake things up<small>Prowlers, rain, drought, grove, turn the land</small></button>
     <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
     <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
     <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
@@ -668,6 +740,10 @@ const PAGE = {
   gift: () => {
     const m = w.byId.get(selId); if (!m) return '<p class="dim">They are gone.</p>';
     return `<div class="gen">${holder(m.id, lookOf(m), 104)}</div><p style="text-align:center"><b>${esc(m.name)}</b>, ${plural(m.mind.g.n, 'neuron', 'neurons')}</p><p class="dim">What you give, their children may be born with. Then it is up to the world whether it spreads. Tap one they already have to take it back.</p>
+      <h4>BLESS THEM</h4>
+      <button class="big" data-gift="heal">💚 Heal and feed<small>Full health, full belly, right now.</small></button>
+      <button class="big" data-gift="life">⏳ A longer life<small>Three more days.</small></button>
+      <h4>GROW THEM</h4>
       <button class="big" data-gift="brain">🧠 A bigger brain<small>Four more neurons. Remembers more, may think of something new. Eats more.</small></button>
       <h4>SHOW THEM AN IDEA</h4>${W.IDEAS.slice().sort((a, b) => W.needOf(w, a.key) - W.needOf(w, b.key)).map(i => m.skills.has(i.key) ? `<div class="item"><span class="ico">${i.icon}</span><div><b>${i.can[0].toUpperCase() + i.can.slice(1)}</b><br><span class="dim">Already knows how.</span></div></div>` : W.fits(w, m.mind.g, i.key) ? `<button class="big" data-show="${i.key}">${i.icon} ${i.can[0].toUpperCase() + i.can.slice(1)}<small>${i.does}</small></button>` : `<div class="item locked"><span class="ico">${i.icon}</span><div><b>${i.can[0].toUpperCase() + i.can.slice(1)}</b><br><span class="dim">Needs a head of ${W.needOf(w, i.key) - 1}+ neurons to be shown.</span></div></div>`).join('')}
       <h4>NEW BODIES</h4>
@@ -676,7 +752,9 @@ const PAGE = {
   shake: () => `<p class="dim">Set them a problem and watch who solves it. It all happens where you are looking.</p>
     <button class="big" data-shake="prey">🐺 Send prowlers<small>Two hungry prowlers arrive nearby. Who has a spear? Who runs? Who warns the others?</small></button>
     <button class="big" data-shake="land">🍂 Turn the land<small>A different berry turns poisonous right now, and nobody knows which.</small></button>
-    <button class="big" data-shake="grove">🌳 Grow a grove<small>A new patch of the good berries sprouts here.</small></button>`,
+    <button class="big" data-shake="grove">🌳 Grow a grove<small>A new patch of the good berries sprouts here.</small></button>
+    <button class="big" data-shake="rain">🌧️ Make it rain<small>Every bush here fills up, and they grow back fast for a while.</small></button>
+    <button class="big" data-shake="dry">☀️ Drought<small>The bushes here wither and stay bare for a while. Who goes looking farther?</small></button>`,
   people: () => {
     const list = w.people.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || b.kids - a.kids || b.age - a.age);
     return list.slice(0, 80).map(m => `<div class="item"><span style="width:16px;height:16px;border-radius:50%;background:${D.skin(m.mind.g.hue)}"></span><div><b>${m.fav ? '★ ' : ''}${esc(m.name)}</b><br><span class="dim">Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${plural(m.kids, 'child', 'children')}${m.mind.g.traits ? ' · ' + B.traitList(m.mind.g.traits).map(t => t.name).join(', ') : ''}</span></div><button data-go="${m.id}">Find</button></div>`).join('');
@@ -701,7 +779,9 @@ const PAGE = {
     <h4>FAMILIES AND CAMPS</h4><p>Children stay by their parents until they are grown. Then some go off with their brothers and sisters and start a camp of their own, or join a smaller one. A roof keeps off the cold and the teeth, and helps you sleep.</p>
     <h4>THE CLEVER ARE COURTED</h4><p>When the world is crowded there is little room for children, and those who know more tend to have them first. So big brains spread, if their ideas survive.</p>
     <h4>DROP IN NEW LIFE</h4><p>Tap <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
-    <h4>YOU CAN MOVE THEM</h4><p>Tap someone, then <b>Pick up</b>. Set them down among strangers and their words and ideas may catch on.</p>`,
+    <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
+    <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
+    <h4>WEATHER AND BLESSINGS</h4><p>In <b>Shake things up</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
     <h4>YOUR WORLD</h4><p class="dim">It saves itself on this device.</p>
@@ -715,6 +795,7 @@ $('body').onclick = e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.p) return openPage(t.dataset.p);
   if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (m) visit(m.p, m.id); }
+  else if (t.dataset.dir) dirStart();
   else if (t.dataset.village) { const v = villages[+t.dataset.village]; visit(v.p, 0); }
   else if (t.dataset.news) { const n = w.news[+t.dataset.news]; if (n) visit(n.p, n.id); }
   else if (t.dataset.evo) { const n = w.evo[+t.dataset.evo]; if (n) visit(n.p, n.id); }
@@ -722,6 +803,8 @@ $('body').onclick = e => {
     const k = t.dataset.shake, here = cam.c.slice(); closePage(); fanfare(); buzz([20, 40, 20]);
     if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
     else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
+    else if (k === 'rain') { const n = W.youRain(w, here); toast(n ? `It rains. ${plural(n, 'bush', 'bushes')} fill up.` : 'It rains, but there are no bushes here.'); }
+    else if (k === 'dry') { const n = W.youDrought(w, here); toast(n ? `Drought. ${plural(n, 'bush', 'bushes')} wither.` : 'Dry, but there are no bushes here.'); }
     else { const n = W.youGrove(w, here); toast(n ? 'A new grove has sprouted.' : 'There is no room for more here.'); }
     newsSeen = w.t;
   }
@@ -732,7 +815,8 @@ $('body').onclick = e => {
   }
   else if (t.dataset.gift) {
     const m = w.byId.get(selId); if (!m) return;
-    W.youGift(w, m, t.dataset.gift); fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save();
+    const k = t.dataset.gift; W.youGift(w, m, k); fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save();
+    if (k === 'heal' || k === 'life') { closePage(); toast(k === 'heal' ? `${esc(m.name)} is well again and full.` : `${esc(m.name)} has three more days.`); return; }
     const top = $('body').scrollTop; $('body').innerHTML = PAGE.gift(); paintPage(); $('body').scrollTop = top;
   } else if (t.id === 'sInstall') GET.install();
   else if (t.id === 'sBackup') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([W.serialize(w)], { type: 'application/json' })); a.download = 'motes-x-world.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
@@ -803,6 +887,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!w || document.hidden) return;
   if (catching) { glide(1); camTick(dt); draw(now / 1000); pill(); return; }      // you can look around while the world catches up
+  if (drag && w.byId.has(drag.m.id)) drag.m.held = w.t + 0.6;
   if (!paused && !STILL.has(page)) {
     acc = Math.min(acc + dt * speed, 0.5);
     const t0 = performance.now();
@@ -815,7 +900,7 @@ function frame(now) {
   if (now - uiAt > 450) {
     uiAt = now;
     if (now - villageAt > 4000) { villageAt = now; villages = W.dialects(w); if (tool === 'speak') renderWords(); }
-    farewell(); renderCard(); news();
+    farewell(); renderCard(); news(); dirTick(now);
     pill();
     if (now - savedAt > 20000) save();
   }
@@ -866,7 +951,7 @@ async function boot() {
   if (fresh || !store.get('motesx.seen')) intro();
   else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); catchUp((Date.now() - (rec?.at || Date.now())) / 1000); }
   requestAnimationFrame(frame); countOpen();
-  if (location.hostname === 'localhost') window.__x = { draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, sel: id => { selId = id; renderCard(); } };
+  if (location.hostname === 'localhost') window.__x = { personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, sel: id => { selId = id; renderCard(); } };
 }
 boot();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});

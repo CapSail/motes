@@ -211,6 +211,24 @@ export function youSendPrey(w, p) {
   return n;
 }
 export function youTurnLand(w) { seasonTurns(w); }
+// weather: rain fills the bushes and makes them grow back fast for a while, drought strips them and keeps them bare
+export function youRain(w, p) {
+  let n = 0; for (const b of w.bushes) if (!b.tree && dist(b.p, p) < 0.3) { b.n = 3; b.t = 0; n++; }
+  w.wet = { p: p.slice(), until: w.t + DAY * 0.8 }; if (w.dry && dist(w.dry.p, p) < 0.35) w.dry = null;
+  w.fx.push({ k: 'rain', p: p.slice(), t: w.t }); return n;
+}
+export function youDrought(w, p) {
+  let n = 0; for (const b of w.bushes) if (!b.tree && dist(b.p, p) < 0.3) { b.n = 0; b.t = 0; n++; }
+  w.dry = { p: p.slice(), until: w.t + DAY * 0.8 }; if (w.wet && dist(w.wet.p, p) < 0.35) w.wet = null;
+  w.fx.push({ k: 'dry', p: p.slice(), t: w.t }); return n;
+}
+// held in the hand: follows a finger, no fuss. false if they cannot be put there
+export function youDrag(w, m, p) {
+  if (!isLand(w, p) && !has(m.mind.g, 'swim') && !m.skills.has('raft')) return false;
+  m.raft = !isLand(w, p) && !has(m.mind.g, 'swim');
+  m.p = p.slice(); m.v = 0; m.held = w.t + 0.6; m.asleep = false; m.heard = null; m.alt = height(w.seed, p); m.wet = m.alt <= SEA - 0.004;
+  return true;
+}
 export function youGrove(w, p) {
   const best = w.berry.indexOf(Math.max(...w.berry)); const before = w.bushes.length;
   for (let k = 0; k < 9; k++) addBush(w, nearbyLand(w, p, 0.11), best, k > 7);
@@ -494,6 +512,7 @@ function toolUse(w, m, s, G, dt, r) {
 function liveOne(w, m, dt, G) {
   const r = () => rng(w);
   m.age += dt;
+  if (m.held > w.t) { m.v = 0; return; }                                         // in your hand
   if (!m.grown && m.age > DAY * 0.7) { m.grown = true; leaveHome(w, m, G, r); }
   m.roof = w.huts.length > 0 && w.huts.some(h => dist(h.p, m.p) < 0.035);          // a roof keeps off the cold and the teeth
   const s = senses(w, m, G), out = think(m.mind, r);
@@ -605,7 +624,7 @@ export function step(w, dt) {
   for (let i = 0, n = w.hunters.length; i < n; i++) liveHunter(w, w.hunters[i], dt, G);
   // nobody stands inside anybody else
   for (const m of w.people) around(G.people, m.p, 0.012, (o, d) => {
-    if (o === m) return;
+    if (o === m || m.held > w.t) return;
     const v = [m.p[0] - o.p[0], m.p[1] - o.p[1], m.p[2] - o.p[2]], n = Math.hypot(v[0], v[1], v[2]);
     const dir = n > 1e-6 ? v.map(a => a / n) : m.id < o.id ? m.h : o.h, push = (0.012 - d) * Math.min(1, dt * 9) * 0.5;
     const q = [m.p[0] + dir[0] * push, m.p[1] + dir[1] * push, m.p[2] + dir[2] * push], l = Math.hypot(q[0], q[1], q[2]);
@@ -624,7 +643,8 @@ export function step(w, dt) {
   if (gone) w.people = w.people.filter(m => m.hp > 0);
   if (w.hunters.some(h => h.dead)) w.hunters = w.hunters.filter(h => !h.dead);
   // the land grows back
-  for (const b of w.bushes) if (!b.tree && b.n < 3 && (b.t += dt * (w.stones.some(o => o.n >= 8 && dist(o.p, b.p) < 0.14) ? 2 : 1)) > DAY * 0.12) { b.t = 0; if (light(w, b.p) > -0.2) b.n++; }
+  const wet = w.wet && w.wet.until > w.t ? w.wet : null, dry = w.dry && w.dry.until > w.t ? w.dry : null;
+  for (const b of w.bushes) if (!b.tree && b.n < 3 && (b.t += dt * (w.stones.some(o => o.n >= 8 && dist(o.p, b.p) < 0.14) ? 2 : 1) * (wet && dist(wet.p, b.p) < 0.35 ? 3 : 1) * (dry && dist(dry.p, b.p) < 0.35 ? 0 : 1)) > DAY * 0.12) { b.t = 0; if (light(w, b.p) > -0.2) b.n++; }
   if (w.drops.length) w.drops = w.drops.filter(d => !d.gone && w.t - d.t < DAY * 0.4);
   if (w.fires.length) { for (const f of w.fires) f.t -= dt; w.fires = w.fires.filter(f => f.t > 0); }
   if (w.voices.length) w.voices = w.voices.filter(v => w.t - v.t < 2.2);
@@ -704,10 +724,12 @@ function seasonTurns(w) {
 // your gifts: they keep them, and their children may be born with them
 export function youGift(w, m, key) {
   const g = m.mind.g, t = TRAITS.find(t => t.key === key);
-  if (key === 'brain') { g.n = Math.min(NHMAX, g.n + 4); m.spark = w.t + 90; w.maxN = Math.max(w.maxN, g.n); log(w, `You grew ${m.name}'s brain to ${g.n} neurons.`, m.p, 'evo', m.id); }
+  if (key === 'heal') { m.hp = 1; m.e = 1; m.cause = null; }
+  else if (key === 'life') m.life += DAY * 3;
+  else if (key === 'brain') { g.n = Math.min(NHMAX, g.n + 4); m.spark = w.t + 90; w.maxN = Math.max(w.maxN, g.n); log(w, `You grew ${m.name}'s brain to ${g.n} neurons.`, m.p, 'evo', m.id); }
   else { g.traits ^= TI[key]; if (g.traits & TI[key]) { w.firsts['t:' + key] = w.firsts['t:' + key] || w.t; log(w, `You gave ${m.name} ${t.name}.`, m.p, 'evo', m.id); } }
   if (w.fam[m.id]) { w.fam[m.id][4] = g.traits; w.fam[m.id][5] = g.n; }
-  m.act = 'happy'; m.actT = w.t; m.asleep = false;
+  m.act = 'happy'; m.actT = w.t; m.asleep = false; w.fx.push({ k: 'idea', p: m.p.slice(), t: w.t });
 }
 
 // ---------- villages and what their words mean ----------
