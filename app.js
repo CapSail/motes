@@ -98,6 +98,9 @@ function draw(t) {
       const x = q[0] + Math.cos(a) * R * 0.019, y = q[1] + Math.sin(a) * R * 0.011;
       items.push([y, [x, y, q[2]], k, (i, X, Y, s, day) => { if (day < 0.5) D.glow(c, X, Y - R * 0.006, R * 0.012, '130,180,255', (0.5 - day) * 0.7); D.stone(c, X, Y, R * 0.0056 * s, i, day); }, o.p]);
     }
+    add(w.rocks, (o, x, y, k, day) => { if (o.n > 0) D.rock(c, o, x, y, R * 0.0062 * k, day); });
+    add(w.works, (o, x, y, k, day) => D.work(c, o, x, y, R * 0.0085 * k, day, t));
+    add(w.finds, (o, x, y, k, day) => { if (!o.gone) D.curio(c, o, x, y, R * 0.0058 * k, day, t); });
     add(w.bushes, (o, x, y, k, day) => D.bush(c, o, x, y, R * 0.0078 * k, day, t));
     add(w.huts, (o, x, y, k, day) => { D.hut(c, o, x, y, R * 0.0092 * k, day); if (day < 0.55) lights.push([x, y - R * 0.004, R * 0.022, '255,180,90', (0.55 - day) * 0.8]); });
   } else if (S > 1.2) for (const b of w.bushes) { if (!b.tree) continue; const q = see(b.p, 10); if (q) D.ball(c, q[0], q[1], S * 0.9, `hsl(140 40% ${12 + 16 * dayAt(b.p, sun)}%)`); }
@@ -128,6 +131,7 @@ function draw(t) {
     }
     for (const h of w.hunters) { const q = see(at(h), 6); if (q) { if (h.alpha) D.glow(c, q[0], q[1], Math.max(10, S * 3), '255,40,40', 0.6); D.ball(c, q[0], q[1], Math.max(1.6, S * (h.alpha ? 1.5 : 0.9)), h.alpha ? '#ff2a2a' : '#ff4fd0'); } }
     for (const o of w.huts) { const q = see(o.p, 6); if (q && dayAt(o.p, sun) < 0.5) lights.push([q[0], q[1], Math.max(4, R * 0.018), '255,190,100', 0.55]); }
+    for (const o of w.works) { if (!o.done || o.kind !== 'totem') continue; const q = see(o.p, 10); if (q) D.ball(c, q[0], q[1], Math.max(1.6, S * 1.1), `hsl(${o.hue || 30} 60% 62%)`); }
     for (const o of w.stones) { const q = see(o.p, 10); if (q && o.n >= 3) { D.ball(c, q[0], q[1], Math.max(1.6, S * 1.2), '#c7d2ee'); if (dayAt(o.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(8, R * 0.035), '130,180,255', 0.6]); } }
   }
   // lanterns climb into the night, and can be seen from space
@@ -181,6 +185,8 @@ function draw(t) {
 function onMind(m) {
   const x = m.mind.in, act = w.t - m.actT < 2.5 ? m.act : null;
   if (act === 'idea') return ['💡'];
+  if (m.foundAt && w.t - m.foundAt < 3) return ['🔮'];
+  if (m.job && w.t - m.job.t < 1.2 && (m.carry || act === 'build')) return ['🔨'];
   if (act === 'wave') return ['🤷'];
   if (act === 'heal') return ['🌿'];
   if (act === 'love') return ['❤️'];
@@ -307,6 +313,11 @@ function doing(m) {
   const used = m.using && w.t - m.using.t < 1.6 ? m.using.k : null;
   if (used) return { spear: 'Fighting a prowler with a spear.', medicine: 'Tending a hurt friend.', basket: 'Using a basket.', raft: 'Pushing a raft out to sea.', lantern: 'Sending up a lantern.', stones: 'Raising a standing stone.', drum: 'Drumming by the fire.', wave: 'Swinging a tool at nothing.' }[used];
   if (m.dance > w.t) return 'Dancing.';
+  const job = m.job && w.t - m.job.t < 1.2 ? m.job : null, wn = job ? W.WORKS[job.k].name : '';
+  if (m.foundAt && w.t - m.foundAt < 3) return 'Found something strange!';
+  if (act === 'build' && job) return `Working on the ${wn}.`;
+  if (job && m.carry && (m.carry.wood || m.carry.stone)) return `Carrying ${job.mat} to the ${wn}.`;
+  if (job && !m.carry && !act) return `Off to get ${job.mat} for the ${wn}.`;
   if (act === 'hit' && m.foeAt && w.t - m.foeAt < 2) return 'Fighting a rival over berries.';
   if (m.sick > w.t && !act) return 'Sick with a fever.';
   if (act) return { idea: 'Has just had an idea!', pick: 'Putting a berry by for later.', eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.', heal: 'Tending a hurt friend.' }[act] || 'Busy.';
@@ -336,6 +347,7 @@ const bondChips = m => {
   return (pr ? `<span class="chip" style="border-color:#ff8fb8">💞 ${esc(pr.name)}</span>` : '') + (foe ? `<span class="chip" style="border-color:#ff6b5a">⚔️ rival: ${esc(foe.name)}</span>` : '')
     + (m.heroic ? `<span class="chip" style="border-color:#ffd34d">🦸 ${m.heroic === 1 ? 'a hero' : m.heroic + ' heroic moments'}</span>` : '') + (m.sick > w.t ? '<span class="chip" style="border-color:#8bea5a">🤒 fever</span>' : '');
 };
+const workChips = m => (m.built >= 2 ? `<span class="chip" style="border-color:#e0a050">🔨 built ${m.built}</span>` : '') + (m.keep && m.keep.length ? `<span class="chip" style="border-color:#b78cff" title="things they found">${m.keep.map(k => W.FINDS[k].icon).join('')}</span>` : '');
 const starChip = m => m.mind.g.star ? '<span class="chip" style="border-color:#ffd34d">⭐ super mote</span>' : '';
 const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34d">🛠️ handy</span>' : '';
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
@@ -354,7 +366,7 @@ function renderCard() {
   const s = k => el.querySelector(`[data-s="${k}"]`);
   el.classList.toggle('min', cardMin); el.querySelector('[data-a="min"]').textContent = cardMin ? '▴' : '▾';
   s('sub').textContent = `${m.tribe ? m.tribe + '’s tribe · ' : ''}Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
-  const chips = starChip(m) + bondChips(m) + skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
+  const chips = starChip(m) + bondChips(m) + workChips(m) + skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
   const fb = el.querySelector('[data-a="follow"]'); fb.textContent = follow ? '📍 Following' : '📍 Follow'; fb.classList.toggle('on', follow);
@@ -710,7 +722,7 @@ function charts() {
 const PAGE = {
   menu: () => `<button class="big" data-dir="1">🎬 Director mode<small>Sit back. The camera follows whatever is happening and says what it is.</small></button>
     <button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
-    <button class="big" data-p="shake">🎲 Shake things up<small>Prowlers, storms, comets, plague, rain, drought</small></button>
+    <button class="big" data-p="shake">🎲 Shake things up<small>Projects, finds, prowlers, storms, comets, plague</small></button>
     <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
     <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
     <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
@@ -775,6 +787,8 @@ const PAGE = {
     <button class="big" data-shake="storm">⛈️ Storm<small>A few seconds of lightning all round, never on anyone. The bushes fill up.</small></button>
     <button class="big" data-shake="comet">☄️ Comet<small>It lands right here in two seconds. A crater, the hurt, and everyone nearby is struck with ideas.</small></button>
     <button class="big" data-shake="plague">☠️ Plague<small>A fever starts in three people and goes round. Medicine breaks it. Whoever gets better is safe for a while.</small></button>
+    <button class="big" data-shake="plan">🏗️ Start a project<small>The camp nearest you decides what it needs most, and gets building.</small></button>
+    <button class="big" data-shake="scatter">🔮 Scatter strange things<small>Six odd things to find lie around here. Who goes looking?</small></button>
     <button class="big" data-shake="rain">🌧️ Make it rain<small>Every bush here fills up, and they grow back fast for a while.</small></button>
     <button class="big" data-shake="dry">☀️ Drought<small>The bushes here wither and stay bare for a while. Who goes looking farther?</small></button>`,
   people: () => {
@@ -803,6 +817,7 @@ const PAGE = {
     <h4>DROP IN NEW LIFE</h4><p>Tap <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
     <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
     <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
+    <h4>THEY BUILD, MAKE AND FIND</h4><p>A camp with enough hands decides what it needs: a <b>garden</b>, a <b>wall</b>, a <b>totem</b>, a <b>home</b> or a <b>hearth</b>. Then they go and fetch wood from the trees and stone from the rocks and bring it back, and you can watch it go up. Things wear out and get mended. Odd things lie far from camp, and whoever is curious goes looking: finding one is a thrill, and can set off an idea. Nobody tells them to. Wanting to is part of the brain they are born with, and it can change.</p>
     <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Shake things up</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
     <h4>WEATHER AND BLESSINGS</h4><p>In <b>Shake things up</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
@@ -826,6 +841,8 @@ $('body').onclick = e => {
     const k = t.dataset.shake, here = cam.c.slice(); closePage(); fanfare(); buzz([20, 40, 20]);
     if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
     else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
+    else if (k === 'plan') { const r = W.youPlan(w, here); toast(!r ? 'No camp close enough. Go near some people.' : r.already ? `They are already busy with a ${W.WORKS[r.work.kind].name}.` : `${esc(r.work.tribe)}’s camp starts on a ${W.WORKS[r.work.kind].name}.`); }
+    else if (k === 'scatter') { W.youScatter(w, here); toast('Strange things have turned up all round here.'); }
     else if (k === 'alpha') toast(W.youSendAlpha(w, here) ? 'The alpha prowler has come. Watch what it does.' : 'There is already an alpha prowler out there.');
     else if (k === 'storm') { const n = W.youStorm(w, here); tone(120, 50, 1.4, 'sawtooth', 0.07); toast('A storm. Lightning, and the bushes fill up.'); }
     else if (k === 'comet') { W.youComet(w, here); tone(900, 90, 2.3, 'sine', 0.05); toast('A comet is coming. Step back.'); }

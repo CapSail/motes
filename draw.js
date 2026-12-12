@@ -125,6 +125,7 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   if (act === 'heal' || act === 'wave') { c.font = `700 ${s * 0.8}px system-ui`; c.fillStyle = act === 'heal' ? '#7dffb0' : '#ffd0a0'; c.fillText(act === 'heal' ? '✚' : '?', ax + dir * s * 0.3, ay - s * 0.6 - Math.abs(Math.sin((now - m.actT) * 6)) * s * 0.3); }
   if (m.carry) {
     if (m.carry.wood) { line(c, [ax - s * 0.5, ay + s * 0.2, ax + s * 0.5, ay - s * 0.35], skin(28, 34 * lit, 50), s * 0.2); line(c, [ax + s * 0.1, ay - s * 0.14, ax + s * 0.2, ay - s * 0.45], skin(28, 34 * lit, 50), s * 0.12); }
+    else if (m.carry.stone) { ball(c, ax, ay - s * 0.18, s * 0.26, `hsl(220 8% ${58 * lit}%)`); ball(c, ax - s * 0.08, ay - s * 0.26, s * 0.08, `hsl(220 10% ${80 * lit}%)`); }
     else ball(c, ax, ay - s * 0.16, s * 0.19, BERRY[m.carry.seed]);
   }
   if (m.fav) { c.fillStyle = '#ffd34d'; c.font = `${s * 0.7}px system-ui`; c.fillText('★', hx, head - s * 1.45); }
@@ -298,4 +299,57 @@ export function portrait(cv, look, size = 64) {
   const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
   const g = { n: look.n, traits: look.traits, hue: look.hue, crest: look.crest, ears: look.ears, tail: look.tail };
   body_(c, { mind: { g }, actT: -9, act: null, asleep: false, v: 0, walk: 0, age: 999, id: 1, said: null, carry: null, fav: false }, size / 2, size * 0.92, size * 0.3 * Math.min(1.1, look.size || 1), 1, 0.3, 1, 0);
+}
+
+// ---------- things to find, stone to fetch, and the works of a camp ----------
+const FIND_HUE = [190, 285, 45, 140, 215, 32];
+export function rock(c, r, x, y, s, day) {
+  const lit = 0.55 + 0.45 * day;
+  for (let i = 0; i < Math.max(1, r.n); i++) {
+    const dx = (i - (r.n - 1) / 2) * s * 0.62, dy = (i & 1) * s * 0.14, w = s * (0.34 + (i % 2) * 0.08);
+    oval(c, x + dx, y + dy + w * 0.35, w * 1.3, w * 0.42, 0, 'rgba(0,0,0,.22)');
+    c.beginPath(); c.moveTo(x + dx - w, y + dy + w * 0.3); c.quadraticCurveTo(x + dx - w * 0.9, y + dy - w * 1.1, x + dx + w * 0.1, y + dy - w * 1.05); c.quadraticCurveTo(x + dx + w * 1.0, y + dy - w * 0.9, x + dx + w, y + dy + w * 0.3); c.closePath();
+    c.fillStyle = `hsl(220 8% ${(46 + (i % 2) * 8) * lit}%)`; c.fill();
+    line(c, [x + dx - w * 0.4, y + dy - w * 0.5, x + dx - w * 0.1, y + dy - w * 0.9], `hsl(220 10% ${72 * lit}%)`, Math.max(1, w * 0.18));
+  }
+}
+export function curio(c, f, x, y, s, day, t) {
+  const hue = FIND_HUE[f.kind % FIND_HUE.length], pulse = 0.5 + 0.5 * Math.sin(t * 3 + f.p[0] * 90);
+  glow(c, x, y - s * 0.5, s * (1.6 + pulse * 0.5), hueRgb(hue), 0.38 + pulse * 0.25);
+  c.beginPath(); c.moveTo(x, y - s * 1.15); c.lineTo(x + s * 0.5, y - s * 0.55); c.lineTo(x, y); c.lineTo(x - s * 0.5, y - s * 0.55); c.closePath();
+  c.fillStyle = `hsl(${hue} 80% ${62 + pulse * 10}%)`; c.fill(); c.strokeStyle = `hsl(${hue} 90% 88%)`; c.lineWidth = Math.max(1, s * 0.09); c.stroke();
+  c.strokeStyle = `rgba(255,255,255,${0.4 + pulse * 0.5})`; c.lineWidth = Math.max(1, s * 0.07); const k = s * (0.5 + pulse * 0.3);
+  c.beginPath(); c.moveTo(x + s * 0.5, y - s * 1.3 - k * 0.5); c.lineTo(x + s * 0.5, y - s * 1.3 + k * 0.5); c.moveTo(x + s * 0.5 - k * 0.5, y - s * 1.3); c.lineTo(x + s * 0.5 + k * 0.5, y - s * 1.3); c.stroke();
+}
+// a work of a camp: bare stakes and a progress bar while it is being built, then the thing itself
+export function work(c, o, x, y, s, day, t) {
+  const lit = 0.6 + 0.4 * day, need = o.need.wood + o.need.stone, have = o.have.wood + o.have.stone, p = Math.min(1, have / need), wood = `hsl(28 38% ${36 * lit}%)`, deep = `hsl(24 40% ${24 * lit}%)`;
+  oval(c, x, y, s * 1.9, s * 0.62, 0, o.done ? 'rgba(70,50,30,.22)' : 'rgba(0,0,0,.2)');
+  if (o.kind === 'garden') {
+    oval(c, x, y - s * 0.05, s * 1.35, s * 0.46, 0, `hsl(24 32% ${24 * lit}%)`);
+    const n = o.done ? 12 : Math.round(p * 12);
+    for (let i = 0; i < n; i++) { const a = i / 12 * TAU, px = x + Math.cos(a) * s * 1.55, py = y + Math.sin(a) * s * 0.55; line(c, [px, py, px, py - s * 0.6], wood, s * 0.15); }
+    if (o.done) { c.strokeStyle = deep; c.lineWidth = s * 0.08; c.beginPath(); c.ellipse(x, y - s * 0.38, s * 1.55, s * 0.55, 0, 0, TAU); c.stroke(); }
+  } else if (o.kind === 'wall') {
+    const n = o.done ? 16 : Math.round(p * 16);
+    for (let i = 0; i < 16; i++) {
+      if (i >= n && !(i % 4 === 0)) continue;                                              // stakes marking the line while it is going up
+      const a = i / 16 * TAU, px = x + Math.cos(a) * s * 2.1, py = y + Math.sin(a) * s * 0.78, h = i < n ? s * (1.3 + (i % 3) * 0.12) : s * 0.4;
+      line(c, [px, py, px, py - h], i < n ? wood : deep, s * 0.22);
+      if (i < n) { c.beginPath(); c.moveTo(px - s * 0.11, py - h); c.lineTo(px, py - h - s * 0.3); c.lineTo(px + s * 0.11, py - h); c.fillStyle = wood; c.fill(); }
+    }
+  } else {                                                                               // a totem
+    const hue = o.hue || 30, H = s * (0.9 + 2.3 * (o.done ? 1 : p));
+    line(c, [x, y, x, y - H], wood, s * 0.55);
+    const blocks = Math.max(1, Math.round(H / (s * 0.75)));
+    for (let i = 0; i < blocks; i++) {
+      const by = y - s * 0.35 - i * s * 0.75; if (i % 2 === 0) { line(c, [x - s * 0.34, by, x + s * 0.34, by], `hsl(${(hue + i * 50) % 360} 55% ${48 * lit}%)`, s * 0.3); oval(c, x - s * 0.12, by - s * 0.02, s * 0.06, s * 0.07, 0, '#fff'); oval(c, x + s * 0.12, by - s * 0.02, s * 0.06, s * 0.07, 0, '#fff'); }
+      else line(c, [x - s * 0.3, by, x + s * 0.3, by], `hsl(${(hue + i * 50) % 360} 40% ${34 * lit}%)`, s * 0.2);
+    }
+    if (o.done && day < 0.55) glow(c, x, y - H, s * 2.2, hueRgb(hue), (0.55 - day) * 0.8);
+  }
+  if (!o.done) {                                                                         // how far along, and whether it needs mending
+    const bw = s * 1.6; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y + s * 0.9, bw, s * 0.2); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y + s * 0.9, bw * p, s * 0.2);
+    if (o.damaged) { c.strokeStyle = '#ff7a4a'; c.lineWidth = Math.max(1, s * 0.08); c.beginPath(); c.moveTo(x - s * 0.5, y - s * 0.4); c.lineTo(x - s * 0.1, y - s * 0.8); c.lineTo(x + s * 0.1, y - s * 0.45); c.lineTo(x + s * 0.5, y - s * 0.9); c.stroke(); }
+  }
 }

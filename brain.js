@@ -11,7 +11,8 @@
 export const SENSES = ['always', 'berry left', 'berry ahead', 'berry right', 'friend left', 'friend ahead', 'friend right',
   'hunter left', 'hunter ahead', 'hunter right', 'water left', 'water ahead', 'water right', 'hunger', 'food in reach', 'night',
   'home side', 'home ahead', '"food" side', '"food" heard', '"danger" side', '"danger" heard', 'ready for love', 'hands full',
-  'your side', 'your pull', 'remembered side', 'remembered ahead', 'fire near', 'friend hurt'];
+  'your side', 'your pull', 'remembered side', 'remembered ahead', 'fire near', 'friend hurt',
+  'job left', 'job ahead', 'job right', 'material in reach', 'work site in reach', 'curio left', 'curio ahead', 'curio right', 'restless'];
 export const ACTS = ['turn', 'walk', 'eat', 'share', 'hit', 'speak', 'carry', 'sleep', 'use'];
 // how the actions are named on screen
 export const ACT_WORD = { turn: 'turn', walk: 'walk', eat: 'eat', share: 'share', hit: 'fight', speak: 'speak', carry: 'pick up', sleep: 'sleep', use: 'use a tool' };
@@ -57,6 +58,14 @@ const INSTINCT = [
   ['hunter ahead', 'speak', 2.5], ['berry ahead', 'speak', 1.3], ['friend ahead', 'speak', 0.7], ['always', 'speak', -1.2],
   ['always', 'carry', 0.2], ['hunger', 'carry', -1.4],
 ];
+// the pull toward work and toward odd finds, added in format 5 (older people get these when they are loaded)
+export const INSTINCT5 = [
+  ['job left', 'turn', 2], ['job right', 'turn', -2], ['job ahead', 'walk', 1.1], ['job left', 'walk', 0.4], ['job right', 'walk', 0.4],
+  ['material in reach', 'carry', 3], ['material in reach', 'walk', -1], ['work site in reach', 'use', 3.2], ['work site in reach', 'walk', -1],
+  ['curio left', 'turn', 1.8], ['curio right', 'turn', -1.8], ['curio ahead', 'walk', 1], ['curio left', 'walk', 0.3], ['curio right', 'walk', 0.3],
+  ['restless', 'walk', 0.35],
+];
+INSTINCT.push(...INSTINCT5);
 
 // When to reach for a tool is nobody's rule. Each person is born with their own guesses, and these are the typical ones.
 export const USE_BASE = [['always', -0.35], ['hunter ahead', 1], ['hunter left', 0.7], ['hunter right', 0.7], ['food in reach', 0.6], ['hunger', 0.4], ['night', 0.45], ['fire near', 0.5],

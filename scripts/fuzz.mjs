@@ -5,7 +5,7 @@ const w = W.createWorld(seed); let seedr = seed * 7919 + 1;
 const R = () => { seedr = (Math.imul(seedr, 1664525) + 1013904223) >>> 0; return seedr / 4294967296; };
 const pick = a => a[(R() * a.length) | 0], spot = () => { const z = R() * 2 - 1, a = R() * 6.28, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s]; };
 const GIFTS = ['heal', 'life', 'brain', ...B.TRAITS.map(t => t.key)];
-const POWERS = ['drop', 'rain', 'dry', 'gift', 'drag', 'carry', 'strike', 'prey', 'grove', 'land', 'show', 'save', 'youStorm', 'youComet', 'youPlague', 'youSendAlpha', 'undo', 'fav'];
+const POWERS = ['drop', 'rain', 'dry', 'gift', 'drag', 'carry', 'strike', 'prey', 'grove', 'land', 'show', 'save', 'youStorm', 'youComet', 'youPlague', 'youSendAlpha', 'undo', 'fav', 'youPlan', 'youScatter'];
 const errs = []; let calls = {}, lastUndo = null;
 const where = () => (R() < 0.6 && w.people.length ? pick(w.people).p : spot());
 function power(name) {

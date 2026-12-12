@@ -433,3 +433,10 @@ then "are gathering and shelter properly working? can families stick together, f
 - Drop undo: `youDrop` returns `undo`, `youUndoDrop` removes the people, the firsts and the news it made; button in the Drop panel for 90 s.
 - Saved: feuds, slain, alphaAt, alphaSlain, plague (new fields, old saves fine). Not saved: storm, pending comet. sw cache motes-x-9. Tests: new round 2 block in scripts/test.mjs (alpha, brawl, hero, storm, comet, plague, alert, undo).
 - Not done / ideas: radial menu, comet crater drawn on the ground, alpha learning to avoid spears, natural plagues.
+
+## 2026-12-12: round 3, they want to build, make and find
+- brain.js: 9 new senses (job left/ahead/right, material in reach, work site in reach, curio left/ahead/right, restless), NIN 39, INSTINCT5 baseline. Save format v5; v1-v4 saves load (widen + version-gated nudge; INSTINCT5 added to older brains). Verified with a real v4 save made by the previous commit.
+- world.js: `w.works` (garden, wall, totem, home, hearth; camps plan one at a time, wood from trees + stone from `w.rocks`), `w.finds` (6 kinds, auto-collected, can spark ideas), wear and mending, `youPlan`, `youScatter`. Gardens spawn fast-growing bushes; walls keep prowlers off and act as a roof; totems make ideas come easier; homes/hearths become real huts/fires.
+- draw.js: rock, curio, work; stone in hands. app.js: drawing, chips (built / found), doing() text, Shake buttons (Start a project, Scatter strange things), How page section.
+- Tests: test.mjs round-3 block, fuzz powers youPlan/youScatter. sw cache motes-x-10.
+- Not tried on a real phone. Finds were rare in natural play (0-1 per 30 min) so find count/see range was raised just before shipping and NOT re-measured.

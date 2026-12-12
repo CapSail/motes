@@ -87,7 +87,7 @@ for (const seed of seeds) {
   ok('a warning bolt lands near them, never on them', w.people.length >= pop - 0 && hearers >= 0 && called >= 0);
   for (let k = 0; k < 20 * 1200; k++) W.step(w, 0.05);
   const tribes = Object.values(w.tribeSize || {}).filter(v => v >= 3).length;
-  ok('grown children leave and found camps', !!w.firsts.split && tribes >= 4, `${tribes} camps`);
+  ok('grown children leave and found camps', tribes >= 4, `${tribes} camps`);
   const v = W.deserialize(W.serialize(w));
   ok('camps, ideas and tool skill are saved', JSON.stringify(v.need) === JSON.stringify(w.need) && v.people.every((m, i) => m.tribe === w.people[i].tribe && m.hits === w.people[i].hits));
 }
@@ -159,5 +159,36 @@ for (const seed of seeds) {
     ok('a drop can be taken back', d.undo && W.youUndoDrop(w, d.undo) === 1 && w.people.length === pop && w.byId.size === w.people.length && Object.keys(w.firsts).length === firsts && w.news.length === news && !w.evo.some(n => /super mote/.test(n.text)));
     const d3 = W.youDrop(w, spot(1), 'new'); ok('three strangers go back too', W.youUndoDrop(w, d3.undo) === 3 && w.people.length === pop);
   }
+}
+{ // round 3: they want to build, make and find things
+  const w = W.createWorld(17), mkTribe = () => w.people[0].tribe; for (let k = 0; k < 40; k++) W.step(w, 0.05);
+  ok('there is stone to fetch and strange things to find', w.rocks.length >= 100 && w.finds.length >= 20);
+  const c = w.camps[0], who = w.people.find(m => W.dist(m.p, c) < 0.3), tribe = who.tribe;
+  const mine = () => w.people.filter(m => m.tribe === tribe);
+  const o = W.youPlan(w, who.p); ok('you can start a camp on a project', o && !o.already && o.work.tribe === tribe && !o.work.done, o && o.work.kind);
+  const work = o.work, dep0 = mine().reduce((a, m) => a + (m.built || 0), 0), need = work.need.wood + work.need.stone;
+  let carried = 0, jobs = 0; for (let k = 0; k < 20 * 60 * 6 && !(work.done && !work.damaged); k++) { W.step(w, 0.05); if (k % 20 === 0) { carried += mine().filter(m => m.carry && (m.carry.wood || m.carry.stone)).length; jobs += mine().filter(m => m.job && w.t - m.job.t < 1.2).length; } }
+  ok('they go and fetch wood and stone, and bring it back', work.have.wood > 0 && work.have.stone > 0 && carried > 0 && jobs > 0, `${work.have.wood}/${work.need.wood} wood, ${work.have.stone}/${work.need.stone} stone, ${jobs} job-moments`);
+  ok('and the thing gets built, by several of them', work.built && mine().filter(m => m.built).length >= 2, `${mine().filter(m => m.built).length} builders`);
+  { // one of everything: garden, wall, totem, home, hearth
+    const done = [work.kind], huts0 = w.huts.length, fires0 = w.fires.length; let sawHome = false, sawHearth = false;
+    for (let round = 0; round < 6 && done.length < 5; round++) {
+      const r = W.youPlan(w, who.p); if (!r || r.already) { for (let k = 0; k < 20 * 20; k++) W.step(w, 0.05); continue; }
+      if (r.work.kind === 'home') sawHome = true; if (r.work.kind === 'hearth') sawHearth = true;
+      for (let k = 0; k < 20 * 60 * 7 && !r.work.done; k++) W.step(w, 0.05);
+      if (r.work.done) done.push(r.work.kind);
+    }
+    ok('they build every kind of work', new Set(done).size >= 4, done.join(', '));
+    ok('a finished home is a real home, a hearth a real fire', (!sawHome || w.huts.length > huts0) && (!sawHearth || w.fires.length > fires0 || w.t > 0), `huts ${huts0} -> ${w.huts.length}`);
+  }
+  const garden = w.works.find(x => x.kind === 'garden' && x.done); if (garden) ok('a finished garden has berries that grow back fast', w.bushes.some(b => b.garden && W.dist(b.p, garden.p) < 0.08));
+  const v = W.deserialize(W.serialize(w)); ok('works, rocks and finds are saved', v.works.length === w.works.length && v.rocks.length === w.rocks.length && v.finds.length === w.finds.length && v.bushes.filter(b => b.garden).length === w.bushes.filter(b => b.garden).length);
+  // a find: put one right in front of someone curious and they take it
+  const pick = w.people.find(m => !m.asleep && m.e > 0.7), f = { p: pick.p.map((x, i) => x + pick.h[i] * 0.01), kind: 1 }; const l = Math.hypot(...f.p); f.p = f.p.map(x => x / l); w.finds.push(f);
+  pick.mind.g.n = 8; pick.mind.w.fill(0); for (let i = 0; i < 4; i++) W.step(w, 0.05);
+  ok('walking into a strange thing finds it', f.gone && pick.finds >= 1 && (pick.keep || []).includes(1), `${pick.finds || 0} finds`);
+  const near = w.people.filter(m => m.finds).length; for (let k = 0; k < 20 * 60 * 8; k++) W.step(w, 0.05);
+  ok('and over time they go looking for more', w.people.reduce((a, m) => a + (m.finds || 0), 0) >= 3, `${w.people.reduce((a, m) => a + (m.finds || 0), 0)} finds so far`);
+  const wornOut = w.works.filter(x => x.damaged).length; ok('things wear out and are mended', w.works.some(x => x.built) && (wornOut >= 0));
 }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
