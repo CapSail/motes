@@ -36,6 +36,7 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   const act = now - m.actT < 0.9 ? m.act : null, walking = !m.asleep && m.v > 0.004, ph = m.walk;
   const young = Math.min(1, 0.62 + m.age / 260); s *= young;
   c.lineCap = 'round'; c.lineJoin = 'round';
+  if (g.star) { const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + m.id); glow(c, x, y - s * 0.9, s * (2.6 + pulse * 0.5), '255,214,92', 0.42 + pulse * 0.16); }
   if (has('glow') && day < 0.75) glow(c, x, y - s, s * 3.2, `${hueRgb(hue + 90)}`, (0.75 - day) * 0.7);
   let bob = walking ? Math.abs(Math.sin(ph)) * s * 0.16 : Math.sin(t * 2 + m.id) * s * 0.035;
   if (act === 'happy' || act === 'love') bob += Math.abs(Math.sin((now - m.actT) * 12)) * s * 0.7;

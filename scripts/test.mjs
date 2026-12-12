@@ -61,6 +61,17 @@ for (const seed of seeds) {
   const small = w.people.find(m => m !== a && m !== b && m !== c); small.mind.g.n = 3;
   ok('a small head cannot be shown a big idea', !W.youShow(w, small, 'stones') && !small.skills.has('stones'));
   small.mind.g.n = 20; ok('a big head can', W.youShow(w, small, 'stones') && small.skills.has('stones'));
+  {
+    const n0 = w.people.length, d1 = W.youDrop(w, w.camps[2], 'new'), d2 = W.youDrop(w, w.camps[2], 'wild'), d3 = W.youDrop(w, w.camps[2], 'super');
+    ok('drop in new life: three strangers', d1.made.length === 3 && new Set(d1.made.map(m => m.tribe)).size === 1 && w.people.length === n0 + 5);
+    const wd = d2.made[0], sp = d3.made[0], g = sp.mind.g;
+    ok('a wild one has a big odd brain and odd bodies', wd.mind.g.n >= 6 && B.traitList(wd.mind.g.traits).length >= 2);
+    ok('a super mote has a huge head, every gift, every idea', g.n >= 20 && g.traits === (1 << B.TRAITS.length) - 1 && g.star === 1 && ['spear', 'basket', 'raft', 'medicine', 'drum', 'lantern', 'stones'].every(k => sp.skills.has(k)) && sp.skills.has('fire'));
+    const before = JSON.stringify(Object.keys(sp)); const back = W.deserialize(W.serialize(w)); const sp2 = back.people.find(m => m.name === sp.name && m.id === sp.id);
+    ok('super mote survives saving', !!sp2 && sp2.mind.g.star === 1 && sp2.mind.g.n === g.n && sp2.skills.has('stones'));
+    w.people.length < 130 + W.DROP_ROOM || console.log('(full)'); for (let k = 0; k < 20; k++) W.youDrop(w, w.camps[2], 'new');
+    ok('the world has a ceiling for drops', w.people.length <= 130 + W.DROP_ROOM + 2);
+  }
   const pop = w.people.length, p0 = w.camps[1]; W.youSay(w, 3, p0); const hearers = W.youWarn(w, p0), called = W.youCall(w, p0);
   ok('a warning bolt lands near them, never on them', w.people.length >= pop - 0 && hearers >= 0 && called >= 0);
   for (let k = 0; k < 20 * 1200; k++) W.step(w, 0.05);

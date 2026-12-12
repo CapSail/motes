@@ -231,6 +231,38 @@ export function youCall(w, p) {
   w.you = { p: p.slice(), t: w.t };
   return n;
 }
+// dropping in new life. 'new': a few strangers with fresh minds. 'wild': one odd one with a big random brain and random bodies.
+// 'super': a copy of the best mind in the world with a huge head, every body gift, a long life and every idea it can hold
+export const DROP_ROOM = 12;
+export function youDrop(w, p, kind) {
+  if (w.people.length >= MAXP + DROP_ROOM) return { made: [], full: true };
+  const r = () => rng(w), made = [], here = () => nearbyLand(w, p, 0.05);
+  const arrive = (g, life = 1) => {
+    const m = makePerson(w, g, here()); m.age = DAY * (0.8 + r() * 0.3); m.life *= life; m.e = 1; m.asleep = false; m.act = 'idea'; m.actT = w.t; m.dropped = kind;
+    w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }, { k: 'idea', p: m.p.slice(), t: w.t }); made.push(m); return m;
+  };
+  if (kind === 'new') {
+    for (let k = 0; k < 3; k++) arrive(newGenome(r));
+    for (const m of made) m.tribe = made[0].name;
+  } else if (kind === 'wild') {
+    const g = newGenome(r); g.n = 6 + ((r() * 9) | 0);
+    for (const i of TRAITS.map((_, i) => i).sort(() => r() - 0.5).slice(0, 2 + ((r() * 3) | 0))) g.traits |= 1 << i;
+    g.size = 0.75 + r() * 0.75; g.speed = 0.95 + r() * 0.4; g.learn = 0.8 + r(); g.curious = r(); g.social = r(); g.crest = (r() * 5) | 0; g.ears = (r() * 3) | 0; g.tail = r() < 0.5 ? 1 : 0;
+    arrive(g);
+  } else if (kind === 'super') {
+    let best = null; for (const o of w.people) if (!best || o.mind.g.n + o.hits * 0.02 > best.mind.g.n + best.hits * 0.02) best = o;
+    const g = best ? breed(best.mind.g, best.mind.g, r) : newGenome(r);
+    const had = best ? best.mind.g.n : 3; g.n = Math.min(NHMAX, Math.max(20, had + 8));
+    for (let k = had; k < g.n; k++) for (let o = 0; o < ACTS.length; o++) g.w[HO + o * NHMAX + k] *= 0.5;
+    g.traits = (1 << TRAITS.length) - 1; g.size = 1.4; g.speed = 1.3; g.learn = 2; g.curious = 1; g.social = 1; g.hue = r() * 360; g.star = 1;
+    const m = arrive(g, 2);
+    for (const i of IDEAS) if (fits(w, g, i.key)) { m.skills.add(i.key); teachUse(m, i.key, 1); if (!w.firsts[i.key]) w.firsts[i.key] = w.t; }
+    for (const k of ['fire', 'hut', 'farm']) { m.skills.add(k); if (!w.firsts[k]) w.firsts[k] = w.t; }
+    log(w, `A super mote named ${m.name} dropped in: ${g.n} neurons, every body gift, and every idea.`, m.p, 'evo', m.id);
+  }
+  w.you = { p: p.slice(), t: w.t };
+  return { made, full: false };
+}
 // show someone how, if their head is big enough to hold it
 export function youShow(w, m, key) {
   if (m.skills.has(key) || !fits(w, m.mind.g, key)) return false;
@@ -469,7 +501,7 @@ function liveOne(w, m, dt, G) {
   const wasAsleep = m.asleep;
   m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
   const g = m.mind.g, swims = has(g, 'swim') || !!m.raft, cold = (Math.abs(m.p[1]) > 0.72 || m.alt > 0.34) && !m.roof;
-  const cost = (1 + 0.008 * (g.n - 3)) * (has(g, 'wings') ? 1.1 : 1) * (has(g, 'far') ? 1.06 : 1) * (has(g, 'spikes') ? 1.05 : 1) * (has(g, 'glow') ? 1.04 : 1) * (has(g, 'night') ? 1.03 : 1) * (swims ? 1.03 : 1) * (has(g, 'fur') ? (cold ? 1 : 1.04) : cold ? 1.5 : 1);
+  const cost = (g.star ? 0.35 : 1) * (1 + 0.008 * (g.n - 3)) * (has(g, 'wings') ? 1.1 : 1) * (has(g, 'far') ? 1.06 : 1) * (has(g, 'spikes') ? 1.05 : 1) * (has(g, 'glow') ? 1.04 : 1) * (has(g, 'night') ? 1.03 : 1) * (swims ? 1.03 : 1) * (has(g, 'fur') ? (cold ? 1 : 1.04) : cold ? 1.5 : 1);
   m.e -= dt / DAY * (m.asleep ? (m.roof ? 0.12 : 0.18) : 0.5) * (0.6 + 0.4 * g.size * g.speed) * cost;
   if (has(g, 'sun') && m.v < 0.016) { const l = light(w, m.p); if (l > 0.15) m.e = Math.min(1, m.e + dt / DAY * 0.42 * l); }
   if (m.raft && !m.wet && m.alt > 0.05) m.raft = false;                      // back on dry land, the raft stays on the beach

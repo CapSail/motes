@@ -320,11 +320,12 @@ const SKILL_WORD = { fire: 'fire', hut: 'homes', farm: 'planting', spear: 'spear
 // on the card, someone who knows a lot is shown with just the pictures so they do not fill the screen
 const skillChips = (m, short) => [...m.skills].map(k => `<span class="chip" title="${W.SKILLS[k]}">${SKILL_ICON[k]}${short && m.skills.size > 3 ? '' : ' ' + SKILL_WORD[k]}</span>`).join('');
 const handy = m => m.hits >= 4 && m.hits >= m.misses;
+const starChip = m => m.mind.g.star ? '<span class="chip" style="border-color:#ffd34d">⭐ super mote</span>' : '';
 const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34d">🛠️ handy</span>' : '';
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
-  if (!m || tool === 'speak' || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
+  if (!m || tool === 'speak' || tool === 'drop' || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
   const age = (m.age / W.DAY).toFixed(1);
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
@@ -337,7 +338,7 @@ function renderCard() {
   const s = k => el.querySelector(`[data-s="${k}"]`);
   el.classList.toggle('min', cardMin); el.querySelector('[data-a="min"]').textContent = cardMin ? '▴' : '▾';
   s('sub').textContent = `${m.tribe ? m.tribe + '’s tribe · ' : ''}Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
-  const chips = skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
+  const chips = starChip(m) + skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
   const fb = el.querySelector('[data-a="follow"]'); fb.textContent = follow ? '📍 Following' : '📍 Follow'; fb.classList.toggle('on', follow);
@@ -368,7 +369,13 @@ function farewell() {
 
 // ---------- speaking their language ----------
 function renderWords() {
-  const el = $('words'); if (tool !== 'speak') { el.style.display = 'none'; wordsShown = ''; return; }
+  const el = $('words');
+  if (tool === 'drop') {
+    el.style.display = 'block';
+    const html = `<p class="dim">What do you want to drop in? Then tap the ground.</p><div class="row three">${DROPS.map(d => `<button data-d="${d[0]}" class="${d[0] === dropKind ? 'on' : ''}">${d[1]} ${d[2]}</button>`).join('')}</div><p class="dim" style="margin:8px 0 0">${DROPS.find(d => d[0] === dropKind)[3]}.</p>`;
+    if (html !== wordsShown) el.innerHTML = wordsShown = html; return;
+  }
+  if (tool !== 'speak') { el.style.display = 'none'; wordsShown = ''; return; }
   const here = nearestVillage(), mean = k => { const i = here ? here.words.indexOf(k) : -1; return i < 0 ? '' : B.MEANINGS[i]; };
   el.style.display = 'block';
   const html = `<p class="dim">${here ? `What ${esc(here.name)}'s people mean by each word.` : 'Go near some people to hear what words mean to them.'} Say a word, then tell them what it means.</p><div class="row">${B.WORDS.map((s, k) => `<button data-w="${k}" class="${k === lastWord ? 'on' : ''}">${s}<span>${mean(k)}</span></button>`).join('')}</div>
@@ -391,10 +398,12 @@ function meant(k) {
   else if (k === 1) { const n = W.youWarn(w, p); tone(900, 60, 0.4, 'sawtooth', 0.08); toast(n ? `${n} heard “${word}” and then saw lightning. They are learning that it means danger.` : `Nobody close enough saw it. Say “${word}” nearer to them.`); }
   else { const n = W.youCall(w, p); tone(520, 780, 0.18, 'triangle', 0.07); toast(n ? `${n} heard “${word}” and are coming to you. Pet them when they arrive and it means come.` : `Nobody close enough heard it. Say “${word}” nearer to them.`); }
 }
-$('words').onclick = e => { const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
+$('words').onclick = e => { const db = e.target.closest('[data-d]'); if (db) { dropKind = db.dataset.d; audio(); return renderWords(); } const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
 
 // ---------- tools and touch ----------
-const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.' };
+const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.', drop: 'Pick what to drop in, then tap the ground.' };
+const DROPS = [['new', '👶', 'New life', 'Three strangers with fresh minds'], ['wild', '🌀', 'Wild one', 'A strange body and a big, odd brain'], ['super', '⭐', 'Super', 'A super mote: a giant brain, every gift, every idea']];
+let dropKind = 'new';
 function setTool(t) {
   lifting = 0;
   if (t === 'evo') { closeMind(); return openPage('evo'); }
@@ -420,6 +429,13 @@ function tap(sx, sy) {
   if (tool === 'feed') { const n = W.youFeed(w, p); tone(420, 700, 0.12, 'sine', 0.07); buzz(10); if (n) toast(`${n} heard you say “${B.WORDS[lastWord]}” and then saw food. They are learning that it means food.`); return; }
   if (tool === 'zap') { W.youStrike(w, p); tone(900, 60, 0.4, 'sawtooth', 0.1); buzz([40, 20, 60]); return; }
   if (tool === 'speak') { speakAt(lastWord, p); return; }
+  if (tool === 'drop') {
+    const r = W.youDrop(w, p, dropKind), m = r.made[0]; if (r.full) return toast('The world is full. Wait for some to pass on.');
+    tone(520, 1040, 0.3, 'sine', 0.08); buzz([20, 30, 20]); if (dropKind === 'super') fanfare();
+    if (dropKind === 'new') toast(`${r.made.length} strangers arrived: ${r.made.map(m => esc(m.name)).join(', ')}. Nobody has told them anything yet.`);
+    else { const tr = B.traitList(m.mind.g.traits).map(t => t.name); toast(dropKind === 'super' ? `⭐ ${esc(m.name)} is here. ${m.mind.g.n} neurons, ${tr.length} body gifts, every idea.` : `${esc(m.name)} is here: ${m.mind.g.n} neurons${tr.length ? ', ' + tr.join(', ') : ''}.`, 6000); }
+    selId = m.id; renderCard(); return;
+  }
   let best = null, bd = Math.max(30, cam.R * 0.011);
   for (const m of w.people) { const q = proj(at(m)); if (q[2] < 0.2) continue; const d = Math.hypot(q[0] - sx, q[1] - cam.R * 0.006 - sy); if (d < bd) { bd = d; best = m; } }
   if (best) {
@@ -684,6 +700,7 @@ const PAGE = {
     <h4>THEY DECIDE HOW</h4><p>Knowing how to make something is not using it well. Each person’s own network decides when to reach for a tool. Some use a spear at just the right moment. Some wave it at nothing and tire themselves out. Children are born with their parents’ guesses, so the handy ones spread. In <b>Mind</b> you can see what makes each one reach for theirs.</p>
     <h4>FAMILIES AND CAMPS</h4><p>Children stay by their parents until they are grown. Then some go off with their brothers and sisters and start a camp of their own, or join a smaller one. A roof keeps off the cold and the teeth, and helps you sleep.</p>
     <h4>THE CLEVER ARE COURTED</h4><p>When the world is crowded there is little room for children, and those who know more tend to have them first. So big brains spread, if their ideas survive.</p>
+    <h4>DROP IN NEW LIFE</h4><p>Tap <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
     <h4>YOU CAN MOVE THEM</h4><p>Tap someone, then <b>Pick up</b>. Set them down among strangers and their words and ideas may catch on.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
