@@ -214,11 +214,11 @@ function seedFinds(w) {
 }
 // walking into one of them is all it takes. It is worth remembering, and sometimes it sets off an idea
 function collectFind(w, m, f) {
-  f.gone = true; m.findT = w.t; m.foundAt = w.t; m.finds = (m.finds || 0) + 1; m.busyT = w.t; reward(m.mind, 1.5);
+  f.gone = true; w.foundN = (w.foundN || 0) + 1; m.findT = w.t; m.foundAt = w.t; m.finds = (m.finds || 0) + 1; m.busyT = w.t; reward(m.mind, 1.5);
   const k = FINDS[f.kind]; (m.keep || (m.keep = [])).push(f.kind); if (m.keep.length > 5) m.keep.shift();
   if (m.mind.g.n >= 5 && rng(w) < 0.4) m.spark = w.t + 60;
   w.fx.push({ k: 'idea', p: f.p.slice(), t: w.t });
-  const key = 'find:' + f.kind; if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${k.icon} ${m.name} found ${k.name}. Nobody here had seen one.`, f.p, 'first', m.id); }
+  const key = 'find:' + f.kind; if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${k.icon} ${m.name} found ${k.name}. Nobody here had seen one.`, f.p, 'first', 0); }
 }
 // where this person's work wants them: carrying something the camp's site needs, go to the site; hands empty, go and fetch what it is short of
 function findGoal(w, m, G) {
@@ -258,8 +258,8 @@ function finishWork(w, o, m) {
   if (o.kind === 'home') { if (w.huts.length < 90) w.huts.push({ p: o.p.slice(), hue: m.mind.g.hue, t: w.t }); w.works = w.works.filter(x => x !== o); }
   if (o.kind === 'hearth') { w.fires.push({ p: o.p.slice(), t: DAY * 3 }); w.works = w.works.filter(x => x !== o); }
   const key = 'work:' + o.kind;
-  if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${def.icon} ${m.name} and ${Math.max(0, by.length - 1)} others finished the first ${def.name} on this world. ${def.does}`, o.p, 'first', m.id); }
-  else if (o.kind !== 'home') log(w, `${def.icon} ${o.tribe}’s camp finished a ${def.name}.`, o.p, 'event', m.id);
+  if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${def.icon} ${m.name} and ${Math.max(0, by.length - 1)} others finished the first ${def.name} on this world. ${def.does}`, o.p, 'first', 0); }
+  else if (o.kind !== 'home') log(w, `${def.icon} ${o.tribe}’s camp finished a ${def.name}.`, o.p, 'event', 0);
   w.totems = w.works.filter(x => x.done && x.kind === 'totem'); w.walls = w.works.filter(x => x.done && x.kind === 'wall');
 }
 function startWork(w, tribe, home, kind, who) {
@@ -268,8 +268,8 @@ function startWork(w, tribe, home, kind, who) {
   if (!q) return null;
   const def = WORKS[kind], o = { kind, p: q, tribe, hue: [...tribe].reduce((a, ch) => a + ch.charCodeAt(0) * 37, 0) % 360, need: { ...def.need }, have: { wood: 0, stone: 0 }, by: [], done: false, t0: w.t };
   w.works.push(o); w.workAt[tribe] = w.t;
-  if (!w.firsts['plan:' + kind]) { w.firsts['plan:' + kind] = w.t; log(w, `${def.icon} ${tribe}’s camp is building the first ${def.name} on this world. ${def.does}`, q, 'first', who ? who.id : 0); }
-  else log(w, `${def.icon} ${tribe}’s camp has started a ${def.name}.`, q, 'event', who ? who.id : 0);
+  if (!w.firsts['plan:' + kind]) { w.firsts['plan:' + kind] = w.t; log(w, `${def.icon} ${tribe}’s camp is building the first ${def.name} on this world. ${def.does}`, q, 'first', 0); }
+  else log(w, `${def.icon} ${tribe}’s camp has started a ${def.name}.`, q, 'event', 0);
   return o;
 }
 // every few seconds: a camp that has enough hands and nothing in the works decides what it needs most

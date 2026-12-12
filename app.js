@@ -139,6 +139,16 @@ function draw(t) {
     const q = see(f.p, S * 30); if (!q) continue; const age = w.t - f.t, rise = age * Math.max(2.2, S * 1.1), x = q[0] + Math.sin(age * 0.8 + f.hue) * Math.max(2, S * 0.9), y = q[1] - rise - S * 2;
     c.globalAlpha = clamp(age * 2, 0, 1) * clamp((22 - age) / 4, 0, 1); D.lantern(c, x, y, Math.max(2, S * 0.55), f.hue); c.globalAlpha = 1;
   }
+  if (pin) {                                                   // "Show me": rings and an arrow on the spot, so you can find it
+    const age = (performance.now() - pin.at) / 1000, q = age < 9 ? see(pin.p, 300) : null;
+    if (!q) { if (age >= 9) pin = null; } else {
+      const fade = clamp((9 - age) / 2, 0, 1), R0 = Math.max(26, S * 6);
+      c.save(); c.strokeStyle = `rgba(255,230,120,${0.9 * fade})`; c.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { const ph = ((age * 0.9 + k / 3) % 1); c.globalAlpha = (1 - ph) * fade; c.beginPath(); c.ellipse(q[0], q[1], R0 * (0.4 + ph * 1.6), R0 * (0.4 + ph * 1.6) * 0.45, 0, 0, 6.2832); c.stroke(); }
+      const bob = Math.sin(age * 5) * 6, ay = q[1] - R0 * 1.5 + bob; c.globalAlpha = fade; c.fillStyle = '#ffe27a'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(q[0], ay + 30); c.lineTo(q[0] - 18, ay); c.lineTo(q[0] + 18, ay); c.closePath(); c.fill(); c.stroke(); c.restore();
+    }
+  }
   c.save(); c.globalCompositeOperation = 'lighter';
   for (const [x, y, r, rgb, a] of lights) D.glow(c, x, y, r, rgb, a);
   for (const f of w.fx) {
@@ -287,8 +297,9 @@ function toast(html, ms = 4200, item = null) {
   el.classList.add('show'); el.classList.toggle('tap', !!item); clearTimeout(toastT); toastAt = performance.now(); toastT = setTimeout(() => el.classList.remove('show', 'tap'), ms);
 }
 $('toast').onclick = () => { if (!toastItem) return; const n = toastItem; $('toast').classList.remove('show', 'tap'); toastItem = null; visit(n.p, n.id); };
+let pin = null;
 function visit(p, id) {
-  const m = id && w.byId.get(id);
+  const m = id && w.byId.get(id); pin = { p: p.slice(), at: performance.now() };
   closePage(); closeMind();
   selId = m ? m.id : 0; follow = !!m; goTo(m ? m.p : p, R_NEAR()); renderCard(); if (m) hold();
 }

@@ -440,3 +440,4 @@ then "are gathering and shelter properly working? can families stick together, f
 - draw.js: rock, curio, work; stone in hands. app.js: drawing, chips (built / found), doing() text, Shake buttons (Start a project, Scatter strange things), How page section.
 - Tests: test.mjs round-3 block, fuzz powers youPlan/youScatter. sw cache motes-x-10.
 - Not tried on a real phone. Finds were rare in natural play (0-1 per 30 min) so find count/see range was raised just before shipping and NOT re-measured.
+- 2026-12-12 later: "Show me" now drops pulsing rings and an arrow on the spot (9 s) and, for works/finds, goes to the place instead of following a person who has walked off. Finds measured at 31-51 collected per 15 sim-minutes. sw cache motes-x-11.
