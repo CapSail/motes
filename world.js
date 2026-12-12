@@ -195,7 +195,7 @@ export const FINDS = [
 ];
 export const WORKS = {
   garden: { name: 'garden', icon: '🌱', need: { wood: 2, stone: 1 }, does: 'A fenced plot of the best berries, and they grow back fast.' },
-  wall: { name: 'wall', icon: '🪵', need: { wood: 4, stone: 2 }, does: 'Prowlers keep away, and it keeps off the teeth like a roof.' },
+  wall: { name: 'wall', icon: '🪵', need: { wood: 6, stone: 2 }, does: 'A fence round the camp. Prowlers keep away, and inside it is safe like under a roof.' },
   totem: { name: 'totem', icon: '🗿', need: { wood: 2, stone: 3 }, does: 'A place to gather, where ideas come easier.' },
   home: { name: 'home', icon: '🛖', need: { wood: 3, stone: 1 }, does: 'Somewhere to sleep out of the cold and the teeth.' },
   hearth: { name: 'hearth', icon: '🔥', need: { wood: 2, stone: 2 }, does: 'A fire the whole camp gathers round, for days.' },
@@ -262,14 +262,15 @@ function finishWork(w, o, m) {
   else if (o.kind !== 'home') log(w, `${def.icon} ${o.tribe}’s camp finished a ${def.name}.`, o.p, 'event', 0);
   w.totems = w.works.filter(x => x.done && x.kind === 'totem'); w.walls = w.works.filter(x => x.done && x.kind === 'wall');
 }
-function startWork(w, tribe, home, kind, who) {
+function startWork(w, tribe, home, kind, who, why = '') {
   let q = null;
-  for (let k = 0; k < 14 && !q; k++) { const c = nearbyLand(w, home, 0.16); if (height(w.seed, c) > 0.02 && !w.works.some(o => dist(o.p, c) < 0.05)) q = c; }
+  const round = kind === 'wall' || kind === 'totem';                                       // a fence goes round the camp, a totem stands in the middle of it
+  for (let k = 0; k < 14 && !q; k++) { const c = nearbyLand(w, home, round ? 0.03 : 0.16); if (height(w.seed, c) > 0.02 && !w.works.some(o => dist(o.p, c) < (kind === 'wall' ? 0.1 : 0.05))) q = c; }
   if (!q) return null;
   const def = WORKS[kind], o = { kind, p: q, tribe, hue: [...tribe].reduce((a, ch) => a + ch.charCodeAt(0) * 37, 0) % 360, need: { ...def.need }, have: { wood: 0, stone: 0 }, by: [], done: false, t0: w.t };
   w.works.push(o); w.workAt[tribe] = w.t;
-  if (!w.firsts['plan:' + kind]) { w.firsts['plan:' + kind] = w.t; log(w, `${def.icon} ${tribe}’s camp is building the first ${def.name} on this world. ${def.does}`, q, 'first', 0); }
-  else log(w, `${def.icon} ${tribe}’s camp has started a ${def.name}.`, q, 'event', 0);
+  if (!w.firsts['plan:' + kind]) { w.firsts['plan:' + kind] = w.t; log(w, `${def.icon} ${why} ${tribe}’s camp is building the first ${def.name} on this world. ${def.does}`, q, 'first', 0); }
+  else log(w, `${def.icon} ${why} ${tribe}’s camp is building a ${def.name}.`, q, 'event', 0);
   return o;
 }
 // every few seconds: a camp that has enough hands and nothing in the works decides what it needs most
@@ -285,12 +286,17 @@ function planWorks(w) {
     if (t.n < 5 || t.who.length < 3 || rng(w) > 0.25 || w.works.some(o => !o.done && o.tribe === tribe) || w.t - (w.workAt[tribe] ?? -1e9) < DAY * 0.7) continue;
     const mine = w.works.filter(o => o.tribe === tribe), has = k => mine.filter(o => o.kind === k).length;
     let food = 0; for (const b of w.bushes) if (!b.tree && b.n > 0 && dist(b.p, t.home) < 0.25) food += b.n;
-    let pred = 0; for (const h of w.hunters) if (dist(h.p, t.home) < 0.8) pred += h.alpha ? 4 : 1;
     const roofs = w.huts.filter(h => dist(h.p, t.home) < 0.14).length, fire = w.fires.some(f => dist(f.p, t.home) < 0.15);
-    const opts = [['garden', has('garden') >= 2 ? 0 : food < 12 ? 3 : 1.2], ['wall', has('wall') >= 3 ? 0 : 0.5 + pred * 0.8], ['totem', has('totem') >= 1 ? 0 : 1.6],
-      ['home', roofs >= Math.min(6, Math.ceil(t.n / 3)) || w.huts.length >= 90 ? 0 : 2.6], ['hearth', fire ? 0 : 2.2]];
-    let roll = rng(w) * opts.reduce((a, o) => a + o[1], 0), kind = null; for (const [k, wt] of opts) { if (wt > 0 && roll < wt) { kind = k; break; } roll -= wt; }
-    if (kind) startWork(w, tribe, t.home, kind, t.who[(rng(w) * t.who.length) | 0]);
+    // they only build what they have a reason to: a wall when prowlers are about, a garden when berries are short, and so on
+    const near = (h, r) => dist(h.p, t.home) < r, scary = w.hunters.filter(h => near(h, 0.35)), alpha = scary.some(h => h.alpha);
+    const opts = [
+      ['wall', has('wall') >= 1 || !scary.length ? 0 : 1 + scary.length * 1.5 + (alpha ? 4 : 0), alpha ? 'A great prowler keeps coming round.' : 'Prowlers keep coming near.'],
+      ['garden', has('garden') >= 2 || food >= 14 ? 0 : 3, 'Berries are running short.'],
+      ['home', roofs >= Math.min(6, Math.ceil(t.n / 3)) || w.huts.length >= 90 ? 0 : 2.6, 'Not enough roofs for everyone.'],
+      ['hearth', fire ? 0 : 2.2, 'No fire to gather round.'],
+      ['totem', has('totem') >= 1 || t.n < 8 ? 0 : 1, 'They want a place to gather and share ideas.']];
+    let roll = rng(w) * opts.reduce((a, o) => a + o[1], 0), pick = null; for (const o of opts) { if (o[1] > 0 && roll < o[1]) { pick = o; break; } roll -= o[1]; }
+    if (pick) startWork(w, tribe, t.home, pick[0], t.who[(rng(w) * t.who.length) | 0], pick[2]);
   }
 }
 
@@ -421,7 +427,7 @@ export function youPlan(w, p) {
   if (!near) return null;
   const mine = w.works.filter(o => o.tribe === near.tribe && !o.done); if (mine.length) return { work: mine[0], already: true };
   const kinds = Object.keys(WORKS).sort((a, b) => w.works.filter(o => o.tribe === near.tribe && o.kind === a).length - w.works.filter(o => o.tribe === near.tribe && o.kind === b).length);
-  const o = startWork(w, near.tribe, near.home, kinds[0], near); return o ? { work: o, already: false } : null;
+  const o = startWork(w, near.tribe, near.home, kinds[0], near, 'You asked.'); return o ? { work: o, already: false } : null;
 }
 export function youScatter(w, p) {
   let n = 0; for (let k = 0; k < 6; k++) { const q = nearbyLand(w, p, 0.5); w.finds.push({ p: q, kind: (rng(w) * FINDS.length) | 0 }); n++; }
@@ -867,7 +873,7 @@ function liveHunter(w, h, dt, G) {
   }
   let fire = null; for (const f of w.fires) if (dist(f.p, h.p) < 0.1) fire = f;
   for (const f of w.lanterns) if (dist(f.p, h.p) < 0.13) fire = f;
-  if (w.walls) for (const o of w.walls) if (dist(o.p, h.p) < 0.08) fire = o;
+  if (w.walls) for (const o of w.walls) if (dist(o.p, h.p) < 0.1) fire = o;
   const hungry = h.e < 0.6 * cap || grudged;
   if (fire && h.bold < 0.9) { const [f, s] = bearing(h, fire.p); turn(h, (s > 0 ? -1 : 1) * dt * 5 * (f > -0.3 ? 1 : 0.2)); }
   else if (prey && hungry) { const [f, s] = bearing(h, prey.p); turn(h, clamp(Math.atan2(s, f), -1, 1) * dt * 3); }

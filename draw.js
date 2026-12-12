@@ -326,18 +326,20 @@ export function work(c, o, x, y, s, day, t) {
   const lit = 0.6 + 0.4 * day, need = o.need.wood + o.need.stone, have = o.have.wood + o.have.stone, p = Math.min(1, have / need), wood = `hsl(28 38% ${36 * lit}%)`, deep = `hsl(24 40% ${24 * lit}%)`;
   oval(c, x, y, s * 1.9, s * 0.62, 0, o.done ? 'rgba(70,50,30,.22)' : 'rgba(0,0,0,.2)');
   if (o.kind === 'garden') {
-    oval(c, x, y - s * 0.05, s * 1.35, s * 0.46, 0, `hsl(24 32% ${24 * lit}%)`);
-    const n = o.done ? 12 : Math.round(p * 12);
-    for (let i = 0; i < n; i++) { const a = i / 12 * TAU, px = x + Math.cos(a) * s * 1.55, py = y + Math.sin(a) * s * 0.55; line(c, [px, py, px, py - s * 0.6], wood, s * 0.15); }
-    if (o.done) { c.strokeStyle = deep; c.lineWidth = s * 0.08; c.beginPath(); c.ellipse(x, y - s * 0.38, s * 1.55, s * 0.55, 0, 0, TAU); c.stroke(); }
-  } else if (o.kind === 'wall') {
-    const n = o.done ? 16 : Math.round(p * 16);
-    for (let i = 0; i < 16; i++) {
-      if (i >= n && !(i % 4 === 0)) continue;                                              // stakes marking the line while it is going up
-      const a = i / 16 * TAU, px = x + Math.cos(a) * s * 2.1, py = y + Math.sin(a) * s * 0.78, h = i < n ? s * (1.3 + (i % 3) * 0.12) : s * 0.4;
-      line(c, [px, py, px, py - h], i < n ? wood : deep, s * 0.22);
-      if (i < n) { c.beginPath(); c.moveTo(px - s * 0.11, py - h); c.lineTo(px, py - h - s * 0.3); c.lineTo(px + s * 0.11, py - h); c.fillStyle = wood; c.fill(); }
+    const rx = s * 3.3, ry = s * 1.9;                                                      // the fence goes round the berries it grows
+    oval(c, x, y - s * 0.05, rx * 0.9, ry * 0.9, 0, `hsl(24 32% ${24 * lit}%)`);
+    const N = 22, n = o.done ? N : Math.round(p * N);
+    for (let i = 0; i < n; i++) { const a = i / N * TAU, px = x + Math.cos(a) * rx, py = y + Math.sin(a) * ry; line(c, [px, py, px, py - s * 0.7], wood, s * 0.17); }
+    if (o.done) { c.strokeStyle = deep; c.lineWidth = s * 0.09; c.beginPath(); c.ellipse(x, y - s * 0.4, rx, ry, 0, 0, TAU); c.stroke(); }
+  } else if (o.kind === 'wall') {                                                         // a ring of posts round the whole camp, as wide as the shelter it gives
+    const N = 30, n = o.done ? N : Math.round(p * N), rx = s * 5.4, ry = s * 3.2;
+    for (let i = 0; i < N; i++) {
+      const a = i / N * TAU + 0.3; if (i >= n && i % 5) continue;
+      const px = x + Math.cos(a) * rx, py = y + Math.sin(a) * ry, h = i < n ? s * (1.2 + (i % 3) * 0.1) : s * 0.35;
+      line(c, [px, py, px, py - h], i < n ? wood : deep, s * 0.24);
+      if (i < n) { c.beginPath(); c.moveTo(px - s * 0.12, py - h); c.lineTo(px, py - h - s * 0.32); c.lineTo(px + s * 0.12, py - h); c.fillStyle = wood; c.fill(); }
     }
+    if (!o.done) { const bw = s * 2.4; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y - s * 0.2, bw, s * 0.24); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y - s * 0.2, bw * p, s * 0.24); return; }
   } else {                                                                               // a totem
     const hue = o.hue || 30, H = s * (0.9 + 2.3 * (o.done ? 1 : p));
     line(c, [x, y, x, y - H], wood, s * 0.55);
