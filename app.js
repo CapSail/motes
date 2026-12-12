@@ -100,6 +100,11 @@ function draw(t) {
     }
     add(w.rocks, (o, x, y, k, day) => { if (o.n > 0) D.rock(c, o, x, y, R * 0.0062 * k, day); });
     add(w.works, (o, x, y, k, day) => D.work(c, o, x, y, R * 0.0085 * k, day, t));
+    for (const o of w.works) {                                    // fences: every post is its own thing, sorted with whoever walks past
+      if (!W.FENCE[o.kind] || see(o.p, R * 0.08) === null) continue;
+      const ps = W.fencePosts(o), have = o.have.wood + o.have.stone, need = o.need.wood + o.need.stone, upN = o.done ? ps.length : Math.floor(ps.length * have / need);
+      ps.forEach((q0, i) => { const q = see(q0.p, S * 4); if (q && (i < upN || i % 5 === 0)) items.push([q[1], q, i < upN, (up, x, y, k, day) => D.post(c, x, y, R * 0.0085 * k, up, day), q0.p]); });
+    }
     add(w.finds, (o, x, y, k, day) => { if (!o.gone) D.curio(c, o, x, y, R * 0.0058 * k, day, t); });
     add(w.bushes, (o, x, y, k, day) => D.bush(c, o, x, y, R * 0.0078 * k, day, t));
     add(w.huts, (o, x, y, k, day) => { D.hut(c, o, x, y, R * 0.0092 * k, day); if (day < 0.55) lights.push([x, y - R * 0.004, R * 0.022, '255,180,90', (0.55 - day) * 0.8]); });

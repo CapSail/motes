@@ -201,6 +201,44 @@ export const WORKS = {
   hearth: { name: 'hearth', icon: '🔥', need: { wood: 2, stone: 2 }, does: 'A fire the whole camp gathers round, for days.' },
 };
 const localRng = seed => { let s = seed | 1; return () => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 374761393) | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; }; };
+// ---------- fences you cannot walk through: a ring of posts with one gate, and a totem you walk round ----------
+export const FENCE = { wall: { r: 0.046, n: 30, gate: 0.4 }, garden: { r: 0.028, n: 22, gate: 0.55 } };
+const TAU2 = Math.PI * 2;
+function basis(p) { const e1 = norm(cross(p, Math.abs(p[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return [e1, cross(p, e1)]; }
+const gateAt = o => ((o.hue || 0) / 360 * TAU2 + (o.p[0] * 7.3 + o.p[2] * 3.1)) % TAU2;
+const angDiff = (a, b) => { const d = Math.abs(a - b) % TAU2; return d > Math.PI ? TAU2 - d : d; };
+// where the posts of a wall or garden fence stand (in order, with the gate left open)
+export function fencePosts(o) {
+  const f = FENCE[o.kind]; if (!f) return [];
+  const [e1, e2] = basis(o.p), g = gateAt(o), out = [];
+  for (let i = 0; i < f.n; i++) { const a = i / f.n * TAU2; if (angDiff(a, g) < f.gate) continue; out.push({ a, p: norm([o.p[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * f.r, o.p[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * f.r, o.p[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * f.r]) }); }
+  return out;
+}
+export function rebuildSolids(w) {
+  w.solids = [];
+  for (const o of w.works) {
+    if (!o.done || o.damaged) continue;
+    if (FENCE[o.kind]) { const [e1, e2] = basis(o.p); w.solids.push({ p: o.p, e1, e2, r: FENCE[o.kind].r, gate: FENCE[o.kind].gate, g: gateAt(o) }); }
+    else if (o.kind === 'totem') w.solids.push({ p: o.p, r: 0, disc: 0.007 });
+  }
+  w.totems = w.works.filter(o => o.done && o.kind === 'totem'); w.walls = w.works.filter(o => o.done && o.kind === 'wall');
+}
+// somebody tried to step from p0 to q: a fence stops them (slide along it) unless they come through the gate
+export function stopAt(w, p0, q) {
+  if (!w.solids || !w.solids.length) return q;
+  for (const o of w.solids) {
+    const c = o.p, d1 = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]); if (d1 > 0.07) continue;
+    if (o.disc) { if (d1 < o.disc) { const k = o.disc / (d1 || 1e-6); return norm([c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k, c[2] + (q[2] - c[2]) * k]); } continue; }
+    const d0 = Math.hypot(p0[0] - c[0], p0[1] - c[1], p0[2] - c[2]), edge = 0.0016;
+    if (Math.abs(d1 - o.r) > edge && (d0 - o.r) * (d1 - o.r) > 0) continue;               // not at the fence
+    const v = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], a = Math.atan2(dot(v, o.e2), dot(v, o.e1));
+    if (angDiff((a + TAU2) % TAU2, o.g) < o.gate) continue;                                   // the gate
+    const rt = d0 > o.r ? o.r + edge : o.r - edge, cs = Math.cos(a) * rt, sn = Math.sin(a) * rt;
+    q = norm([c[0] + o.e1[0] * cs + o.e2[0] * sn, c[1] + o.e1[1] * cs + o.e2[1] * sn, c[2] + o.e1[2] * cs + o.e2[2] * sn]);
+  }
+  return q;
+}
+
 function seedRocks(w) {
   const R = localRng(w.seed ^ 0x51ed), out = [];
   for (let tries = 0; out.length < 110 && tries < 4000; tries++) { const p = randomPoint(R); if (height(w.seed, p) > 0.02 && Math.abs(p[1]) < 0.92) out.push({ p, n: 3, t: 0 }); }
@@ -252,7 +290,7 @@ function finishWork(w, o, m) {
   o.done = true; o.t = w.t; const def = WORKS[o.kind], by = o.by.map(id => w.byId.get(id)).filter(Boolean), mended = !!o.built;
   for (const b of by) { reward(b.mind, mended ? 0.4 : 0.8); b.act = 'happy'; b.actT = w.t; if (!mended) for (const c of by) if (c !== b) b.friends.set(c.id, clamp((b.friends.get(c.id) || 0) + 0.15, -1, 1)); }
   w.fx.push({ k: 'idea', p: o.p.slice(), t: w.t });
-  if (mended) { o.damaged = false; w.walls = w.works.filter(x => x.done && x.kind === 'wall'); w.totems = w.works.filter(x => x.done && x.kind === 'totem'); return; }
+  if (mended) { o.damaged = false; rebuildSolids(w); return; }
   o.built = true; w.fx.push({ k: 'lift', p: o.p.slice(), t: w.t });
   if (o.kind === 'garden') { const best = w.berry.indexOf(Math.max(...w.berry)); for (let k = 0; k < 5; k++) { const n0 = w.bushes.length; addBush(w, nearbyLand(w, o.p, 0.045), best); if (w.bushes.length > n0) w.bushes.at(-1).garden = true; } }
   if (o.kind === 'home') { if (w.huts.length < 90) w.huts.push({ p: o.p.slice(), hue: m.mind.g.hue, t: w.t }); w.works = w.works.filter(x => x !== o); }
@@ -260,12 +298,12 @@ function finishWork(w, o, m) {
   const key = 'work:' + o.kind;
   if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${def.icon} ${m.name} and ${Math.max(0, by.length - 1)} others finished the first ${def.name} on this world. ${def.does}`, o.p, 'first', 0); }
   else if (o.kind !== 'home') log(w, `${def.icon} ${o.tribe}’s camp finished a ${def.name}.`, o.p, 'event', 0);
-  w.totems = w.works.filter(x => x.done && x.kind === 'totem'); w.walls = w.works.filter(x => x.done && x.kind === 'wall');
+  rebuildSolids(w);
 }
 function startWork(w, tribe, home, kind, who, why = '') {
   let q = null;
   const round = kind === 'wall' || kind === 'totem';                                       // a fence goes round the camp, a totem stands in the middle of it
-  for (let k = 0; k < 14 && !q; k++) { const c = nearbyLand(w, home, round ? 0.03 : 0.16); if (height(w.seed, c) > 0.02 && !w.works.some(o => dist(o.p, c) < (kind === 'wall' ? 0.1 : 0.05))) q = c; }
+  for (let k = 0; k < 14 && !q; k++) { const c = nearbyLand(w, home, round ? 0.03 : 0.16); if (height(w.seed, c) > 0.02 && !w.works.some(o => dist(o.p, c) < (kind === 'wall' ? (o.kind === 'wall' ? 0.1 : 0) : round ? (o.kind === kind ? 0.05 : 0) : 0.05))) q = c; }
   if (!q) return null;
   const def = WORKS[kind], o = { kind, p: q, tribe, hue: [...tribe].reduce((a, ch) => a + ch.charCodeAt(0) * 37, 0) % 360, need: { ...def.need }, have: { wood: 0, stone: 0 }, by: [], done: false, t0: w.t };
   w.works.push(o); w.workAt[tribe] = w.t;
@@ -277,7 +315,7 @@ function startWork(w, tribe, home, kind, who, why = '') {
 function planWorks(w) {
   // wind and weather wear things out: every so often a finished work loses a piece, and the camp mends it
   for (const o of w.works) if (o.done && o.kind !== 'home' && o.kind !== 'hearth' && (o.wear = (o.wear || 0) + 5) > DAY * 3 * (0.7 + (o.p[0] * 977 % 1 + 1) % 1 * 0.6)) { o.wear = 0; const mat = o.need.wood >= o.need.stone ? 'wood' : 'stone'; o.have[mat] = Math.max(0, o.have[mat] - 1); o.done = false; o.damaged = true; }
-  w.totems = w.works.filter(o => o.done && o.kind === 'totem'); w.walls = w.works.filter(o => o.done && o.kind === 'wall');
+  rebuildSolids(w);
   const by = new Map();
   for (const m of w.people) { if (!m.tribe) continue; let t = by.get(m.tribe); if (!t) by.set(m.tribe, t = { n: 0, home: m.home, who: [] }); t.n++; if (m.age > DAY * 0.6 && !m.asleep) t.who.push(m); }
   w.works = w.works.filter(o => by.has(o.tribe) || w.t - (o.t || o.t0) < DAY * 6);
@@ -327,7 +365,7 @@ export function turn(m, a) {
   m.h = [m.h[0] * c + l[0] * s, m.h[1] * c + l[1] * s, m.h[2] * c + l[2] * s];
 }
 function move(w, m, d, swims) {
-  const q = norm([m.p[0] + m.h[0] * d, m.p[1] + m.h[1] * d, m.p[2] + m.h[2] * d]), h = height(w.seed, q);
+  const q = stopAt(w, m.p, norm([m.p[0] + m.h[0] * d, m.p[1] + m.h[1] * d, m.p[2] + m.h[2] * d])), h = height(w.seed, q);
   if (h <= SEA - 0.02 && !swims && !m.wet) { turn(m, (m.id & 1 ? 1 : -1) * 1.6); return false; }
   m.alt = h; m.wet = h <= SEA - 0.004;
   m.p = q; const k = dot(m.h, q); m.h = norm([m.h[0] - q[0] * k, m.h[1] - q[1] * k, m.h[2] - q[2] * k]);
@@ -427,7 +465,8 @@ export function youPlan(w, p) {
   if (!near) return null;
   const mine = w.works.filter(o => o.tribe === near.tribe && !o.done); if (mine.length) return { work: mine[0], already: true };
   const kinds = Object.keys(WORKS).sort((a, b) => w.works.filter(o => o.tribe === near.tribe && o.kind === a).length - w.works.filter(o => o.tribe === near.tribe && o.kind === b).length);
-  const o = startWork(w, near.tribe, near.home, kinds[0], near, 'You asked.'); return o ? { work: o, already: false } : null;
+  for (const k of kinds) { const o = startWork(w, near.tribe, near.home, k, near, 'You asked.'); if (o) return { work: o, already: false }; }
+  return null;
 }
 export function youScatter(w, p) {
   let n = 0; for (let k = 0; k < 6; k++) { const q = nearbyLand(w, p, 0.5); w.finds.push({ p: q, kind: (rng(w) * FINDS.length) | 0 }); n++; }
@@ -767,7 +806,9 @@ function liveOne(w, m, dt, G) {
   const s = senses(w, m, G), out = think(m.mind, r);
   const O = n => out[ACTS.indexOf(n)];
   const wasAsleep = m.asleep;
-  m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
+  // when it gets dark they get tired, whatever else is on their minds (brains still decide the rest)
+  const tired = clamp(s.night * 1.4 - 0.15, 0, 1) * (m.e > 0.3 ? 1 : 0.4) * 1.3;
+  m.asleep = O('sleep') + tired > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
   const g = m.mind.g, swims = has(g, 'swim') || !!m.raft, cold = (Math.abs(m.p[1]) > 0.72 || m.alt > 0.34) && !m.roof;
   const cost = (g.star ? 0.35 : 1) * (1 + 0.008 * (g.n - 3)) * (has(g, 'wings') ? 1.1 : 1) * (has(g, 'far') ? 1.06 : 1) * (has(g, 'spikes') ? 1.05 : 1) * (has(g, 'glow') ? 1.04 : 1) * (has(g, 'night') ? 1.03 : 1) * (swims ? 1.03 : 1) * (has(g, 'fur') ? (cold ? 1 : 1.04) : cold ? 1.5 : 1);
   m.e -= dt / DAY * (m.asleep ? (m.roof ? 0.12 : 0.18) : 0.5) * (0.6 + 0.4 * g.size * g.speed) * cost;
@@ -917,7 +958,7 @@ export function step(w, dt) {
     const q = [m.p[0] + dir[0] * push, m.p[1] + dir[1] * push, m.p[2] + dir[2] * push], l = Math.hypot(q[0], q[1], q[2]);
     q[0] /= l; q[1] /= l; q[2] /= l;
     if (!has(m.mind.g, 'swim') && !m.raft && !isLand(w, q)) return;
-    m.p = q; const k = dot(m.h, q); m.h = norm([m.h[0] - q[0] * k, m.h[1] - q[1] * k, m.h[2] - q[2] * k]);
+    m.p = stopAt(w, m.p, q); const k = dot(m.h, q); m.h = norm([m.h[0] - q[0] * k, m.h[1] - q[1] * k, m.h[2] - q[2] * k]);
   });
   // the departed
   let gone = false;
@@ -1107,6 +1148,6 @@ export function deserialize(str) {
   w.tribeSize = {}; for (const m of w.people) w.tribeSize[m.tribe] = (w.tribeSize[m.tribe] || 0) + 1;
   if (!d.rocks) w.rocks = seedRocks(w); else w.rocks = d.rocks.map(r => ({ ...r, t: 0 }));
   if (!d.finds) w.finds = seedFinds(w);
-  w.totems = w.works.filter(o => o.done && o.kind === 'totem'); w.walls = w.works.filter(o => o.done && o.kind === 'wall');
+  rebuildSolids(w);
   return w;
 }

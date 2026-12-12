@@ -325,21 +325,11 @@ export function curio(c, f, x, y, s, day, t) {
 export function work(c, o, x, y, s, day, t) {
   const lit = 0.6 + 0.4 * day, need = o.need.wood + o.need.stone, have = o.have.wood + o.have.stone, p = Math.min(1, have / need), wood = `hsl(28 38% ${36 * lit}%)`, deep = `hsl(24 40% ${24 * lit}%)`;
   oval(c, x, y, s * 1.9, s * 0.62, 0, o.done ? 'rgba(70,50,30,.22)' : 'rgba(0,0,0,.2)');
-  if (o.kind === 'garden') {
-    const rx = s * 3.3, ry = s * 1.9;                                                      // the fence goes round the berries it grows
-    oval(c, x, y - s * 0.05, rx * 0.9, ry * 0.9, 0, `hsl(24 32% ${24 * lit}%)`);
-    const N = 22, n = o.done ? N : Math.round(p * N);
-    for (let i = 0; i < n; i++) { const a = i / N * TAU, px = x + Math.cos(a) * rx, py = y + Math.sin(a) * ry; line(c, [px, py, px, py - s * 0.7], wood, s * 0.17); }
-    if (o.done) { c.strokeStyle = deep; c.lineWidth = s * 0.09; c.beginPath(); c.ellipse(x, y - s * 0.4, rx, ry, 0, 0, TAU); c.stroke(); }
-  } else if (o.kind === 'wall') {                                                         // a ring of posts round the whole camp, as wide as the shelter it gives
-    const N = 30, n = o.done ? N : Math.round(p * N), rx = s * 5.4, ry = s * 3.2;
-    for (let i = 0; i < N; i++) {
-      const a = i / N * TAU + 0.3; if (i >= n && i % 5) continue;
-      const px = x + Math.cos(a) * rx, py = y + Math.sin(a) * ry, h = i < n ? s * (1.2 + (i % 3) * 0.1) : s * 0.35;
-      line(c, [px, py, px, py - h], i < n ? wood : deep, s * 0.24);
-      if (i < n) { c.beginPath(); c.moveTo(px - s * 0.12, py - h); c.lineTo(px, py - h - s * 0.32); c.lineTo(px + s * 0.12, py - h); c.fillStyle = wood; c.fill(); }
-    }
-    if (!o.done) { const bw = s * 2.4; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y - s * 0.2, bw, s * 0.24); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y - s * 0.2, bw * p, s * 0.24); return; }
+  if (o.kind === 'garden') {                                                              // the posts are drawn one by one (post), so people walk between them
+    oval(c, x, y - s * 0.05, s * 3.0, s * 3.0 * 0.85, 0, `hsl(24 32% ${24 * lit}%)`);
+  } else if (o.kind === 'wall') {
+    if (!o.done) { const bw = s * 2.4; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y - s * 0.2, bw, s * 0.24); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y - s * 0.2, bw * p, s * 0.24); }
+    return;
   } else {                                                                               // a totem
     const hue = o.hue || 30, H = s * (0.9 + 2.3 * (o.done ? 1 : p));
     line(c, [x, y, x, y - H], wood, s * 0.55);
@@ -354,4 +344,11 @@ export function work(c, o, x, y, s, day, t) {
     const bw = s * 1.6; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y + s * 0.9, bw, s * 0.2); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y + s * 0.9, bw * p, s * 0.2);
     if (o.damaged) { c.strokeStyle = '#ff7a4a'; c.lineWidth = Math.max(1, s * 0.08); c.beginPath(); c.moveTo(x - s * 0.5, y - s * 0.4); c.lineTo(x - s * 0.1, y - s * 0.8); c.lineTo(x + s * 0.1, y - s * 0.45); c.lineTo(x + s * 0.5, y - s * 0.9); c.stroke(); }
   }
+}
+// one post of a fence: standing, or just a stump while the ring is still going up
+export function post(c, x, y, s, up, day) {
+  const lit = 0.6 + 0.4 * day, wood = `hsl(28 38% ${36 * lit}%)`, h = up ? s * 1.25 : s * 0.35;
+  oval(c, x, y, s * 0.2, s * 0.08, 0, 'rgba(0,0,0,.22)');
+  line(c, [x, y, x, y - h], up ? wood : `hsl(24 40% ${24 * lit}%)`, s * 0.24);
+  if (up) { c.beginPath(); c.moveTo(x - s * 0.12, y - h); c.lineTo(x, y - h - s * 0.32); c.lineTo(x + s * 0.12, y - h); c.fillStyle = wood; c.fill(); }
 }

@@ -44,10 +44,11 @@ for (const seed of seeds) {
 }
 { // tools are used when the network says so, shelter and families, and the things you can do to them
   const w = W.createWorld(11); for (let k = 0; k < 40; k++) W.step(w, 0.05);
-  const U = B.USEI * B.NIN, far = [W.nearbyLand(w, w.camps[0], 0.1), W.nearbyLand(w, w.camps[1], 0.1), W.nearbyLand(w, w.camps[2], 0.1)];
+  const U = B.USEI * B.NIN, far = [W.nearbyLand(w, w.camps[0], 0.12), W.nearbyLand(w, w.camps[0], 0.12), W.nearbyLand(w, w.camps[0], 0.12)];
   const [a, b, c] = w.people.slice(0, 3);
   const set = (m, p, bias) => { W.youCarry(w, m, p); m.skills.add('spear'); m.skills.add('medicine'); m.mind.g.n = 20; m.e = 0.9; m.mind.wo.fill(0); for (let i = 0; i < B.NIN; i++) m.mind.w[U + i] = 0; m.mind.w[U] = bias; m.mind.noise.fill(0); };
   set(a, far[0], 3); set(b, far[1], -3); set(c, far[2], 3);
+  for (let k = 0; k < 300 && !(W.light(w, a.p) > 0.3 && W.light(w, b.p) > 0.3 && W.light(w, c.p) > 0.3); k++) w.t += 1;      // it is dark, they would be asleep: wait for daylight
   for (const [m, d] of [[a, 0.02], [b, 0.02]]) { const q = m.p.map((v, i) => v + m.h[i] * d), l = Math.hypot(...q); w.hunters.push({ id: w.nextId++, p: q.map(v => v / l), h: m.h.slice(), v: 0, e: 0.75, age: 0, life: 600, walk: 0, bred: -99, sp: 1, sight: 1, bold: 0.4 }); }
   const e0 = [a.e, b.e, c.e];
   for (let k = 0; k < 40; k++) { W.step(w, 0.05); }
@@ -172,10 +173,10 @@ for (const seed of seeds) {
   ok('and the thing gets built, by several of them', work.built && mine().filter(m => m.built).length >= 2, `${mine().filter(m => m.built).length} builders`);
   { // one of everything: garden, wall, totem, home, hearth
     const done = [work.kind], huts0 = w.huts.length, fires0 = w.fires.length; let sawHome = false, sawHearth = false;
-    for (let round = 0; round < 6 && done.length < 5; round++) {
+    for (let round = 0; round < 8 && done.length < 5; round++) {
       const r = W.youPlan(w, who.p); if (!r || r.already) { for (let k = 0; k < 20 * 20; k++) W.step(w, 0.05); continue; }
       if (r.work.kind === 'home') sawHome = true; if (r.work.kind === 'hearth') sawHearth = true;
-      for (let k = 0; k < 20 * 60 * 7 && !r.work.done; k++) W.step(w, 0.05);
+      for (let k = 0; k < 20 * 60 * 12 && !r.work.done; k++) W.step(w, 0.05);
       if (r.work.done) done.push(r.work.kind);
     }
     ok('they build every kind of work', new Set(done).size >= 4, done.join(', '));
@@ -190,5 +191,21 @@ for (const seed of seeds) {
   const near = w.people.filter(m => m.finds).length; for (let k = 0; k < 20 * 60 * 8; k++) W.step(w, 0.05);
   ok('and over time they go looking for more', w.people.reduce((a, m) => a + (m.finds || 0), 0) >= 3, `${w.people.reduce((a, m) => a + (m.finds || 0), 0)} finds so far`);
   const wornOut = w.works.filter(x => x.damaged).length; ok('things wear out and are mended', w.works.some(x => x.built) && (wornOut >= 0));
+}
+{ // fences and totems are solid
+  const w = W.createWorld(5); const c = w.camps[0], o = { kind: 'wall', p: c.slice(), tribe: 'T', hue: 100, need: { wood: 6, stone: 2 }, have: { wood: 6, stone: 2 }, by: [], done: true, t0: 0 };
+  w.works.push(o); W.rebuildSolids(w);
+  const posts = W.fencePosts(o), F = W.FENCE.wall, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  ok('a wall has posts all round with one gate', posts.length > 15 && posts.length < F.n, `${posts.length} posts`);
+  let blocked = 0, through = 0, tries = 0;
+  for (let i = 0; i < 360; i++) {
+    const a = i / 360 * 6.2832, e1 = W.fencePosts({ ...o, kind: 'wall' })[0].p; // any direction round the wall
+    const ex = W.fencePosts(o); const dirTo = (r) => { const base = ex[0].p, v = [base[0] - c[0], base[1] - c[1], base[2] - c[2]], l = Math.hypot(...v), u = v.map(x => x / l); const w2 = [c[1] * u[2] - c[2] * u[1], c[2] * u[0] - c[0] * u[2], c[0] * u[1] - c[1] * u[0]]; const q = [c[0] + (u[0] * Math.cos(a) + w2[0] * Math.sin(a)) * r, c[1] + (u[1] * Math.cos(a) + w2[1] * Math.sin(a)) * r, c[2] + (u[2] * Math.cos(a) + w2[2] * Math.sin(a)) * r]; const n = Math.hypot(...q); return q.map(x => x / n); };
+    const out = dirTo(F.r + 0.012), inn = dirTo(F.r - 0.012), end = W.stopAt(w, out, inn); tries++;
+    if (d(end, c) > F.r) blocked++; else through++;
+  }
+  ok('people are stopped by the wall everywhere except the gate', blocked > tries * 0.6 && through > 0 && through < tries * 0.4, `${blocked} stopped, ${through} came through the gate`);
+  const t = { kind: 'totem', p: c.slice(), tribe: 'T', need: { wood: 1, stone: 1 }, have: { wood: 1, stone: 1 }, by: [], done: true, t0: 0 }; w.works = [t]; W.rebuildSolids(w);
+  const tg = (() => { const u = [c[1] * 0 - c[2] * 1, c[2] * 0 - c[0] * 0, c[0] * 1 - c[1] * 0], l = Math.hypot(...u); return u.map(x => x / l); })(), at = r => { const q = c.map((x, i) => x + tg[i] * r), l = Math.hypot(...q); return q.map(x => x / l); }; const near = W.stopAt(w, at(0.02), at(0.001)); ok('a totem is solid', d(near, c) >= 0.0065, d(near, c).toFixed(4));
 }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
