@@ -4,8 +4,10 @@ let fails = 0; const ok = (n, g, note = '') => { console.log((g ? 'PASS ' : 'FAI
 const seeds = process.argv[2] ? [+process.argv[2]] : [1, 2, 3];
 for (const seed of seeds) {
   const w = W.createWorld(seed); let low = 1e9, q0, t0 = Date.now(), nan = 0;
-  const bad = w.berry.indexOf(-1);
-  const wise = () => w.people.reduce((s, m) => s + (m.mind.q[bad] < -0.25 ? 1 : 0), 0) / Math.max(1, w.people.length);
+  const wise = () => {
+    const bad = w.berry.indexOf(-1);
+    return w.people.filter(m => m.mind.q[bad] < -0.25).length / Math.max(1, w.people.length);
+  };
   const mins = 40;
   for (let k = 1; k <= mins * 60 * 20; k++) {
     W.step(w, 0.05);

@@ -115,12 +115,19 @@ body.dir #dock,body.dir #words,body.dir #card{display:none!important}
 h4{margin:18px 0 6px;font-size:12px;letter-spacing:.14em;color:var(--soft)}
 label.chk{display:flex;gap:10px;align-items:center;min-height:48px}
 label.chk input{width:22px;height:22px}
+#top #bPowers{color:#ffe4a6;border-color:#b38a50;background:#382d49;font-size:16px}
+#powerVillage{display:block;width:100%;min-height:48px;margin:6px 0 12px;padding:8px 12px;font:inherit;color:#fff;background:#202747;border:1px solid var(--edge);border-radius:14px}
+#powerResult{color:#ffdb94}
+#body .blessing{background:linear-gradient(120deg,#503e83,#25265b);border-color:#9180e1}
+#body .big:disabled{opacity:.58}
+@media(max-width:560px){#bPowers span{display:none}#top #bPowers{font-size:22px;min-width:44px;padding:0 8px}}
+@media(max-width:380px){#top button{min-width:42px;padding:0 6px}#pill b{font-size:13px}#pill{font-size:11px}}
 </style>
 </head>
 <body>
 <canvas id="gl" class="full"></canvas>
 <canvas id="c" class="full"></canvas>
-<div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bMenu" aria-label="Menu">☰</button></div>
+<div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bPowers" aria-label="Powers">✦ <span>Powers</span></button><button id="bMenu" aria-label="Menu">☰</button></div>
 <div id="toast" class="glass"></div>
 <div id="install" class="glass"></div>
 <div id="cap" class="glass"><span id="capText"></span><button id="capStop">✕ Stop</button></div>

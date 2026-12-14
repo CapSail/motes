@@ -325,7 +325,23 @@ export function curio(c, f, x, y, s, day, t) {
 export function work(c, o, x, y, s, day, t) {
   const lit = 0.6 + 0.4 * day, need = o.need.wood + o.need.stone, have = o.have.wood + o.have.stone, p = Math.min(1, have / need), wood = `hsl(28 38% ${36 * lit}%)`, deep = `hsl(24 40% ${24 * lit}%)`;
   oval(c, x, y, s * 1.9, s * 0.62, 0, o.done ? 'rgba(70,50,30,.22)' : 'rgba(0,0,0,.2)');
-  if (o.kind === 'garden') {                                                              // the posts are drawn one by one (post), so people walk between them
+  if (o.kind === 'pump') {
+    const hub = y - s * (0.6 + 2.7 * p);
+    for (const side of [-1, 1]) line(c, [x + side*s*.85,y,x,hub],wood,s*.22);
+    line(c,[x-s*.55,y-s*.8*p,x+s*.55,y-s*.8*p],deep,s*.16);
+    if (o.done) {
+      oval(c,x+s*.8,y,s*.74,s*.23,0,'#4bbdc6');
+      c.save(); c.translate(x,hub); c.rotate(t*1.65);
+      for (let blade=0;blade<6;blade++) {
+        c.rotate(Math.PI/3);
+        line(c,[0,0,0,-s*1.62],deep,s*.1);
+        c.fillStyle = blade%2 ? '#e8b35e' : '#fff2cd';
+        c.beginPath(); c.moveTo(0,-s*.36); c.lineTo(s*.42,-s*1.5); c.lineTo(0,-s*1.62); c.fill();
+      }
+      c.restore();
+      ball(c,x,hub,s*.25,'#895236');
+    }
+  } else if (o.kind === 'garden') {                                                              // the posts are drawn one by one (post), so people walk between them
     oval(c, x, y - s * 0.05, s * 3.0, s * 3.0 * 0.85, 0, `hsl(24 32% ${24 * lit}%)`);
   } else if (o.kind === 'wall') {
     if (!o.done) { const bw = s * 2.4; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y - s * 0.2, bw, s * 0.24); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y - s * 0.2, bw * p, s * 0.24); }

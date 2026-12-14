@@ -77,13 +77,28 @@ function camTick(dt) {
 
 // ---------- drawing the living things ----------
 const dayAt = (p, sun) => clamp((dot(p, sun) + 0.16) / 0.46, 0, 1);
+// Terrain light and water change slowly. Keep moving cameras and actors at display rate.
+let lastTerrain = null;
+function drawTerrain(t, sun) {
+  const matrix = [...R3, ...cam.up, ...cam.c];
+  const previous = lastTerrain;
+  if (previous && previous.seed === w.seed && previous.width === glCv.width &&
+      previous.height === glCv.height && previous.radius === cam.R &&
+      previous.x === cx && previous.y === cy && t - previous.time < 1 / 12 &&
+      Math.abs(w.t - previous.worldTime) < 0.25 &&
+      matrix.every((value, i) => value === previous.matrix[i])) return;
+  planet.draw(cx, cy, cam.R, matrix, sun, t, glCv.width / W_);
+  lastTerrain = { x: cx, y: cy, radius: cam.R, matrix, seed: w.seed, width: glCv.width,
+    height: glCv.height, time: t, worldTime: w.t };
+}
 function draw(t) {
   const panel = mindOpen ? $('mind') : $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
   const wantX = panel && sideways() ? panel.offsetWidth / 2 : 0, wantY = panel && !sideways() ? Math.max(0, H_ / 2 - (panel.offsetTop + 70) / 2) : 0;
-  liftX += (wantX - liftX) * 0.12; liftY += (wantY - liftY) * 0.12;
+  liftX = Math.abs(wantX - liftX) < 0.05 ? wantX : liftX + (wantX - liftX) * 0.12;
+  liftY = Math.abs(wantY - liftY) < 0.05 ? wantY : liftY + (wantY - liftY) * 0.12;
   R3 = right(); cx = W_ / 2 - liftX; cy = H_ / 2 - liftY;
   const sun = W.sunDir(w);
-  planet.draw(cx, cy, cam.R, [...R3, ...cam.up, ...cam.c], sun, t, glCv.width / W_);
+  drawTerrain(t, sun);
   const c = ctx, R = cam.R;
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W_, H_);
   const S = R * 0.0068, near = S > 3.4;
@@ -99,7 +114,7 @@ function draw(t) {
       items.push([y, [x, y, q[2]], k, (i, X, Y, s, day) => { if (day < 0.5) D.glow(c, X, Y - R * 0.006, R * 0.012, '130,180,255', (0.5 - day) * 0.7); D.stone(c, X, Y, R * 0.0056 * s, i, day); }, o.p]);
     }
     add(w.rocks, (o, x, y, k, day) => { if (o.n > 0) D.rock(c, o, x, y, R * 0.0062 * k, day); });
-    add(w.works, (o, x, y, k, day) => D.work(c, o, x, y, R * 0.0085 * k, day, t));
+    add(w.works, (o, x, y, k, day) => D.work(c, o, x, y, R * 0.0085 * k, day, o.kind === 'pump' ? w.t + Math.min(acc, 0.05) : t));
     for (const o of w.works) {                                    // fences: every post is its own thing, sorted with whoever walks past
       if (!W.FENCE[o.kind] || see(o.p, R * 0.08) === null) continue;
       const ps = W.fencePosts(o), have = o.have.wood + o.have.stone, need = o.need.wood + o.need.stone, upN = o.done ? ps.length : Math.floor(ps.length * have / need);
@@ -331,18 +346,26 @@ function doing(m) {
   if (m.dance > w.t) return 'Dancing.';
   const job = m.job && w.t - m.job.t < 1.2 ? m.job : null, wn = job ? W.WORKS[job.k].name : '';
   if (m.foundAt && w.t - m.foundAt < 3) return 'Found something strange!';
+  if (act === 'build' && m.litAt === m.actT) return 'Just lit a fire.';
+  if (act === 'pick' && m.carry?.wood) return 'Gathering wood.';
+  if (act === 'pick' && m.carry?.stone) return 'Collecting stone.';
+  if (m.seekingWood && !m.carry && !act) return 'Looking for firewood.';
   if (act === 'build' && job) return `Working on the ${wn}.`;
   if (job && m.carry && (m.carry.wood || m.carry.stone)) return `Carrying ${job.mat} to the ${wn}.`;
   if (job && !m.carry && !act) return `Off to get ${job.mat} for the ${wn}.`;
   if (act === 'hit' && m.foeAt && w.t - m.foeAt < 2) return 'Fighting a rival over berries.';
   if (m.sick > w.t && !act) return 'Sick with a fever.';
   if (act) return { idea: 'Has just had an idea!', pick: 'Putting a berry by for later.', eat: 'Eating.', sick: 'Feeling sick from those berries.', share: 'Sharing a meal.', hit: 'Fighting a prowler.', build: 'Building.', love: 'In love.', happy: 'Happy about you.', hurt: 'Hurting.', heal: 'Tending a hurt friend.' }[act] || 'Busy.';
+  if (m.refuge === 'escape') return 'Looking for cover from a prowler.';
+  if (m.refuge === 'warm') return 'Looking for warmth.';
+  if (m.byFire && !m.wet && m.v < 0.01) return 'Resting by the fire.';
   const top = B.why(m.mind, Math.abs(O(m, 'turn')) > 0.35 ? B.ACTS.indexOf('turn') : B.ACTS.indexOf('walk'), 4);
   const names = [...new Set(top.map(x => x.name))];
   const has = k => names.some(n => n.startsWith(k));
   if (m.wet) return m.raft ? 'Out on a raft.' : B.has(m.mind.g, 'swim') ? 'Swimming.' : 'Struggling in the water.';
   if (has('hunter')) return 'Getting away from a prowler.';
   if (m.recall) return `Going back to where they remember ${B.COLORS[m.recall.c]} berries.`;
+  if (m.carry?.stone) return 'Carrying a stone.';
   if (m.carry) return m.carry.wood ? 'Carrying a stick.' : 'Carrying a berry home to plant.';
   if (has('"danger"')) return 'Heard a warning, and is leaving.';
   if (has('"food"')) return 'Heard that there is food, and is going to see.';
@@ -608,6 +631,7 @@ $('capStop').onclick = dirStop;
 
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('bSpeed').textContent = speed + '×'; };
+$('bPowers').onclick = () => { closeMind(); openPage('powers'); };
 $('bMenu').onclick = () => { closeMind(); openPage('menu'); };
 $('pill').onclick = () => { closeMind(); openPage('evo'); };
 
@@ -700,8 +724,8 @@ function mindText(m) {
 
 // ---------- pages ----------
 let page = '', trail = [];
-const TITLES = { menu: 'Motes X', evo: 'Evolve', family: 'Family', gift: 'Gift', shake: 'Shake things up', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
-const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people', 'shake']);          // the world waits while you are on these
+const TITLES = { powers: 'Powers', menu: 'Motes X', evo: 'Evolve', family: 'Family', gift: 'Gift', shake: 'Shake things up', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const STILL = new Set(['powers', 'menu', 'settings', 'family', 'gift', 'evo', 'people', 'shake']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
@@ -735,10 +759,31 @@ function charts() {
   const lines = B.TRAITS.map((t, i) => ({ v: w.hist.map(h => h.tr[i]), color: TRAIT_COLOR[t.key] })).filter(l => l.v.some(v => v > 1));
   const el = $('chBody'); if (lines.length) chart(el, lines, 'how many have each new body'); else el.style.display = 'none';
 }
+function powersPage() {
+  const groups = W.dialects(w).sort((a,b) => W.dist(a.p, cam.c) - W.dist(b.p, cam.c));
+  const weather = `<button class="big" data-p="shake">🌍 World events<small>Rain, drought, new groves, comets and other events at the camera.</small></button>`;
+  if (!groups.length) return '<p>Village powers need five people living near one another.</p>' + weather;
+  const options = groups.map(v => `<option value="${v.key}">${esc(v.name)}’s village · ${v.n} people</option>`).join('');
+  return `<label for="powerVillage">Choose a village</label>
+    <select id="powerVillage">${options}</select>
+    <p id="powerResult" role="status"></p>
+    <button class="big blessing" data-power="advanced">✦ Bless with advanced technology
+      <small>Everyone here learns farming, home building, fire, baskets, medicine, rafts, lanterns, drums and standing stones, even with a small brain.</small></button>
+    <button class="big" data-power="pump">💧 Commission a wind pump
+      <small>Villagers gather 3 wood and 2 stone. The pump doubles nearby berry growth and keeps land crops growing through drought.</small></button>
+    <button class="big" data-power="restore">💛 Restore the village<small>Heal injuries, clear fevers and refill everyone’s energy.</small></button>
+    <h4>Teach a specialty</h4>
+    <button class="big" data-power="coast">🛶 Seafaring<small>Build rafts and weave baskets for gathering food.</small></button>
+    <button class="big" data-power="care">🌿 Medicine<small>Teach villagers to treat sick and injured friends.</small></button>
+    <button class="big" data-power="harvest">🌱 Agriculture<small>Plant berries, store food and raise standing stones.</small></button>
+    ${weather}`;
+}
 const PAGE = {
+  powers: powersPage,
+
   menu: () => `<button class="big" data-dir="1">🎬 Director mode<small>Sit back. The camera follows whatever is happening and says what it is.</small></button>
     <button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
-    <button class="big" data-p="shake">🎲 Shake things up<small>Projects, finds, prowlers, storms, comets, plague</small></button>
+    <button class="big" data-p="powers">✦ Powers<small>Village blessings, irrigation, healing and world events</small></button>
     <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
     <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
     <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
@@ -806,7 +851,7 @@ const PAGE = {
     <button class="big" data-shake="plan">🏗️ Start a project<small>The camp nearest you decides what it needs most, and gets building.</small></button>
     <button class="big" data-shake="scatter">🔮 Scatter strange things<small>Six odd things to find lie around here. Who goes looking?</small></button>
     <button class="big" data-shake="rain">🌧️ Make it rain<small>Every bush here fills up, and they grow back fast for a while.</small></button>
-    <button class="big" data-shake="dry">☀️ Drought<small>The bushes here wither and stay bare for a while. Who goes looking farther?</small></button>`,
+    <button class="big" data-shake="dry">☀️ Drought<small>Unprotected bushes wither. Wind pumps protect nearby crops. Who goes looking farther?</small></button>`,
   people: () => {
     const list = w.people.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || b.kids - a.kids || b.age - a.age);
     return list.slice(0, 80).map(m => `<div class="item"><span style="width:16px;height:16px;border-radius:50%;background:${D.skin(m.mind.g.hue)}"></span><div><b>${m.fav ? '★ ' : ''}${esc(m.name)}</b><br><span class="dim">Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${plural(m.kids, 'child', 'children')}${m.mind.g.traits ? ' · ' + B.traitList(m.mind.g.traits).map(t => t.name).join(', ') : ''}</span></div><button data-go="${m.id}">Find</button></div>`).join('');
@@ -847,6 +892,21 @@ const PAGE = {
 };
 $('body').onclick = e => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.power) {
+    const result = W.villagePower(w, Number($('powerVillage').value), t.dataset.power);
+    if (result.error) {
+      $('powerResult').textContent = result.error;
+      $('body').scrollTop = 0;
+      return;
+    }
+    audio(); fanfare(); buzz([18, 35, 18]);
+    newsSeen = w.t;
+    setTool('look');
+    visit(result.p, 0);
+    toast(esc(result.text), 5000);
+    save();
+    return;
+  }
   if (t.dataset.p) return openPage(t.dataset.p);
   if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (m) visit(m.p, m.id); }
   else if (t.dataset.dir) dirStart();
@@ -864,9 +924,10 @@ $('body').onclick = e => {
     else if (k === 'comet') { W.youComet(w, here); tone(900, 90, 2.3, 'sine', 0.05); toast('A comet is coming. Step back.'); }
     else if (k === 'plague') { const n = W.youPlague(w, here); toast(n ? `A fever starts in ${plural(n, 'person', 'people')}. Watch it go round.` : 'Nobody is close enough to catch it. Go near some people.'); }
     else if (k === 'rain') { const n = W.youRain(w, here); toast(n ? `It rains. ${plural(n, 'bush', 'bushes')} fill up.` : 'It rains, but there are no bushes here.'); }
-    else if (k === 'dry') { const n = W.youDrought(w, here); toast(n ? `Drought. ${plural(n, 'bush', 'bushes')} wither.` : 'Dry, but there are no bushes here.'); }
+    else if (k === 'dry') { const n = W.youDrought(w, here); toast(n ? `Drought. ${plural(n, 'bush', 'bushes')} wither.` : 'No unprotected bushes here.'); }
     else { const n = W.youGrove(w, here); toast(n ? 'A new grove has sprouted.' : 'There is no room for more here.'); }
     newsSeen = w.t;
+    save();
   }
   else if (t.dataset.show) {
     const m = w.byId.get(selId); if (!m) return;
