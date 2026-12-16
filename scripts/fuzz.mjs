@@ -5,12 +5,16 @@ const w = W.createWorld(seed); let seedr = seed * 7919 + 1;
 const R = () => { seedr = (Math.imul(seedr, 1664525) + 1013904223) >>> 0; return seedr / 4294967296; };
 const pick = a => a[(R() * a.length) | 0], spot = () => { const z = R() * 2 - 1, a = R() * 6.28, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s]; };
 const GIFTS = ['heal', 'life', 'brain', ...B.TRAITS.map(t => t.key)];
-const POWERS = ['drop', 'rain', 'dry', 'gift', 'drag', 'carry', 'strike', 'prey', 'grove', 'land', 'show', 'save', 'youStorm', 'youComet', 'youPlague', 'youSendAlpha', 'undo', 'fav', 'youPlan', 'youScatter'];
+const POWERS = ['drop', 'rain', 'dry', 'gift', 'drag', 'carry', 'strike', 'prey', 'grove', 'land', 'show', 'save', 'youStorm', 'youComet', 'youPlague', 'youSendAlpha', 'undo', 'fav', 'youPlan', 'youScatter', 'drive', 'drive', 'village'];
 const errs = []; let calls = {}, lastUndo = null;
 const where = () => (R() < 0.6 && w.people.length ? pick(w.people).p : spot());
 function power(name) {
   const m = w.people.length ? pick(w.people) : null; calls[name] = (calls[name] || 0) + 1;
   switch (name) {
+    case 'drive': { if (!m) return; if (R() < 0.15) return W.driveStop(w); if (!w.drive || R() < 0.3) W.driveStart(w, m);
+      const d = w.byId.get(w.drive.id); w.drive.dir = R() < 0.7 ? d.h.slice() : null; w.drive.power = 1; w.drive.to = R() < 0.3 ? where() : null;
+      if (w.drive.can.length) W.driveAct(w, pick(w.drive.can).k); return; }
+    case 'village': { const v = W.dialects(w)[0]; return v && W.villagePower(w, v.key, pick(['advanced', 'pump', 'restore', 'coast', 'care', 'harvest'])); }
     case 'drop': { const d = W.youDrop(w, where(), pick(['new', 'wild', 'super'])); if (d.undo) lastUndo = d.undo; return d; }
     case 'undo': return lastUndo && (W.youUndoDrop(w, lastUndo), lastUndo = null);
     case 'fav': return m && (m.fav = !m.fav);

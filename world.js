@@ -341,11 +341,16 @@ function finishWork(w, o, m) {
 function clearSite(w, p, kind, hue = 0) {
   if (!isLand(w, p)) return false;
   const radius = k => FENCE[k]?.r ?? (k === 'hearth' ? 0.009 : 0.015);
+  // A wall goes round a camp that is already there: homes and fires stand inside it, so only other walls rule a site out.
+  if (kind === 'wall') {
+    if (w.works.some(o => o.kind === 'wall' && dist(p, o.p) < FENCE.wall.r * 2 + 0.008)) return false;
+    const posts = fencePosts({ kind, p, hue });
+    return posts.filter(post => isLand(w, post.p)).length >= posts.length * 0.85;
+  }
   const overlaps = (q, other) => {
-    const d = dist(p, q), r = radius(kind), otherR = radius(other);
-    if (kind === 'wall' && d + otherR + 0.004 < r) return false;
-    if (other === 'wall' && d + r + 0.004 < otherR) return false;
-    return d < r + otherR + (FENCE[kind] || FENCE[other] ? 0.004 : 0);
+    const d = dist(p, q), r = radius(kind);
+    if (other === 'wall') return Math.abs(d - FENCE.wall.r) < r * 0.6 + 0.003;           // anything else just keeps off the line of posts
+    return d < r + radius(other) + (FENCE[kind] || FENCE[other] ? 0.004 : 0);
   };
   if (w.works.some(o => overlaps(o.p, o.kind)) ||
       w.huts.some(h => overlaps(h.p, 'home')) ||
@@ -705,6 +710,95 @@ function recall(w, m, x) {
   }
 }
 
+// ---------- driving: you walk someone about yourself, and use their hands ----------
+export function driveStart(w, m) { w.drive = { id: m.id, dir: null, power: 0, to: null, want: null, can: [], msg: '', msgAt: -99 }; m.asleep = false; m.held = 0; m.heard = null; }
+export function driveStop(w) { w.drive = null; }
+export function driveAct(w, k) { if (w.drive) w.drive.want = k; }
+
+// what is in reach, in the order you would most likely want it
+function driveChoices(w, m, s, G) {
+  const out = [], reach = 0.028, sk = m.skills, add = (k, icon, label, thing) => out.push({ k, icon, label, thing });
+  let foe = null, fd = 0.039; around(G.hunters, m.p, fd, (h, d) => { if (!h.dead && d < fd) { foe = h; fd = d; } });
+  let hurt = null, hd = reach + 0.012, mouth = null, md = reach + 0.008;
+  around(G.people, m.p, 0.045, (o, d) => { if (o === m || o.hp <= 0) return; if (d < hd && (o.hp < 0.75 || o.sick > w.t)) { hurt = o; hd = d; } if (d < md && o.e < 0.8) { mouth = o; md = d; } });
+  let food = null, bd = reach, tree = null, td = reach + 0.006, rock = null, rd = reach + 0.006;
+  around(G.bushes, m.p, 0.04, (b, d) => { if (b.tree) { if (d < td) { tree = b; td = d; } } else if (b.n > 0 && d < bd && canHarvest(m, b)) { food = b; bd = d; } });
+  around(G.drops, m.p, reach, (b, d) => { if (!b.gone && d < bd) { food = b; bd = d; } });
+  around(G.rocks, m.p, 0.04, (o, d) => { if (o.n > 0 && d < rd) { rock = o; rd = d; } });
+  const mat = m.carry ? (m.carry.wood ? 'wood' : m.carry.stone ? 'stone' : null) : null;
+  let site = null, sd = 0.06; for (const o of w.works) { const d = dist(o.p, m.p); if (!o.done && mat && o.have[mat] < o.need[mat] && d < sd) { site = o; sd = d; } }
+  if (foe) add('fight', sk.has('spear') ? '🔱' : '👊', sk.has('spear') ? 'Spear it' : 'Fight', foe);
+  if (site) add('give', '🔨', `Add to ${WORKS[site.kind].name}`, site);
+  if (hurt && sk.has('medicine')) add('heal', '🌿', `Heal ${hurt.name}`, hurt);
+  if (food) add('eat', '🫐', 'Eat', food);
+  if (m.stash && !food && m.e < 0.9) add('snack', '🧺', 'Eat from basket');
+  if (!m.carry && tree) add('wood', '🪵', 'Pick up wood', tree);
+  if (!m.carry && rock) add('stone', '🪨', 'Pick up stone', rock);
+  if (!m.carry && food && !food.sea && !food.yours && food.n > 0 && sk.has('farm') && w.bushes.length < 700) add('seed', '🌱', 'Take a seed', food);
+  if (m.carry?.wood && sk.has('fire') && !w.fires.some(f => dist(f.p, m.p) < 0.1) && clearSite(w, m.p, 'hearth')) add('fire', '🔥', 'Light a fire');
+  if (m.carry?.wood && sk.has('hut') && w.huts.length < 90 && clearSite(w, m.p, 'home')) add('hut', '🛖', 'Build a home');
+  if (m.carry?.seed !== undefined && isLand(w, m.p) && w.bushes.length < 700) add('plant', '🌱', 'Plant it');
+  if (food && sk.has('basket') && m.stash < 3 && food.n > 0) add('store', '🧺', 'Save for later', food);
+  if (mouth && m.e > 0.3) add('share', '🤝', `Feed ${mouth.name}`, mouth);
+  if (sk.has('raft') && !m.raft && (m.mind.in[10] || m.mind.in[11] || m.mind.in[12])) add('raft', '🛶', 'Launch a raft');
+  if (sk.has('drum') && s.fire && s.night > 0.4 && !(m.drum > w.t)) add('drum', '🥁', 'Drum');
+  if (sk.has('lantern') && s.night > 0.55 && !s.fire && !(w.t - (m.lanT || -99) <= 5) && w.lanterns.length < 40) add('lantern', '🏮', 'Fly a lantern');
+  if (sk.has('stones') && s.night < 0.5 && !m.wet && (w.stones.some(o => o.n < 8 && dist(o.p, m.p) < 0.1) || (w.stones.length < 6 && !w.stones.some(o => dist(o.p, m.p) < 0.5)))) add('standing', '🗿', 'Raise a stone');
+  if (m.carry) add('drop', '⤵️', 'Put it down');
+  add('call', '📣', 'Call others');
+  return out;
+}
+function driveDo(w, m, G, s, c, drv) {
+  const say = t => { drv.msg = t; drv.msgAt = w.t; }, k = c.k;
+  m.busyT = w.t;
+  if (k === 'eat') { eat(w, m, c.thing, G); say(w.berry[c.thing.c] > 0 ? 'Tasty.' : 'Ugh. Those were poison.'); }
+  else if (k === 'snack') { m.stash--; m.e = clamp(m.e + 0.26, 0, 1); m.act = 'eat'; m.actT = w.t; say('A snack from the basket.'); }
+  else if (k === 'wood') { m.carry = { wood: true }; m.act = 'pick'; m.actT = w.t; say('Got some wood.'); }
+  else if (k === 'stone') { c.thing.n--; c.thing.t = 0; m.carry = { stone: true, source: c.thing.p }; m.act = 'pick'; m.actT = w.t; say('Got a stone.'); }
+  else if (k === 'seed') { c.thing.n--; m.carry = { seed: c.thing.c }; m.act = 'pick'; m.actT = w.t; say('A berry to plant.'); }
+  else if (k === 'give') { deposit(w, m, c.thing); say(c.thing.done ? 'Finished!' : `${c.thing.have.wood}/${c.thing.need.wood} wood, ${c.thing.have.stone}/${c.thing.need.stone} stone.`); }
+  else if (k === 'fire') { w.fires.push({ p: m.p.slice(), t: DAY * 0.5, tribe: m.tribe }); m.carry = null; m.act = 'build'; m.actT = w.t; m.litAt = w.t; watchAndCopy(w, m, 'fire', G); say('A fire.'); }
+  else if (k === 'hut') { w.huts.push({ p: m.p.slice(), tribe: m.tribe, hue: m.mind.g.hue, t: w.t }); m.carry = null; m.act = 'build'; m.actT = w.t; watchAndCopy(w, m, 'hut', G); say('A home.'); }
+  else if (k === 'plant') { addBush(w, m.p, m.carry.seed); m.carry = null; m.act = 'build'; m.actT = w.t; watchAndCopy(w, m, 'farm', G); say('Planted.'); }
+  else if (k === 'drop') { m.carry = null; say('Put down.'); }
+  else if (k === 'share') { m.e -= 0.12; c.thing.e = clamp(c.thing.e + 0.12, 0, 1); m.act = 'share'; m.actT = w.t; c.thing.friends.set(m.id, clamp((c.thing.friends.get(m.id) || 0) + 0.3, -1, 1)); reward(c.thing.mind, 0.5); say(`Shared a meal with ${c.thing.name}.`); }
+  else if (k === 'fight' && !m.skills.has('spear')) {
+    const h = c.thing; m.act = 'hit'; m.actT = w.t; let mob = 0; around(G.people, m.p, 0.06, o => { if (o !== m && !o.asleep) mob++; });
+    h.e -= 0.1 * m.mind.g.size + 0.03 * mob; if (h.alpha) h.grudge = { id: m.id, t: w.t };
+    if (h.e <= 0 && !h.dead) { slay(w, h, m, G, `${m.name} brought down a prowler${mob > 1 ? ' with the others at their back' : ''}.`); say('The prowler is down!'); } else say('Hit!');
+  } else if (k === 'call') { speak(w, m, 3, G); for (const o of w.people) if (o !== m && dist(o.p, m.p) < HEAR) { o.asleep = false; o.heard = { m: 2, p: m.p.slice(), t: w.t }; } say('“Come here!”'); }
+  else {                                                       // the rest is using a tool, the same way they would
+    const near = { ...s, work: null, hunter: k === 'fight' ? c.thing : null, hd: k === 'fight' ? dist(c.thing.p, m.p) : 1e9, patient: k === 'heal' ? c.thing : null, food: k === 'store' ? c.thing : null };
+    if (k === 'store') { c.thing.n--; m.stash++; m.act = 'pick'; m.actT = w.t; say(`Saved. ${m.stash} of 3 in the basket.`); return; }
+    const only = { fight: 'spear', heal: 'medicine', raft: 'raft', drum: 'drum', lantern: 'lantern', standing: 'stones' }[k];
+    const all = m.skills; m.skills = new Set([only]); m.actT = -9; toolUse(w, m, near, G, 0, null); m.skills = all;
+    say({ fight: 'Speared!', heal: 'Healed.', raft: 'Pushed off.', drum: 'Boom, boom.', lantern: 'Up it goes.', standing: 'Stone by stone.' }[k]);
+  }
+}
+function driveBody(w, m, dt, G, s, swims) {
+  const drv = w.drive, g = m.mind.g;
+  let dir = drv.dir, power = drv.dir ? drv.power : 0;
+  if (dir) drv.to = null;
+  else if (drv.to) { if (dist(drv.to, m.p) < 0.01) drv.to = null; else { dir = [drv.to[0] - m.p[0], drv.to[1] - m.p[1], drv.to[2] - m.p[2]]; power = 1; } }
+  m.v = 0;
+  if (dir && power > 0.05) {
+    const k = dot(dir, m.p), h = [dir[0] - m.p[0] * k, dir[1] - m.p[1] * k, dir[2] - m.p[2] * k];
+    if (Math.hypot(h[0], h[1], h[2]) > 1e-6) {
+      norm(h); m.h = norm([m.h[0] * 0.25 + h[0] * 0.75, m.h[1] * 0.25 + h[1] * 0.75, m.h[2] * 0.25 + h[2] * 0.75]);
+      const k2 = dot(m.h, m.p); m.h = norm([m.h[0] - m.p[0] * k2, m.h[1] - m.p[1] * k2, m.h[2] - m.p[2] * k2]);
+      m.v = power * 0.036 * g.speed * (has(g, 'wings') ? 1.3 : 1) * (m.wet ? (swims ? 0.85 : 0.45) : 1);
+      const d = m.v * dt, q = norm([m.p[0] + m.h[0] * d, m.p[1] + m.h[1] * d, m.p[2] + m.h[2] * d]);
+      if (!swims && !m.wet && height(w.seed, q) <= SEA - 0.02) { m.v = 0; drv.to = null; drv.msg = 'They cannot swim.'; drv.msgAt = w.t; }
+      else { move(w, m, d, swims); m.walk += d * 700; m.e -= d * 0.1 * g.speed; }
+    }
+  }
+  drv.can = driveChoices(w, m, s, G);
+  if (drv.want) {
+    const c = drv.can.find(c => c.k === drv.want); drv.want = null;
+    if (c) { driveDo(w, m, G, s, c, drv); drv.can = driveChoices(w, m, s, G); }
+  }
+}
+
 // ---------- one person, one moment ----------
 function canHarvest(m, b) {
   return !b.sea || (m.wet && (m.raft || has(m.mind.g, 'swim')));
@@ -949,7 +1043,8 @@ function liveOne(w, m, dt, G) {
   const s = senses(w, m, G), out = think(m.mind, r);
   const O = n => out[ACTS.indexOf(n)];
   const wasAsleep = m.asleep;
-  m.asleep = O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
+  const driven = !!w.drive && w.drive.id === m.id;                             // you have the wheel: the network still thinks, but your hands move them
+  m.asleep = !driven && O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
   const g = m.mind.g, swims = has(g, 'swim') || !!m.raft, cold = s.exposed;
   m.cold = cold && !has(g, 'fur');
   m.byFire = s.fire;
@@ -962,6 +1057,7 @@ function liveOne(w, m, dt, G) {
     if (!(m.sick > w.t) && !(m.wet && !swims)) m.hp = Math.min(1, m.hp + dt * (m.roof ? 0.04 : 0.02));
     m.v *= 0.8;
   }
+  else if (driven) driveBody(w, m, dt, G, s, swims);
   else {
     turn(m, clamp(O('turn'), -1, 1) * 3.4 * dt);
     const walk = clamp(O('walk') * 0.8 + 0.25, 0, 1);
@@ -1021,7 +1117,7 @@ function liveOne(w, m, dt, G) {
   // Include wood picked up this tick, before the next goal refresh.
   const reservedWood = m.carry?.wood && w.works.some(o => !o.done && o.tribe === m.tribe &&
     o.have.wood < o.need.wood && dist(o.p, m.p) <= 0.8);
-  if (m.carry?.wood && !reservedWood && !m.asleep) {
+  if (m.carry?.wood && !reservedWood && !m.asleep && !driven) {
     if ((s.night > 0.5 || m.cold) && !m.skills.has('fire') && r() < dt * 0.004 * bright) discover(w, m, 'fire');
     if (!m.skills.has('hut') && r() < dt * 0.0016 * bright) discover(w, m, 'hut');
     if ((s.night > 0.45 || m.cold || s.hunter) && m.skills.has('fire') && !w.fires.some(f => dist(f.p, m.p) < 0.1) && clearSite(w, m.p, 'hearth')) { w.fires.push({ p: m.p.slice(), t: DAY * 0.5 }); m.carry = null; m.act = 'build'; m.actT = w.t; m.litAt = w.t; reward(m.mind, 0.6); watchAndCopy(w, m, 'fire', G); }
@@ -1032,7 +1128,7 @@ function liveOne(w, m, dt, G) {
   }
   if (!m.skills.has('farm') && s.food && !s.food.sea && w.berry[s.food.c] > 0 && m.age > DAY && r() < dt * 0.0012 * bright) discover(w, m, 'farm');
   // a garden only holds so much: a seed with no room is simply eaten
-  if (!m.asleep && m.carry?.seed !== undefined && dist(m.home, m.p) < 0.1 &&
+  if (!m.asleep && !driven && m.carry?.seed !== undefined && dist(m.home, m.p) < 0.1 &&
       r() < dt * 0.3 && isLand(w, m.p)) {
     if (w.bushes.length >= 700 || w.bushes.filter(b => !b.sea && dist(b.p, m.p) < 0.07).length >= 8) {
       m.e = clamp(m.e + 0.1, 0, 1);
@@ -1141,6 +1237,7 @@ export function step(w, dt) {
     around(G.people, m.p, 0.08, o => { if (o !== m && o.hp > 0 && (o.friends.get(m.id) || 0) > 0.3) { reward(o.mind, -0.4); o.act = 'hurt'; o.actT = w.t; } });
   }
   if (gone) w.people = w.people.filter(m => m.hp > 0);
+  if (w.drive && !w.byId.has(w.drive.id)) w.drive = null;
   if (w.hunters.some(h => h.dead)) w.hunters = w.hunters.filter(h => !h.dead);
   // the land grows back
   const wet = w.wet && w.wet.until > w.t ? w.wet : null, dry = w.dry && w.dry.until > w.t ? w.dry : null;

@@ -186,7 +186,8 @@ for (const seed of seeds) {
   const garden = w.works.find(x => x.kind === 'garden' && x.done); if (garden) ok('a finished garden has berries that grow back fast', w.bushes.some(b => b.garden && W.dist(b.p, garden.p) < 0.08));
   const v = W.deserialize(W.serialize(w)); ok('works, rocks and finds are saved', v.works.length === w.works.length && v.rocks.length === w.rocks.length && v.finds.length === w.finds.length && v.bushes.filter(b => b.garden).length === w.bushes.filter(b => b.garden).length);
   // a find: put one right in front of someone curious and they take it
-  const pick = w.people.find(m => !m.asleep && m.e > 0.7), f = { p: pick.p.map((x, i) => x + pick.h[i] * 0.01), kind: 1 }; const l = Math.hypot(...f.p); f.p = f.p.map(x => x / l); w.finds.push(f);
+  const alone = m => !w.people.some(o => o !== m && W.dist(o.p, m.p) < 0.04);      // or a neighbour grabs it first
+  const pick = w.people.find(m => !m.asleep && m.e > 0.7 && alone(m)) || w.people.find(m => !m.asleep && m.e > 0.7), f = { p: pick.p.map((x, i) => x + pick.h[i] * 0.01), kind: 1 }; const l = Math.hypot(...f.p); f.p = f.p.map(x => x / l); w.finds.push(f);
   pick.mind.g.n = 8; pick.mind.w.fill(0); for (let i = 0; i < 4; i++) W.step(w, 0.05);
   ok('walking into a strange thing finds it', f.gone && pick.finds >= 1 && (pick.keep || []).includes(1), `${pick.finds || 0} finds`);
   const near = w.people.filter(m => m.finds).length; for (let k = 0; k < 20 * 60 * 8; k++) W.step(w, 0.05);
@@ -219,5 +220,29 @@ for (const seed of seeds) {
   ok('facing a wall, they see the fence ahead', x[i0 + 1] > 0.3, x[i0 + 1].toFixed(2));
   ok('and they see where the gate is', x[g0] + x[g0 + 1] + x[g0 + 2] > 0.3, [x[g0], x[g0 + 1], x[g0 + 2]].map(v => v.toFixed(2)).join(' '));
   ok('tired is a sense that is high in the dark and zero by day', (() => { let hi = 0, lo = 1; const sl = B.SENSES.indexOf('sleepy'); for (let k = 0; k < 150; k++) { w.t += 1; W.step(w, 0.05); const v = m.mind.in[sl]; hi = Math.max(hi, v); lo = Math.min(lo, v); } return hi > 0.8 && lo < 0.05; })());
+}
+{ // you can drive someone: walk them, use their hands, and hand them back
+  const w = W.createWorld(3); for (let k = 0; k < 2400; k++) W.step(w, 0.05); w.hunters.length = 0;
+  const run = n => { for (let k = 0; k < n; k++) W.step(w, 0.05); };
+  const m = w.people.find(o => !o.wet); W.driveStart(w, m); m.e = 0.9;
+  const p0 = m.p.slice(); w.drive.dir = m.h.slice(); w.drive.power = 1; run(30); w.drive.dir = null;
+  ok('a driven mote walks where you push, and stays awake', W.dist(p0, m.p) > 0.02 && !m.asleep, W.dist(p0, m.p).toFixed(3));
+  const p1 = m.p.slice(); run(20); ok('and stops when you let go', W.dist(p1, m.p) < 0.012);
+  const near = f => w.bushes.filter(f).sort((a, b) => W.dist(a.p, m.p) - W.dist(b.p, m.p))[0];
+  const go = t => { w.drive.to = t.p; for (let k = 0; k < 600 && w.drive.to; k++) W.step(w, 0.05); run(2); };
+  const act = k => { W.driveAct(w, k); run(1); };
+  go(near(b => b.tree)); act('wood'); ok('you can walk to a tree and pick up wood', !!m.carry?.wood, w.drive.can.map(c => c.k).join(' '));
+  act('drop'); ok('and put it down', !m.carry);
+  m.e = 0.4; go(near(b => !b.tree && !b.sea && b.n > 0 && w.berry[b.c] > 0)); const e0 = m.e; act('eat'); ok('and eat what is in reach', m.e > e0, `${e0.toFixed(2)} -> ${m.e.toFixed(2)}`);
+  ok('calling is always to hand', w.drive.can.some(c => c.k === 'call'));
+  ok('a save does not keep you at the wheel', !W.deserialize(W.serialize(w)).drive);
+  W.driveStop(w); run(20); ok('handed back, their own head takes over', !w.drive);
+  W.driveStart(w, m); m.hp = 0; run(2); ok('driving ends if they die', !w.drive);
+}
+{ // a camp that already has homes can still put a wall round itself
+  let walls = 0;
+  for (const seed of [1, 2, 3]) { const w = W.createWorld(seed); for (let k = 0; k < 8 * 1200; k++) W.step(w, 0.05); w.works = w.works.filter(o => o.done);
+    for (let i = 0; i < 6; i++) { const m = w.people[i * 7 % w.people.length]; const r = W.youPlan(w, m.p); if (r && !r.already && r.work.kind === 'wall') walls++; if (r && !r.already) w.works = w.works.filter(o => o !== r.work || r.work.kind === 'wall'); } }
+  ok('walls can still be sited in lived-in camps', walls >= 2, `${walls} wall sites`);
 }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

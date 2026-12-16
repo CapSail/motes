@@ -18,11 +18,12 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Inventions.** Fire, homes and planting are worked out by somebody and copied by whoever watches. Spears, baskets, rafts, medicine, drums, sky lanterns and standing stones only fit in a big enough head, and every world deals out the head sizes in its own order. If the last one who knows dies, it is forgotten.
 - **Using them is up to the brain.** A new output, "use a tool", is decided by each person's own network. Some reach for the spear at exactly the right moment, some wave it at nothing and tire themselves out. Children are born with their parents' guesses. The Mind sheet shows what makes each one reach, and the handy ones get a badge.
 - **Shelter and families.** A roof keeps off the cold and the teeth and helps you sleep. Children stay by their parents until grown, then go off with their brothers and sisters to found a camp or join a small one.
-- **Shake things up.** Send prowlers, turn the land so a different berry is poison, grow a grove, show someone an idea.
+- **Drive them.** Tap someone, then Drive. A thumb stick walks them (or tap the ground) and the buttons offer whatever is in reach: eat, fetch, build, fight, share, call. Keyboard: arrows or WASD, space, Esc. Press Done and their own brain takes over.
+- **Powers.** Bless a village (restore, wind pump, farming, medicine, seafaring), change the land where you are looking, send trouble, start a project.
 - **Director mode.** Menu → 🎬. The camera follows the most interesting thing going on and captions it; touch the screen to look around.
-- **Hold and drag** a person to move them. **Rain** and **drought** in Shake things up; **heal** and **longer life** on the Gift page.
+- **Hold and drag** a person to move them. **Rain** and **drought** in Powers; **heal** and **longer life** on the Gift page.
 - **Drama.** An alpha prowler (huge, fearless, holds grudges, grows with every kill) turns up once enough prowlers have been brought down, or you can send it. Hungry people from two camps at one bare grove shove each other and feuds are remembered. Pairs, heroes (saving a friend on the edge), a fever you can start, storms, comets. Star someone with ☆ and you are told when they are in trouble. Drops can be undone.
-- **Drop in new life.** The Drop tool puts three strangers, a wild one with odd bodies, or a gold-glowing super mote (giant brain, every gift, every idea) wherever you tap.
+- **Drop in new life.** Touch → Drop puts three strangers, a wild one with odd bodies, or a gold-glowing super mote (giant brain, every gift, every idea) wherever you tap.
 - **Big brains win.** In a crowded world those who know more tend to have children first.
 - **Thoughts.** Come close and little bubbles show what is on their minds.
 - **Pick them up.** Set someone down among strangers and their words and ideas may catch on.

@@ -68,7 +68,7 @@ function camTick(dt) {
   const m = selId && w.byId.get(selId);
   if (follow && m) cam.goalC = at(m);
   else if (follow) follow = false;
-  const k = 1 - Math.exp(-dt * 4);
+  const k = 1 - Math.exp(-dt * (w.drive ? 9 : 4));
   if (cam.goalC) { cam.c = norm([0, 1, 2].map(i => cam.c[i] + (cam.goalC[i] - cam.c[i]) * k)); levelUp(); if (!follow && W.dist(cam.c, cam.goalC) < 0.003) cam.goalC = null; }
   if (cam.goalR) { cam.R *= Math.pow(cam.goalR / cam.R, k * 0.9); if (Math.abs(cam.goalR - cam.R) < cam.goalR * 0.01) cam.goalR = null; }
   if (!ptrs.size && (cam.vx || cam.vy)) { pan(cam.vx * dt, cam.vy * dt); const f = Math.exp(-dt * 4); cam.vx *= f; cam.vy *= f; if (Math.hypot(cam.vx, cam.vy) < 8) cam.vx = cam.vy = 0; }
@@ -313,7 +313,7 @@ const GET = (() => {
 let toastT = 0, newsSeen = 0, toastAt = 0, toastItem = null;
 function toast(html, ms = 4200, item = null) {
   const el = $('toast'); toastItem = item;
-  el.innerHTML = item ? `${html}<br><button class="go">Show me</button>` : html;
+  el.innerHTML = item ? `<span>${html}</span><button class="go">Show</button>` : `<span>${html}</span>`;
   el.classList.add('show'); el.classList.toggle('tap', !!item); clearTimeout(toastT); toastAt = performance.now(); toastT = setTimeout(() => el.classList.remove('show', 'tap'), ms);
 }
 $('toast').onclick = () => { if (!toastItem) return; const n = toastItem; $('toast').classList.remove('show', 'tap'); toastItem = null; visit(n.p, n.id); };
@@ -325,17 +325,18 @@ function visit(p, id) {
 }
 const BIG = new Set(['evo', 'kind', 'season', 'first', 'drama', 'fav']);
 function news() {
-  if ($('intro').style.display === 'flex' || page || performance.now() - toastAt < 7000) return;
-  const waiting = w.news.filter(n => n.t > newsSeen && n.kind !== 'life'); if (!waiting.length) return;
-  const n = waiting.find(n => BIG.has(n.kind)) || waiting[waiting.length - 1];       // a first beats everyday news
+  if ($('intro').style.display === 'flex' || page || w.drive || performance.now() - toastAt < 14000) return;
+  // only the things worth interrupting you for; the rest is in The story
+  const waiting = w.news.filter(n => n.t > newsSeen && BIG.has(n.kind)); if (!waiting.length) return;
+  const n = waiting.find(n => n.kind === 'evo' || n.kind === 'first') || waiting[waiting.length - 1];
   newsSeen = n.t;
   if (n.kind === 'evo' || n.kind === 'kind') { fanfare(); buzz([12, 40, 12]); }
   else if (n.kind === 'drama' || n.kind === 'fav') buzz(n.kind === 'fav' ? [30, 50, 30] : [20, 40, 20]);
-  toast(esc(n.text), n.kind === 'word' ? 4500 : 7500, n.p && n.kind !== 'word' ? n : null);
+  toast(esc(n.text), 6000, n.p ? n : null);
 }
 
 // ---------- the card: who is this, and what are they up to ----------
-let saidAt = 0, wordsShown = '', cardMin = store.get('motesx.card') === null ? innerHeight < 760 : store.get('motesx.card') === '1';
+let saidAt = 0, wordsShown = '', cardMin = store.get('motesx.more') !== '1';
 const O = (m, n) => m.mind.out[B.ACTS.indexOf(n)];
 function doing(m) {
   const act = w.t - m.actT < 2 ? m.act : null;
@@ -392,19 +393,19 @@ const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
-  if (!m || tool === 'speak' || tool === 'drop' || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
-  const age = (m.age / W.DAY).toFixed(1);
+  if (!m || tool !== 'look' || w.drive || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
-    el.dataset.id = selId;
-    el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="fav"></button><button class="x" data-a="min"></button><button class="x" data-a="x">✕</button></h3><div class="dim" data-s="sub"></div><div data-s="traits"></div><div class="bar"><i data-s="e"></i></div><div class="now" data-s="now"></div>
-      <div class="btns"><button data-a="mind" class="on">🧠 Mind</button><button data-a="follow"></button><button data-a="pet">🤗 Pet</button><button data-a="scold">😠 Scold</button></div>
-      <div class="btns two" data-s="more"><button data-a="lift">✋ Pick up</button><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Gift</button></div>`;
+    el.dataset.id = selId; el.dataset.chips = '';
+    el.innerHTML = `<h3><span style="background:${D.skin(m.mind.g.hue)}"></span><b></b><button class="x" data-a="fav" aria-label="Favourite"></button><button class="x" data-a="x" aria-label="Close">✕</button></h3><div class="dim sub" data-s="sub"></div><div class="now" data-s="now"></div><div class="bar"><i data-s="e"></i></div>
+      <div class="btns"><button data-a="drive" class="drivebtn">🎮 Drive</button><button data-a="mind">🧠 Mind</button><button data-a="follow"></button><button data-a="min" class="narrow" aria-label="More">⋯</button></div>
+      <div data-s="more"><div class="btns"><button data-a="pet">🤗 Pet</button><button data-a="scold">😠 Scold</button><button data-a="lift">✋ Move</button></div><div class="btns"><button data-a="family">🌳 Family</button><button data-a="gift">🎁 Gift</button></div><div class="dim sub" data-s="facts"></div><div data-s="traits"></div></div>`;
   }
   el.querySelector('h3 b').textContent = m.name;
   const s = k => el.querySelector(`[data-s="${k}"]`);
-  el.classList.toggle('min', cardMin); el.querySelector('[data-a="min"]').textContent = cardMin ? '▴' : '▾';
-  s('sub').textContent = `${m.tribe ? m.tribe + '’s tribe · ' : ''}Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${age} days old · ${plural(m.kids, 'child', 'children')}`;
+  el.classList.toggle('min', cardMin); el.querySelector('[data-a="min"]').classList.toggle('on', !cardMin);
+  s('sub').textContent = `${m.tribe ? m.tribe + '’s tribe · ' : ''}${(m.age / W.DAY).toFixed(1)} days old`;
+  s('facts').textContent = `Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${plural(m.kids, 'child', 'children')}`;
   const chips = starChip(m) + bondChips(m) + workChips(m) + skillChips(m, true) + handyChip(m) + traitChips(m.mind.g); if (el.dataset.chips !== selId + chips) { el.dataset.chips = selId + chips; s('traits').innerHTML = chips; }
   s('e').style.width = Math.round(m.e * 100) + '%';
   if (el.dataset.said !== String(selId) || performance.now() - saidAt > 1300) { el.dataset.said = selId; saidAt = performance.now(); s('now').textContent = doing(m); }
@@ -416,7 +417,8 @@ $('card').onclick = e => {
   if (a === 'x' || !m) { selId = 0; follow = false; }
   else if (a === 'mind') return openMind();
   else if (a === 'family' || a === 'gift') return openPage(a);
-  else if (a === 'min') { cardMin = !cardMin; store.set('motesx.card', cardMin ? '1' : '0'); }
+  else if (a === 'min') { cardMin = !cardMin; store.set('motesx.more', cardMin ? '0' : '1'); }
+  else if (a === 'drive') return startDrive(m);
   else if (a === 'follow') { follow = !follow; if (follow) goTo(m.p, Math.max(cam.R, R_NEAR())); else cam.goalC = null; }
   else if (a === 'fav') m.fav = !m.fav;
   else if (a === 'lift') startLift(m);
@@ -435,17 +437,24 @@ function farewell() {
 }
 
 // ---------- speaking their language ----------
+const TOUCH = [['feed', '🫐', 'Feed'], ['speak', '💬', 'Speak'], ['zap', '⚡', 'Zap'], ['drop', '🐣', 'Drop']];
+const quickRow = () => `<div class="quick">${TOUCH.map(t => `<button data-q="${t[0]}" class="${tool === t[0] ? 'on' : ''}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div>`;
 function renderWords() {
   const el = $('words');
+  if (tool === 'feed' || tool === 'zap') {
+    el.style.display = 'block';
+    const html = `${quickRow()}<p class="dim">${tool === 'feed' ? 'Tap the ground to drop good berries.' : 'Tap the ground to strike. Prowlers fear it, and so does everyone.'}</p>`;
+    if (html !== wordsShown) el.innerHTML = wordsShown = html; return;
+  }
   if (tool === 'drop') {
     el.style.display = 'block';
-    const html = `<p class="dim">What do you want to drop in? Then tap the ground.</p><div class="row three">${DROPS.map(d => `<button data-d="${d[0]}" class="${d[0] === dropKind ? 'on' : ''}">${d[1]} ${d[2]}</button>`).join('')}</div><p class="dim" style="margin:8px 0 0">${DROPS.find(d => d[0] === dropKind)[3]}.</p>${canUndo() ? '<button data-undo="1" style="margin-top:8px;width:100%;min-height:44px;font-size:15px">↶ Undo that drop</button>' : ''}`;
+    const html = `${quickRow()}<p class="dim">Pick one, then tap the ground.</p><div class="row three">${DROPS.map(d => `<button data-d="${d[0]}" class="${d[0] === dropKind ? 'on' : ''}">${d[1]} ${d[2]}</button>`).join('')}</div><p class="dim" style="margin:8px 0 0">${DROPS.find(d => d[0] === dropKind)[3]}.</p>${canUndo() ? '<button data-undo="1" style="margin-top:8px;width:100%;min-height:44px;font-size:15px">↶ Undo that drop</button>' : ''}`;
     if (html !== wordsShown) el.innerHTML = wordsShown = html; return;
   }
   if (tool !== 'speak') { el.style.display = 'none'; wordsShown = ''; return; }
   const here = nearestVillage(), mean = k => { const i = here ? here.words.indexOf(k) : -1; return i < 0 ? '' : B.MEANINGS[i]; };
   el.style.display = 'block';
-  const html = `<p class="dim">${here ? `What ${esc(here.name)}'s people mean by each word.` : 'Go near some people to hear what words mean to them.'} Say a word, then tell them what it means.</p><div class="row">${B.WORDS.map((s, k) => `<button data-w="${k}" class="${k === lastWord ? 'on' : ''}">${s}<span>${mean(k)}</span></button>`).join('')}</div>
+  const html = `${quickRow()}<p class="dim">${here ? `What ${esc(here.name)}'s people mean by each word.` : 'Go near some people to hear what words mean to them.'} Say a word, then tell them what it means.</p><div class="row">${B.WORDS.map((s, k) => `<button data-w="${k}" class="${k === lastWord ? 'on' : ''}">${s}<span>${mean(k)}</span></button>`).join('')}</div>
     <p class="dim" style="margin:10px 0 6px">What did you mean?</p><div class="row three"><button data-m="0">🫐 Food</button><button data-m="1">⚡ Danger</button><button data-m="2">🤗 Come</button></div>`;
   if (html !== wordsShown) el.innerHTML = wordsShown = html;
 }
@@ -465,23 +474,24 @@ function meant(k) {
   else if (k === 1) { const n = W.youWarn(w, p); tone(900, 60, 0.4, 'sawtooth', 0.08); toast(n ? `${n} heard “${word}” and then saw lightning. They are learning that it means danger.` : `Nobody close enough saw it. Say “${word}” nearer to them.`); }
   else { const n = W.youCall(w, p); tone(520, 780, 0.18, 'triangle', 0.07); toast(n ? `${n} heard “${word}” and are coming to you. Pet them when they arrive and it means come.` : `Nobody close enough heard it. Say “${word}” nearer to them.`); }
 }
-$('words').onclick = e => { if (e.target.closest('[data-undo]')) { if (canUndo()) { const n = W.youUndoDrop(w, lastDrop.undo); selId = 0; tone(700, 300, 0.2, 'sine', 0.06); buzz(14); toast(n === 1 ? 'Taken back. It never happened.' : `Taken back. ${n} gone, as if they never came.`); } lastDrop = null; wordsShown = ''; renderWords(); renderCard(); return; } const db = e.target.closest('[data-d]'); if (db) { dropKind = db.dataset.d; audio(); return renderWords(); } const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
+$('words').onclick = e => { const q = e.target.closest('[data-q]'); if (q) { audio(); return setTool(q.dataset.q); } if (e.target.closest('[data-undo]')) { if (canUndo()) { const n = W.youUndoDrop(w, lastDrop.undo); selId = 0; tone(700, 300, 0.2, 'sine', 0.06); buzz(14); toast(n === 1 ? 'Taken back. It never happened.' : `Taken back. ${n} gone, as if they never came.`); } lastDrop = null; wordsShown = ''; renderWords(); renderCard(); return; } const db = e.target.closest('[data-d]'); if (db) { dropKind = db.dataset.d; audio(); return renderWords(); } const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
 
 // ---------- tools and touch ----------
-const TIPS = { feed: 'Tap the ground to drop good berries. They remember who fed them.', zap: 'Lightning. Prowlers fear it and so does everyone else.', drop: 'Pick what to drop in, then tap the ground.' };
 const DROPS = [['new', '👶', 'New life', 'Three strangers with fresh minds'], ['wild', '🌀', 'Wild one', 'A strange body and a big, odd brain'], ['super', '⭐', 'Super', 'A super mote: a giant brain, every gift, every idea']];
 let dropKind = 'new', lastDrop = null;
 const canUndo = () => lastDrop && performance.now() - lastDrop.at < 90000 && lastDrop.undo.ids.some(id => w.byId.has(id));
+let lastTouch = 'feed';
+const isTouch = t => TOUCH.some(q => q[0] === t);
 function setTool(t) {
-  lifting = 0;
-  if (t === 'evo') { closeMind(); return openPage('evo'); }
-  closeMind();
-  if (t === 'globe') { follow = false; selId = 0; cam.goalC = null; goTo(cam.c, R_MIN()); t = 'look'; }
-  tool = t;
-  for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === t);
+  lifting = 0; closeMind();
+  if (t === 'drive') return startDrive();
+  if (t === 'powers') return openPage('powers');
+  if (t === 'globe') { follow = false; selId = 0; cam.goalC = null; goTo(cam.c, cam.R < 900 ? R_NEAR() : R_MIN()); t = 'look'; }
+  if (t === 'touch') t = isTouch(tool) ? 'look' : lastTouch;
+  tool = t; if (isTouch(t)) lastTouch = t;
+  for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === (isTouch(t) ? 'touch' : t));
   if (t !== 'look' && cam.R < 900) goTo(cam.c, R_NEAR());
-  if (TIPS[t]) toast(TIPS[t]);
-  renderWords(); renderCard();
+  wordsShown = ''; renderWords(); renderCard();
 }
 $('dock').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { audio(); setTool(b.dataset.t); } };
 
@@ -492,6 +502,7 @@ function personAt(sx, sy) {
 }
 function tap(sx, sy) {
   const p = unproj(sx, sy); if (!p) return;
+  if (w.drive) { w.drive.to = p; pin = { p: p.slice(), at: performance.now() - 7600 }; return; }
   if (lifting) {
     const m = w.byId.get(lifting); if (!m) { lifting = 0; return renderCard(); }
     if (cam.R < 900) { goTo(p, R_NEAR()); return; }
@@ -534,7 +545,7 @@ const ptrs = new Map(); let down = null, pinch = null, holdT = 0, drag = null;
 cv.addEventListener('contextmenu', e => e.preventDefault());
 // hold a person, then drag them: they ride a little above your finger and stay where you let go
 function startDrag() {
-  if (!down || down.moved || ptrs.size !== 1 || tool !== 'look' || lifting || DIR.on || cam.R < 900 || page || mindOpen) return;
+  if (!down || down.moved || ptrs.size !== 1 || tool !== 'look' || w.drive || lifting || DIR.on || cam.R < 900 || page || mindOpen) return;
   const m = personAt(down.x, down.y); if (!m) return;
   drag = { m, last: m.p.slice() }; down.moved = true; selId = m.id; follow = false; cam.goalC = null; hold(); buzz(30); tone(380, 560, 0.1, 'sine', 0.06);
   W.youDrag(w, m, m.p); renderCard();
@@ -570,6 +581,7 @@ cv.addEventListener('pointermove', e => {
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) { down.moved = true; clearTimeout(holdT); }
   if (!down.moved) return;
   const now = performance.now(), dx = e.clientX - down.lx, dy = e.clientY - down.ly, dt = Math.max(8, now - down.lt) / 1000;
+  if (w.drive) return;
   follow = false; cam.goalC = null; pan(dx, dy);
   cam.vx = cam.vx * 0.5 + dx / dt * 0.5; cam.vy = cam.vy * 0.5 + dy / dt * 0.5; down.lx = e.clientX; down.ly = e.clientY; down.lt = now;
 });
@@ -585,6 +597,72 @@ function up(e) {
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); cam.goalR = null; cam.R = clamp(cam.R * Math.exp(-e.deltaY * 0.0016), R_MIN(), R_MAX); }, { passive: false });
 
+
+// ---------- driving: a thumb to walk with, and buttons for whatever is in reach ----------
+const stick = { id: null, x: 0, y: 0 }, keys = new Set();
+let actsShown = '', msgShown = -99, speedBefore = 1;
+function driveTarget() {
+  const m = selId && w.byId.get(selId); if (m) return m;
+  let best = null, bs = 1e9; for (const o of w.people) { const d = W.dist(o.p, cam.c) - (o.fav ? 0.05 : 0); if (d < bs) { bs = d; best = o; } }
+  return best;
+}
+function startDrive(m = driveTarget()) {
+  if (!m || catching) return toast(catching ? 'One moment. Your world is still catching up.' : 'Nobody to drive.');
+  if (DIR.on) dirStop();
+  closePage(); closeMind(); lifting = 0; setTool('look');
+  W.driveStart(w, m); selId = m.id; follow = true; paused = false; $('bPause').textContent = '⏸';
+  speedBefore = speed; speed = 1; $('bSpeed').textContent = '1×';
+  document.body.classList.add('drive'); actsShown = ''; msgShown = -99; releaseStick(); goTo(m.p, R_NEAR()); renderCard(); driveUI(); hold(); audio(); buzz(20);
+  if (!store.get('motesx.drive')) { store.set('motesx.drive', '1'); w.drive.msg = 'Thumb to walk, or tap the ground.'; w.drive.msgAt = w.t; }
+}
+function stopDrive() {
+  if (w.drive) W.driveStop(w);
+  if (!document.body.classList.contains('drive')) return;
+  document.body.classList.remove('drive'); releaseStick(); keys.clear(); speed = speedBefore; $('bSpeed').textContent = speed + '×'; follow = false; renderCard();
+}
+function releaseStick() { stick.id = null; stick.x = stick.y = 0; $('stick').firstElementChild.style.transform = ''; }
+function stickTo(e) {
+  const box = $('stick').getBoundingClientRect(), r = box.width / 2;
+  let x = (e.clientX - box.left - r) / (r * 0.75), y = (e.clientY - box.top - r) / (r * 0.75); const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  stick.x = x; stick.y = y; $('stick').firstElementChild.style.transform = `translate(${x * r * 0.55}px, ${y * r * 0.55}px)`;
+}
+$('stick').addEventListener('pointerdown', e => { stick.id = e.pointerId; try { $('stick').setPointerCapture(e.pointerId); } catch (_) {} stickTo(e); e.preventDefault(); });
+$('stick').addEventListener('pointermove', e => { if (e.pointerId === stick.id) stickTo(e); });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stick').addEventListener(n, e => { if (e.pointerId === stick.id) releaseStick(); });
+// pointerdown, not click: a second thumb has to work while the first is steering
+$('dActs').addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); audio(); buzz(12); W.driveAct(w, b.dataset.k); });
+$('dStop').onclick = stopDrive;
+const KEYS = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], arrowup: [0, -1], arrowleft: [-1, 0], arrowdown: [0, 1], arrowright: [1, 0] };
+addEventListener('keydown', e => {
+  if (!w || !w.drive) return; const k = e.key.toLowerCase();
+  if (KEYS[k]) { keys.add(k); e.preventDefault(); }
+  else if (k === 'escape') stopDrive();
+  else if (!e.repeat && (k === ' ' || k === 'e' || /^[1-4]$/.test(k))) { const c = w.drive.can[k === ' ' || k === 'e' ? 0 : +k - 1]; if (c) W.driveAct(w, c.k); e.preventDefault(); }
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { keys.clear(); releaseStick(); });
+// each frame: turn the thumb (or the keys) into a heading on the globe
+function driveSteer() {
+  const d = w.drive; if (!d) return;
+  let x = stick.x, y = stick.y; for (const k of keys) { x += KEYS[k][0]; y += KEYS[k][1]; }
+  const l = Math.hypot(x, y);
+  if (l < 0.18) { d.dir = null; d.power = 0; return; }
+  d.dir = norm([0, 1, 2].map(i => R3[i] * x - cam.up[i] * y)); d.power = Math.min(1, l);
+}
+function driveUI() {
+  if (!document.body.classList.contains('drive')) return;
+  const d = w.drive, m = d && w.byId.get(d.id);
+  if (!m) { const gone = $('dName').textContent; stopDrive(); toast(`${esc(gone)} died.`, 5000); selId = 0; return; }
+  follow = true; selId = m.id;
+  $('dName').textContent = m.name; $('dBar').style.width = Math.round(Math.min(m.e, m.hp) * 100) + '%';
+  $('dNow').textContent = m.wet ? 'Swimming' : m.carry ? (m.carry.wood ? 'Carrying wood' : m.carry.stone ? 'Carrying a stone' : 'Carrying a berry') : m.e < 0.25 ? 'Very hungry' : m.hp < 0.5 ? 'Hurt' : '';
+  const list = d.can.filter(c => c.k !== 'drop').slice(0, 3), drop = d.can.find(c => c.k === 'drop'); if (drop && list.length < 4) list.push(drop);
+  const html = list.map((c, i) => `<button data-k="${c.k}" class="${i === 0 ? 'main' : ''}"><i>${c.icon}</i>${esc(c.label)}</button>`).reverse().join('');
+  if (html !== actsShown) $('dActs').innerHTML = actsShown = html;
+  if (d.msgAt !== msgShown) { msgShown = d.msgAt; $('dMsg').textContent = d.msg; }
+  $('dMsg').classList.toggle('show', w.t - d.msgAt < 2.5);
+}
 
 // ---------- director mode: the camera follows whatever is going on, and says what it is ----------
 const DIR = { on: false, id: 0, until: 0, pauseUntil: 0, capAt: 0, newsAt: 0, seen: new Map(), msg: '', msgUntil: 0 };
@@ -622,7 +700,7 @@ function dirTick(now) {
   text.textContent = DIR.msg && now < DIR.msgUntil ? DIR.msg : `${t.name}: ${doing(t)}`;
 }
 function dirStart() {
-  closePage(); closeMind(); lifting = 0; tool = 'look'; for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === 'look');
+  closePage(); closeMind(); stopDrive(); setTool('look');
   DIR.on = true; DIR.until = 0; DIR.pauseUntil = 0; DIR.newsAt = w.t; document.body.classList.add('dir'); $('cap').style.display = 'flex';
   renderWords(); renderCard(); dirTick(performance.now()); toast('Director mode. Touch the screen any time to look around.', 4500);
 }
@@ -631,7 +709,6 @@ $('capStop').onclick = dirStop;
 
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('bSpeed').textContent = speed + '×'; };
-$('bPowers').onclick = () => { closeMind(); openPage('powers'); };
 $('bMenu').onclick = () => { closeMind(); openPage('menu'); };
 $('pill').onclick = () => { closeMind(); openPage('evo'); };
 
@@ -724,8 +801,8 @@ function mindText(m) {
 
 // ---------- pages ----------
 let page = '', trail = [];
-const TITLES = { powers: 'Powers', menu: 'Motes X', evo: 'Evolve', family: 'Family', gift: 'Gift', shake: 'Shake things up', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
-const STILL = new Set(['powers', 'menu', 'settings', 'family', 'gift', 'evo', 'people', 'shake']);          // the world waits while you are on these
+const TITLES = { powers: 'Powers', menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const STILL = new Set(['powers', 'menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
@@ -759,37 +836,34 @@ function charts() {
   const lines = B.TRAITS.map((t, i) => ({ v: w.hist.map(h => h.tr[i]), color: TRAIT_COLOR[t.key] })).filter(l => l.v.some(v => v > 1));
   const el = $('chBody'); if (lines.length) chart(el, lines, 'how many have each new body'); else el.style.display = 'none';
 }
+const tile = (attr, icon, title, note = '') => `<button class="big" ${attr}>${icon} ${title}${note ? `<small>${note}</small>` : ''}</button>`;
 function powersPage() {
   const groups = W.dialects(w).sort((a,b) => W.dist(a.p, cam.c) - W.dist(b.p, cam.c));
-  const weather = `<button class="big" data-p="shake">🌍 World events<small>Rain, drought, new groves, comets and other events at the camera.</small></button>`;
-  if (!groups.length) return '<p>Village powers need five people living near one another.</p>' + weather;
-  const options = groups.map(v => `<option value="${v.key}">${esc(v.name)}’s village · ${v.n} people</option>`).join('');
-  return `<label for="powerVillage">Choose a village</label>
-    <select id="powerVillage">${options}</select>
+  const village = groups.length ? `<h4>FOR A VILLAGE</h4>
+    <select id="powerVillage" aria-label="Choose a village">${groups.map(v => `<option value="${v.key}">${esc(v.name)}’s village · ${v.n} people</option>`).join('')}</select>
     <p id="powerResult" role="status"></p>
-    <button class="big blessing" data-power="advanced">✦ Bless with advanced technology
-      <small>Everyone here learns farming, home building, fire, baskets, medicine, rafts, lanterns, drums and standing stones, even with a small brain.</small></button>
-    <button class="big" data-power="pump">💧 Commission a wind pump
-      <small>Villagers gather 3 wood and 2 stone. The pump doubles nearby berry growth and keeps land crops growing through drought.</small></button>
-    <button class="big" data-power="restore">💛 Restore the village<small>Heal injuries, clear fevers and refill everyone’s energy.</small></button>
-    <h4>Teach a specialty</h4>
-    <button class="big" data-power="coast">🛶 Seafaring<small>Build rafts and weave baskets for gathering food.</small></button>
-    <button class="big" data-power="care">🌿 Medicine<small>Teach villagers to treat sick and injured friends.</small></button>
-    <button class="big" data-power="harvest">🌱 Agriculture<small>Plant berries, store food and raise standing stones.</small></button>
-    ${weather}`;
+    <div class="tiles">${tile('data-power="restore"', '💛', 'Restore', 'Heal, cure and feed')}${tile('data-power="pump"', '💧', 'Wind pump', 'They build it. Beats drought')}
+    ${tile('data-power="harvest"', '🌱', 'Farming', 'Plant and store food')}${tile('data-power="care"', '🌿', 'Medicine', 'Treat the sick')}
+    ${tile('data-power="coast"', '🛶', 'Seafaring', 'Rafts and baskets')}${tile('data-power="advanced"', '✦', 'Teach it all', 'Every idea at once')}</div>`
+    : '<p class="dim">Village powers need five people living near one another.</p>';
+  const s = (k, icon, title, note) => tile(`data-shake="${k}"`, icon, title, note);
+  return `${village}
+    <h4>WHERE YOU ARE LOOKING</h4>
+    <div class="tiles">${s('rain', '🌧️', 'Rain', 'Bushes fill up')}${s('dry', '☀️', 'Drought', 'Bushes wither')}
+    ${s('grove', '🌳', 'Grove', 'New berry bushes')}${s('plan', '🏗️', 'Project', 'The camp starts building')}
+    ${s('scatter', '🔮', 'Strange finds', 'Who goes looking?')}${s('land', '🍂', 'Turn the land', 'New poison berry')}</div>
+    <h4>TROUBLE</h4>
+    <div class="tiles">${s('prey', '🐺', 'Prowlers', 'Two hungry ones')}${s('alpha', '👹', 'The alpha', 'One huge one')}
+    ${s('storm', '⛈️', 'Storm', 'Lightning all round')}${s('comet', '☄️', 'Comet', 'A crater, and ideas')}
+    ${s('plague', '☠️', 'Plague', 'A fever goes round')}</div>`;
 }
 const PAGE = {
   powers: powersPage,
 
-  menu: () => `<button class="big" data-dir="1">🎬 Director mode<small>Sit back. The camera follows whatever is happening and says what it is.</small></button>
-    <button class="big" data-p="evo">🧬 Evolve<small>Brains, ideas, new bodies, new kinds</small></button>
-    <button class="big" data-p="powers">✦ Powers<small>Village blessings, irrigation, healing and world events</small></button>
-    <button class="big" data-p="people">👥 People<small>${w.people.length} alive. Find anyone.</small></button>
-    <button class="big" data-p="words">💬 Villages and words<small>What they have taught each other to say</small></button>
-    <button class="big" data-p="story">📖 The story<small>Firsts, finds and farewells</small></button>
-    <button class="big" data-p="how">✨ How it works<small>What is really going on in their heads</small></button>
-    <button class="big" data-p="settings">⚙️ Settings<small>Sound, backups, a new world</small></button>
-    <button class="big" data-p="about">About</button>`,
+  menu: () => `<div class="tiles">${tile('data-dir="1"', '🎬', 'Director', 'The camera follows the action')}${tile('data-p="evo"', '🧬', 'Evolve', 'Brains, ideas, bodies')}
+    ${tile('data-p="people"', '👥', 'People', `${w.people.length} alive`)}${tile('data-p="words"', '💬', 'Villages', 'Their own words')}
+    ${tile('data-p="story"', '📖', 'Story', 'Firsts and farewells')}${tile('data-p="how"', '✨', 'How it works')}
+    ${tile('data-p="settings"', '⚙️', 'Settings', 'Sound, backups')}${tile('data-p="about"', 'ℹ️', 'About')}</div>`,
   evo: () => {
     const clever = w.people.reduce((a, b) => (b.mind.g.n > a.mind.g.n ? b : a), w.people[0]);
     const tooly = w.people.reduce((a, b) => (b.hits > a.hits ? b : a), w.people[0]);
@@ -840,18 +914,6 @@ const PAGE = {
       <h4>NEW BODIES</h4>
       ${B.TRAITS.map(t => `<button class="big${B.has(m.mind.g, t.key) ? ' on' : ''}" data-gift="${t.key}">${t.name[0].toUpperCase() + t.name.slice(1)}${B.has(m.mind.g, t.key) ? ' ✓' : ''}<small>Whoever has it ${t.can}.</small></button>`).join('')}`;
   },
-  shake: () => `<p class="dim">Set them a problem and watch who solves it. It all happens where you are looking.</p>
-    <button class="big" data-shake="prey">🐺 Send prowlers<small>Two hungry prowlers arrive nearby. Who has a spear? Who runs? Who warns the others?</small></button>
-    <button class="big" data-shake="land">🍂 Turn the land<small>A different berry turns poisonous right now, and nobody knows which.</small></button>
-    <button class="big" data-shake="grove">🌳 Grow a grove<small>A new patch of the good berries sprouts here.</small></button>
-    <button class="big" data-shake="alpha">🐺 Send the alpha<small>One huge prowler. Fire does not scare it, and it goes after whoever hurts it. Only one at a time.</small></button>
-    <button class="big" data-shake="storm">⛈️ Storm<small>A few seconds of lightning all round, never on anyone. The bushes fill up.</small></button>
-    <button class="big" data-shake="comet">☄️ Comet<small>It lands right here in two seconds. A crater, the hurt, and everyone nearby is struck with ideas.</small></button>
-    <button class="big" data-shake="plague">☠️ Plague<small>A fever starts in three people and goes round. Medicine breaks it. Whoever gets better is safe for a while.</small></button>
-    <button class="big" data-shake="plan">🏗️ Start a project<small>The camp nearest you decides what it needs most, and gets building.</small></button>
-    <button class="big" data-shake="scatter">🔮 Scatter strange things<small>Six odd things to find lie around here. Who goes looking?</small></button>
-    <button class="big" data-shake="rain">🌧️ Make it rain<small>Every bush here fills up, and they grow back fast for a while.</small></button>
-    <button class="big" data-shake="dry">☀️ Drought<small>Unprotected bushes wither. Wind pumps protect nearby crops. Who goes looking farther?</small></button>`,
   people: () => {
     const list = w.people.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || b.kids - a.kids || b.age - a.age);
     return list.slice(0, 80).map(m => `<div class="item"><span style="width:16px;height:16px;border-radius:50%;background:${D.skin(m.mind.g.hue)}"></span><div><b>${m.fav ? '★ ' : ''}${esc(m.name)}</b><br><span class="dim">Generation ${m.gen} · ${plural(m.mind.g.n, 'neuron', 'neurons')} · ${plural(m.kids, 'child', 'children')}${m.mind.g.traits ? ' · ' + B.traitList(m.mind.g.traits).map(t => t.name).join(', ') : ''}</span></div><button data-go="${m.id}">Find</button></div>`).join('');
@@ -867,7 +929,7 @@ const PAGE = {
     <h4>THEY LEARN WHILE THEY LIVE</h4><p>Good things strengthen whatever led to them. Pain weakens it. You can do both yourself with <b>Pet</b> and <b>Scold</b>.</p>
     <h4>THEY LEARN FROM EACH OTHER</h4><p>One berry colour is poisonous, and nobody is born knowing which. Every so often the land turns and it is a different one.</p>
     <h4>THEY MAKE UP WORDS</h4><p>There are eight sounds and no meanings. Meanings grow when one says something and another can see what they meant.</p>
-    <h4>YOU CAN TEACH THEM</h4><p>Choose <b>Speak</b> and say a word near them. Then, right there, tap <b>Food</b>, <b>Danger</b> or <b>Come</b> to show what you meant. Say it again later and watch.</p>
+    <h4>YOU CAN TEACH THEM</h4><p>Tap <b>Touch</b>, then <b>Speak</b>, and say a word near them. Then, right there, tap <b>Food</b>, <b>Danger</b> or <b>Come</b> to show what you meant. Say it again later and watch.</p>
     <h4>BRAINS EVOLVE</h4><p>Children get a mix of both parents’ networks, with mistakes. Sometimes a child has more neurons than either parent. A bigger brain picks things up faster and needs more food.</p>
     <h4>SO DO BODIES</h4><p>Once in a while someone is born with something new: webbed feet, night eyes, big eyes, little wings, thick fur, leaf skin, spines or a glow. Each helps somewhere and costs something. The world decides what spreads.</p>
     <h4>THEY REMEMBER</h4><p>A bigger head holds more of the places where a meal was good, and for longer. Tap someone to see the dotted lines.</p>
@@ -875,12 +937,13 @@ const PAGE = {
     <h4>THEY DECIDE HOW</h4><p>Knowing how to make something is not using it well. Each person’s own network decides when to reach for a tool. Some use a spear at just the right moment. Some wave it at nothing and tire themselves out. Children are born with their parents’ guesses, so the handy ones spread. In <b>Mind</b> you can see what makes each one reach for theirs.</p>
     <h4>FAMILIES AND CAMPS</h4><p>Children stay by their parents until they are grown. Then some go off with their brothers and sisters and start a camp of their own, or join a smaller one. A roof keeps off the cold and the teeth, and helps you sleep.</p>
     <h4>THE CLEVER ARE COURTED</h4><p>When the world is crowded there is little room for children, and those who know more tend to have them first. So big brains spread, if their ideas survive.</p>
-    <h4>DROP IN NEW LIFE</h4><p>Tap <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
+    <h4>DROP IN NEW LIFE</h4><p>Tap <b>Touch</b>, then <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
+    <h4>DRIVE THEM</h4><p>Tap someone, then <b>Drive</b>. Walk with your thumb (or tap the ground), and use the buttons for whatever is in reach: eat, fetch, build, fight, share, call. On a keyboard: arrows or WASD, space, Esc. Their brain keeps thinking, and takes over again when you press <b>Done</b>.</p>
     <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
     <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
     <h4>THEY BUILD, MAKE AND FIND</h4><p>A camp with enough hands decides what it needs: a <b>garden</b>, a <b>wall</b>, a <b>totem</b>, a <b>home</b> or a <b>hearth</b>. Then they go and fetch wood from the trees and stone from the rocks and bring it back, and you can watch it go up. Things wear out and get mended. Odd things lie far from camp, and whoever is curious goes looking: finding one is a thrill, and can set off an idea. Nobody tells them to. Wanting to is part of the brain they are born with, and it can change.</p>
     <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Shake things up</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
-    <h4>WEATHER AND BLESSINGS</h4><p>In <b>Shake things up</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
+    <h4>WEATHER AND BLESSINGS</h4><p>In <b>Powers</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
     <h4>YOUR WORLD</h4><p class="dim">It saves itself on this device.</p>
@@ -959,9 +1022,11 @@ addEventListener('popstate', () => {
   if (mindOpen) closeMind();
   else if (page) { if (trail.length) openPage(trail.pop(), true); else closePage(); }
   else if (lifting) { lifting = 0; toast('Never mind. They stay where they are.', 2000); renderCard(); }
+  else if (w.drive) stopDrive();
+  else if (isTouch(tool)) setTool('look');
   else if (selId) { selId = 0; follow = false; renderCard(); }
   else return history.back();
-  if (page || mindOpen || selId) hold();
+  if (page || mindOpen || selId || (w && w.drive)) hold();
 });
 
 // ---------- first sight ----------
@@ -979,10 +1044,11 @@ function intro() {
 const idb = (mode, fn) => new Promise((res, rej) => { const r = indexedDB.open('motesx', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, q = fn(db.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => { res(q.result); db.close(); }; q.onerror = () => { rej(q.error); db.close(); }; }; });
 let savedAt = 0;
 function save() { if (!w || catching) return; savedAt = performance.now(); idb('readwrite', s => s.put({ world: W.serialize(w), at: Date.now(), cam: { c: cam.c, R: cam.R } }, 'world')).catch(() => {}); }
-function newWorld(nw) { closeMind(); w = nw; lifting = 0; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); renderCard(); save(); }
+function newWorld(nw) { stopDrive(); closeMind(); w = nw; lifting = 0; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); renderCard(); save(); }
 let catching = null;
 function catchUp(away) {
   if (away < 90 || catching) return;
+  stopDrive();                                                     // hours go by: they look after themselves
   const secs = Math.min(away * 0.25, 420), total = Math.floor(secs / 0.1), before = { born: w.born, died: w.died, t: w.t };
   catching = { done: 0, total };
   const run = () => {
@@ -1009,6 +1075,7 @@ function frame(now) {
   if (!w || document.hidden) return;
   if (catching) { glide(1); camTick(dt); draw(now / 1000); pill(); return; }      // you can look around while the world catches up
   if (drag && w.byId.has(drag.m.id)) drag.m.held = w.t + 0.6;
+  driveSteer();
   if (!paused && !STILL.has(page)) {
     acc = Math.min(acc + dt * speed, 0.5);
     const t0 = performance.now();
@@ -1016,7 +1083,7 @@ function frame(now) {
   }
   glide(Math.min(1, acc / 0.05));
   if (page) return;                                                  // pages cover the whole screen
-  camTick(dt); draw(now / 1000); chatter();
+  camTick(dt); draw(now / 1000); chatter(); driveUI();
   if (mindOpen) drawBrain(now / 1000);
   if (now - uiAt > 450) {
     uiAt = now;
@@ -1058,7 +1125,7 @@ async function countOpen() {
 // ---------- start ----------
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { hiddenAt = Date.now(); ptrs.clear(); down = pinch = null; save(); }
+  if (document.hidden) { hiddenAt = Date.now(); ptrs.clear(); down = pinch = null; keys.clear(); releaseStick(); if (w?.drive) w.drive.dir = w.drive.to = null; save(); }
   else { countOpen(); last = performance.now(); if (hiddenAt && w) catchUp((Date.now() - hiddenAt) / 1000); hiddenAt = 0; }
 });
 async function boot() {

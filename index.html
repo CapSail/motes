@@ -43,7 +43,6 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 #words .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #words .row.three{grid-template-columns:repeat(3,1fr)}
 #words .row.three button{font-size:15px;min-height:50px;padding:6px 2px}
-#card.min [data-s="sub"],#card.min [data-s="traits"],#card.min [data-s="more"]{display:none}
 #card .btns button{min-height:44px;font-size:13px}
 #words button{padding:4px 0;min-height:56px;font-size:19px}
 #words button span{display:block;font-size:11px;font-weight:500;color:var(--soft);min-height:15px}
@@ -115,19 +114,59 @@ body.dir #dock,body.dir #words,body.dir #card{display:none!important}
 h4{margin:18px 0 6px;font-size:12px;letter-spacing:.14em;color:var(--soft)}
 label.chk{display:flex;gap:10px;align-items:center;min-height:48px}
 label.chk input{width:22px;height:22px}
-#top #bPowers{color:#ffe4a6;border-color:#b38a50;background:#382d49;font-size:16px}
 #powerVillage{display:block;width:100%;min-height:48px;margin:6px 0 12px;padding:8px 12px;font:inherit;color:#fff;background:#202747;border:1px solid var(--edge);border-radius:14px}
 #powerResult{color:#ffdb94}
 #body .blessing{background:linear-gradient(120deg,#503e83,#25265b);border-color:#9180e1}
 #body .big:disabled{opacity:.58}
-@media(max-width:560px){#bPowers span{display:none}#top #bPowers{font-size:22px;min-width:44px;padding:0 8px}}
-@media(max-width:380px){#top button{min-width:42px;padding:0 6px}#pill b{font-size:13px}#pill{font-size:11px}}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#words .quick button{font-size:12px;min-height:56px;padding:4px 0;line-height:1.25}
+#words .quick button i{display:block;font-style:normal;font-size:22px}
+#words .quick+*{margin-top:10px}
+/* the card stays small until you ask for more */
+#card h3{font-size:20px}
+#card .sub{font-size:13px}
+#card .now{margin:6px 0 8px}
+#card .btns button{min-height:48px}
+#card .btns button.drivebtn{flex:1.5;background:linear-gradient(180deg,#ff9f45,#e2682a);border-color:#ffc48a;color:#241003}
+#card .btns button.narrow{flex:0 0 52px;font-size:20px}
+#card.min [data-s="more"]{display:none}
+#card [data-s="more"]{margin-top:8px;max-height:26vh;overflow:auto}
+#card [data-s="more"] .btns{margin-bottom:6px}
+/* announcements: one slim line that does not cover the world */
+#toast{width:min(440px,94vw);display:flex;align-items:center;gap:10px;justify-content:center;padding:8px 8px 8px 14px;text-align:left;font-size:13.5px;line-height:1.35;min-height:44px}
+#toast>span{flex:1;min-width:0}
+#toast .go{margin:0;flex:none;min-height:40px;padding:4px 14px}
+/* menu and powers as tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiles .big{margin:0;min-height:76px;padding:10px 12px;line-height:1.25}
+.tiles .big small{font-size:12px;margin-top:3px;line-height:1.3}
+/* driving */
+#drive{display:none;position:fixed;inset:0;pointer-events:none;z-index:4}
+body.drive #drive{display:block}
+body.drive #dock,body.drive #card,body.drive #words,body.drive #top,body.drive #install{display:none!important}
+#drive>*{pointer-events:auto;touch-action:none}
+#dHead{position:absolute;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));width:min(440px,94vw);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px}
+#dHead>div{flex:1;min-width:0}
+#dHead b{font-size:17px;margin-right:8px}
+#dHead span{font-size:13px;white-space:nowrap}
+#dHead .bar{margin:5px 0 0}
+#dStop{flex:none}
+#dMsg{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 76px);padding:6px 16px;font-size:14px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s}
+#dMsg.show{opacity:1}
+#stick{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 8px);width:132px;height:132px;border-radius:50%;background:#0e122699;border:2px solid var(--edge)}
+#stick i{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#8d80ffcc;border:2px solid #d5d0ff;box-shadow:0 4px 14px #0008}
+#dActs{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 8px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(100vw - 172px)}
+#dActs button{display:flex;align-items:center;gap:8px;border-radius:30px;padding:6px 16px 6px 12px;min-height:50px;max-width:100%;text-align:left;line-height:1.15;font-size:14px}
+#dActs button i{font-style:normal;font-size:23px}
+#dActs button.main{min-height:72px;padding:8px 20px 8px 16px;font-size:16px;background:linear-gradient(180deg,#ff9f45,#e2682a);border-color:#ffc48a;color:#241003}
+#dActs button.main i{font-size:32px}
+@media(max-width:380px){#stick{width:116px;height:116px}#stick i{left:28px;top:28px}#dActs{max-width:calc(100vw - 150px)}}
 </style>
 </head>
 <body>
 <canvas id="gl" class="full"></canvas>
 <canvas id="c" class="full"></canvas>
-<div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bPowers" aria-label="Powers">✦ <span>Powers</span></button><button id="bMenu" aria-label="Menu">☰</button></div>
+<div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bMenu" aria-label="Menu">☰</button></div>
 <div id="toast" class="glass"></div>
 <div id="install" class="glass"></div>
 <div id="cap" class="glass"><span id="capText"></span><button id="capStop">✕ Stop</button></div>
@@ -135,12 +174,16 @@ label.chk input{width:22px;height:22px}
 <div id="card" class="glass"></div>
 <div id="dock" class="glass">
   <button data-t="look" class="on"><i>👁️</i>Look</button>
-  <button data-t="feed"><i>🫐</i>Feed</button>
-  <button data-t="speak"><i>💬</i>Speak</button>
-  <button data-t="zap"><i>⚡</i>Zap</button>
-  <button data-t="drop"><i>🐣</i>Drop</button>
-  <button data-t="evo"><i>🧬</i>Evolve</button>
+  <button data-t="touch"><i>✋</i>Touch</button>
+  <button data-t="drive"><i>🎮</i>Drive</button>
+  <button data-t="powers"><i>✦</i>Powers</button>
   <button data-t="globe"><i>🌍</i>Planet</button>
+</div>
+<div id="drive">
+  <div id="dHead" class="glass"><div><b id="dName"></b><span id="dNow" class="dim"></span><div class="bar"><i id="dBar"></i></div></div><button id="dStop">Done</button></div>
+  <div id="dMsg" class="glass"></div>
+  <div id="stick" aria-label="Joystick"><i></i></div>
+  <div id="dActs"></div>
 </div>
 <div id="mind" class="glass"><header><div><b id="mName"></b><span id="mSay" class="dim"></span></div><button id="mClose">✕</button></header><div id="mScroll"><canvas id="brainCv"></canvas><div id="pretend"></div><div id="mindText"></div></div></div>
 <div id="intro"></div>

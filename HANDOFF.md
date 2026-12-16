@@ -444,3 +444,29 @@ then "are gathering and shelter properly working? can families stick together, f
 - 2026-12-12 later still: builds now need a reason (planWorks): wall only when prowlers are within 0.35 of camp (bigger if alpha), garden only when berries near camp < 14, home when roofs short, hearth when no fire, totem only for camps of 8+. News says why ("Prowlers keep coming near. X's camp is building a wall."). Walls are a big ring round the camp (wood 6, stone 2, repel radius 0.1), garden fence rings the berries. sw cache motes-x-12.
 - 2026-12-12 night: (1) dark means sleep: `tired` pressure added to the sleep decision in liveOne (about 75-85% asleep at night, 0% by day; starving or hunted people still stay up). (2) Fences and totems are solid: `w.solids` (rebuildSolids), `stopAt` in `move()` slides people/prowlers along wall and garden rings, one gate each (`gateAt`), totem is a small disc. Posts are drawn one by one (`fencePosts`, `D.post`) so people sort between them. Walls/garden are true circles in world space (0.046 / 0.028). Fixed: wall/totem sites were blocked by other works, so youPlan could return null. sw cache motes-x-13.
 - 2026-12-12 late: fences, gates and tiredness are now brain inputs (7 new senses: fence left/ahead/right, gate left/ahead/right, sleepy; NIN 46; INSTINCT6; save v6, older saves get INSTINCT6 via nudge). The hard-coded "tired" override in the sleep decision is gone: `sleepy` sense + sleepy->sleep instinct does it (about 93-97% asleep at night). Side effect: ideas spread a bit slower (they sleep through the night). `stopAt` remains as the physical wall. Tests: tool test zeroes sleepy/night->sleep for its three people. sw cache motes-x-14.
+
+## 2026-12-13 · Desktop Motes X · local changes
+- Project wood takes priority over personal huts and fires. New sites check land, fence posts, and spacing against plans, huts and fires. The inspector identifies stone outside active jobs.
+- Sea harvest requires being in water with swimming or a raft. Sea plants cannot become farming seeds. Planting requires dry ground. Controlled local feeding, planting and delivery checks passed. Cache motes-x-15, same save format. Existing buildings stay in place.
+
+## 2026-12-13 · Five-day QA and behavior pass, local x-16
+- Homes and hearths retain camp identity for future requests. Workers can search for the other missing resource. Fire reduces cold costs, exposed motes can seek wood, and safe nearby shelter can influence their existing home inputs. Inspector describes these actions.
+- Five days at 20 steps/sec on seeds 17 and 42, mid-run save reload, 130 people at finish in each. Seed 17 finished six standing works and had four hearths underway. Seed 42 finished two standing works. Controlled cold/fire, construction, feeding and save tests passed.
+- Stationary camera throttles the WebGL terrain only. Headless Chrome software rendering, 1280x800 seed 17, 5.5s sample averaged 22.8 fps at HEAD vs 30.1 locally. Physical device performance unverified.
+
+## 2026-12-13 · Village powers, local x-17
+- Powers in top bar and Menu targets the same villages as Villages and words. Blessings grant skills to current residents regardless of brain size. Ordinary learning and genetics still govern later generations. Restoration clears fever and restores health and energy.
+- A wind pump is a player-commissioned project for the largest camp in the village. Irrigation affects land berries within 0.16, stops during damage, and protects against drought. Run node scripts/village-powers.mjs. Seeds 17 and 42 passed. Chrome checks at 390 and 1280 pixels passed.
+
+## 2026-12-13 · Local x-18 balance pass
+- Limited crowded-world courtship bonus to under 4x and made crop improvements additive. Camps count usable food, builders free up excess supplies, sharing and medicine choose eligible neighbors. Sleeping no longer cancels drowning or fever damage. Background maintenance follows world time.
+- Weather, pending impacts, feed drops, lanterns and resource timers persist. Fixed seasonal berry knowledge diagnostic. Regression checks in scripts/balance-test.mjs and scripts/village-powers.mjs plus node scripts/test.mjs 1 passed.
+- Four five-day worlds (seeds 17/42, with and without advanced tech and pump, drought/reload/plague/rain) finished at 130/130 and 130/128. Hunger deaths 35/21 and 14/4 respectively. Seed 17 desktop Chrome software-rendered 29.8 fps over 5.5 seconds.
+
+## 2026-12-16 · Review of the ChatGPT/Codex pass, UI tidy, driving (x-19)
+Cap asked: check Codex's edits for big flaws, declutter/organise the UI, better controls, bring back driving a mote.
+- Flaw found: Codex's `clearSite` spacing rule meant walls almost never got sited in lived-in camps (0-2 starts per 30 sim-min vs 5-9 before). Fixed: a wall only refuses other walls and water; other buildings keep off the post line. Now 6/6 `youPlan` wall requests get a site in the new test. Natural wall starts in the final 30-min sims were 4, 2, 1 (still below the pre-Codex 9, 7, 5).
+- The rest of the Codex code held up; kept village powers and wind pumps.
+- UI: top bar is pause / day+people / speed / menu. Dock is Look, Touch (Feed, Speak, Zap, Drop), Drive, Powers, Planet. Powers and "Shake things up" are one page. Menu is tiles. Person card is small with a ⋯ for the rest. Toasts are one line, big news only.
+- Drive: `w.drive` (not saved), `driveStart/driveStop/driveAct`, `driveBody` + `driveChoices` in world.js; stick, buttons and keys in app.js. Brain still thinks while driven but does not act.
+- Tests: drive + wall-siting blocks in scripts/test.mjs, drive/village in fuzz.mjs. Not tried on a real phone.
