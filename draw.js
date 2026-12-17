@@ -540,3 +540,116 @@ export function wallPiece(c, ax, ay, bx, by, s, stoneWork, up, day) {
   if (stoneWork) { line(c, [ax, ay - h * 0.5, bx, by - h * 0.5], shade(225, 12, 44, day), Math.max(1, s * 0.06)); box(c, ax - s * 0.14, ay - h - s * 0.24, s * 0.28, s * 0.26, shade(225, 10, 66, day)); }
   else for (const k of [0.17, 0.5, 0.83]) { const x = ax + (bx - ax) * k, y = ay + (by - ay) * k; line(c, [x, y, x, y - h], shade(28, 42, 46, day), s * 0.16); poly(c, [x - s * 0.1, y - h, x, y - h - s * 0.3, x + s * 0.1, y - h], shade(28, 42, 46, day)); }
 }
+
+// ---------- wildlife and townsfolk: only scenery, so it is made here and never saved or simulated ----------
+// Herds, flocks and shoals each have a home and move on slow loops around it, worked out from the clock alone.
+const n3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const x3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const tangents = p => { const e1 = n3(x3(p, Math.abs(p[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])); return [e1, x3(p, e1)]; };
+const shift = (g, X, Y) => n3([g.p[0] + g.e1[0] * X + g.e2[0] * Y, g.p[1] + g.e1[1] * X + g.e2[1] * Y, g.p[2] + g.e1[2] * X + g.e2[2] * Y]);
+const memberAt = (g, i, t) => {
+  const m = g.mem[i];
+  return shift(g, g.r * Math.cos(g.a1 * t + g.ph1) + m[0] + m[2] * Math.sin(t * 0.45 + m[3]), g.r * Math.sin(g.a2 * t + g.ph2) + m[1] + m[2] * Math.cos(t * 0.38 + m[3]));
+};
+export function makeWildlife(seed) {
+  let s = (seed ^ 0x5bd1e995) >>> 0 || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const make = (n, tries, ok, fill) => {
+    const out = [];
+    for (let k = 0; k < tries && out.length < n; k++) {
+      const z = rnd() * 2 - 1, a = rnd() * TAU, q = Math.sqrt(1 - z * z), p = [Math.cos(a) * q, z, Math.sin(a) * q];
+      if (!ok(p)) continue;
+      const [e1, e2] = tangents(p), g = { p, e1, e2, ph1: rnd() * TAU, ph2: rnd() * TAU }; fill(g); out.push(g);
+    }
+    return out;
+  };
+  const members = (g, n, spread, wob) => { g.mem = []; for (let i = 0; i < n; i++) g.mem.push([(rnd() - 0.5) * spread, (rnd() - 0.5) * spread, wob * (0.5 + rnd()), rnd() * TAU]); };
+  const SPECIES = [{ hue: 32, sat: 46, l: 40, size: 1 }, { hue: 40, sat: 14, l: 80, size: 0.8 }, { hue: 22, sat: 34, l: 21, size: 1.3 }, { hue: 18, sat: 55, l: 36, size: 0.9 }];
+  const herds = make(130, 6000, p => { const h = height(seed, p); return h > 0.025 && h < 0.3 && moisture(seed, p) > 0.3 && Math.abs(p[1]) < 0.85; }, g => {
+    const sp = SPECIES[(rnd() * SPECIES.length) | 0]; Object.assign(g, sp, { k: 'herd', r: 0.02 + rnd() * 0.025, a1: 0.05 + rnd() * 0.08, a2: 0.05 + rnd() * 0.08 }); members(g, 4 + ((rnd() * 6) | 0), 0.026, 0.004);
+  });
+  const flocks = make(80, 400, () => true, g => {
+    const gull = rnd() < 0.5; Object.assign(g, { k: 'flock', hue: gull ? 200 : 25, sat: gull ? 10 : 30, l: gull ? 92 : 30, size: 0.9 + rnd() * 0.3, r: 0.05 + rnd() * 0.08, a1: 0.14 + rnd() * 0.12, a2: 0.14 + rnd() * 0.12, alt: 5 + rnd() * 4 }); if (rnd() < 0.5) g.a2 = -g.a2; members(g, 3 + ((rnd() * 5) | 0), 0.022, 0.006);
+  });
+  const shoals = make(140, 6000, p => height(seed, p) < -0.055, g => {
+    Object.assign(g, { k: 'shoal', hue: 165 + rnd() * 50, sat: 40, l: 34, size: 0.7 + rnd() * 0.5, r: 0.012 + rnd() * 0.016, a1: 0.2 + rnd() * 0.15, a2: 0.2 + rnd() * 0.15 }); members(g, 4 + ((rnd() * 7) | 0), 0.014, 0.004);
+  });
+  const all = [...herds, ...flocks, ...shoals];
+  return {
+    // everything creature-shaped that is on screen right now
+    near(t, proj, W, H, R, blocked, dayAt) {
+      const out = [], pad = R * 0.14;
+      for (const g of all) {
+        const q0 = proj(g.p); if (q0[2] < -0.3 || q0[0] < -pad || q0[0] > W + pad || q0[1] < -pad || q0[1] > H + pad) continue;
+        if (g.k === 'flock' && dayAt(g.p) < 0.3) continue;                                   // birds roost at night
+        for (let i = 0; i < g.mem.length; i++) {
+          const p = memberAt(g, i, t), q = proj(p); if (q[2] < 0.12 || q[0] < -30 || q[0] > W + 30 || q[1] < -40 || q[1] > H + 60) continue;
+          if (g.k !== 'flock') { const h = height(seed, p); if (g.k === 'herd' ? h < 0.012 || blocked(p) : h > -0.04) continue; }
+          const q2 = proj(memberAt(g, i, t + 0.5)), dx = q2[0] - q[0], dy = q2[1] - q[1];
+          out.push({ p, q, k: g.k, g, i, f: dx >= 0 ? 1 : -1, sp: Math.hypot(dx, dy) * 2, ph: g.mem[i][3] });
+        }
+      }
+      return out;
+    },
+  };
+}
+// one animal or bird, feet at (x, y). s is about half a person's height in pixels
+export function critter(c, o, x, y, s, day, t) {
+  const g = o.g, lit = 0.55 + 0.45 * day, dir = o.f;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (o.k === 'herd') {
+    s *= g.size;
+    const coat = `hsl(${g.hue} ${g.sat}% ${g.l * lit}%)`, dark = `hsl(${g.hue} ${g.sat}% ${g.l * lit * 0.6}%)`, graze = Math.sin(t * 0.35 + o.ph) > 0.15, walk = Math.min(1, o.sp / 3);
+    oval(c, x, y - s * 0.12, s * 0.9, s * 0.3, 0, 'rgba(0,0,0,.2)');
+    if (s < 2.2) { oval(c, x, y - s * 0.55, s * 0.8, s * 0.5, 0, coat); return; }
+    for (let k = 0; k < 4; k++) { const bx = x + (k < 2 ? -0.55 : 0.5) * s + (k % 2) * 0.16 * s, sw = Math.sin(t * 5 + o.ph + k * 1.6) * s * 0.22 * walk; line(c, [bx, y - s * 0.55, bx + sw, y], dark, s * 0.14); }
+    oval(c, x, y - s * 0.8, s * 0.85, s * 0.46, 0, coat);
+    const hx = x + dir * s * 0.95, hy = graze ? y - s * 0.28 : y - s * 1.28 + Math.sin(t * 1.3 + o.ph) * s * 0.04;
+    line(c, [x + dir * s * 0.6, y - s * 0.95, hx, hy], coat, s * 0.3);
+    ball(c, hx + dir * s * 0.12, hy, s * 0.26, coat);
+    line(c, [x - dir * s * 0.82, y - s * 0.9, x - dir * s * 1.05, y - s * 0.7 + Math.sin(t * 3 + o.ph) * s * 0.06], coat, s * 0.14);
+    if (g.l < 60 && g.size < 1.2 && !graze) { line(c, [hx, hy - s * 0.18, hx - dir * s * 0.1, hy - s * 0.5], dark, s * 0.07); line(c, [hx + dir * s * 0.08, hy - s * 0.18, hx + dir * s * 0.18, hy - s * 0.5], dark, s * 0.07); }   // antlers
+  } else if (o.k === 'flock') {
+    const alt = g.alt * s * g.size, by = y - alt + Math.sin(t * 1.7 + o.ph) * s * 0.4, flap = Math.sin(t * 9 + o.ph) * s * 0.55, w = s * 0.75 * g.size;
+    c.globalAlpha = 0.18; oval(c, x, y, w * 0.8, w * 0.28, 0, '#000'); c.globalAlpha = 1;
+    const col = `hsl(${g.hue} ${g.sat}% ${g.l * (0.7 + 0.3 * day)}%)`;
+    c.beginPath(); c.moveTo(x - w, by - flap); c.quadraticCurveTo(x - w * 0.4, by - flap * 0.2 - w * 0.25, x, by); c.quadraticCurveTo(x + w * 0.4, by - flap * 0.2 - w * 0.25, x + w, by - flap);
+    c.strokeStyle = col; c.lineWidth = Math.max(1, s * 0.22); c.stroke();
+  } else {
+    const col = `hsl(${g.hue} ${g.sat}% ${g.l * (0.5 + 0.5 * day)}%)`, w = s * 0.5 * g.size, wag = Math.sin(t * 7 + o.ph) * w * 0.3;
+    c.globalAlpha = 0.5; oval(c, x, y, w, w * 0.4, 0, col);
+    c.beginPath(); c.moveTo(x - dir * w, y); c.lineTo(x - dir * w * 1.7, y - w * 0.4 + wag); c.lineTo(x - dir * w * 1.7, y + w * 0.4 + wag); c.fillStyle = col; c.fill();
+    const ring = (t / 9 + o.ph * 0.37) % 1; if (ring < 0.35 && (o.ph * 13) % 1 < 0.25) { c.globalAlpha = 0.35 * (1 - ring / 0.35); c.strokeStyle = '#dff6ff'; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, w * (0.6 + ring * 5), w * (0.25 + ring * 2), 0, 0, TAU); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+}
+// the small life of a town: children at play, dogs, hens. Not people; nobody can pick them up.
+export function townsfolk(c, o, x, y, s, day, t) {
+  const lit = 0.62 + 0.38 * day, dir = o.f, run = Math.min(1, o.sp / 2.5), ph = o.ph;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  oval(c, x, y - s * 0.05, s * 0.5, s * 0.18, 0, 'rgba(0,0,0,.22)');
+  if (o.kind === 'kid') {
+    s *= 0.6; const cloth = `hsl(${o.hue} 62% ${50 * lit}%)`, sk = skin(o.skin, 62 * lit + 6, 60), sw = Math.sin(t * 9 + ph) * s * 0.35 * (0.3 + run);
+    line(c, [x - s * 0.12, y - s * 0.5, x - s * 0.12 + sw, y], cloth, s * 0.16); line(c, [x + s * 0.12, y - s * 0.5, x + s * 0.12 - sw, y], cloth, s * 0.16);
+    oval(c, x, y - s * 0.85, s * 0.3, s * 0.42, 0, cloth);
+    line(c, [x - s * 0.28, y - s * 0.95, x - s * 0.4, y - s * (0.55 + 0.3 * Math.abs(Math.sin(t * 5 + ph)))], sk, s * 0.12); line(c, [x + s * 0.28, y - s * 0.95, x + s * 0.4, y - s * (0.55 + 0.3 * Math.abs(Math.cos(t * 5 + ph)))], sk, s * 0.12);
+    ball(c, x, y - s * 1.5, s * 0.34, sk);
+  } else if (o.kind === 'dog') {
+    s *= 0.7; const coat = `hsl(${o.hue} 40% ${44 * lit}%)`, dark = `hsl(${o.hue} 40% ${26 * lit}%)`;
+    for (let k = 0; k < 4; k++) { const bx = x + (k < 2 ? -0.55 : 0.45) * s + (k % 2) * 0.14 * s, sw = Math.sin(t * 10 + ph + k * 1.7) * s * 0.28 * (0.3 + run); line(c, [bx, y - s * 0.5, bx + sw, y], dark, s * 0.15); }
+    oval(c, x, y - s * 0.72, s * 0.8, s * 0.36, 0, coat);
+    ball(c, x + dir * s * 0.82, y - s * 0.98, s * 0.3, coat); oval(c, x + dir * s * 0.98, y - s * 0.9, s * 0.15, s * 0.1, 0, dark);
+    line(c, [x + dir * s * 0.75, y - s * 1.22, x + dir * s * 0.65, y - s * 0.95], dark, s * 0.12);
+    line(c, [x - dir * s * 0.78, y - s * 0.82, x - dir * s * 1.15, y - s * (1.0 + Math.sin(t * 14 + ph) * 0.2)], coat, s * 0.13);
+  } else {
+    s *= 0.45; const body = `hsl(${o.hue} ${o.sat}% ${o.l * lit}%)`, peck = Math.sin(t * 3.2 + ph) > 0.5;
+    line(c, [x - s * 0.12, y - s * 0.4, x - s * 0.12, y], '#e0a040', s * 0.1); line(c, [x + s * 0.12, y - s * 0.4, x + s * 0.12, y], '#e0a040', s * 0.1);
+    oval(c, x, y - s * 0.75, s * 0.55, s * 0.4, 0, body); ball(c, x + dir * s * 0.45, y - (peck ? s * 0.5 : s * 1.15), s * 0.2, body);
+    ball(c, x + dir * s * 0.6, y - (peck ? s * 0.42 : s * 1.1), s * 0.07, '#e8a030'); if (!peck) ball(c, x + dir * s * 0.47, y - s * 1.3, s * 0.07, '#d33');
+    line(c, [x - dir * s * 0.5, y - s * 0.85, x - dir * s * 0.8, y - s * 1.1], body, s * 0.18);
+  }
+}
+export function folkAt(o, t) {
+  const g = o.spot, X = o.r * Math.cos(o.a1 * t + o.ph1), Y = o.r * Math.sin(o.a2 * t + o.ph2);
+  return n3([g.p[0] + g.e1[0] * X + g.e2[0] * Y, g.p[1] + g.e1[1] * X + g.e2[1] * Y, g.p[2] + g.e1[2] * X + g.e2[2] * Y]);
+}

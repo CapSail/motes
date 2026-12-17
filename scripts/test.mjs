@@ -314,4 +314,21 @@ for (const seed of seeds) {
   const v = W.deserialize(W.serialize(w));
   ok('boats are saved and everybody lands', v.boats.length === w.boats.length && v.people.every(m => !m.onBoat && !m.boat && !(m.wet && !m.raft && W.isLand(v, m.p))) && v.boats.every(b => b.state === 'moored'));
 }
+{ // fast-forward takes steps of 0.1 s: the world must live the same way
+  const w = W.createWorld(2); let bad = 0;
+  for (let k = 0; k < 10 * 60 * 25; k++) { W.step(w, 0.1); if (k % 100 === 0) for (const m of w.people) if (!m.p.every(Number.isFinite) || !Number.isFinite(m.e) || (W.height(w.seed, m.p) < W.SEA - 0.02 && !m.raft && !m.boat && !m.onBoat && !B.has(m.mind.g, 'swim'))) bad++; }
+  ok('long steps: nobody is lost or broken', bad === 0, `${bad} bad`);
+  ok('long steps: the world still lives and grows', w.people.length >= 60 && w.people.length <= W.MAXP + 30 + W.DROP_ROOM && w.towns.length >= 3 && w.born > 100, `pop ${w.people.length}, towns ${w.towns.length}, born ${w.born}`);
+  const v = W.deserialize(W.serialize(w)); ok('long steps: it still saves', v.people.length === w.people.length);
+}
+{ // wildlife is scenery: herds on land, shoals in the sea, the same everywhere for the same seed
+  const D = await import('../draw.js'), a = D.makeWildlife(5), b = D.makeWildlife(5), w = W.createWorld(5);
+  const proj = p => [400 + 900 * p[0], 300 - 900 * p[1], p[2]], none = () => false, day = () => 1;
+  const seen = a.near(3, p => proj(p), 800, 600, 900, none, day), twin = b.near(3, p => proj(p), 800, 600, 900, none, day);
+  ok('there is wildlife to see', seen.length > 10, `${seen.length} creatures`);
+  ok('herds stand on land, fish swim in the sea', seen.every(o => o.k === 'flock' || (o.k === 'herd' ? W.height(w.seed, o.p) > 0.01 : W.height(w.seed, o.p) < -0.03)));
+  ok('the same seed gives the same animals', twin.length === seen.length && twin.every((o, i) => o.p[0] === seen[i].p[0]));
+  const walled = a.near(3, p => proj(p), 800, 600, 900, () => true, day);
+  ok('herds keep out of towns', walled.every(o => o.k !== 'herd'));
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

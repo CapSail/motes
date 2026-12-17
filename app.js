@@ -15,7 +15,7 @@ const TRAIT_COLOR = { swim: '#37d6e6', night: '#d8ff4a', far: '#8fb4ff', wings: 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const glCv = $('gl'), cv = $('c'), ctx = cv.getContext('2d');
-let W_ = 0, H_ = 0, dpr = 1, w = null, planet = null, decor = null;
+let W_ = 0, H_ = 0, dpr = 1, w = null, planet = null, decor = null, wild = null;
 const anchors = new Map();
 let tool = 'look', selId = 0, lifting = 0, follow = false, paused = false, speed = 1, lastWord = 0, villages = [], villageAt = 0, mindOpen = false;
 const cam = { c: [0, 0, 1], up: [0, 1, 0], R: 160, goalC: null, goalR: null, vx: 0, vy: 0 };
@@ -162,6 +162,36 @@ function townGround(t, S, sun, fields) {
 }
 const SITE = { home: [1, 1.3], hall: [1.9, 1.8], store: [1.2, 1.5], well: [0.75, 1.2], market: [1.6, 1.1], tower: [0.7, 2.4], monument: [0.8, 2], pump: [0.8, 2.6], hearth: [0.7, 0.45], farm: [2.2, 0.9], lamp: [0.3, 1.2], dock: [1.5, 0.9] };
 
+// the little life of a town: where there is room to stand, who stands there
+const folkCache = new Map();
+function townFolk(town, t, S) {
+  const mid = proj(town.p), R = cam.R; if (mid[2] < 0.3 || mid[0] < -R * 0.2 || mid[0] > W_ + R * 0.2 || mid[1] < -R * 0.2 || mid[1] > H_ + R * 0.2) return [];
+  const sig = `${w.works.length}.${w.huts.length}.${w.solids.length}.${town.tier}.${Math.floor(town.n / 4)}`;
+  let f = folkCache.get(town.id);
+  if (!f || f.sig !== sig || f.w !== w) {
+    const free = p => W.isLand(w, p) && W.dist(W.stopAt(w, p, p), p) < 1e-6, spots = [];
+    let s = (town.id * 7919 + 17) | 0; const rnd = () => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 374761393) | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
+    for (let k = 0; k < 90 && spots.length < 24; k++) {
+      const a = rnd() * 6.2832, d = (0.012 + rnd() * (0.05 + 0.02 * town.tier)), p = W.place(town.p, Math.cos(a) * d / W.STEP, Math.sin(a) * d / W.STEP);
+      if (!free(p) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].every(([x, y]) => free(W.place(p, x * 0.006 / W.STEP, y * 0.006 / W.STEP)))) continue;
+      const e1 = norm(cross(p, Math.abs(p[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])); spots.push({ p, e1, e2: cross(p, e1) });
+    }
+    const list = [], want = Math.min(22, Math.round(town.n * 0.4) + (town.tier >= 1 ? 3 + town.tier * 2 : 1));
+    for (let i = 0; spots.length && i < want; i++) {
+      const kind = i % 5 === 4 ? 'dog' : i % 5 === 3 ? 'hen' : 'kid', white = rnd() < 0.6;
+      list.push({ kind, spot: spots[(rnd() * spots.length) | 0], r: 0.002 + rnd() * 0.004, a1: 0.25 + rnd() * 0.5, a2: 0.25 + rnd() * 0.5, ph1: rnd() * 6.28, ph2: rnd() * 6.28, ph: rnd() * 6.28, hue: kind === 'kid' ? town.hue : kind === 'dog' ? 20 + rnd() * 25 : white ? 40 : 18, skin: 20 + rnd() * 25, sat: white ? 8 : 60, l: white ? 88 : 40 });
+    }
+    folkCache.set(town.id, f = { sig, w, list });
+  }
+  const out = [];
+  if (dayAt(town.p, W.sunDir(w)) < 0.3) return out;                // everyone is indoors at night
+  for (const o of f.list) {
+    const p = D.folkAt(o, t), q = proj(p); if (q[2] < 0.12 || q[0] < -30 || q[0] > W_ + 30 || q[1] < -40 || q[1] > H_ + 60) continue;
+    const q2 = proj(D.folkAt(o, t + 0.5)), dx = q2[0] - q[0], dy = q2[1] - q[1];
+    out.push({ ...o, p, q, f: dx >= 0 ? 1 : -1, sp: Math.hypot(dx, dy) * 2 });
+  }
+  return out;
+}
 function draw(t) {
   const panel = sheetOpen ? $('sheet') : mindOpen ? $('mind') : $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
   const wantX = panel && sideways() ? panel.offsetWidth / 2 : 0, wantY = panel && !sideways() ? Math.max(0, H_ / 2 - (panel.offsetTop + 70) / 2) : 0;
@@ -249,6 +279,12 @@ function draw(t) {
       if (side) D.arms(c, x, y, size, towns.get(side)?.hue ?? 0, day, w.t - (m.blowT ?? -9) < 0.35);
     });
     addWalkers(w.hunters, (h, x, y, k, day, f) => D.hunter(c, h, x, y, R * 0.0072 * k, f, t, day));
+    if (wild) {                                                // herds, birds and fish, and the children, dogs and hens of the towns
+      const settled = w.towns.filter(o => o.n);
+      const blocked = p => settled.some(o => W.dist(o.p, p) < 0.06 + 0.03 * o.tier);
+      for (const o of wild.near(t, proj, W_, H_, R, blocked, p => dayAt(p, sun))) items.push([o.k === 'flock' ? 1e6 + o.q[1] : o.q[1], o.q, o, (o, x, y, k, day) => D.critter(c, o, x, y, R * 0.0058 * k, day, t), o.p]);
+      for (const town of settled) for (const o of townFolk(town, t, S)) items.push([o.q[1], o.q, o, (o, x, y, k, day) => D.townsfolk(c, o, x, y, R * 0.0066 * k, day, t), o.p]);
+    }
   }
   items.sort((a, b) => a[0] - b[0]);
   const sel = selId && w.byId.get(selId);
@@ -833,7 +869,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.goalR = null; cam.R 
 
 // ---------- driving: a thumb to walk with, and buttons for whatever is in reach ----------
 const stick = { id: null, x: 0, y: 0 }, keys = new Set();
-let actsShown = '', msgShown = -99, speedBefore = 1;
+let actsShown = '', msgShown = -99, speedBefore = 1, stepH = 0.05;
 function driveTarget() {
   const m = selId && w.byId.get(selId); if (m) return m;
   let best = null, bs = 1e9; for (const o of w.people) { const d = W.dist(o.p, cam.c) - (o.fav ? 0.05 : 0); if (d < bs) { bs = d; best = o; } }
@@ -1168,6 +1204,7 @@ const PAGE = {
     <h4>DRIVE THEM</h4><p>Tap someone, then <b>Drive</b>. Walk with your thumb (or tap the ground), and use the buttons for whatever is in reach: eat, fetch, build, fight, share, call. On a keyboard: arrows or WASD, space, Esc. Their brain keeps thinking, and takes over again when you press <b>Done</b>.</p>
     <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
     <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
+    <h4>THE WILD</h4><p>Deer and sheep graze in herds, gulls and crows wheel overhead, and shoals of fish glide under the waves. Children play, dogs trot about and hens peck in the towns. They are only scenery: they cannot be picked up, they eat nothing and nothing eats them. The motes are the only ones who really live here.</p>
     <h4>TOWNS</h4><p>Every community has a fire at its heart, streets, and a lot for each building. They fetch wood and stone and put up houses, fields, a granary, a well, a meeting hall, a market, towers and walls. A <b>camp</b> becomes a <b>village</b>, a <b>town</b> and at last a <b>city</b>, and that takes a long time. Crowded places send a party out to settle somewhere new, joined by a road. Every place <b>claims the land</b> round it (the coloured ring from space), and bigger places claim more. When two big towns’ claims touch they fight over the border, and two great cities go to <b>war</b>: fighters meet between them, some do not come home, and a beaten city falls back to a town. Towns on the coast build a <b>dock</b> and row out for sea berries. Tap any building to hear what it is for.</p>
     <h4>HANDS</h4><p>Tap ✋ <b>Grab</b> and drag someone to carry them. Let go to put them down. <b>Powers</b> is one sheet: Help (feed, speak, new life), World (weather and groves, at the cross in the middle of the screen), Villages (what to do for one village) and Trouble.</p>
     <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Powers → Trouble</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
@@ -1242,7 +1279,7 @@ function intro() {
 const idb = (mode, fn) => new Promise((res, rej) => { const r = indexedDB.open('motesx', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, q = fn(db.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => { res(q.result); db.close(); }; q.onerror = () => { rej(q.error); db.close(); }; }; });
 let savedAt = 0;
 function save() { if (!w || catching) return; savedAt = performance.now(); idb('readwrite', s => s.put({ world: W.serialize(w), at: Date.now(), cam: { c: cam.c, R: cam.R } }, 'world')).catch(() => {}); }
-function newWorld(nw) { stopDrive(); closeMind(); w = nw; lifting = 0; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); renderCard(); save(); }
+function newWorld(nw) { stopDrive(); closeMind(); w = nw; lifting = 0; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); wild = D.makeWildlife(w.seed); renderCard(); save(); }
 let catching = null;
 function catchUp(away) {
   if (away < 90 || catching) return;
@@ -1276,10 +1313,11 @@ function frame(now) {
   driveSteer();
   if (!paused && !STILL.has(page)) {
     acc = Math.min(acc + dt * speed, 0.5);
-    const t0 = performance.now();
-    while (acc >= 0.05 && performance.now() - t0 < 9) { remember(); W.step(w, 0.05); acc -= 0.05; }
+    const t0 = performance.now(), h = speed > 3 ? 0.1 : 0.05, budget = speed > 3 ? 12 : 9;   // fast-forward takes longer steps, and a little more of each frame
+    while (acc >= h && performance.now() - t0 < budget) { remember(); W.step(w, h); acc -= h; }
+    stepH = h;
   }
-  glide(Math.min(1, acc / 0.05));
+  glide(Math.min(1, acc / stepH));
   if (page) return;                                                  // pages cover the whole screen
   camTick(dt); draw(now / 1000); chatter(); driveUI();
   if (mindOpen) drawBrain(now / 1000);
@@ -1330,14 +1368,14 @@ async function boot() {
   let rec = null; try { rec = await idb('readonly', s => s.get('world')); } catch (_) {}
   if (rec) try { w = W.deserialize(rec.world); } catch (_) { w = null; }
   const fresh = !w; if (fresh) w = W.createWorld();
-  planet = makePlanet(glCv, w.seed); decor = D.makeDecor(w.seed);
+  planet = makePlanet(glCv, w.seed); decor = D.makeDecor(w.seed); wild = D.makeWildlife(w.seed);
   if (!planet) { toast('This browser cannot draw the planet. It needs WebGL.', 60000); return; }
   newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; villages = W.dialects(w);
   if (fresh) newsSeen = 0;
   if (fresh || !store.get('motesx.seen')) intro();
   else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); catchUp((Date.now() - (rec?.at || Date.now())) / 1000); }
   requestAnimationFrame(frame); countOpen();
-  if (location.hostname === 'localhost') window.__x = { personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, newWorld, sel: id => { selId = id; renderCard(); } };
+  if (location.hostname === 'localhost') window.__x = { get wild() { return wild; }, set wild(v) { wild = v; }, personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, newWorld, sel: id => { selId = id; renderCard(); } };
 }
 boot();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});

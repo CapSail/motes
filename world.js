@@ -877,7 +877,7 @@ function senses(w, m, G) {
     const like = m.friends.get(o.id) || 0;
     sector(x, 4, m, o.p, (1 - d / (see * 0.8)) * clamp((d - 0.018) / 0.03, 0, 1) * clamp(0.5 + like, 0, 1.2) * g.social * (has(o.mind.g, 'glow') ? 1 + night : 1));
     if (d < frd) { friend = o; frd = d; }
-    if (d < 0.05 && o.hp > 0 && (o.hp < 0.75 || o.sick > w.t)) {
+    if (d < 0.05 && o.hp > 0 && (o.hp < 0.75 || o.sick > w.t) && !(w.war && !w.war.over && w.war.army[o.id])) {   // nobody has time to tend a soldier mid-battle
       x[29] = 1;
       if (d < patientDistance) { patient = o; patientDistance = d; }
     }
@@ -1098,7 +1098,7 @@ function warStep(w, dt, G) {
     }
     if (foe && fd < 0.028 && w.t - (m.blowT || -9) > 1.6) {
       m.blowT = w.t; m.act = 'hit'; m.actT = w.t; m.foe = foe.id; m.foeAt = w.t;
-      foe.hp -= (0.011 + rng(w) * 0.015) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1);
+      foe.hp -= (0.015 + rng(w) * 0.02) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1);
       foe.act = 'hurt'; foe.actT = w.t; foe.cause = 'the war'; reward(foe.mind, -0.25);
       w.fx.push({ k: 'clash', p: foe.p.slice(), t: w.t });
       if (foe.hp <= 0) { war.lost[war.army[foe.id]]++; reward(m.mind, 0.3); }
@@ -1210,9 +1210,11 @@ function liveOne(w, m, dt, G) {
     } else { m.sick = 0; m.immune = w.t + DAY * 3; if (w.plague) w.plague.well = (w.plague.well || 0) + 1; }
   }
   // in a crowded world everybody looks around a little less often: the network still thinks every moment, on the last look
-  const lite = w.people.length > 210 ? 3 : w.people.length > 150 ? 2 : 1;
+  const lite = (w.people.length > 210 ? 3 : w.people.length > 150 ? 2 : 1) + (w.fast ? 1 : 0);
   let s = m.cs;
-  if (!s || lite === 1 || (w.tick + m.id) % lite === 0 || m.pretend || w.drive?.id === m.id || m.hold) s = m.cs = senses(w, m, G);
+  let danger = !!(s && s.hunter);                                          // anything that hunts is watched every moment
+  if (!danger && s && lite > 1 && w.hunters.length) around(G.hunters, m.p, 0.22, () => { danger = true; });
+  if (!s || lite === 1 || danger || (w.tick + m.id) % lite === 0 || m.pretend || w.drive?.id === m.id || m.hold) s = m.cs = senses(w, m, G);
   else {
     if (s.food && (s.food.gone || s.food.n <= 0)) s.food = null;
     if (s.hunter && (s.hunter.dead || s.hunter.hp <= 0)) s.hunter = null;
@@ -1342,7 +1344,7 @@ function liveOne(w, m, dt, G) {
     newborn(w, kid);
   }
   if (m.e <= 0) { m.hp -= dt * 0.05; m.e = 0; m.cause = 'hunger'; }
-  else if (!m.asleep && m.hp > 0 && m.hp < 1 && !(m.sick > w.t) && !(m.wet && !swims)) m.hp = Math.min(1, m.hp + dt * (w.wells?.some(o => dist(o.p, m.p) < 0.06) ? 0.018 : 0.006));
+  else if (!m.asleep && m.hp > 0 && m.hp < 1 && !(m.sick > w.t) && !(w.war && !w.war.over && w.war.army[m.id]) && !(m.wet && !swims)) m.hp = Math.min(1, m.hp + dt * (w.wells?.some(o => dist(o.p, m.p) < 0.06) ? 0.018 : 0.006));
   if (m.age > m.life) { m.hp = 0; m.cause = 'old age'; }
 }
 
@@ -1383,7 +1385,7 @@ function liveHunter(w, h, dt, G) {
 
 export function step(w, dt) {
   const previousSecond = Math.floor(w.t);
-  w.t += dt; w.tick++;
+  w.t += dt; w.tick++; w.fast = dt > 0.06;                            // fast-forward and catch-up use long steps: look around a little less
   if (w.pending && w.pending.length) { const due = w.pending.filter(o => w.t >= o.at); if (due.length) { w.pending = w.pending.filter(o => w.t < o.at); for (const o of due) impact(w, o.p); } }
   if (w.storm) {                                                           // bolts keep falling, never on anybody
     const st = w.storm;
