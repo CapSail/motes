@@ -448,7 +448,7 @@ export function youSay(w, word, p) {
   let understood = 0, heard = 0;
   for (const o of w.people) {
     if (dist(o.p, p) > HEAR * 1.3) continue;
-    heard++; o.asleep = false;
+    heard++; o.asleep = false; o.rouse = w.t + 4;
     const knows = meaningOf(o.mind, word);
     if (knows >= 0) { o.heard = { m: knows, p: p.slice(), t: w.t }; understood++; }
     o.youSaid = { word, t: w.t };
@@ -557,7 +557,7 @@ export function youWarn(w, p) {
 }
 export function youCall(w, p) {
   let n = 0;
-  for (const o of w.people) if (dist(o.p, p) < HEAR * 1.3 && o.youSaid && w.t - o.youSaid.t < 8) { teach(w, o, 2); o.heard = { m: 2, p: p.slice(), t: w.t }; o.asleep = false; n++; }
+  for (const o of w.people) if (dist(o.p, p) < HEAR * 1.3 && o.youSaid && w.t - o.youSaid.t < 8) { teach(w, o, 2); o.heard = { m: 2, p: p.slice(), t: w.t }; o.asleep = false; o.rouse = w.t + 4; n++; }
   w.you = { p: p.slice(), t: w.t };
   return n;
 }
@@ -738,7 +738,7 @@ function driveDo(w, m, G, s, c, drv) {
     const h = c.thing; m.act = 'hit'; m.actT = w.t; let mob = 0; around(G.people, m.p, 0.06, o => { if (o !== m && !o.asleep) mob++; });
     h.e -= 0.1 * m.mind.g.size + 0.03 * mob; if (h.alpha) h.grudge = { id: m.id, t: w.t };
     if (h.e <= 0 && !h.dead) { slay(w, h, m, G, `${m.name} brought down a prowler${mob > 1 ? ' with the others at their back' : ''}.`); say('The prowler is down!'); } else say('Hit!');
-  } else if (k === 'call') { speak(w, m, 3, G); for (const o of w.people) if (o !== m && dist(o.p, m.p) < HEAR) { o.asleep = false; o.heard = { m: 2, p: m.p.slice(), t: w.t }; } say('“Come here!”'); }
+  } else if (k === 'call') { speak(w, m, 3, G); for (const o of w.people) if (o !== m && dist(o.p, m.p) < HEAR) { o.asleep = false; o.rouse = w.t + 4; o.heard = { m: 2, p: m.p.slice(), t: w.t }; } say('“Come here!”'); }
   else {                                                       // the rest is using a tool, the same way they would
     const near = { ...s, work: null, hunter: k === 'fight' ? c.thing : null, hd: k === 'fight' ? dist(c.thing.p, m.p) : 1e9, patient: k === 'heal' ? c.thing : null, food: k === 'store' ? c.thing : null };
     if (k === 'store') { c.thing.n--; m.stash++; m.act = 'pick'; m.actT = w.t; say(`Saved. ${m.stash} of 3 in the basket.`); return; }
@@ -1226,7 +1226,7 @@ function liveOne(w, m, dt, G) {
   const wasAsleep = m.asleep;
   let tk = NOTASK;
   const driven = !!w.drive && w.drive.id === m.id;                             // you have the wheel: the network still thinks, but your hands move them
-  m.asleep = !driven && O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.wet && !m.raft && !has(m.mind.g, 'swim')) && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
+  m.asleep = !driven && !(m.rouse > w.t) && O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.wet && !m.raft && !has(m.mind.g, 'swim')) && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
   const g = m.mind.g, swims = has(g, 'swim') || !!m.raft, cold = s.exposed;
   m.cold = cold && !has(g, 'fur');
   m.byFire = s.fire;

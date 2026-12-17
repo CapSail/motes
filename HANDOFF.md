@@ -505,3 +505,6 @@ Notes: Cap is on his phone, short plain replies, result first. Don't edit other 
 - Tests: new blocks for clash vs war, small places never fight, hold-and-eat, docks/boats/saves. Ceilings use MAXP. Old `PEACE`/`WAR_NEAR` removed from use.
 - Final checks (x-21): full `scripts/test.mjs` ALL PASS (106), village-powers, balance-test, fuzz seeds 12 and 13 pass. Watches (seeds 1-3, up to 180 min): stuck 0.0-0.2%, circling 0.0-0.1%, trapped <=0.2%. First cities around min 96-98, first real wars min 119-127 (a few border clashes from ~min 62-116). Fights were over in 35 s, so fighter damage cut (0.011-0.026 per hit) and loss limits raised (war 50%, clash 35%): now ~1-2 min. Drownings: wading people are steered back out (`rescue`), no sleeping in water, crews only recruited when a dry path to the landing exists; 70-min check = 0 real drownings.
 - Known: early hunger die-off right after the population jump (20-50 in the first 20 min, then flat). Cities need ~90 min at 1x (use the speed button). Not tried on a real phone.
+
+## x-21b (2026-12-17)
+- Glitch: tapping "Call others" while driving made nearby sleepers pop awake for a second and then drop back to sleep. Anyone woken by a call / your voice now gets `m.rouse = w.t + 4` and stays awake those 4 s (`liveOne` sleep check). SW cache `motes-x-21b`.
