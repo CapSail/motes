@@ -559,6 +559,9 @@ const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
+  const carried = lifting && w.byId.get(lifting), bar = $('carry');
+  bar.style.display = carried && !DIR.on && !w.drive && !mindOpen && !sheetOpen && $('page').style.display !== 'flex' ? 'flex' : 'none';
+  if (carried) $('carryText').innerHTML = `✋ You are holding <b>${esc(carried.name)}</b>. Move the world, then tap where to put them down.`;
   if (!m || tool !== 'look' || DIR.on || w.drive || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
@@ -578,6 +581,7 @@ function renderCard() {
   const fb = el.querySelector('[data-a="follow"]'); fb.textContent = follow ? '📍 Following' : '📍 Follow'; fb.classList.toggle('on', follow);
   el.querySelector('[data-a="fav"]').textContent = m.fav ? '★' : '☆';
 }
+$('carryNo').onclick = () => { if (lifting) { lifting = 0; toast('Never mind. They stay where they are.', 2000); renderCard(); } };
 $('card').onclick = e => {
   const a = e.target.closest('[data-a]')?.dataset.a, m = w.byId.get(selId); if (!a) return;
   if (a === 'x' || !m) { selId = 0; follow = false; }
@@ -593,7 +597,7 @@ $('card').onclick = e => {
   renderCard();
 };
 
-function startLift(m) { lifting = m.id; follow = false; cam.goalC = null; hold(); toast(`You have ${esc(m.name)}. Move the world, then tap where to put them down.`, 9000); }
+function startLift(m) { lifting = m.id; follow = false; cam.goalC = null; hold(); }
 // if the one you were with dies, say so
 let kept = null;
 function farewell() {
@@ -654,7 +658,7 @@ let sheetOpen = false, sheetTab = 'help', sheetMsg = '', sheetShown = '';
 const POWER_TABS = [['help', '🫐', 'Help'], ['land', '🌦️', 'World'], ['town', '🏘️', 'Villages'], ['bad', '⚡', 'Trouble']];
 const ptile = (attr, icon, title, note) => `<button class="big" ${attr}><span class="pi">${icon}</span><b>${title}</b><small>${note}</small></button>`;
 function openSheet(tab) {
-  closePage(); closeMind(); sheetOpen = true; if (tab) sheetTab = tab; sheetMsg = '';
+  if (w.drive) stopDrive(); closePage(); closeMind(); sheetOpen = true; if (tab) sheetTab = tab; sheetMsg = '';
   if (isTouch(tool)) tool = 'look';
   hold(); paintDock(); renderWords(); renderCard(); renderSheet(true);
 }
@@ -776,7 +780,7 @@ function tap(sx, sy) {
     if (!W.youCarry(w, m, p)) return toast(`${esc(m.name)} cannot swim. Pick dry land.`);
     const g = gh(m); g.was = g.at = m.p; lifting = 0; selId = m.id; tone(300, 900, 0.25, 'sine', 0.07); buzz(18); toast(`${esc(m.name)} looks around.`); return renderCard();
   }
-  if (cam.R < 900 && tool === 'look') { follow = false; goTo(p, R_NEAR()); return; }
+  if (cam.R < 900 && (tool === 'look' || tool === 'grab')) { follow = false; goTo(p, R_NEAR()); if (tool === 'grab') toast('Zoomed in. Now drag someone to carry them.', 2500); return; }
   if (tool === 'feed') { const n = W.youFeed(w, p); tone(420, 700, 0.12, 'sine', 0.07); buzz(10); if (n) toast(`${n} heard you say “${B.WORDS[lastWord]}” and then saw food. They are learning that it means food.`); return; }
   if (tool === 'zap') { W.youStrike(w, p); tone(900, 60, 0.4, 'sawtooth', 0.1); buzz([40, 20, 60]); return; }
   if (tool === 'speak') { speakAt(lastWord, p); return; }
@@ -908,6 +912,14 @@ addEventListener('keydown', e => {
   if (KEYS[k]) { keys.add(k); e.preventDefault(); }
   else if (k === 'escape') stopDrive();
   else if (!e.repeat && (k === ' ' || k === 'e' || /^[1-4]$/.test(k))) { const c = w.drive.can[k === ' ' || k === 'e' ? 0 : +k - 1]; if (c) W.driveAct(w, c.k); e.preventDefault(); }
+});
+// Escape always steps back one layer: whatever is open on top goes first
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.repeat || !w || w.drive || catching) return;
+  if (mindOpen) closeMind(); else if (page) closePage(); else if (sheetOpen) closeSheet();
+  else if (lifting) { lifting = 0; toast('Never mind. They stay where they are.', 2000); renderCard(); }
+  else if (DIR.on) dirStop(); else if (tool !== 'look') setTool('look');
+  else if (selId) { selId = 0; follow = false; renderCard(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => { keys.clear(); releaseStick(); });
@@ -1084,6 +1096,8 @@ const TITLES = { menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', pe
 const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
+  if (w.drive) stopDrive();
+  if (sheetOpen) closeSheet();
   if (!back && page && page !== name) trail.push(page);
   page = name; $('page').style.display = 'flex'; $('pTitle').textContent = TITLES[name]; $('pBack').style.visibility = trail.length ? 'visible' : 'hidden';
   const b = $('body'); b.scrollTop = 0; b.innerHTML = PAGE[name](); paintPage(); renderCard(); hold();
@@ -1375,7 +1389,7 @@ async function boot() {
   if (fresh || !store.get('motesx.seen')) intro();
   else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); catchUp((Date.now() - (rec?.at || Date.now())) / 1000); }
   requestAnimationFrame(frame); countOpen();
-  if (location.hostname === 'localhost') window.__x = { get wild() { return wild; }, set wild(v) { wild = v; }, personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, newWorld, sel: id => { selId = id; renderCard(); } };
+  if (location.hostname === 'localhost') window.__x = { screenOf: m => { const q = proj(at(m)); return q[2] > 0.2 && q[0] > 0 && q[0] < W_ && q[1] > 60 && q[1] < H_ - 120 ? [q[0], q[1] - cam.R * 0.006] : null; }, state: () => ({ tool, sheetOpen, sheetTab, page, mindOpen, lifting, drag: !!drag, down: !!down, ptrs: ptrs.size, drive: !!w.drive, dir: DIR.on, paused, speed, selId, follow, catching: !!catching, touch: isTouch(tool) }), get wild() { return wild; }, set wild(v) { wild = v; }, personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, newWorld, sel: id => { selId = id; renderCard(); } };
 }
 boot();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
