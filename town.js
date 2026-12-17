@@ -13,21 +13,23 @@ export const WORKS = {
   tower: { name: 'watchtower', icon: '🗼', need: { wood: 10, stone: 10 }, does: 'Prowlers will not come near what is watched.' },
   wall: { name: 'town wall', icon: '🧱', need: { wood: 22, stone: 16 }, does: 'A wall round the whole town with four gates. Prowlers stay out.' },
   monument: { name: 'statue', icon: '🗿', need: { wood: 6, stone: 22 }, does: 'A statue of themselves. A city is proud of who it is.' },
+  dock: { name: 'dock', icon: '⚓', need: { wood: 8, stone: 2 }, does: 'A landing for the town’s boats. Crews row out to the shallows for food that only grows in the sea.' },
   lamp: { name: 'street lamp', icon: '🏮', need: { wood: 2, stone: 2 }, does: 'Lights the street all night, so the town never goes fully dark.' },
   pump: { name: 'wind pump', icon: '💧', need: { wood: 3, stone: 2 }, does: 'Waters the fields. They grow twice as fast, even through drought.' },
 };
 export const TIERS = ['Camp', 'Village', 'Town', 'City'];
 // how long a place has to have been what it is before it can become the next thing, in world days: a city is a long story
-const AGE = [4, 14, 35];
+const AGE = [4, 10, 24];
 const GOALS = [
   { n: 5, has: { hearth: 1, home: 3 } },
   { n: 10, has: { hall: 1, farm: 1, store: 1, home: 5 } },
-  { n: 16, has: { market: 1, well: 1, home: 8 } },
+  { n: 20, has: { market: 1, well: 1, home: 8 } },
 ];
 export const STEP = 0.022;                                                 // one lot, in planet radii
 export const WALL_R = STEP * 5.1;
 export const FENCE = { wall: { r: WALL_R, n: 72, gate: 0.27 } };
-export const MAX_TOWNS = 10;
+export const MAX_TOWNS = 14;
+const claimOf = town => [0.12, 0.22, 0.34, 0.5][town.tier];
 
 // where each thing goes, in lots east and north of the fire. Main street runs east-west, a lane north-south.
 // The spots after the usual ones are spares, for when the shore is in the way.
@@ -45,6 +47,7 @@ export const LOTS = {
   tower: [[0, 3.5], [-4.6, 0], [4.6, 0], [0, -4.5], [-3.2, 3.2], [3.2, 3.2], [-3.2, -3.2], [3.2, -3.2]],
   wall: [[0, 0]],
   pump: [[-3.5, -3.4], [3.5, -3.4], [-3.6, 0], [3.6, 0]],
+  dock: [],
   lamp: [[-0.75, 0], [0.75, 0], [-1.9, 0], [1.9, 0], [-3.1, 0], [3.1, 0], [0, 1.0], [0, -1.0], [0, 2.6], [0, -2.0]],
 };
 // the ground each thing covers as it is drawn, in planet radii: half its width, how far back, how far forward
@@ -57,7 +60,23 @@ export function plotFits(w, p, kind) {
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (!firm(w, place(p, (i / 2 - 1) * hw, (back + front) * j / 4 - front, 1))) return false;
   return true;
 }
-const HOMES = [6, 9, 12, 16], FARMS = [0, 2, 3, 4];
+const HOMES = [6, 9, 12, 16], FARMS = [0, 2, 3, 4], DOCKS = [0, 1, 2, 3];
+// where a town could keep boats: a bit of beach with deep water just off it
+const docks = new WeakMap();
+export function dockSites(w, town) {
+  let list = docks.get(town); if (list) return list;
+  list = [];
+  const [e, n] = basis(town.p);
+  for (let r = 0.06; r <= 0.2 && list.length < 4; r += 0.01) for (let k = 0; k < 32; k++) {
+    const a = (k + (r * 900 % 1)) / 32 * 6.2832, at = rr => norm([0, 1, 2].map(i => town.p[i] + (e[i] * Math.cos(a) + n[i] * Math.sin(a)) * rr));
+    const land = at(r), sea = at(r + 0.032), far = at(r + 0.06), hl = height(w.seed, land);
+    if (hl < 0.008 || hl > 0.06 || height(w.seed, sea) > -0.03 || height(w.seed, far) > -0.035 || !firm(w, at(r - 0.012))) continue;
+    if (list.some(o => dist(o.land, land) < 0.08)) continue;
+    list.push({ land, sea });
+  }
+  docks.set(town, list); return list;
+}
+const seaFood = (w, site) => w.bushes.some(b => b.sea && b.n > 0 && w.berry[b.c] > 0 && dist(b.p, site.sea) < 0.5);
 
 export function basis(p) {
   let e = [p[2], 0, -p[0]]; if (Math.hypot(...e) < 1e-3) e = [1, 0, 0]; e = norm(e);
@@ -89,7 +108,7 @@ export function findSite(w, from) {
   let best = null, bs = 0;
   for (let k = 0; k < 40; k++) {
     const c = nearbyLand(w, from, 0.3 + rng(w) * 0.55);
-    if (dist(c, from) < 0.3 || w.towns.some(t => dist(t.p, c) < 0.3)) continue;
+    if (dist(c, from) < 0.3 || w.towns.some(t => dist(t.p, c) < Math.max(0.3, claimOf(t) * 0.8))) continue;
     const room = roomAt(w, c); if (room < 0.85 || !walkable(w, from, c)) continue;
     let food = 0; for (const b of w.bushes) if (!b.sea && dist(b.p, c) < 0.22) food += b.tree ? 0.6 : 1;
     const score = room * (1 + Math.min(12, food));
@@ -134,10 +153,15 @@ function dryLot(w, town, kind, i) {
 // the lot for the next one of these, or null if there is no more room
 export function lotFor(w, town, kind) {
   const all = [...worksOf(w, town), ...w.huts.filter(h => h.town === town.id)];
+  if (kind === 'dock') {
+    const used = all.filter(o => o.kind === 'dock');
+    const site = dockSites(w, town).find(s => !used.some(o => dist(o.p, s.land) < 0.05) && !all.some(o => o.kind !== 'dock' && o.kind !== 'wall' && dist(o.p, s.land) < 0.03) && seaFood(w, s));
+    return site ? { lot: 0, p: site.land.slice(), sea: site.sea.slice() } : null;
+  }
   if (kind === 'hearth' || kind === 'wall') return all.some(o => o.kind === kind) ? null : { lot: 0, p: town.p.slice() };
   for (let i = 0; i < LOTS[kind].length; i++) {
     const at = LOTS[kind][i];
-    if (all.some(o => { const k = o.kind || 'home', l = k !== 'wall' && LOTS[k][o.lot]; return l && clash(at, kind, l, k); })) continue;
+    if (all.some(o => { const k = o.kind || 'home', l = k !== 'wall' && LOTS[k]?.[o.lot]; return l && clash(at, kind, l, k); })) continue;
     if (dryLot(w, town, kind, i)) return { lot: i, p: place(town.p, ...at) };
   }
   return null;
@@ -146,6 +170,7 @@ export function startBuilding(w, town, kind, why = '') {
   const at = lotFor(w, town, kind); if (!at) return null;
   const def = WORKS[kind], need = kind === 'home' && town.tier === 0 ? { wood: 2, stone: 0 } : { ...def.need };
   const o = { kind, p: at.p, lot: at.lot, town: town.id, tribe: town.tribe, hue: town.hue, need, have: { wood: 0, stone: 0 }, by: [], done: false, t0: w.t };
+  if (at.sea) o.sea = at.sea;
   w.works.push(o);
   if (kind !== 'wall') clearLot(w, o.p, kind === 'hall' || kind === 'farm' ? 0.02 : 0.013);
   if (!w.firsts['plan:' + kind]) { w.firsts['plan:' + kind] = w.t; if (kind !== 'hearth' && kind !== 'home') log(w, `${def.icon} ${why} ${town.tribe}’s ${TIERS[town.tier].toLowerCase()} is building the first ${def.name} on this world. ${def.does}`, o.p, 'first', 0); }
@@ -156,6 +181,10 @@ export function finishBuilding(w, o, m) {
   if (o.kind === 'home') { w.huts.push({ p: o.p.slice(), tribe: o.tribe, hue: o.hue, t: w.t, town: o.town, lot: o.lot }); w.works = w.works.filter(x => x !== o); }
   if (o.kind === 'hearth') { w.fires.push({ p: o.p.slice(), tribe: o.tribe, t: 1e12, town: o.town }); w.works = w.works.filter(x => x !== o); }
   if (o.kind === 'farm') plantField(w, o);
+  if (o.kind === 'dock' && o.sea) {
+    const v = [o.sea[0] - o.p[0], o.sea[1] - o.p[1], o.sea[2] - o.p[2]], k = v[0] * o.sea[0] + v[1] * o.sea[1] + v[2] * o.sea[2];
+    (w.boats ||= []).push({ id: (w.boatId = (w.boatId || 0) + 1), town: o.town, tribe: o.tribe, hue: o.hue, p: o.sea.slice(), sea: o.sea.slice(), land: o.p.slice(), h: norm([v[0] - o.sea[0] * k, v[1] - o.sea[1] * k, v[2] - o.sea[2] * k]), crew: [], state: 'moored', wait: w.t + 8, haul: 0, trips: 0 });
+  }
   if (town) town.nextAt = w.t + DAY * (0.15 + rng(w) * 0.3);                 // they rest on it before the next thing
   const key = 'work:' + o.kind;
   if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${def.icon} ${m.name} and friends finished the first ${def.name} on this world. ${def.does}`, o.p, 'first', 0); }
@@ -191,6 +220,7 @@ function nextNeeds(w, town, busy, scary) {
   if (tier >= 1) {
     want(has('farm') < FARMS[tier] && has('farm') * 8 < n, 'farm', 'More mouths, more fields.');
     want(!has('well'), 'well', 'They want clean water.');
+    want(has('dock') < DOCKS[tier] && n >= 8 && lotFor(w, town, 'dock'), 'dock', 'There is food out in the sea that nobody can reach on foot.');
     want(has('lamp') < [0, 3, 6, 8][tier] && n >= 8, 'lamp', 'The streets are dark at night.');
   }
   if (tier >= 2) {
@@ -291,52 +321,76 @@ export function migrate(w) {
   }
 }
 
-// ---------- war: two places as big as a place gets, too close for comfort ----------
-export const WAR_NEAR = 1.1, PEACE = 20;                                    // how close, and how many days of quiet after
+// ---------- territory and war ----------
+// Every place claims the land round it, and the bigger it gets the more it claims. When two big places' claims run into each
+// other they rub along for a while, and then there is a fight over the border. Two great cities fight a real war.
+export const CLAIM = [0.12, 0.22, 0.34, 0.5];                               // how far each size of place reaches, in planet radii
+export { claimOf };
+export const WAR_NEAR = 1.0;
 const soldiers = (war, side) => Object.keys(war.army).filter(id => war.army[id] === side);
+const pairKey = (a, b) => a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id;
 export const atWar = (w, town) => (w.war && !w.war.over && (w.war.a === town.id || w.war.b === town.id) ? w.towns.find(t => t.id === (w.war.a === town.id ? w.war.b : w.war.a)) : null);
 
-function declare(w, a, b, by) {
-  const war = { a: a.id, b: b.id, field: norm([0, 1, 2].map(i => a.p[i] + b.p[i])), t0: w.t, army: {}, size: {}, lost: {}, over: 0 };
+function declare(w, a, b, by, great) {
+  const war = { kind: great ? 'war' : 'clash', a: a.id, b: b.id, field: norm([0, 1, 2].map(i => a.p[i] + b.p[i])), t0: w.t, army: {}, size: {}, lost: {}, over: 0 };
   for (const town of [a, b]) {
-    const fit = (by.get(town.tribe) || []).filter(m => m.age > DAY * 0.4 && m.hp > 0.6 && !(m.held > w.t)).sort((x, y) => y.mind.g.size - x.mind.g.size);
-    const men = fit.slice(0, Math.min(12, Math.floor((by.get(town.tribe) || []).length * 0.45)));
+    const fit = (by.get(town.tribe) || []).filter(m => m.age > DAY * 0.4 && m.hp > 0.6 && !m.boat && !(m.held > w.t)).sort((x, y) => y.mind.g.size - x.mind.g.size);
+    const men = fit.slice(0, Math.min(great ? 14 : 8, Math.floor((by.get(town.tribe) || []).length * (great ? 0.45 : 0.4))));
     for (const m of men) war.army[m.id] = town.id;
     war.size[town.id] = men.length; war.lost[town.id] = 0;
   }
-  if (war.size[a.id] < 4 || war.size[b.id] < 4) return;
-  w.war = war;
-  log(w, `⚔️ War! ${a.tribe}’s city and ${b.tribe}’s city are both as great as a place can be, and too close together. Their fighters are marching.`, war.field, 'first', 0);
+  if (war.size[a.id] < 3 || war.size[b.id] < 3) return;
+  w.war = war; delete w.rub[pairKey(a, b)];
+  log(w, great
+    ? `⚔️ War! ${a.tribe}’s city and ${b.tribe}’s city have grown into each other’s land. Their fighters are marching.`
+    : `⚔️ ${a.tribe}’s ${TIERS[a.tier].toLowerCase()} and ${b.tribe}’s ${TIERS[b.tier].toLowerCase()} both claim the land between them. Spears are out.`, war.field, 'first', 0);
 }
 
 export function planWar(w, by) {
   const war = w.war;
+  w.rub ||= {}; w.truce ||= {};
   if (!war) {
-    if (w.t < (w.peaceUntil || 0)) return;
-    const cities = w.towns.filter(t => t.tier === 3 && (by.get(t.tribe) || []).length >= 12);
-    for (let i = 0; i < cities.length; i++) for (let j = i + 1; j < cities.length; j++) {
-      const a = cities[i], b = cities[j];
-      if (dist(a.p, b.p) < WAR_NEAR && walkable(w, a.p, b.p)) return declare(w, a, b, by);
+    const live = new Set(), size = t => (by.get(t.tribe) || []).length;
+    const big = w.towns.filter(t => t.tier >= 2 && size(t) >= 10);
+    let pick = null;
+    for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+      const a = big[i], b = big[j], d = dist(a.p, b.p), reach = claimOf(a) + claimOf(b);
+      if (d >= reach) continue;
+      const key = pairKey(a, b); live.add(key); w.rub[key] ??= w.t;
+      const great = a.tier === 3 && b.tier === 3 && size(a) >= 14 && size(b) >= 14;
+      if (w.t - w.rub[key] < DAY * (great ? 1.5 : 1) || w.t < (w.truce[key] || 0) || !walkable(w, a.p, b.p)) continue;
+      const score = reach - d + (great ? 10 : 0);
+      if (!pick || score > pick.score) pick = { a, b, great, score };
     }
+    for (const k in w.rub) if (!live.has(k)) delete w.rub[k];
+    if (pick && w.t >= (w.peaceUntil || 0)) declare(w, pick.a, pick.b, by, pick.great);
     return;
   }
-  const a = w.towns.find(t => t.id === war.a), b = w.towns.find(t => t.id === war.b);
-  if (!a || !b) { w.war = null; w.peaceUntil = w.t + DAY * PEACE; return; }
+  const a = w.towns.find(t => t.id === war.a), b = w.towns.find(t => t.id === war.b), great = war.kind === 'war';
+  if (!a || !b) { w.war = null; w.peaceUntil = w.t + DAY * 1.2; return; }
   if (!war.over) {
-    const broken = [a, b].find(t => war.lost[t.id] >= Math.ceil(war.size[t.id] * 0.4) || !soldiers(war, t.id).some(id => w.byId.has(+id)));
-    if (!broken && w.t - war.t0 < DAY * 3) return;
+    const broken = [a, b].find(t => war.lost[t.id] >= Math.ceil(war.size[t.id] * (great ? 0.5 : 0.35)) || !soldiers(war, t.id).some(id => w.byId.has(+id)));
+    if (!broken && w.t - war.t0 < DAY * (great ? 3 : 1.3)) return;
     const worse = war.lost[a.id] - war.lost[b.id], loser = broken || (worse > 0 ? a : worse < 0 ? b : null);
     war.over = w.t;
     const dead = war.lost[a.id] + war.lost[b.id];
-    if (!loser) return log(w, `🕊️ ${a.tribe}’s city and ${b.tribe}’s city have had enough. Nobody won. ${dead} did not come home.`, war.field, 'first', 0);
+    const who = great ? 'city' : 'side';
+    if (!loser) return log(w, `🕊️ ${a.tribe}’s ${great ? 'city' : 'people'} and ${b.tribe}’s ${great ? 'city' : 'people'} have had enough. Nobody won. ${dead} did not come home.`, war.field, 'first', 0);
     const winner = loser === a ? b : a;
-    sack(w, loser);
-    winner.food = Math.min(30, winner.food + loser.food); loser.food = 0;
-    log(w, `🏆 ${winner.tribe}’s city has won the war. ${loser.tribe}’s city lies broken, a town again. ${dead} did not come home.`, loser.p, 'first', 0);
+    if (great) {
+      sack(w, loser);
+      winner.food = Math.min(30, winner.food + loser.food); loser.food = 0;
+      log(w, `🏆 ${winner.tribe}’s city has won the war. ${loser.tribe}’s city lies broken, a town again. ${dead} did not come home.`, loser.p, 'first', 0);
+    } else {
+      const grab = Math.min(loser.food, 6); loser.food -= grab; winner.food = Math.min(30, winner.food + grab); loser.nextAt = Math.max(loser.nextAt, w.t + DAY * 0.8);
+      log(w, `🛡️ ${winner.tribe}’s ${TIERS[winner.tier].toLowerCase()} held the border against ${loser.tribe}’s. ${dead} did not come home.`, war.field, 'event', 0);
+    }
     return;
   }
   // everyone who is left walks home, then it is peace
-  if (w.t - war.over > DAY * 0.6 || Object.entries(war.army).every(([id, side]) => { const m = w.byId.get(+id); return !m || dist(m.p, (side === a.id ? a : b).p) < WALL_R * 0.7; })) { w.war = null; w.peaceUntil = w.t + DAY * PEACE; }
+  if (w.t - war.over > DAY * 0.6 || Object.entries(war.army).every(([id, side]) => { const m = w.byId.get(+id); return !m || dist(m.p, (side === a.id ? a : b).p) < WALL_R * 0.7; })) {
+    w.truce[pairKey(a, b)] = w.t + DAY * (great ? 14 : 5); w.war = null; w.peaceUntil = w.t + DAY * 1.2;
+  }
 }
 // the loser's walls, towers and statue come down, and some houses with them
 function sack(w, town) {

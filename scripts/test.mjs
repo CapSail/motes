@@ -50,6 +50,8 @@ for (const seed of seeds) {
   const [a, b, c] = w.people.slice(0, 3);
   const set = (m, p, bias) => { W.youCarry(w, m, p); m.skills.add('spear'); m.skills.add('medicine'); m.mind.g.n = 20; m.e = 0.9; m.mind.wo.fill(0); for (let i = 0; i < B.NIN; i++) m.mind.w[U + i] = 0; m.mind.w[U] = bias; m.mind.noise.fill(0); m.mind.w[B.ACTS.indexOf('sleep') * B.NIN + B.SENSES.indexOf('sleepy')] = 0; m.mind.w[B.ACTS.indexOf('sleep') * B.NIN + B.SENSES.indexOf('night')] = 0; };
   set(a, far[0], 3); set(b, far[1], -3); set(c, far[2], 3);
+  for (const o of w.people) if (o !== a && o !== b && o !== c && W.dist(o.p, c.p) < 0.2) W.youCarry(w, o, w.camps[0]);
+  w.hunters = w.hunters.filter(h => W.dist(h.p, c.p) > 0.3);
   for (const [m, d] of [[a, 0.02], [b, 0.02]]) { const q = m.p.map((v, i) => v + m.h[i] * d), l = Math.hypot(...q); w.hunters.push({ id: w.nextId++, p: q.map(v => v / l), h: m.h.slice(), v: 0, e: 0.75, age: 0, life: 600, walk: 0, bred: -99, sp: 1, sight: 1, bold: 0.4 }); }
   const e0 = [a.e, b.e, c.e];
   for (let k = 0; k < 40; k++) { W.step(w, 0.05); }
@@ -71,8 +73,8 @@ for (const seed of seeds) {
     ok('a super mote has a huge head, every gift, every idea', g.n >= 20 && g.traits === (1 << B.TRAITS.length) - 1 && g.star === 1 && ['spear', 'basket', 'raft', 'medicine', 'drum', 'lantern', 'stones'].every(k => sp.skills.has(k)) && sp.skills.has('fire'));
     const before = JSON.stringify(Object.keys(sp)); const back = W.deserialize(W.serialize(w)); const sp2 = back.people.find(m => m.name === sp.name && m.id === sp.id);
     ok('super mote survives saving', !!sp2 && sp2.mind.g.star === 1 && sp2.mind.g.n === g.n && sp2.skills.has('stones'));
-    w.people.length < 130 + W.DROP_ROOM || console.log('(full)'); for (let k = 0; k < 20; k++) W.youDrop(w, w.camps[2], 'new');
-    ok('the world has a ceiling for drops', w.people.length <= 130 + W.DROP_ROOM + 2);
+    w.people.length < W.MAXP + W.DROP_ROOM || console.log('(full)'); for (let k = 0; k < 90; k++) W.youDrop(w, w.camps[2], 'new');
+    ok('the world has a ceiling for drops', w.people.length <= W.MAXP + W.DROP_ROOM + 2);
   }
   {
     const c = w.camps[w.camps.length - 1], near = w.bushes.filter(b => !b.tree && W.dist(b.p, c) < 0.3);
@@ -268,14 +270,48 @@ for (const seed of seeds) {
     w = W.createWorld(2); [a, b] = w.towns; for (let k = 0; k < 100; k++) W.step(w, 0.05);
     const to = W.place(a.p, Math.cos(i / 24 * 6.2832) * 14, Math.sin(i / 24 * 6.2832) * 14);
     for (const m of w.people) if (m.tribe === b.tribe) { m.p = to.slice(); m.home = to.slice(); }
-    b.p = to; a.tier = b.tier = 3; for (let k = 0; k < 200 && !w.war; k++) W.step(w, 0.05);
+    b.p = to; a.tier = b.tier = 3; for (let k = 0; k < 20 * 260 && !w.war; k++) W.step(w, 0.05);
   }
-  ok('two cities close together go to war', !!w.war && Object.keys(w.war.army).length >= 8 && W.atWar(w, a) === b);
+  ok('two cities close together go to war', !!w.war && w.war.kind === 'war' && Object.keys(w.war.army).length >= 8 && W.atWar(w, a) === b);
   const war = w.war, v = W.deserialize(W.serialize(w));
   ok('a war is saved', v.war && Object.keys(v.war.army).length === Object.keys(war.army).length);
   for (let k = 0; k < 20 * 700 && w.war; k++) W.step(w, 0.05);
   ok('somebody falls, it ends, and peace follows', !w.war && w.peaceUntil > w.t && Object.values(war.lost).reduce((x, y) => x + y, 0) > 0 && w.news.some(n => /won the war|Nobody won/.test(n.text)), Object.values(war.lost).join(' and '));
   const before = w.peaceUntil; a.tier = b.tier = 3; for (let k = 0; k < 400; k++) W.step(w, 0.05);
   ok('and they do not start again at once', !w.war && w.peaceUntil === before);
+}
+{ // two big towns with claims that touch fight over the border, not a full war
+  let w = null, a, b;
+  for (let i = 0; i < 24 && !w?.war; i++) {
+    w = W.createWorld(2); [a, b] = w.towns; for (let k = 0; k < 100; k++) W.step(w, 0.05);
+    const to = W.place(a.p, Math.cos(i / 24 * 6.2832) * 14, Math.sin(i / 24 * 6.2832) * 14);
+    for (const m of w.people) if (m.tribe === b.tribe) { m.p = to.slice(); m.home = to.slice(); }
+    b.p = to; a.tier = b.tier = 2; for (let k = 0; k < 20 * 260 && !w.war; k++) W.step(w, 0.05);
+  }
+  ok('two big towns with touching claims fight over the border', !!w.war && w.war.kind === 'clash' && Object.keys(w.war.army).length >= 6, w.war ? Object.keys(w.war.army).length + ' fighters' : '');
+  for (let k = 0; k < 20 * 400 && w.war; k++) W.step(w, 0.05);
+  ok('a clash ends, nobody is sacked, and there is a truce', !w.war && a.tier === 2 && b.tier === 2 && Object.values(w.truce).some(t => t > w.t));
+  ok('small places never fight', (() => { const v = W.createWorld(3); for (const t of v.towns) t.tier = 1; for (let k = 0; k < 20 * 300; k++) W.step(v, 0.05); return !v.war; })());
+}
+{ // people stay with what they are doing
+  const w = W.createWorld(4); for (let k = 0; k < 400; k++) W.step(w, 0.05);
+  w.hunters.length = 0;
+  const m = w.people.find(o => o.age > W.DAY && !o.asleep && !o.onBoat);
+  const color = w.berry.indexOf(Math.max(...w.berry));
+  w.bushes.push({ p: m.p.slice(), c: color, n: 9, t: 0, size: 1, tree: false, sea: false, garden: false });
+  m.e = 0.3; m.mind.q[color] = 0.6; m.asleep = false; m.carry = null; m.goal = null; const at = m.p.slice();
+  let away = 0, full = -1;
+  for (let k = 0; k < 20 * 14; k++) { w.hunters.length = 0; W.step(w, 0.05); if (full < 0) { away = Math.max(away, W.dist(m.p, at)); if (m.e >= 0.75) full = k; } }
+  ok('hungry in front of food, they stay and eat until they are full', full >= 0 && away < 0.03, `full after ${full / 20}s, strayed ${away.toFixed(3)}`);
+}
+{ // seafaring: a coastal town builds a dock, a crew rows out, and the catch goes in the store
+  const w = W.createWorld(1);
+  for (let k = 0; k < 20 * 60 * 30; k++) W.step(w, 0.05);
+  const docks = w.works.filter(o => o.kind === 'dock' && o.done);
+  ok('coastal towns build docks', docks.length >= 1 && w.boats.length === docks.length, `${docks.length} docks`);
+  ok('boats float on water, crews are aboard or ashore, never lost', w.boats.every(b => W.height(w.seed, b.p) < W.SEA) && w.people.every(m => !m.onBoat || (m.wet && w.boats.some(b => b.id === m.onBoat))));
+  ok('crews bring food home', w.boats.reduce((a, b) => a + b.trips, 0) >= 1 && !!w.firsts.catch, w.boats.map(b => b.trips).join(','));
+  const v = W.deserialize(W.serialize(w));
+  ok('boats are saved and everybody lands', v.boats.length === w.boats.length && v.people.every(m => !m.onBoat && !m.boat && !(m.wet && !m.raft && W.isLand(v, m.p))) && v.boats.every(b => b.state === 'moored'));
 }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

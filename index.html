@@ -73,7 +73,8 @@ button.bad{background:#4a1c2e;border-color:#c0586a}
 #cap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 10px);width:min(460px,96vw);display:none;align-items:center;gap:10px;padding:8px 8px 8px 16px;z-index:4;font-size:15px;line-height:1.35}
 #cap span{flex:1;min-width:0}
 #cap button{min-height:44px;padding:4px 14px;font-size:14px;flex:none}
-body.dir #dock,body.dir #words,body.dir #card{display:none!important}
+body.dir #dock,body.dir #words,body.dir #card,body.dir #sheet,body.dir #reticle{display:none!important}
+#cap button{min-width:48px}
 #toast .go{min-height:36px;padding:4px 18px;margin-top:6px;font-size:14px}
 #intro{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:12vh 24px calc(8vh + env(safe-area-inset-bottom));z-index:8;background:linear-gradient(#04050bcc,#04050b00 34%,#04050b00 62%,#04050bdd)}
 #intro h1{margin:0;font-size:min(17vw,76px);letter-spacing:.1em;font-weight:800;background:linear-gradient(180deg,#fff,#a99bff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -140,10 +141,29 @@ label.chk input{width:22px;height:22px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tiles .big{margin:0;min-height:76px;padding:10px 12px;line-height:1.25}
 .tiles .big small{font-size:12px;margin-top:3px;line-height:1.3}
+/* powers: one sheet, four tabs; the world keeps running behind it */
+#sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 82px);width:min(460px,96vw);height:min(52vh,400px);display:none;flex-direction:column;z-index:4;padding:8px}
+@media (orientation:landscape) and (max-height:520px){#sheet{left:auto;right:8px;transform:none;width:min(380px,48vw);max-height:calc(100vh - 150px)}}
+#sheet .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}
+#sheet .tabs button{min-height:46px;padding:2px 0;font-size:12px;line-height:1.2;border-radius:14px;background:transparent;border-color:transparent}
+#sheet .tabs button i{display:block;font-style:normal;font-size:20px}
+#sheet .tabs button.on{background:linear-gradient(180deg,#6b5cff,#4a3bd6);border-color:#a99bff}
+#sheet .scroll{overflow:auto;-webkit-overflow-scrolling:touch;min-height:0}
+#sheet .where{margin:0 0 8px;font-size:13px}
+#sheet .where b{color:#eef1ff}
+#sheet .tiles .big{display:grid;grid-template-columns:34px 1fr;column-gap:8px;align-items:center;min-height:62px;padding:8px 10px}
+#sheet .tiles .big .pi{grid-row:1/3;font-size:26px;text-align:center}
+#sheet .tiles .big small{margin:0}
+#sheet select{display:block;width:100%;min-height:44px;margin:0 0 8px;padding:6px 10px;font:inherit;color:#fff;background:#202747;border:1px solid var(--edge);border-radius:14px}
+#sheet .res{margin:8px 0 0;color:#ffdb94;font-size:13px;min-height:18px}
+#reticle{position:fixed;left:50%;top:38%;width:0;height:0;display:none;pointer-events:none;z-index:3}
+#reticle i{position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;border:2px dashed #ffd34d;opacity:.85;animation:spin 6s linear infinite}
+#reticle i:after{content:"";position:absolute;left:14px;top:14px;width:4px;height:4px;border-radius:50%;background:#ffd34d}
+@keyframes spin{to{transform:rotate(360deg)}}
 /* driving */
 #drive{display:none;position:fixed;inset:0;pointer-events:none;z-index:4}
 body.drive #drive{display:block}
-body.drive #dock,body.drive #card,body.drive #words,body.drive #top,body.drive #install{display:none!important}
+body.drive #dock,body.drive #card,body.drive #words,body.drive #sheet,body.drive #reticle,body.drive #top,body.drive #install{display:none!important}
 #drive>*{pointer-events:auto;touch-action:none}
 #dHead{position:absolute;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));width:min(440px,94vw);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px}
 #dHead>div{flex:1;min-width:0}
@@ -169,12 +189,14 @@ body.drive #dock,body.drive #card,body.drive #words,body.drive #top,body.drive #
 <div id="top"><button id="bPause" aria-label="Pause">⏸</button><div id="pill" class="glass"></div><button id="bSpeed" aria-label="Speed">1×</button><button id="bMenu" aria-label="Menu">☰</button></div>
 <div id="toast" class="glass"></div>
 <div id="install" class="glass"></div>
-<div id="cap" class="glass"><span id="capText"></span><button id="capStop">✕ Stop</button></div>
+<div id="cap" class="glass"><span id="capText"></span><button id="capNext" aria-label="Next">⏭</button><button id="capStop">✕ Stop</button></div>
 <div id="words" class="glass"></div>
 <div id="card" class="glass"></div>
+<div id="sheet" class="glass"></div>
+<div id="reticle"><i></i></div>
 <div id="dock" class="glass">
   <button data-t="look" class="on"><i>👁️</i>Look</button>
-  <button data-t="touch"><i>✋</i>Touch</button>
+  <button data-t="grab"><i>✋</i>Grab</button>
   <button data-t="drive"><i>🎮</i>Drive</button>
   <button data-t="powers"><i>✦</i>Powers</button>
   <button data-t="globe"><i>🌍</i>Planet</button>

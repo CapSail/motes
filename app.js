@@ -160,14 +160,15 @@ function townGround(t, S, sun, fields) {
     for (const q of box) D.post(c, q[0], q[1], R * 0.0045, true, dayAt(t.p, sun));
   }
 }
-const SITE = { home: [1, 1.3], hall: [1.9, 1.8], store: [1.2, 1.5], well: [0.75, 1.2], market: [1.6, 1.1], tower: [0.7, 2.4], monument: [0.8, 2], pump: [0.8, 2.6], hearth: [0.7, 0.45], farm: [2.2, 0.9], lamp: [0.3, 1.2] };
+const SITE = { home: [1, 1.3], hall: [1.9, 1.8], store: [1.2, 1.5], well: [0.75, 1.2], market: [1.6, 1.1], tower: [0.7, 2.4], monument: [0.8, 2], pump: [0.8, 2.6], hearth: [0.7, 0.45], farm: [2.2, 0.9], lamp: [0.3, 1.2], dock: [1.5, 0.9] };
 
 function draw(t) {
-  const panel = mindOpen ? $('mind') : $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
+  const panel = sheetOpen ? $('sheet') : mindOpen ? $('mind') : $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
   const wantX = panel && sideways() ? panel.offsetWidth / 2 : 0, wantY = panel && !sideways() ? Math.max(0, H_ / 2 - (panel.offsetTop + 70) / 2) : 0;
   liftX = Math.abs(wantX - liftX) < 0.05 ? wantX : liftX + (wantX - liftX) * 0.12;
   liftY = Math.abs(wantY - liftY) < 0.05 ? wantY : liftY + (wantY - liftY) * 0.12;
   R3 = right(); cx = W_ / 2 - liftX; cy = H_ / 2 - liftY;
+  if (sheetOpen) { const r = $('reticle').style; r.left = cx + 'px'; r.top = cy + 'px'; }
   const sun = W.sunDir(w);
   drawTerrain(t, sun);
   const c = ctx, R = cam.R;
@@ -182,7 +183,7 @@ function draw(t) {
   } else {                                                    // from space: whose land is whose, and the roads that join it
     for (const town of w.towns) {
       const q = proj(town.p); if (q[2] < 0.25 || !town.n) continue;
-      c.beginPath(); c.ellipse(q[0], q[1], R * (0.11 + town.tier * 0.035), R * (0.11 + town.tier * 0.035) * Math.max(0.3, q[2]), 0, 0, 6.2832);
+      const rr = R * W.CLAIM[town.tier] * 0.92; c.beginPath(); c.ellipse(q[0], q[1], rr, rr * Math.max(0.3, q[2]), 0, 0, 6.2832);
       c.fillStyle = `hsla(${town.hue} 85% 62% / .2)`; c.fill(); c.strokeStyle = `hsla(${town.hue} 90% 72% / .65)`; c.lineWidth = 1.5; c.stroke();
     }
     drawRoads(S, sun, false);
@@ -216,6 +217,7 @@ function draw(t) {
       if (!o.done) { const [wide, tall] = SITE[o.kind]; items.push([q[1], q, o, (o, x, y, k, day) => D.site(c, o, x, y + (o.kind === 'farm' ? U * 0.5 : 0), U * k, wide, tall, day), o.p]); continue; }
       if (o.kind === 'farm') continue;                              // (drawn on the ground)
       const town = towns.get(o.town), tier = town ? town.tier : 1, hue = o.hue, age = w.t + Math.min(acc, 0.05);
+      if (o.kind === 'dock') { const e = proj(o.sea); items.push([q[1], q, o, (o, x, y, k, day) => D.dock(c, x, y, (e[0] - q[0]) * 0.9, (e[1] - q[1]) * 0.9, U * k * 0.9, day, hue), o.p]); continue; }
       items.push([q[1], q, o, (o, x, y, k, day) => {
         if (o.kind === 'hall') D.hall(c, x, y, U * k, tier, hue, day, t);
         else if (o.kind === 'store') D.store(c, x, y, U * k, tier, hue, day, town?.food);
@@ -227,6 +229,10 @@ function draw(t) {
         else D.pump(c, o, x, y, U * k, day, age);
         if (day < 0.55 && o.kind !== 'pump' && o.kind !== 'monument') lights.push([x, y - U, R * 0.022, '255,190,110', (0.55 - day) * 0.6]);
       }, o.p]);
+    }
+    for (const b of w.boats) {
+      const q = see(b.p, S * 8); if (!q) continue; const a2 = proj(b.p.map((v, i) => v + b.h[i] * 0.01)), hx = a2[0] - q[0], hy = a2[1] - q[1], hl = Math.hypot(hx, hy) || 1;
+      items.push([q[1] - S * 1.5, q, b, (o, x, y, k, day) => D.boat(c, x, y, U * k * 0.95, hx / hl, hy / hl, day, t, o.state === 'out' || o.state === 'back' || o.state === 'fish', o.hue, o.id), b.p]);
     }
     add(w.finds, (o, x, y, k, day) => { if (!o.gone) D.curio(c, o, x, y, R * 0.0058 * k, day, t); });
     add(w.bushes, (o, x, y, k, day) => D.bush(c, o, x, y, R * 0.0078 * k, day, t));
@@ -517,7 +523,7 @@ const handyChip = m => handy(m) ? '<span class="chip" style="border-color:#ffd34
 const traitChips = g => B.traitList(g.traits).map(t => `<span class="chip" style="border-color:${TRAIT_COLOR[t.key]}">${t.name}</span>`).join('');
 function renderCard() {
   const el = $('card'), m = selId && w.byId.get(selId);
-  if (!m || tool !== 'look' || w.drive || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
+  if (!m || tool !== 'look' || DIR.on || w.drive || mindOpen || lifting || $('page').style.display === 'flex') { el.style.display = 'none'; return; }
   el.style.display = 'block';
   if (el.dataset.id !== String(selId)) {
     el.dataset.id = selId; el.dataset.chips = '';
@@ -565,6 +571,12 @@ const TOUCH = [['feed', '🫐', 'Feed'], ['speak', '💬', 'Speak'], ['zap', '�
 const quickRow = () => `<div class="quick">${TOUCH.map(t => `<button data-q="${t[0]}" class="${tool === t[0] ? 'on' : ''}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div>`;
 function renderWords() {
   const el = $('words');
+  if (sheetOpen) { el.style.display = 'none'; wordsShown = ''; return; }
+  if (tool === 'grab') {
+    el.style.display = 'block';
+    const html = `<p class="dim" style="margin:0">✋ <b>Grab</b>: touch someone and drag to carry them. Let go to put them down. Drag the ground to look around.</p>`;
+    if (html !== wordsShown) el.innerHTML = wordsShown = html; return;
+  }
   if (tool === 'feed' || tool === 'zap') {
     el.style.display = 'block';
     const html = `${quickRow()}<p class="dim">${tool === 'feed' ? 'Tap the ground to drop good berries.' : 'Tap the ground to strike. Prowlers fear it, and so does everyone.'}</p>`;
@@ -601,6 +613,80 @@ function meant(k) {
 $('words').onclick = e => { const q = e.target.closest('[data-q]'); if (q) { audio(); return setTool(q.dataset.q); } if (e.target.closest('[data-undo]')) { if (canUndo()) { const n = W.youUndoDrop(w, lastDrop.undo); selId = 0; tone(700, 300, 0.2, 'sine', 0.06); buzz(14); toast(n === 1 ? 'Taken back. It never happened.' : `Taken back. ${n} gone, as if they never came.`); } lastDrop = null; wordsShown = ''; renderWords(); renderCard(); return; } const db = e.target.closest('[data-d]'); if (db) { dropKind = db.dataset.d; audio(); return renderWords(); } const mb = e.target.closest('[data-m]'); if (mb) return meant(+mb.dataset.m); const b = e.target.closest('[data-w]'); if (!b) return; const m = selId && w.byId.get(selId); speakAt(+b.dataset.w, m ? m.p : cam.c); };
 
 // ---------- tools and touch ----------
+// ---------- powers: one sheet, four tabs. Everything in it either acts where the cross is, or on the village named at the top ----------
+let sheetOpen = false, sheetTab = 'help', sheetMsg = '', sheetShown = '';
+const POWER_TABS = [['help', '🫐', 'Help'], ['land', '🌦️', 'World'], ['town', '🏘️', 'Villages'], ['bad', '⚡', 'Trouble']];
+const ptile = (attr, icon, title, note) => `<button class="big" ${attr}><span class="pi">${icon}</span><b>${title}</b><small>${note}</small></button>`;
+function openSheet(tab) {
+  closePage(); closeMind(); sheetOpen = true; if (tab) sheetTab = tab; sheetMsg = '';
+  if (isTouch(tool)) tool = 'look';
+  hold(); paintDock(); renderWords(); renderCard(); renderSheet(true);
+}
+function closeSheet(quiet) { if (!sheetOpen) return; sheetOpen = false; $('sheet').style.display = 'none'; $('reticle').style.display = 'none'; sheetShown = ''; if (!quiet) { paintDock(); renderWords(); } }
+function renderSheet(force) {
+  const el = $('sheet'); if (!sheetOpen) return;
+  const place = sheetTab === 'land' || sheetTab === 'bad';
+  $('reticle').style.display = place ? 'block' : 'none';
+  if (sheetTab === 'town' && !force && document.activeElement?.tagName === 'SELECT') return;
+  let body = '';
+  if (sheetTab === 'help') {
+    body = `<p class="where dim">Pick one. Then tap the ground where you want it.</p><div class="tiles">
+      ${ptile('data-tool="feed"', '🫐', 'Feed', 'Drop good berries')}${ptile('data-tool="speak"', '💬', 'Speak', 'Say a word, then tell them what it means')}
+      ${ptile('data-tool="drop"', '🐣', 'New life', 'Strangers, wild ones, a super mote')}${ptile('data-tool="grab"', '✋', 'Grab', 'Pick someone up and carry them')}</div>`;
+  } else if (sheetTab === 'land') {
+    body = `<p class="where dim">These act at the <b>cross</b> in the middle of the screen. Move the world to aim.</p><div class="tiles">
+      ${ptile('data-shake="rain"', '🌧️', 'Rain', 'Bushes fill up')}${ptile('data-shake="dry"', '☀️', 'Drought', 'Bushes wither')}
+      ${ptile('data-shake="grove"', '🌳', 'Grove', 'New berry bushes')}${ptile('data-shake="scatter"', '🔮', 'Strange finds', 'Who goes looking?')}
+      ${ptile('data-shake="land"', '🍂', 'Turn the land', 'A new poison berry')}</div>`;
+  } else if (sheetTab === 'town') {
+    const groups = W.dialects(w).sort((a, b) => W.dist(a.p, cam.c) - W.dist(b.p, cam.c));
+    body = groups.length ? `<p class="where dim">Choose a village, then what to do for it.</p>
+      <select id="sheetVillage" aria-label="Choose a village">${groups.map(v => `<option value="${v.key}">${esc(v.name)}’s village · ${v.n} people</option>`).join('')}</select>
+      <div class="tiles">${ptile('data-power="restore"', '💛', 'Restore', 'Heal, cure and feed')}${ptile('data-shake="plan"', '🏗️', 'Start a project', 'Their next build, now')}
+      ${ptile('data-power="pump"', '💧', 'Wind pump', 'They build it. Beats drought')}${ptile('data-power="harvest"', '🌱', 'Farming', 'Plant and store food')}
+      ${ptile('data-power="care"', '🌿', 'Medicine', 'Treat the sick')}${ptile('data-power="coast"', '🛶', 'Seafaring', 'Rafts and baskets')}
+      ${ptile('data-power="advanced"', '✦', 'Teach it all', 'Every idea at once')}</div>`
+      : '<p class="where dim">Village powers need five people living near one another.</p>';
+  } else {
+    body = `<p class="where dim">These act at the <b>cross</b> in the middle of the screen.</p><div class="tiles">
+      ${ptile('data-shake="prey"', '🐺', 'Prowlers', 'Two hungry ones')}${ptile('data-shake="alpha"', '👹', 'The alpha', 'One huge one')}
+      ${ptile('data-shake="storm"', '⛈️', 'Storm', 'Lightning all round')}${ptile('data-tool="zap"', '⚡', 'Lightning', 'Tap the ground to strike')}
+      ${ptile('data-shake="comet"', '☄️', 'Comet', 'A crater, and ideas')}${ptile('data-shake="plague"', '☠️', 'Plague', 'A fever goes round')}</div>`;
+  }
+  const html = `<div class="tabs">${POWER_TABS.map(([k, i, n]) => `<button data-tab="${k}" class="${k === sheetTab ? 'on' : ''}"><i>${i}</i>${n}</button>`).join('')}</div><div class="scroll">${body}<p class="res" role="status">${esc(sheetMsg)}</p></div>`;
+  el.style.display = 'flex';
+  if (html !== sheetShown || force) { const keep = el.querySelector('.scroll')?.scrollTop || 0, sel = el.querySelector('select')?.value; el.innerHTML = sheetShown = html; const s = el.querySelector('select'); if (s && sel) s.value = sel; const sc = el.querySelector('.scroll'); if (sc && !force) sc.scrollTop = keep; }
+}
+function doShake(k, at) {
+  const here = (at || cam.c).slice(); closeSheet(); fanfare(); buzz([20, 40, 20]);
+  if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
+  else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
+  else if (k === 'plan') { const r = W.youPlan(w, here); toast(!r ? 'No town close enough. Go near one.' : r.already ? `They are already busy with a ${W.WORKS[r.work.kind].name}.` : `${esc(r.work.tribe)}’s camp starts on a ${W.WORKS[r.work.kind].name}.`); }
+  else if (k === 'scatter') { W.youScatter(w, here); toast('Strange things have turned up all round here.'); }
+  else if (k === 'alpha') toast(W.youSendAlpha(w, here) ? 'The alpha prowler has come. Watch what it does.' : 'There is already an alpha prowler out there.');
+  else if (k === 'storm') { W.youStorm(w, here); tone(120, 50, 1.4, 'sawtooth', 0.07); toast('A storm. Lightning, and the bushes fill up.'); }
+  else if (k === 'comet') { W.youComet(w, here); tone(900, 90, 2.3, 'sine', 0.05); toast('A comet is coming. Step back.'); }
+  else if (k === 'plague') { const n = W.youPlague(w, here); toast(n ? `A fever starts in ${plural(n, 'person', 'people')}. Watch it go round.` : 'Nobody is close enough to catch it. Go near some people.'); }
+  else if (k === 'rain') { const n = W.youRain(w, here); toast(n ? `It rains. ${plural(n, 'bush', 'bushes')} fill up.` : 'It rains, but there are no bushes here.'); }
+  else if (k === 'dry') { const n = W.youDrought(w, here); toast(n ? `Drought. ${plural(n, 'bush', 'bushes')} wither.` : 'No unprotected bushes here.'); }
+  else { const n = W.youGrove(w, here); toast(n ? 'A new grove has sprouted.' : 'There is no room for more here.'); }
+  newsSeen = w.t; save();
+}
+$('sheet').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; audio();
+  if (b.dataset.tab) { sheetTab = b.dataset.tab; sheetMsg = ''; return renderSheet(true); }
+  if (b.dataset.tool) { const t = b.dataset.tool; closeSheet(true); return setTool(t); }
+  if (b.dataset.power) {
+    const sel = $('sheet').querySelector('select'), result = W.villagePower(w, Number(sel?.value), b.dataset.power);
+    if (result.error) { sheetMsg = result.error; return renderSheet(true); }
+    fanfare(); buzz([18, 35, 18]); newsSeen = w.t; closeSheet(); setTool('look'); visit(result.p, 0); toast(esc(result.text), 5000); save(); return;
+  }
+  if (b.dataset.shake) {
+    const sel = $('sheet').querySelector('select'), v = b.dataset.shake === 'plan' && sel && W.dialects(w).find(o => String(o.key) === sel.value);
+    doShake(b.dataset.shake, v ? v.p : null);
+  }
+};
+
 const DROPS = [['new', '👶', 'New life', 'Three strangers with fresh minds'], ['wild', '🌀', 'Wild one', 'A strange body and a big, odd brain'], ['super', '⭐', 'Super', 'A super mote: a giant brain, every gift, every idea']];
 let dropKind = 'new', lastDrop = null;
 const canUndo = () => lastDrop && performance.now() - lastDrop.at < 90000 && lastDrop.undo.ids.some(id => w.byId.has(id));
@@ -608,15 +694,16 @@ let lastTouch = 'feed';
 const isTouch = t => TOUCH.some(q => q[0] === t);
 function setTool(t) {
   lifting = 0; closeMind();
+  if (t === 'powers') { if (sheetOpen) closeSheet(); else openSheet(); return; }
+  closeSheet(true);
   if (t === 'drive') return startDrive();
-  if (t === 'powers') return openPage('powers');
   if (t === 'globe') { follow = false; selId = 0; cam.goalC = null; goTo(cam.c, cam.R < 900 ? R_NEAR() : R_MIN()); t = 'look'; }
-  if (t === 'touch') t = isTouch(tool) ? 'look' : lastTouch;
   tool = t; if (isTouch(t)) lastTouch = t;
-  for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === (isTouch(t) ? 'touch' : t));
+  paintDock();
   if (t !== 'look' && cam.R < 900) goTo(cam.c, R_NEAR());
   wordsShown = ''; renderWords(); renderCard();
 }
+function paintDock() { for (const b of $('dock').children) b.classList.toggle('on', b.dataset.t === (sheetOpen || isTouch(tool) ? 'powers' : tool === 'globe' ? 'look' : tool)); }
 $('dock').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { audio(); setTool(b.dataset.t); } };
 
 function personAt(sx, sy) {
@@ -669,7 +756,7 @@ function tap(sx, sy) {
   if (best) {
     selId = best.id; hold(); tone(500, 760, 0.08, 'triangle', 0.05); if (follow || mindOpen) { follow = true; cam.goalC = best.p; }
     if (mindOpen) showMind(); else if (!store.get('motesx.mind')) toast('Tap <b>Mind</b> to see inside their head.');
-    else if (!store.get('motesx.hold')) { store.set('motesx.hold', '1'); toast('Tip: hold a person, then drag to move them.', 5000); }
+    else if (!store.get('motesx.hold')) { store.set('motesx.hold', '1'); toast('Tip: tap ✋ <b>Grab</b>, then drag someone to carry them.', 5000); }
   } else {
     const h = w.hunters.find(h => { const q = proj(at(h)); return Math.hypot(q[0] - sx, q[1] - sy) < 34; });
     if (h) toast(h.alpha ? `The alpha prowler. ${h.kills ? 'It has killed ' + h.kills + '. ' : ''}It does not fear fire, and it remembers who hurt it.` : 'A prowler. It hunts the people, and fears fire.');
@@ -691,10 +778,10 @@ const ptrs = new Map(); let down = null, pinch = null, holdT = 0, drag = null;
 cv.addEventListener('contextmenu', e => e.preventDefault());
 // hold a person, then drag them: they ride a little above your finger and stay where you let go
 function startDrag() {
-  if (!down || down.moved || ptrs.size !== 1 || tool !== 'look' || w.drive || lifting || DIR.on || cam.R < 900 || page || mindOpen) return;
+  if (!down || down.moved || ptrs.size !== 1 || (tool !== 'look' && tool !== 'grab') || w.drive || lifting || DIR.on || cam.R < 900 || page || mindOpen) return;
   const m = personAt(down.x, down.y); if (!m) return;
   drag = { m, last: m.p.slice() }; down.moved = true; selId = m.id; follow = false; cam.goalC = null; hold(); buzz(30); tone(380, 560, 0.1, 'sine', 0.06);
-  W.youDrag(w, m, m.p); renderCard();
+  W.youDrag(w, m, m.p); renderCard(); toast(`Holding ${esc(m.name)}. Let go to put them down.`, 2500);
 }
 function dragTo(x, y) {
   const p = unproj(x, y - 46); if (!p) return;
@@ -703,14 +790,14 @@ function dragTo(x, y) {
 }
 function endDrag() {
   const m = drag.m; drag = null; if (!w.byId.has(m.id)) return;
-  m.held = 0; w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }); tone(300, 900, 0.2, 'sine', 0.06); buzz(14);
+  m.held = 0; w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }); tone(300, 900, 0.2, 'sine', 0.06); buzz(14); toast(`${esc(m.name)} looks around.`, 2200);
   const g = gh(m); g.was = g.at = m.p; m.home = m.p.slice(); renderCard();
 }
 cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   ptrs.set(e.pointerId, [e.clientX, e.clientY]); cam.vx = cam.vy = 0; cam.goalR = null;
   if (DIR.on) DIR.pauseUntil = performance.now() + 9000;
-  if (ptrs.size === 1) { down = { x: e.clientX, y: e.clientY, moved: false, at: performance.now(), lx: e.clientX, ly: e.clientY, lt: performance.now() }; clearTimeout(holdT); holdT = setTimeout(startDrag, 420); }
+  if (ptrs.size === 1) { down = { x: e.clientX, y: e.clientY, moved: false, at: performance.now(), lx: e.clientX, ly: e.clientY, lt: performance.now() }; clearTimeout(holdT); if (tool === 'grab') startDrag(); else holdT = setTimeout(startDrag, 300); }
   else { clearTimeout(holdT); const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), R: cam.R, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; if (down) down.moved = true; }
 });
 cv.addEventListener('pointermove', e => {
@@ -811,7 +898,7 @@ function driveUI() {
 }
 
 // ---------- director mode: the camera follows whatever is going on, and says what it is ----------
-const DIR = { on: false, id: 0, until: 0, pauseUntil: 0, capAt: 0, newsAt: 0, seen: new Map(), msg: '', msgUntil: 0 };
+const DIR = { on: false, id: 0, spot: null, until: 0, pauseUntil: 0, capAt: 0, newsAt: 0, seen: new Map(), msg: '', msgUntil: 0 };
 function dirScore(m) {
   let s = Math.random() * 1.2; const ago = w.t - m.actT;
   if (ago < 3) s += { idea: 6, hit: 5, love: 4, build: 2.5, happy: 1.5, hurt: 3, sick: 2, share: 2.5 }[m.act] || 0;
@@ -823,12 +910,19 @@ function dirScore(m) {
   s += m.mind.g.n * 0.05;
   for (const h of w.hunters) if (W.dist(h.p, m.p) < 0.06) { s += h.alpha ? 8 : 4; break; }
   if (m.sick > w.t) s += 2; if (m.foeAt && w.t - m.foeAt < 4) s += 4; if (w.t - (m.heroAt ?? -99) < 8) s += 5;
+  if (m.onBoat) s += 3.5; if (w.war && w.war.army[m.id] && !w.war.over) s += 4; if (m.job && w.t - m.job.t < 4) s += 1.2;
   const seen = DIR.seen.get(m.id); if (seen && w.t - seen < 45) s -= 8;
   return s;
 }
 function dirCut() {
   const now = performance.now(); let pick = null, why = '';
   const item = w.news.find(n => n.t > DIR.newsAt && w.t - n.t < 14 && n.id && w.byId.has(n.id) && (n.kind === 'evo' || n.kind === 'kind' || n.kind === 'event' || n.kind === 'drama' || n.kind === 'fav'));
+  DIR.spot = null;
+  if (w.war && !w.war.over && now - (DIR.warAt || 0) > 25000 && Math.random() < 0.7) {                      // two armies meet: stand back and show both
+    const a = w.towns.find(t => t.id === w.war.a), b = w.towns.find(t => t.id === w.war.b);
+    DIR.warAt = now; DIR.spot = w.war.field.slice(); DIR.until = now + 11000; DIR.msg = `⚔️ ${a ? a.tribe : '?'}’s ${w.war.kind === 'war' ? 'city' : 'people'} and ${b ? b.tribe : '?'}’s are fighting over the land between them.`; DIR.msgUntil = now + 9000;
+    selId = 0; follow = false; closeMind(); goTo(DIR.spot, Math.min(3800, R_NEAR() * 0.7)); return;
+  }
   if (item) { DIR.newsAt = item.t; pick = w.byId.get(item.id); why = item.text; }
   else { let bs = -1e9; for (const m of w.people) { const s = dirScore(m); if (s > bs) { bs = s; pick = m; } } }
   if (!pick) return;
@@ -840,18 +934,21 @@ function dirTick(now) {
   if (!DIR.on) return;
   const cap = $('cap'), text = $('capText');
   if (now < DIR.pauseUntil) { text.textContent = 'Paused while you look. Back in a moment.'; return; }
+  if (DIR.spot) { if (now > DIR.until) dirCut(); text.textContent = DIR.msg; return; }
   const m = w.byId.get(DIR.id);
   if (!m || now > DIR.until || !follow) dirCut();
+  if (DIR.spot) { text.textContent = DIR.msg; return; }
   const t = w.byId.get(DIR.id); if (!t) return;
   text.textContent = DIR.msg && now < DIR.msgUntil ? DIR.msg : `${t.name}: ${doing(t)}`;
 }
 function dirStart() {
   closePage(); closeMind(); stopDrive(); setTool('look');
-  DIR.on = true; DIR.until = 0; DIR.pauseUntil = 0; DIR.newsAt = w.t; document.body.classList.add('dir'); $('cap').style.display = 'flex';
+  closeSheet(true); DIR.on = true; DIR.spot = null; DIR.warAt = 0; DIR.until = 0; DIR.pauseUntil = 0; DIR.newsAt = w.t; document.body.classList.add('dir'); $('cap').style.display = 'flex';
   renderWords(); renderCard(); dirTick(performance.now()); toast('Director mode. Touch the screen any time to look around.', 4500);
 }
-function dirStop() { DIR.on = false; document.body.classList.remove('dir'); $('cap').style.display = 'none'; selId = 0; follow = false; renderCard(); }
+function dirStop() { DIR.on = false; DIR.spot = null; document.body.classList.remove('dir'); $('cap').style.display = 'none'; selId = 0; follow = false; renderCard(); }
 $('capStop').onclick = dirStop;
+$('capNext').onclick = () => { DIR.pauseUntil = 0; DIR.until = 0; dirTick(performance.now()); };
 
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('bSpeed').textContent = speed + '×'; };
@@ -947,8 +1044,8 @@ function mindText(m) {
 
 // ---------- pages ----------
 let page = '', trail = [];
-const TITLES = { powers: 'Powers', menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Towns', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
-const STILL = new Set(['powers', 'menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
+const TITLES = { menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Towns', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
   if (!back && page && page !== name) trail.push(page);
@@ -983,29 +1080,7 @@ function charts() {
   const el = $('chBody'); if (lines.length) chart(el, lines, 'how many have each new body'); else el.style.display = 'none';
 }
 const tile = (attr, icon, title, note = '') => `<button class="big" ${attr}>${icon} ${title}${note ? `<small>${note}</small>` : ''}</button>`;
-function powersPage() {
-  const groups = W.dialects(w).sort((a,b) => W.dist(a.p, cam.c) - W.dist(b.p, cam.c));
-  const village = groups.length ? `<h4>FOR A VILLAGE</h4>
-    <select id="powerVillage" aria-label="Choose a village">${groups.map(v => `<option value="${v.key}">${esc(v.name)}’s village · ${v.n} people</option>`).join('')}</select>
-    <p id="powerResult" role="status"></p>
-    <div class="tiles">${tile('data-power="restore"', '💛', 'Restore', 'Heal, cure and feed')}${tile('data-power="pump"', '💧', 'Wind pump', 'They build it. Beats drought')}
-    ${tile('data-power="harvest"', '🌱', 'Farming', 'Plant and store food')}${tile('data-power="care"', '🌿', 'Medicine', 'Treat the sick')}
-    ${tile('data-power="coast"', '🛶', 'Seafaring', 'Rafts and baskets')}${tile('data-power="advanced"', '✦', 'Teach it all', 'Every idea at once')}</div>`
-    : '<p class="dim">Village powers need five people living near one another.</p>';
-  const s = (k, icon, title, note) => tile(`data-shake="${k}"`, icon, title, note);
-  return `${village}
-    <h4>WHERE YOU ARE LOOKING</h4>
-    <div class="tiles">${s('rain', '🌧️', 'Rain', 'Bushes fill up')}${s('dry', '☀️', 'Drought', 'Bushes wither')}
-    ${s('grove', '🌳', 'Grove', 'New berry bushes')}${s('plan', '🏗️', 'Project', 'The town starts its next build')}
-    ${s('scatter', '🔮', 'Strange finds', 'Who goes looking?')}${s('land', '🍂', 'Turn the land', 'New poison berry')}</div>
-    <h4>TROUBLE</h4>
-    <div class="tiles">${s('prey', '🐺', 'Prowlers', 'Two hungry ones')}${s('alpha', '👹', 'The alpha', 'One huge one')}
-    ${s('storm', '⛈️', 'Storm', 'Lightning all round')}${s('comet', '☄️', 'Comet', 'A crater, and ideas')}
-    ${s('plague', '☠️', 'Plague', 'A fever goes round')}</div>`;
-}
 const PAGE = {
-  powers: powersPage,
-
   menu: () => `<div class="tiles">${tile('data-dir="1"', '🎬', 'Director', 'The camera follows the action')}${tile('data-p="evo"', '🧬', 'Evolve', 'Brains, ideas, bodies')}
     ${tile('data-p="people"', '👥', 'People', `${w.people.length} alive`)}${tile('data-p="words"', '🏘️', 'Towns', `${w.towns.filter(t => t.n).length} and growing`)}
     ${tile('data-p="story"', '📖', 'Story', 'Firsts and farewells')}${tile('data-p="how"', '✨', 'How it works')}
@@ -1070,9 +1145,9 @@ const PAGE = {
     const list = towns.map(town => {
       const next = town.n && W.nextStep(w, town), v = villages.slice().sort((a, b) => W.dist(a.p, town.p) - W.dist(b.p, town.p))[0], near = v && W.dist(v.p, town.p) < 0.2;
       const said = near ? v.words.map((x, k) => (x < 0 ? '' : `<span class="chip"><b>${B.WORDS[x]}</b> ${B.MEANINGS[k]}</span>`)).join('') : '';
-      const foe = W.atWar(w, town), war = foe ? `<b>⚔️ At war with ${esc(foe.tribe)}’s City.</b><br>` : '';
+      const rival = !W.atWar(w, town) && town.n && town.tier >= 1 && w.towns.find(o => o !== town && o.n && o.tier >= 1 && W.dist(o.p, town.p) < W.CLAIM[o.tier] + W.CLAIM[town.tier]), foe = W.atWar(w, town), war = foe ? `<b>⚔️ ${w.war.kind === 'war' ? 'At war with' : 'Fighting over the border with'} ${esc(foe.tribe)}’s ${W.TIERS[foe.tier]}.</b><br>` : '';
       return `<div class="item"><span style="width:14px;height:14px;flex:none;border-radius:50%;background:hsl(${town.hue} 75% 60%)"></span><div><b>${esc(town.tribe)}’s ${W.TIERS[town.tier]}</b> <span class="dim">${town.n ? plural(town.n, 'person', 'people') : 'empty'}</span><br>
-        ${war}<span class="dim">${next ? `To become a ${next.name}: ${next.missing.join(', ')}.` : town.n ? 'As grand as a place gets.' : 'Waiting for someone to move back in.'}</span><br>${said}</div><button data-town="${town.id}">Go</button></div>`;
+        ${war}${rival ? `<span class="dim">🚩 Its land touches ${esc(rival.tribe)}’s ${W.TIERS[rival.tier].toLowerCase()}.</span><br>` : ''}<span class="dim">${next ? `To become a ${next.name}: ${next.missing.join(', ')}.` : town.n ? 'As grand as a place gets.' : 'Waiting for someone to move back in.'}</span><br>${said}</div><button data-town="${town.id}">Go</button></div>`;
     }).join('');
     return `<p class="dim">Camps grow into villages, towns and cities, and send people out to found new ones. It takes a long time. Words are their own: places that grow apart end up saying different things.</p>${list || '<p class="dim">Nobody has settled anywhere yet.</p>'}`;
   },
@@ -1081,7 +1156,7 @@ const PAGE = {
     <h4>THEY LEARN WHILE THEY LIVE</h4><p>Good things strengthen whatever led to them. Pain weakens it. You can do both yourself with <b>Pet</b> and <b>Scold</b>.</p>
     <h4>THEY LEARN FROM EACH OTHER</h4><p>One berry colour is poisonous, and nobody is born knowing which. Every so often the land turns and it is a different one.</p>
     <h4>THEY MAKE UP WORDS</h4><p>There are eight sounds and no meanings. Meanings grow when one says something and another can see what they meant.</p>
-    <h4>YOU CAN TEACH THEM</h4><p>Tap <b>Touch</b>, then <b>Speak</b>, and say a word near them. Then, right there, tap <b>Food</b>, <b>Danger</b> or <b>Come</b> to show what you meant. Say it again later and watch.</p>
+    <h4>YOU CAN TEACH THEM</h4><p>Tap <b>Powers</b>, then <b>Speak</b>, and say a word near them. Then, right there, tap <b>Food</b>, <b>Danger</b> or <b>Come</b> to show what you meant. Say it again later and watch.</p>
     <h4>BRAINS EVOLVE</h4><p>Children get a mix of both parents’ networks, with mistakes. Sometimes a child has more neurons than either parent. A bigger brain picks things up faster and needs more food.</p>
     <h4>SO DO BODIES</h4><p>Once in a while someone is born with something new: webbed feet, night eyes, big eyes, little wings, thick fur, leaf skin, spines or a glow. Each helps somewhere and costs something. The world decides what spreads.</p>
     <h4>THEY REMEMBER</h4><p>A bigger head holds more of the places where a meal was good, and for longer. Tap someone to see the dotted lines.</p>
@@ -1089,12 +1164,13 @@ const PAGE = {
     <h4>THEY DECIDE HOW</h4><p>Knowing how to make something is not using it well. Each person’s own network decides when to reach for a tool. Some use a spear at just the right moment. Some wave it at nothing and tire themselves out. Children are born with their parents’ guesses, so the handy ones spread. In <b>Mind</b> you can see what makes each one reach for theirs.</p>
     <h4>FAMILIES AND CAMPS</h4><p>Children stay by their parents until they are grown. Then some go off with their brothers and sisters and start a camp of their own, or join a smaller one. A roof keeps off the cold and the teeth, and helps you sleep.</p>
     <h4>THE CLEVER ARE COURTED</h4><p>When the world is crowded there is little room for children, and those who know more tend to have them first. So big brains spread, if their ideas survive.</p>
-    <h4>DROP IN NEW LIFE</h4><p>Tap <b>Touch</b>, then <b>Drop</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
+    <h4>DROP IN NEW LIFE</h4><p>Tap <b>Powers</b>, then <b>New life</b>, pick one and tap the ground. <b>New life</b> is three strangers with fresh minds. A <b>Wild one</b> has odd bodies and a big random brain. A <b>Super</b> mote has a giant brain copied from the cleverest person alive, every body gift, a long life and every idea it can hold. It glows gold, and its children may carry some of it on.</p>
     <h4>DRIVE THEM</h4><p>Tap someone, then <b>Drive</b>. Walk with your thumb (or tap the ground), and use the buttons for whatever is in reach: eat, fetch, build, fight, share, call. On a keyboard: arrows or WASD, space, Esc. Their brain keeps thinking, and takes over again when you press <b>Done</b>.</p>
     <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
     <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
-    <h4>TOWNS</h4><p>Every community has a fire at its heart, streets, and a lot for each building. They fetch wood and stone and put up houses, fields, a granary, a well, a meeting hall, a market, towers and walls. A <b>camp</b> becomes a <b>village</b>, a <b>town</b> and at last a <b>city</b>, and that takes a long time. Crowded places send a party out to settle somewhere new, joined by a road. If two cities stand close together, they go to <b>war</b>: fighters meet between them, some do not come home, and the beaten city falls back to a town. Tap any building to hear what it is for.</p>
-    <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Shake things up</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
+    <h4>TOWNS</h4><p>Every community has a fire at its heart, streets, and a lot for each building. They fetch wood and stone and put up houses, fields, a granary, a well, a meeting hall, a market, towers and walls. A <b>camp</b> becomes a <b>village</b>, a <b>town</b> and at last a <b>city</b>, and that takes a long time. Crowded places send a party out to settle somewhere new, joined by a road. Every place <b>claims the land</b> round it (the coloured ring from space), and bigger places claim more. When two big towns’ claims touch they fight over the border, and two great cities go to <b>war</b>: fighters meet between them, some do not come home, and a beaten city falls back to a town. Towns on the coast build a <b>dock</b> and row out for sea berries. Tap any building to hear what it is for.</p>
+    <h4>HANDS</h4><p>Tap ✋ <b>Grab</b> and drag someone to carry them. Let go to put them down. <b>Powers</b> is one sheet: Help (feed, speak, new life), World (weather and groves, at the cross in the middle of the screen), Villages (what to do for one village) and Trouble.</p>
+    <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Powers → Trouble</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
     <h4>WEATHER AND BLESSINGS</h4><p>In <b>Powers</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
@@ -1107,43 +1183,12 @@ const PAGE = {
 };
 $('body').onclick = e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.power) {
-    const result = W.villagePower(w, Number($('powerVillage').value), t.dataset.power);
-    if (result.error) {
-      $('powerResult').textContent = result.error;
-      $('body').scrollTop = 0;
-      return;
-    }
-    audio(); fanfare(); buzz([18, 35, 18]);
-    newsSeen = w.t;
-    setTool('look');
-    visit(result.p, 0);
-    toast(esc(result.text), 5000);
-    save();
-    return;
-  }
   if (t.dataset.p) return openPage(t.dataset.p);
   if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (m) visit(m.p, m.id); }
   else if (t.dataset.dir) dirStart();
   else if (t.dataset.town) { const town = w.towns.find(o => o.id === +t.dataset.town); if (town) { closePage(); setTool('look'); selId = 0; follow = false; goTo(town.p, clamp(Math.min(W_, H_) * 5, 1500, 3200)); renderCard(); } }
   else if (t.dataset.news) { const n = w.news[+t.dataset.news]; if (n) visit(n.p, n.id); }
   else if (t.dataset.evo) { const n = w.evo[+t.dataset.evo]; if (n) visit(n.p, n.id); }
-  else if (t.dataset.shake) {
-    const k = t.dataset.shake, here = cam.c.slice(); closePage(); fanfare(); buzz([20, 40, 20]);
-    if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
-    else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
-    else if (k === 'plan') { const r = W.youPlan(w, here); toast(!r ? 'No town close enough. Go near one.' : r.already ? `They are already busy with a ${W.WORKS[r.work.kind].name}.` : `${esc(r.work.tribe)}’s camp starts on a ${W.WORKS[r.work.kind].name}.`); }
-    else if (k === 'scatter') { W.youScatter(w, here); toast('Strange things have turned up all round here.'); }
-    else if (k === 'alpha') toast(W.youSendAlpha(w, here) ? 'The alpha prowler has come. Watch what it does.' : 'There is already an alpha prowler out there.');
-    else if (k === 'storm') { const n = W.youStorm(w, here); tone(120, 50, 1.4, 'sawtooth', 0.07); toast('A storm. Lightning, and the bushes fill up.'); }
-    else if (k === 'comet') { W.youComet(w, here); tone(900, 90, 2.3, 'sine', 0.05); toast('A comet is coming. Step back.'); }
-    else if (k === 'plague') { const n = W.youPlague(w, here); toast(n ? `A fever starts in ${plural(n, 'person', 'people')}. Watch it go round.` : 'Nobody is close enough to catch it. Go near some people.'); }
-    else if (k === 'rain') { const n = W.youRain(w, here); toast(n ? `It rains. ${plural(n, 'bush', 'bushes')} fill up.` : 'It rains, but there are no bushes here.'); }
-    else if (k === 'dry') { const n = W.youDrought(w, here); toast(n ? `Drought. ${plural(n, 'bush', 'bushes')} wither.` : 'No unprotected bushes here.'); }
-    else { const n = W.youGrove(w, here); toast(n ? 'A new grove has sprouted.' : 'There is no room for more here.'); }
-    newsSeen = w.t;
-    save();
-  }
   else if (t.dataset.show) {
     const m = w.byId.get(selId); if (!m) return;
     if (W.youShow(w, m, t.dataset.show)) { fanfare(); buzz([12, 40, 20]); newsSeen = w.t; save(); }
@@ -1173,12 +1218,13 @@ addEventListener('popstate', () => {
   held = false;
   if (mindOpen) closeMind();
   else if (page) { if (trail.length) openPage(trail.pop(), true); else closePage(); }
+  else if (sheetOpen) closeSheet();
   else if (lifting) { lifting = 0; toast('Never mind. They stay where they are.', 2000); renderCard(); }
   else if (w.drive) stopDrive();
   else if (isTouch(tool)) setTool('look');
   else if (selId) { selId = 0; follow = false; renderCard(); }
   else return history.back();
-  if (page || mindOpen || selId || (w && w.drive)) hold();
+  if (page || mindOpen || selId || sheetOpen || (w && w.drive)) hold();
 });
 
 // ---------- first sight ----------
@@ -1242,7 +1288,7 @@ function frame(now) {
     if (now - villageAt > 4000) { villageAt = now; villages = W.dialects(w); if (tool === 'speak') renderWords(); }
     farewell(); renderCard(); news(); dirTick(now);
     pill();
-    if (now - savedAt > 20000) save();
+    if (now - savedAt > 20000) { savedAt = now; (window.requestIdleCallback || (f => setTimeout(f, 50)))(save, { timeout: 3000 }); }   // between frames, not in the middle of one
   }
 }
 

@@ -45,7 +45,7 @@ function check(k) {
   if (w.byId.size !== w.people.length) errs.push(`${k}: byId ${w.byId.size} vs people ${w.people.length}`);
   for (const h of w.hunters) if (!h.p.every(isFinite) || !isFinite(h.e)) errs.push(`${k}: bad hunter`);
   if (w.bushes.length > 900) errs.push(`${k}: too many bushes ${w.bushes.length}`);
-  if (w.people.length > 160 + W.DROP_ROOM + 3) errs.push(`${k}: too many people ${w.people.length}`);
+  if (w.people.length > W.MAXP + 30 + W.DROP_ROOM + 3) errs.push(`${k}: too many people ${w.people.length}`);
 }
 const t0 = Date.now();
 for (let k = 1; k <= mins * 1200; k++) {

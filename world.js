@@ -2,9 +2,9 @@
 // vector lying flat on the ground. No screen code here, so the whole world can be run and tested on its own.
 import { NIN, NOUT, INSTINCT5, INSTINCT6, ACTS, USEI, USE_BASE, SENSES, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
 import { WORKS, FENCE, WALL_R, MAX_TOWNS, TIERS, basis, townOf, townAt, foundTown, findSite, planTowns, finishBuilding, startBuilding, wantNext, migrate, place, LOTS, lotFor, plotFits, seaGaps } from './town.js';
-export { WORKS, FENCE, WALL_R, TIERS, STEP, LOTS, place, townOf, townAt, count, nextStep, firm, plotFits, seaGaps, atWar, planWar, WAR_NEAR } from './town.js';
+export { WORKS, FENCE, WALL_R, TIERS, STEP, LOTS, place, townOf, townAt, count, nextStep, firm, plotFits, seaGaps, atWar, planWar, WAR_NEAR, CLAIM, claimOf } from './town.js';
 
-export const DAY = 150, MAXP = 130, MAXH = 7, SEA = 0;
+export const DAY = 150, MAXP = 210, MAXH = 7, SEA = 0;
 const SIGHT = 0.16, REACH = 0.017, HEAR = 0.22;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -148,7 +148,7 @@ function impact(w, p) {
 export function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
 
 export function createWorld(seed = (Math.random() * 1e9) | 0) {
-  const w = { seed, rs: seed | 1, towns: [], townId: 0, works: [], workAt: {}, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0, feuds: {}, slain: 0, works: [], rocks: [], finds: [], workAt: {}, findAt: 0 };
+  const w = { seed, rs: seed | 1, towns: [], townId: 0, boats: [], rub: {}, truce: {}, works: [], workAt: {}, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0, feuds: {}, slain: 0, works: [], rocks: [], finds: [], workAt: {}, findAt: 0 };
   const r = () => rng(w);
   // which berries are good here is different on every planet, and nobody is born knowing
   const order = [0, 1, 2, 3].sort(() => r() - 0.5);
@@ -385,7 +385,7 @@ function around(g, p, rad, fn) {
   if (!g.size) return;
   const lo = i => Math.max(0, Math.floor((p[i] - rad) * 12 + 12));
   const hi = i => Math.min(24, Math.floor((p[i] + rad) * 12 + 12));
-  const x1 = hi(0), y0 = lo(1), y1 = hi(1), z0 = lo(2), z1 = hi(2);
+  const x1 = hi(0), y0 = lo(1), y1 = hi(1), z0 = lo(2), z1 = hi(2), r2 = rad * rad, px = p[0], py = p[1], pz = p[2];
   for (let x = lo(0); x <= x1; x++) {
     for (let y = y0; y <= y1; y++) {
       const base = x + 32 * y;
@@ -393,8 +393,8 @@ function around(g, p, rad, fn) {
         const cell = g.get(base + 1024 * z);
         if (!cell) continue;
         for (const o of cell) {
-          const d = dist(o.p, p);
-          if (d < rad) fn(o, d);
+          const q = o.p, dx = q[0] - px, dy = q[1] - py, dz = q[2] - pz, d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < r2) fn(o, Math.sqrt(d2));
         }
       }
     }
@@ -469,6 +469,8 @@ export function youFeed(w, p) {
 }
 // pick someone up and set them down somewhere else: they bring their words and ideas with them
 export function youCarry(w, m, p) {
+  unboard(w, m);
+  m.cs = null;
   if (!isLand(w, p) && !has(m.mind.g, 'swim') && !m.skills.has('raft')) return false;
   m.raft = !isLand(w, p) && !has(m.mind.g, 'swim');
   w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }, { k: 'lift', p: p.slice(), t: w.t });
@@ -532,6 +534,8 @@ export function youScatter(w, p) {
 export function youSendAlpha(w, p) { if (w.hunters.some(h => h.alpha)) return false; spawnAlpha(w, nearbyLand(w, p, 0.35)); return true; }
 // held in the hand: follows a finger, no fuss. false if they cannot be put there
 export function youDrag(w, m, p) {
+  unboard(w, m);
+  m.cs = null;
   if (!isLand(w, p) && !has(m.mind.g, 'swim') && !m.skills.has('raft')) return false;
   m.raft = !isLand(w, p) && !has(m.mind.g, 'swim');
   m.p = p.slice(); m.v = 0; m.held = w.t + 0.6; m.asleep = false; m.heard = null; m.alt = height(w.seed, p); m.wet = m.alt <= SEA - 0.004;
@@ -771,6 +775,63 @@ function driveBody(w, m, dt, G, s, swims) {
   }
 }
 
+// ---------- staying with a task ----------
+// The network still chooses what to want. Once somebody is at the berries, the pile of wood or the half-built house, they stay
+// there until it is done, and when they have somewhere to be they walk straight there instead of weaving about.
+const NOTASK = { hold: false, go: false, eat: false, use: false, pick: false };
+function steer(m, p, dt, k = 6) {
+  const v = [p[0] - m.p[0], p[1] - m.p[1], p[2] - m.p[2]], kk = dot(v, m.p);
+  const h = norm([v[0] - m.p[0] * kk, v[1] - m.p[1] * kk, v[2] - m.p[2] * kk]), mix = Math.min(1, dt * k);
+  m.h = norm([0, 1, 2].map(i => m.h[i] * (1 - mix) + h[i] * mix));
+}
+function taskStep(w, m, dt, s, G, r, swims) {
+  if (m.wet && !swims && !m.onBoat) { m.wander = null; m.hold = 0; return rescue(w, m, dt); }       // standing in the water: wade back out, whatever else is going on
+  if (m.boat || w.war?.army?.[m.id]) return NOTASK;
+  if (s.hunter && s.hd < 0.12) { m.hold = 0; return NOTASK; }               // danger: the brain decides
+  if (m.noTask > w.t) return NOTASK;
+  const o = { hold: false, go: false, eat: false, use: false, pick: false };
+  const stay = k => {                                                        // standing at a job; never for ever
+    if (!m.hold || m.hold.k !== k) m.hold = { k, since: w.t };
+    if (w.t - m.hold.since > 7) { m.noTask = w.t + 5; m.hold = 0; return false; }
+    return true;
+  };
+  const gl = s.gl && s.drive > 0.25 && m.e > 0.3 ? s.gl : null;
+  if (s.food && m.e < 0.85 && m.mind.q[s.food.c] >= 0 && stay('eat')) { o.hold = true; o.eat = true; return finish(m, o, w, swims, dt); }
+  if (gl && gl.carry && dist(gl.p, m.p) < 0.03 && m.carry && s.work && stay('give')) { o.hold = true; o.use = true; return finish(m, o, w, swims, dt); }
+  if (gl && !gl.carry && s.stuff && !m.carry && stay('pick')) { o.hold = true; o.pick = true; return finish(m, o, w, swims, dt); }
+  m.hold = 0;
+  let to = null;
+  if (m.e < 0.6 && s.near) to = s.near.p;
+  else if (gl) to = gl.carry ? gl.p : (gl.src && (gl.src.tree || gl.src.n > 0) ? gl.src.p : gl.p);
+  if (to && dist(to, m.p) > 0.012) { steer(m, to, dt); o.go = true; if (wetAhead(w, m, swims)) { m.noTask = w.t + 4; return NOTASK; } }
+  return finish(m, o, w, swims, dt);
+}
+// somebody turning on the spot, going nowhere, is sent off in a straight line for a while
+function rescue(w, m, dt) {
+  let best = null, bh = -9; const l = cross(m.p, m.h);
+  for (let a = 0; a < 8; a++) {
+    const ang = a * 0.7854, c = Math.cos(ang), s = Math.sin(ang), d = [m.h[0] * c + l[0] * s, m.h[1] * c + l[1] * s, m.h[2] * c + l[2] * s];
+    const hq = height(w.seed, norm([m.p[0] + d[0] * 0.035, m.p[1] + d[1] * 0.035, m.p[2] + d[2] * 0.035]));
+    if (hq > bh) { bh = hq; best = d; }
+  }
+  const mix = Math.min(1, dt * 8); m.h = norm([0, 1, 2].map(i => m.h[i] * (1 - mix) + best[i] * mix));
+  return { hold: false, go: true, eat: false, use: false, pick: false };
+}
+function wetAhead(w, m, swims) {
+  if (swims) return false;
+  const a = [m.p[0] + m.h[0] * 0.035, m.p[1] + m.h[1] * 0.035, m.p[2] + m.h[2] * 0.035];
+  return height(w.seed, norm(a)) <= SEA + 0.004;
+}
+function finish(m, o, w, swims, dt) {
+  if (o.hold || m.asleep) { m.anchor = null; return o; }
+  if (!m.anchor || dist(m.anchor.p, m.p) > 0.03) m.anchor = { p: m.p.slice(), t: w.t };
+  else if (w.t - m.anchor.t > 9 && !o.go) { m.wander = { until: w.t + 6 + (m.id % 5), turn: ((m.id * 7) % 11 - 5) * 0.12 }; m.anchor = null; }
+  if (m.wander) {
+    if (w.t > m.wander.until) m.wander = null; else if (wetAhead(w, m, swims)) { m.wander = null; turn(m, 1.8); } else { o.go = true; turn(m, m.wander.turn * dt); }
+  }
+  return o;
+}
+
 // ---------- one person, one moment ----------
 function canHarvest(m, b) {
   return !b.sea || (m.wet && (m.raft || has(m.mind.g, 'swim')));
@@ -795,7 +856,7 @@ function senses(w, m, G) {
   const x = m.mind.in, g = m.mind.g; x.fill(0);
   const night = clamp(-light(w, m.p) * 6 + 0.2, 0, 1), dim = has(g, 'night') ? 0 : night;
   x[0] = 1; x[13] = clamp(1 - m.e, 0, 1);
-  let food = null, fd = 1e9;
+  let food = null, fd = 1e9, near = null, nd = 1e9;
   const see = SIGHT * (m.asleep ? 0.4 : 1) * (1 - 0.4 * dim) * (has(g, 'far') ? 1.55 : 1);
   const look = (b, d) => {
     if (b.gone || (b.n !== undefined && b.n <= 0)) return;
@@ -804,6 +865,7 @@ function senses(w, m, G) {
     const s = worth * (1 - d / see);
     sector(x, 1, m, b.p, s);
     if (d < REACH && d < fd && canHarvest(m, b)) { food = b; fd = d; }
+    if (d < nd && worth > 0.4 && m.mind.q[b.c] >= 0 && canHarvest(m, b) && (b.tree ? false : true)) { near = b; nd = d; }
   };
   around(G.bushes, m.p, see, look); around(G.drops, m.p, see, look);
   if (food) x[14] = 1;
@@ -890,7 +952,7 @@ function senses(w, m, G) {
   x[22] = ready(w, m) ? 1 : 0; x[23] = m.carry ? 1 : 0;
   if (w.you && w.t - w.you.t < 14 && dist(w.you.p, m.p) < HEAR * 1.5 && m.yours > 0.05) { const [f, s] = bearing(m, w.you.p); x[24] = s * m.yours; x[25] = m.yours; }
   if (m.pretend) for (const k in m.pretend) x[k] = m.pretend[k];       // you are playing tricks on their senses
-  return { food, friend, frd, patient, hungryNeighbor, mate, hunter, hd, night, fire, work, stuff, find, exposed };
+  return { gl: m.goal, drive, near, food, friend, frd, patient, hungryNeighbor, mate, hunter, hd, night, fire, work, stuff, find, exposed };
 }
 const ready = (w, m) => m.age > DAY * 0.7 && m.e > 0.62 && w.t - m.bred > DAY * 0.45;
 // in a full world there is little room for children, and those with more to teach are courted first
@@ -923,7 +985,7 @@ function leaveHome(w, m, G, r) {
   const town = townOf(w, was), band = [m];
   around(G.people, m.p, 0.3, o => { if (o !== m && o.tribe === was && band.length < 8 && o.age > DAY * 0.4 && o.age < DAY * 3) band.push(o); });
   const living = w.towns.filter(t => size[t.tribe] > 0).length;
-  if (town && town.tier >= 1 && w.t - (town.sentAt ?? town.tierAt) > DAY * 6 && crowd >= 16 && band.length >= 3 && living < MAX_TOWNS && !townOf(w, m.name)) {
+  if (town && town.tier >= 1 && w.t - (town.sentAt ?? town.tierAt) > DAY * 5 && crowd >= (town.tier >= 3 ? 34 : 24) && band.length >= 3 && living < MAX_TOWNS && !townOf(w, m.name)) {
     const ruin = w.towns.find(t => !size[t.tribe] && dist(t.p, town.p) < 0.9);
     const site = ruin ? ruin.p : findSite(w, town.p);
     if (site) {
@@ -1036,22 +1098,109 @@ function warStep(w, dt, G) {
     }
     if (foe && fd < 0.028 && w.t - (m.blowT || -9) > 1.6) {
       m.blowT = w.t; m.act = 'hit'; m.actT = w.t; m.foe = foe.id; m.foeAt = w.t;
-      foe.hp -= (0.035 + rng(w) * 0.035) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1);
+      foe.hp -= (0.011 + rng(w) * 0.015) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1);
       foe.act = 'hurt'; foe.actT = w.t; foe.cause = 'the war'; reward(foe.mind, -0.25);
       w.fx.push({ k: 'clash', p: foe.p.slice(), t: w.t });
       if (foe.hp <= 0) { war.lost[war.army[foe.id]]++; reward(m.mind, 0.3); }
     }
   }
 }
+// ---------- boats: a dock's crew rows out to the shallows for food that only grows in the sea ----------
+const BOAT_SPEED = 0.038;
+const wetAt = (w, q) => height(w.seed, q) < SEA - 0.012;
+// turn toward somewhere over open water, bending round any headland; false if there is no way on
+function sail(w, b, to, dt) {
+  const v = [to[0] - b.p[0], to[1] - b.p[1], to[2] - b.p[2]], k = dot(v, b.p), want = norm([v[0] - b.p[0] * k, v[1] - b.p[1] * k, v[2] - b.p[2] * k]), l = cross(b.p, want);
+  for (const a of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2]) {
+    const c = Math.cos(a), sn = Math.sin(a), dir = norm([want[0] * c + l[0] * sn, want[1] * c + l[1] * sn, want[2] * c + l[2] * sn]);
+    if (!wetAt(w, norm([b.p[0] + dir[0] * 0.05, b.p[1] + dir[1] * 0.05, b.p[2] + dir[2] * 0.05]))) continue;
+    const mix = Math.min(1, dt * 2.5); b.h = norm([0, 1, 2].map(i => b.h[i] * (1 - mix) + dir[i] * mix));
+    const q = norm([b.p[0] + b.h[0] * BOAT_SPEED * dt, b.p[1] + b.h[1] * BOAT_SPEED * dt, b.p[2] + b.h[2] * BOAT_SPEED * dt]);
+    if (!wetAt(w, q)) return false;
+    b.p = q; const kk = dot(b.h, q); b.h = norm([b.h[0] - q[0] * kk, b.h[1] - q[1] * kk, b.h[2] - q[2] * kk]);
+    return true;
+  }
+  return false;
+}
+function landPath(w, a, b) {
+  const n = Math.ceil(dist(a, b) / 0.025);
+  for (let i = 1; i < n; i++) if (!isLand(w, norm([0, 1, 2].map(k => a[k] + (b[k] - a[k]) * i / n)))) return false;
+  return true;
+}
+function unboard(w, m) { if (!m.onBoat && !m.boat) return; m.onBoat = 0; m.boat = 0; m.raft = false; m.wet = isLand(w, m.p) ? false : m.wet; }
+function catchFor(w, b, from) {
+  let best = null, bd = 0.5;
+  for (const x of w.bushes) if (x.sea && x.n > 0 && w.berry[x.c] > 0) { const d = dist(x.p, from); if (d < bd) { best = x; bd = d; } }
+  return best;
+}
+function boatStep(w, dt, G) {
+  for (const b of w.boats) {
+    const town = w.towns.find(t => t.id === b.town);
+    b.crew = b.crew.filter(id => { const m = w.byId.get(id); return m && m.hp > 0 && (m.boat === b.id); });
+    const crew = b.crew.map(id => w.byId.get(id));
+    if (b.state === 'moored') {
+      if (!town || w.t < b.wait || town.n < 6 || w.war && !w.war.over) continue;
+      b.wait = w.t + 5;
+      if (light(w, b.sea) < 0.1) continue;                                   // not in the dark
+      const target = catchFor(w, b, b.sea); if (!target) { b.wait = w.t + 25; continue; }
+      const pool = [];
+      around(G.people, b.land, 0.4, (m, d) => { if (m.tribe === b.tribe && m.hp > 0.6 && m.e > 0.4 && m.age > DAY * 0.7 && !m.asleep && !m.boat && !m.wet && landPath(w, m.p, b.land) && !m.carry && !m.sick && !(m.held > w.t) && w.drive?.id !== m.id && !w.war?.army[m.id]) pool.push([d, m]); });
+      pool.sort((x, y) => x[0] - y[0]);
+      if (pool.length < 2) continue;
+      b.crew = pool.slice(0, 2).map(([, m]) => m.id); b.target = target; b.state = 'boarding'; b.since = w.t; b.haul = 0;
+      for (const [, m] of pool.slice(0, 2)) m.boat = b.id;
+    } else if (b.state === 'boarding') {
+      let aboard = 0;
+      for (const m of crew) {
+        if (m.onBoat) { aboard++; continue; }
+        m.asleep = false;
+        if (dist(m.p, b.land) < 0.02) { m.onBoat = b.id; m.raft = true; m.wet = true; aboard++; w.fx.push({ k: 'lift', p: m.p.slice(), t: w.t }); continue; }
+        const aim = byGate(w, m.p, b.land), v = [aim[0] - m.p[0], aim[1] - m.p[1], aim[2] - m.p[2]], k = dot(v, m.p);
+        m.h = norm([0, 1, 2].map(i => m.h[i] * 0.8 + norm([v[0] - m.p[0] * k, v[1] - m.p[1] * k, v[2] - m.p[2] * k])[i] * 0.2));
+        move(w, m, dt * 0.024, false); m.walk += dt * 12;
+      }
+      if (!crew.length || w.t - b.since > 60) { for (const m of crew) unboard(w, m); b.crew = []; b.state = 'moored'; b.wait = w.t + 20; continue; }
+      if (aboard === crew.length) { b.state = 'out'; b.since = w.t; b.stuck = 0; }
+    } else if (b.state === 'out' || b.state === 'back') {
+      const going = b.state === 'out', to = going ? b.target.p : b.sea;
+      if (!crew.length) b.state = 'back';
+      if (going && (b.target.n <= 0 || w.t - b.since > 150)) { const nx = catchFor(w, b, b.p); if (nx && w.t - b.since < 150) b.target = nx; else b.state = 'back'; }
+      else if (dist(b.p, to) < (going ? 0.013 : 0.012)) {
+        if (going) { b.state = 'fish'; b.fishT = w.t; b.bite = w.t + 1.4; }
+        else {                                                               // home: everybody steps ashore and the catch goes in the store
+          for (const m of crew) { unboard(w, m); m.p = norm([b.land[0] + (m.id % 5 - 2) * 0.002, b.land[1], b.land[2] + (m.id % 3 - 1) * 0.002]); m.alt = height(w.seed, m.p); m.wet = false; m.act = 'happy'; m.actT = w.t; reward(m.mind, 0.6); }
+          if (town && b.haul) { town.food = Math.min(30, town.food + b.haul); b.trips++; if (!w.firsts.catch) { w.firsts.catch = w.t; log(w, `⛵ ${crew[0]?.name || 'Somebody'} rowed out to the shallows and came back with a boatload of berries. The sea is a new larder.`, b.land, 'first', crew[0]?.id || 0); } }
+          b.haul = 0; b.crew = []; b.state = 'moored'; b.wait = w.t + 20 + rng(w) * 25;
+        }
+      } else if (!sail(w, b, to, dt)) { b.stuck = (b.stuck || 0) + dt; if (b.stuck > 8) { if (going) { b.state = 'back'; b.stuck = 0; } else { b.p = b.sea.slice(); b.stuck = 0; } } } else b.stuck = 0;
+      if (b.state === 'back' && w.t - b.since > 260) b.p = b.sea.slice();      // never lost at sea
+    } else if (b.state === 'fish') {
+      if (!crew.length) b.state = 'back';
+      else if (w.t >= b.bite) {
+        b.bite = w.t + 1.4;
+        const t = b.target;
+        if (!t || t.n <= 0 || b.haul >= 7 || w.t - b.fishT > 26) { const nx = b.haul < 7 && w.t - b.fishT < 26 ? catchFor(w, b, b.p) : null; if (nx && dist(nx.p, b.p) < 0.2) { b.target = nx; b.state = 'out'; b.since = w.t - 100; } else b.state = 'back'; }
+        else for (const m of crew) {
+          if (t.n <= 0) break;
+          if (m.e < 0.9) eat(w, m, t, G); else { t.n--; b.haul++; m.act = 'pick'; m.actT = w.t; }
+        }
+      }
+    }
+    // the crew ride along
+    crew.forEach((m, i) => { if (!m.onBoat) return; m.p = norm([b.p[0] + b.h[0] * 0.0035 * (i ? -1 : 1), b.p[1] + b.h[1] * 0.0035 * (i ? -1 : 1), b.p[2] + b.h[2] * 0.0035 * (i ? -1 : 1)]); m.h = b.h.slice(); m.alt = height(w.seed, m.p); m.wet = true; m.raft = true; });
+  }
+}
 // room for a baby: a small place may always grow (up to a point), a big one has to send people out first
 function roomFor(w, m) {
   const size = w.tribeSize?.[m.tribe] || 0;
-  return size < 20 ? w.people.length < MAXP + 30 : size < 44 && w.people.length < MAXP;
+  return size < 30 ? w.people.length < MAXP + 30 : size < 64 && w.people.length < MAXP;
 }
+const AI = Object.fromEntries(ACTS.map((k, i) => [k, i]));
 function liveOne(w, m, dt, G) {
   const r = () => rng(w);
   m.age += dt;
   if (m.held > w.t) { m.v = 0; return; }                                         // in your hand
+  if (m.onBoat) { m.v = 0; m.asleep = false; m.e -= dt / DAY * 0.3; if (m.e <= 0) { m.e = 0; m.hp -= dt * 0.05; m.cause = 'hunger'; } return; }   // at the oars
   if (!m.grown && m.age > DAY * 0.7) { m.grown = true; leaveHome(w, m, G, r); }
   m.roof = (w.huts.length > 0 && w.huts.some(h => dist(h.p, m.p) < 0.035)) || (w.walls && w.walls.some(o => dist(o.p, m.p) < (o.kind === 'wall' ? WALL_R : 0.035)));          // a roof (or a wall) keeps off the cold and the teeth
   if (m.sick) {                                                                      // a fever: it wears them down and passes to whoever is close
@@ -1060,11 +1209,24 @@ function liveOne(w, m, dt, G) {
       if (w.plague && w.t - w.plague.t < DAY * 1.6 && r() < dt * 0.1) { /* an outbreak burns itself out */ let caught = 0; around(G.people, m.p, 0.028, o => { if (caught < 2 && o !== m && !(o.sick > w.t) && !(o.immune > w.t) && r() < (o.roof ? 0.4 : 1) && fall(w, o)) caught++; }); }
     } else { m.sick = 0; m.immune = w.t + DAY * 3; if (w.plague) w.plague.well = (w.plague.well || 0) + 1; }
   }
-  const s = senses(w, m, G), out = think(m.mind, r);
-  const O = n => out[ACTS.indexOf(n)];
+  // in a crowded world everybody looks around a little less often: the network still thinks every moment, on the last look
+  const lite = w.people.length > 210 ? 3 : w.people.length > 150 ? 2 : 1;
+  let s = m.cs;
+  if (!s || lite === 1 || (w.tick + m.id) % lite === 0 || m.pretend || w.drive?.id === m.id || m.hold) s = m.cs = senses(w, m, G);
+  else {
+    if (s.food && (s.food.gone || s.food.n <= 0)) s.food = null;
+    if (s.hunter && (s.hunter.dead || s.hunter.hp <= 0)) s.hunter = null;
+    if (s.work && s.work.done) s.work = null;
+    if (s.stuff && !(s.stuff.tree || s.stuff.n > 0)) s.stuff = null;
+    if (s.find && s.find.gone) s.find = null;
+    if (s.near && (s.near.gone || s.near.n <= 0)) s.near = null;
+  }
+  const out = think(m.mind, r);
+  const O = n => out[AI[n]];
   const wasAsleep = m.asleep;
+  let tk = NOTASK;
   const driven = !!w.drive && w.drive.id === m.id;                             // you have the wheel: the network still thinks, but your hands move them
-  m.asleep = !driven && O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
+  m.asleep = !driven && O('sleep') > (wasAsleep ? 0.0 : 0.45) && !s.hunter && m.e > 0.18 && !(m.wet && !m.raft && !has(m.mind.g, 'swim')) && !(m.dance > w.t) && !(m.drum > w.t);   // nobody sleeps through a drum
   const g = m.mind.g, swims = has(g, 'swim') || !!m.raft, cold = s.exposed;
   m.cold = cold && !has(g, 'fur');
   m.byFire = s.fire;
@@ -1079,17 +1241,20 @@ function liveOne(w, m, dt, G) {
   }
   else if (driven) driveBody(w, m, dt, G, s, swims);
   else {
-    turn(m, clamp(O('turn'), -1, 1) * 3.4 * dt);
+    turn(m, clamp(O('turn'), -1, 1) * 3.4 * dt * (m.wander ? 0.08 : 1));
     const walk = clamp(O('walk') * 0.8 + 0.25, 0, 1);
-    m.v = walk * 0.028 * g.speed * (m.age < DAY * 0.4 ? 0.75 : 1) * (has(g, 'wings') ? 1.35 : 1) * (has(g, 'sun') ? 0.86 : 1) * (m.wet ? (swims ? 0.85 : 0.45) : 1);
+    const full = 0.028 * g.speed * (m.age < DAY * 0.4 ? 0.75 : 1) * (has(g, 'wings') ? 1.35 : 1) * (has(g, 'sun') ? 0.86 : 1) * (m.wet ? (swims ? 0.85 : 0.45) : 1);
+    m.v = walk * full;
+    tk = taskStep(w, m, dt, s, G, r, swims);                                       // stay with what you are doing until it is done
+    if (tk.hold) m.v = 0; else if (tk.go) m.v = Math.max(m.v, full * 0.85);
     if (m.v > 0.002) { if (!move(w, m, m.v * dt, swims)) reward(m.mind, -0.05); m.walk += m.v * dt * 700; m.e -= m.v * dt * 0.16 * g.speed;
       if (m.wet && swims && !w.firsts.swam) { w.firsts.swam = w.t; log(w, `${m.name} walked into the sea and swam. Nobody has ever done that.`, m.p, 'evo', m.id); } }
     // the network says "use something": what that means depends on where they are and what they know
     // The last stride can take a swimmer out of the water.
     if (s.food && !canHarvest(m, s.food)) s.food = null;
-    if (O('use') > 0.3) toolUse(w, m, s, G, dt, r);
+    if (O('use') > 0.3 || tk.use) toolUse(w, m, s, G, dt, r);
     // eating
-    if (s.food && O('eat') > 0 && m.e < 0.93 && w.t - m.actT > 0.5) { eat(w, m, s.food, G); if (w.berry[s.food.c] > 0 && O('speak') > -0.2 && r() < 0.35 && !w.voices.some(v => v.meaning === 0 && w.t - v.t < 1.6 && dist(v.p, m.p) < HEAR)) speak(w, m, 0, G); }
+    if (s.food && (O('eat') > 0 || tk.eat) && m.e < 0.93 && w.t - m.actT > 0.5) { eat(w, m, s.food, G); if (w.berry[s.food.c] > 0 && O('speak') > -0.2 && r() < 0.35 && !w.voices.some(v => v.meaning === 0 && w.t - v.t < 1.6 && dist(v.p, m.p) < HEAR)) speak(w, m, 0, G); }
     // speaking up
     if (O('speak') > 0.25 && (!m.said || w.t - m.said.t > 3) && r() < dt * 1.6) {
       const meaning = s.hunter && s.hd < SIGHT * 0.7 ? 1 : m.mind.in[2] > 0.2 ? 0 : ready(w, m) ? 2 : s.friend ? 3 : -1;
@@ -1116,7 +1281,7 @@ function liveOne(w, m, dt, G) {
     // two camps at one bare grove: hungry people shove each other off it
     if (!s.hunter && m.tribe && O('hit') > 0 && m.e < 0.5 && w.t - m.actT > 1.2) rivalFight(w, m, G);
     // hands: pick up what the work needs, and take what lies in your way
-    if (!m.carry && s.stuff && O('carry') > 0.15 && m.e > 0.3 && w.t - (m.pickT ?? -9) > 0.8) {
+    if (!m.carry && s.stuff && (O('carry') > 0.15 || tk.pick) && m.e > 0.3 && w.t - (m.pickT ?? -9) > 0.8) {
       m.pickT = w.t; const st = s.stuff;
       if (st.tree) m.carry = { wood: true }; else if (st.n > 0) { st.n--; st.t = 0; m.carry = { stone: true, source: st.p }; }
       if (m.carry) { m.act = 'pick'; m.actT = w.t; m.busyT = w.t; reward(m.mind, 0.2); }
@@ -1232,6 +1397,7 @@ export function step(w, dt) {
   for (let i = 0, n = w.people.length; i < n; i++) liveOne(w, w.people[i], dt, G);
   for (let i = 0, n = w.hunters.length; i < n; i++) liveHunter(w, w.hunters[i], dt, G);
   if (w.war) warStep(w, dt, G);
+  if (w.boats.length) boatStep(w, dt, G);
   // nobody stands inside anybody else
   for (const m of w.people) if (!(m.held > w.t) && (w.tick + m.id) % 10 === 0) m.p = stopAt(w, m.p, m.p);
   for (const m of w.people) around(G.people, m.p, 0.013, (o, d) => {
@@ -1456,9 +1622,9 @@ export function villagePower(w, key, power) {
 const r3 = v => Math.round(v * 1000) / 1000, arr = a => Array.from(a, r3);
 export function serialize(w) {
   return JSON.stringify({ v: 6, towns: w.towns, townId: w.townId, wet: w.wet, dry: w.dry, pending: w.pending, storm: w.storm,
-    drops: w.drops.filter(d => !d.gone), lanterns: w.lanterns, need: w.need, splitAt: w.splitAt, feuds: w.feuds, slain: w.slain, alphaAt: w.alphaAt, alphaSlain: w.alphaSlain, plague: w.plague, war: w.war, peaceUntil: w.peaceUntil, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
+    drops: w.drops.filter(d => !d.gone), lanterns: w.lanterns, need: w.need, splitAt: w.splitAt, feuds: w.feuds, slain: w.slain, alphaAt: w.alphaAt, alphaSlain: w.alphaSlain, plague: w.plague, war: w.war, peaceUntil: w.peaceUntil, rub: w.rub, truce: w.truce, boats: w.boats.map(b => ({ ...b, crew: [], state: 'moored', target: undefined, p: b.sea })), boatId: w.boatId, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
     bushes: w.bushes.map(b => [...arr(b.p), b.c, b.n, b.tree ? 1 : 0, r3(b.size), b.sea ? 1 : 0, b.garden ? 1 : 0, b.t || 0]), works: w.works, rocks: w.rocks.map(r => ({ p: r.p.map(r3), n: r.n, t: r.t || 0 })), finds: w.finds.filter(f => !f.gone), workAt: w.workAt, findAt: w.findAt, huts: w.huts, fires: w.fires, hunters: w.hunters,
-    people: w.people.map(m => { const g = m.mind.g; return { ...m, goal: undefined, job: undefined, recall: null, drum: 0, dance: 0, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
+    people: w.people.map(m => { const g = m.mind.g; const bo = m.onBoat && w.boats.find(b => b.id === m.onBoat); return { ...m, ...(bo ? { p: bo.land, wet: false, raft: false } : null), onBoat: 0, boat: 0, cs: undefined, hold: undefined, anchor: undefined, wander: undefined, noTask: undefined, goal: undefined, job: undefined, recall: null, drum: 0, dance: 0, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
       g: { ...g, w: packBorn(g) }, w: pack(m.mind.w), wo: pack(m.mind.wo), q: arr(m.mind.q), lex: arr(m.mind.lex) }; }) });
 }
 // what someone was born with never changes, so it is packed once
@@ -1489,7 +1655,7 @@ function oldBrain(flat) {
 }
 export function deserialize(str) {
   const d = JSON.parse(str); if (![1, 2, 3, 4, 5, 6].includes(d.v)) throw new Error('not a world');
-  const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, talk: {}, talkAt: 0, stones: [], splitAt: -1e9, feuds: {}, slain: 0, works: [], workAt: {}, findAt: 0, drops: [], lanterns: [], ...d, byId: new Map(), voices: [], fx: [], you: null };
+  const old = d.v === 1, w = { fam: {}, hist: [], kinds: {}, evo: [], maxN: old ? 12 : 5, season: d.t + DAY * 5, talk: {}, talkAt: 0, stones: [], splitAt: -1e9, feuds: {}, slain: 0, works: [], workAt: {}, findAt: 0, drops: [], lanterns: [], boats: [], rub: {}, truce: {}, ...d, byId: new Map(), voices: [], fx: [], you: null };
   for (const k of Object.keys(w.firsts)) if (/^w\d:/.test(k)) delete w.firsts[k];   // earlier worlds kept one note per word forever
   w.bushes = d.bushes.map(a => ({ p: [a[0], a[1], a[2]], c: a[3], n: a[4], t: a[9] ?? 0, tree: !!a[5], size: a[6], sea: !!a[7], garden: !!a[8] }));
   w.people = d.people.map(o => {
@@ -1505,6 +1671,7 @@ export function deserialize(str) {
     if (!m.tribe) { const o = w.people.find(o => dist(o.home, m.home) < 0.2); m.tribe = o ? o.name : m.name; }
   }
   w.tribeSize = {}; for (const m of w.people) w.tribeSize[m.tribe] = (w.tribeSize[m.tribe] || 0) + 1;
+  for (const b of w.boats) { b.crew = []; b.state = 'moored'; b.wait = w.t + 5; b.p = b.sea.slice(); }
   if (!d.rocks) w.rocks = seedRocks(w); else w.rocks = d.rocks.map(r => ({ t: 0, ...r }));
   if (!d.finds) w.finds = seedFinds(w);
   if (!d.towns) migrate(w);

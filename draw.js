@@ -12,6 +12,7 @@ export const skin = (hue, l = 66, s = 72) => `hsl(${hue | 0} ${s}% ${l}%)`;
 
 // a person, feet at (x, y). s is half their height in pixels
 export function person(c, m, x, y, s, dir, t, day, now) {
+  if (m.onBoat) return body_(c, m, x, y - s * 0.25 + Math.sin(t * 2.3 + m.boat) * s * 0.07, s * 0.85, dir, t, day, now);
   if (!m.wet) return body_(c, m, x, y, s, dir, t, day, now);
   if (m.raft) {                                             // afloat on a few lashed logs
     const lit = 0.7 + 0.3 * day, bob = Math.sin(t * 2.1 + m.id) * s * 0.08;
@@ -345,6 +346,34 @@ export function streetLamp(c, x, y, s, day, t) {
   line(c, [x, y, x, y - s * 1.5], `hsl(24 20% ${24 * (0.6 + 0.4 * day)}%)`, s * 0.13);
   if (day < 0.6) glow(c, x, y - s * 1.6, s * 1.2 * (0.9 + 0.1 * Math.sin(t * 7 + x)), '255,200,110', (0.6 - day) * 0.7);
   oval(c, x, y - s * 1.6, s * 0.2, s * 0.26, 0, day < 0.5 ? '#ffd47a' : '#5a4a3a');
+}
+// a pier running out from the shore: (ex, ey) is where it ends, in pixels from the foot
+export function dock(c, x, y, ex, ey, s, day, hue) {
+  const lit = 0.6 + 0.4 * day, len = Math.hypot(ex, ey) || 1, ux = ex / len, uy = ey / len, nx = -uy, ny = ux;
+  line(c, [x, y + s * 0.1, x + ex, y + ey + s * 0.1], `hsla(28 30% ${12 * lit}% / .55)`, s * 1.6);
+  line(c, [x, y, x + ex, y + ey], `hsl(30 36% ${34 * lit}%)`, s * 1.25);
+  for (let i = 0; i <= 11; i++) { const u = i / 11, px = x + ex * u, py = y + ey * u; line(c, [px - nx * s * 0.6, py - ny * s * 0.6, px + nx * s * 0.6, py + ny * s * 0.6], `hsl(32 ${30 + (i % 2) * 8}% ${(24 + (i % 3) * 5) * lit}%)`, Math.max(1, s * 0.06)); }
+  for (const u of [0.25, 0.6, 1]) for (const side of [-1, 1]) { const px = x + ex * u + nx * s * 0.55 * side, py = y + ey * u + ny * s * 0.55 * side; line(c, [px, py, px, py - s * 0.5], `hsl(28 28% ${20 * lit}%)`, Math.max(1.5, s * 0.14)); }
+  line(c, [x + ex, y + ey, x + ex, y + ey - s * 1.3], `hsl(28 28% ${24 * lit}%)`, Math.max(1.5, s * 0.16));
+  oval(c, x + ex, y + ey - s * 1.4, s * 0.2, s * 0.2, 0, `hsl(${hue} 80% ${55 * lit}%)`);
+}
+// a little rowing boat with a sail, pointing (hx, hy) on the screen
+export function boat(c, x, y, s, hx, hy, day, t, sailing, hue, id) {
+  const lit = 0.65 + 0.35 * day, bob = Math.sin(t * 2.3 + id) * s * 0.07, ang = Math.atan2(hy * 0.6, hx), flip = hx < 0 ? -1 : 1;
+  y += bob;
+  c.strokeStyle = 'rgba(225,250,255,.5)'; c.lineWidth = Math.max(1, s * 0.09);
+  for (const k of [0, 0.5]) { const q = (t * 0.5 + k + id * 0.31) % 1; c.globalAlpha = (1 - q) * (sailing ? 0.9 : 0.5); c.beginPath(); c.ellipse(x - hx * s * (0.4 + q), y + s * 0.18 - hy * s * 0.2, s * (1.7 + q * 0.7), s * (0.5 + q * 0.2), 0, 0, TAU); c.stroke(); }
+  c.globalAlpha = 1;
+  c.save(); c.translate(x, y); c.rotate(Math.max(-0.5, Math.min(0.5, ang)) * 0.45);
+  const hull = new Path2D(); hull.moveTo(-s * 1.7 * flip, -s * 0.28); hull.quadraticCurveTo(-s * 1.1 * flip, s * 0.55, 0, s * 0.62); hull.quadraticCurveTo(s * 1.2 * flip, s * 0.5, s * 1.9 * flip, -s * 0.42); hull.quadraticCurveTo(0, -s * 0.12, -s * 1.7 * flip, -s * 0.28);
+  c.fillStyle = `hsl(26 48% ${33 * lit}%)`; c.fill(hull); c.strokeStyle = `hsl(24 40% ${20 * lit}%)`; c.lineWidth = Math.max(1, s * 0.12); c.stroke(hull);
+  line(c, [-s * 1.45 * flip, -s * 0.2, s * 1.7 * flip, -s * 0.34], `hsl(40 50% ${60 * lit}%)`, Math.max(1, s * 0.1));
+  if (sailing) {
+    line(c, [s * 0.1 * flip, -s * 0.15, s * 0.1 * flip, -s * 2.4], `hsl(28 30% ${26 * lit}%)`, Math.max(1.5, s * 0.13));
+    const sl = new Path2D(); sl.moveTo(s * 0.18 * flip, -s * 2.3); sl.quadraticCurveTo(s * (0.2 + 1.0 * (1 + 0.06 * Math.sin(t * 3 + id))) * flip, -s * 1.5, s * 0.18 * flip, -s * 0.5); sl.closePath();
+    c.fillStyle = `hsl(${hue} 70% ${80 * lit}%)`; c.fill(sl); c.strokeStyle = `hsl(${hue} 50% ${40 * lit}%)`; c.lineWidth = Math.max(1, s * 0.07); c.stroke(sl);
+  } else line(c, [s * 0.1 * flip, -s * 0.15, s * 0.1 * flip, -s * 1.2], `hsl(28 30% ${26 * lit}%)`, Math.max(1.5, s * 0.11));
+  c.restore();
 }
 export function arms(c, x, y, s, hue, day, swing) {
   const lit = 0.6 + 0.4 * day, lean = swing ? 0.9 : 0.15;
