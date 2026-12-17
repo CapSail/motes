@@ -29,7 +29,7 @@ for (const seed of [17, 42]) {
   w = W.deserialize(W.serialize(w));
   assert.equal(w.pumps.length, 1);
   const p = w.pumps[0].p;
-  w.stones = []; // Isolate irrigation from the standing stone bonus.
+  w.stones = []; for (const m of w.people) m.skills.delete('stones'); // Isolate irrigation from the standing stone bonus.
   const crop = { p, c: 0, t: 0, n: 2 };
   const sea = { ...crop, sea: true };
   w.bushes.push(crop, sea);

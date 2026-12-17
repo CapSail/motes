@@ -470,3 +470,19 @@ Cap asked: check Codex's edits for big flaws, declutter/organise the UI, better 
 - UI: top bar is pause / day+people / speed / menu. Dock is Look, Touch (Feed, Speak, Zap, Drop), Drive, Powers, Planet. Powers and "Shake things up" are one page. Menu is tiles. Person card is small with a ⋯ for the rest. Toasts are one line, big news only.
 - Drive: `w.drive` (not saved), `driveStart/driveStop/driveAct`, `driveBody` + `driveChoices` in world.js; stick, buttons and keys in app.js. Brain still thinks while driven but does not act.
 - Tests: drive + wall-siting blocks in scripts/test.mjs, drive/village in fuzz.mjs. Not tried on a real phone.
+
+## 2026-12-16 · Real towns, short nights, solid everything (x-20)
+Cap: what they build is lame and has no order (the "big brown circle" was the garden plot); wants communities that grow together and slowly become towns and cities; nights far too long; "make sure collision is turned on for the people and the things".
+- New `town.js`: towns with fixed building lots, tiers Camp/Village/Town/City (needs buildings, people AND age 4/14/35 days), farms in rows, halls, store, well, market, towers, ring wall with 4 gates, monument. Crowded places send settlers. Old saves are converted on load (`migrate`, save stays v6 plus `towns`).
+- Night is about 1/5 of a day (`lightAt` in world.js, same formula in the planet shader).
+- Solid: houses and buildings are boxes, trees/rocks/fires/standing stones discs, people keep 0.013 apart (`w.blocks`, `pushOut`, `stopAt`).
+- Pacing seen in 70-80 sim-minute runs (seeds 1, 2): villages by about min 20, first towns about min 50, ten settlements later, population about 160. No city within 80 minutes (needs day 55+).
+- Nothing is built over water (`plotFits` checks the whole footprint; spare lots for coastal towns; walls, streets, square stop at the shore; standing stones need dry ground). Testing tip: to view a made-up world in the preview use `__x.newWorld(w)`, or the map under it is the old one.
+- Mote lifespans unchanged. If Cap meant slower people/genes too, lengthen lives.
+- Not tried on a real phone.
+
+- x-20 NOT SHIPPED yet (live is x-19; all work uncommitted). Stopped at a usage limit. Left: 6 fails in scripts/test.mjs (brawl with berries 1; plague "spreads, then passes" + its news line, new this run, check if crowding in towns causes it; youPlan block 3 fails, likely because a tent is already being built so `already` is true and needs no stone) and an assert in scripts/village-powers.mjs (passed alone once, so check it is not world-to-world chance). Then commit, push, check live, tell PM chat.
+
+## 2026-12-16 later · War (in x-20)
+Cap: two cities that both reach the biggest size while semi-close should go to war. `planWar` in town.js (cities within 1.1, dry path, 4-12 fighters each), `warStep` in world.js (march through gates, fight between them), ends at 40% losses or 3 days; loser drops to Town, loses walls/towers/statue/3 houses; 20 days of peace. Also: fever now caps 2 catches per sick person and stops spreading after 1.6 days (crowded towns had made it run 4x longer); standing stones rise one at a time, outside towns.
+- Watched 2 worlds x 180 min (watch.mjs/busy.mjs idea: sample everyone each second): nothing stuck, no circling beyond about 1%, nobody trapped, hunger deaths flat after min 50, pop 160 over 10 towns, cities about min 150, first wars about min 180. Fixed on the way: a comment had swallowed the builder credit line in `deposit` (builders were not rewarded/counted), fever ran 4x too long in crowds, stones went up in town. Buildings now cost more and rest less (a job is on 15-25% of the time, was 5%), plus street lamps as small ongoing jobs.

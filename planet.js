@@ -55,7 +55,7 @@ void main(){
   float zoom = clamp((uR / uPx - 500.0) / 1800.0, 0.0, 1.0);
   float fine = noise(w * 190.0) * 0.6 + noise(w * 520.0) * 0.4 - 0.5;
   float h = tex.a - 0.502 + fine * 0.012 * zoom;
-  float day = smoothstep(-0.16, 0.3, dot(w, uSun));
+  float day = smoothstep(-0.05, 0.3, dot(w.xz, uSun.xz) / (length(w.xz) * length(uSun.xz) + 0.000001) * 0.95 + 0.75);   // the same short night the people live by
   vec3 col;
   if (h > 0.0) {
     col = tex.rgb * (1.0 + fine * 0.17 * zoom + (noise(w * 55.0) - 0.5) * 0.16);

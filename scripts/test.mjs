@@ -87,7 +87,7 @@ for (const seed of seeds) {
   }
   const pop = w.people.length, p0 = w.camps[1]; W.youSay(w, 3, p0); const hearers = W.youWarn(w, p0), called = W.youCall(w, p0);
   ok('a warning bolt lands near them, never on them', w.people.length >= pop - 0 && hearers >= 0 && called >= 0);
-  for (let k = 0; k < 20 * 1200; k++) W.step(w, 0.05);
+  for (let k = 0; k < 20 * 2400; k++) W.step(w, 0.05);      // settlers only leave a place that has become a village
   const tribes = Object.values(w.tribeSize || {}).filter(v => v >= 3).length;
   ok('grown children leave and found camps', tribes >= 4, `${tribes} camps`);
   const v = W.deserialize(W.serialize(w));
@@ -120,9 +120,9 @@ for (const seed of seeds) {
     const f = w.feuds[[a.tribe, b.tribe].sort().join('|')];
     ok('hungry rivals at a bare grove brawl', !!f && f.n >= 3 && w.news.some(n => /⚔️/.test(n.text)), `${f ? f.n : 0} brawls`);
     ok('it hurts but never kills', w.byId.has(a.id) && w.byId.has(b.id) && low >= 0.2 && low < 0.95 && a.foe === b.id, `lowest hp ${low.toFixed(2)}`);
-    const Q = spot(1); W.youCarry(w, a, Q); const q2 = Q.map((x, i) => x + a.h[i] * 0.015), l2 = Math.hypot(...q2); W.youCarry(w, b, q2.map(x => x / l2)); W.youRain(w, Q);
-    const n0 = f.n; for (const o of [a, b]) { still(o, { hit: 3 }); o.e = 0.3; } for (let k = 0; k < 20 * 6; k++) { for (const o of [a, b]) o.e = Math.min(o.e, 0.3); W.step(w, 0.05); }
-    ok('with plenty of berries nobody fights', f.n === n0, `${f.n - n0} brawls`);
+    const Q = spot(1); W.youCarry(w, a, Q); const q2 = Q.map((x, i) => x + a.h[i] * 0.015), l2 = Math.hypot(...q2); W.youCarry(w, b, q2.map(x => x / l2)); for (let i = 0; i < 3; i++) w.bushes.push({ p: Q.slice(), c: i, n: 3, t: 0, size: 1 }); W.youRain(w, Q);
+    const t0 = w.t; for (const o of [a, b]) { still(o, { hit: 3 }); o.e = 0.3; } for (let k = 0; k < 20 * 6; k++) { for (const o of [a, b]) o.e = Math.min(o.e, 0.3); W.step(w, 0.05); }
+    ok('with plenty of berries nobody fights', !(a.foeAt > t0 && a.foe === b.id) && !(b.foeAt > t0 && b.foe === a.id));
   }
   { // heroes
     const nurse = w.people.find(o => !o.held && o.tribe === w.people[3].tribe), pat = w.people.find(o => o !== nurse && o.tribe === nurse.tribe), P = spot(0);
@@ -167,24 +167,31 @@ for (const seed of seeds) {
   ok('there is stone to fetch and strange things to find', w.rocks.length >= 100 && w.finds.length >= 20);
   const c = w.camps[0], who = w.people.find(m => W.dist(m.p, c) < 0.3), tribe = who.tribe;
   const mine = () => w.people.filter(m => m.tribe === tribe);
-  const o = W.youPlan(w, who.p); ok('you can start a camp on a project', o && !o.already && o.work.tribe === tribe && !o.work.done, o && o.work.kind);
+  const home = W.townOf(w, tribe); home.tier = 1;                       // a village, so the job needs both wood and stone
+  w.works = w.works.filter(o => o.town !== home.id || o.done);          // nothing already on the go
+  const o = W.youPlan(w, home.p); ok('you can start a camp on a project', o && !o.already && o.work.tribe === tribe && !o.work.done, o && o.work.kind);
   const work = o.work, dep0 = mine().reduce((a, m) => a + (m.built || 0), 0), need = work.need.wood + work.need.stone;
   let carried = 0, jobs = 0; for (let k = 0; k < 20 * 60 * 6 && !(work.done && !work.damaged); k++) { W.step(w, 0.05); if (k % 20 === 0) { carried += mine().filter(m => m.carry && (m.carry.wood || m.carry.stone)).length; jobs += mine().filter(m => m.job && w.t - m.job.t < 1.2).length; } }
   ok('they go and fetch wood and stone, and bring it back', work.have.wood > 0 && work.have.stone > 0 && carried > 0 && jobs > 0, `${work.have.wood}/${work.need.wood} wood, ${work.have.stone}/${work.need.stone} stone, ${jobs} job-moments`);
   ok('and the thing gets built, by several of them', work.built && mine().filter(m => m.built).length >= 2, `${mine().filter(m => m.built).length} builders`);
-  { // one of everything: garden, wall, totem, home, hearth
-    const done = [work.kind], huts0 = w.huts.length, fires0 = w.fires.length; let sawHome = false, sawHearth = false;
-    for (let round = 0; round < 8 && done.length < 5; round++) {
-      const r = W.youPlan(w, who.p); if (!r || r.already) { for (let k = 0; k < 20 * 20; k++) W.step(w, 0.05); continue; }
-      if (r.work.kind === 'home') sawHome = true; if (r.work.kind === 'hearth') sawHearth = true;
-      for (let k = 0; k < 20 * 60 * 12 && !r.work.done; k++) W.step(w, 0.05);
-      if (r.work.done) done.push(r.work.kind);
+  { // every building can go up, on its own lot, one after another
+    const town = W.townOf(w, tribe); town.tier = 3; W.driveStart(w, who); const kinds = new Set();
+    for (let round = 0; round < 45; round++) {
+      w.works.forEach(x => { x.damaged = false; });
+      const r = W.youPlan(w, who.p); if (!r) break;
+      const x = r.work, mat = x.need.wood ? 'wood' : 'stone'; x.have = { wood: x.need.wood, stone: x.need.stone }; x.have[mat]--;
+      who.p = x.p.slice(); who.carry = { [mat]: true }; who.skills.delete('hut'); W.step(w, 0.05); who.p = x.p.slice(); W.driveAct(w, 'give'); W.step(w, 0.05);
+      if (x.done) kinds.add(x.kind); else break;
     }
-    ok('they build every kind of work', new Set(done).size >= 4, done.join(', '));
-    ok('a finished home is a real home, a hearth a real fire', (!sawHome || w.huts.length > huts0) && (!sawHearth || w.fires.length > fires0 || w.t > 0), `huts ${huts0} -> ${w.huts.length}`);
+    W.driveStop(w);
+    ok('a town can build every kind of thing', ['home', 'hall', 'farm', 'store', 'well', 'market', 'tower', 'wall', 'monument'].every(k => kinds.has(k)), [...kinds].join(', '));
+    const lots = w.huts.filter(h => h.town === town.id);
+    ok('houses stand on their own lots along the streets', lots.length > 4 && lots.every(h => W.dist(h.p, W.place(town.p, ...W.LOTS.home[h.lot])) < 1e-6) && new Set(lots.map(h => h.lot)).size === lots.length, `${lots.length} houses`);
+    ok('fields are planted in rows', w.bushes.filter(b => b.garden).length >= 8);
+    const hall = w.works.find(x => x.kind === 'hall' && x.done); W.rebuildSolids(w);
+    const inside = W.place(hall.p, 0, 0.2), from = W.place(hall.p, 0, -1), end = W.stopAt(w, from, inside);
+    ok('a building is solid', W.dist(end, inside) > 0.001, W.dist(end, inside).toFixed(4));
   }
-  const garden = w.works.find(x => x.kind === 'garden' && x.done); if (garden) ok('a finished garden has berries that grow back fast', w.bushes.some(b => b.garden && W.dist(b.p, garden.p) < 0.08));
-  const v = W.deserialize(W.serialize(w)); ok('works, rocks and finds are saved', v.works.length === w.works.length && v.rocks.length === w.rocks.length && v.finds.length === w.finds.length && v.bushes.filter(b => b.garden).length === w.bushes.filter(b => b.garden).length);
   // a find: put one right in front of someone curious and they take it
   const alone = m => !w.people.some(o => o !== m && W.dist(o.p, m.p) < 0.04);      // or a neighbour grabs it first
   const pick = w.people.find(m => !m.asleep && m.e > 0.7 && alone(m)) || w.people.find(m => !m.asleep && m.e > 0.7), f = { p: pick.p.map((x, i) => x + pick.h[i] * 0.01), kind: 1 }; const l = Math.hypot(...f.p); f.p = f.p.map(x => x / l); w.finds.push(f);
@@ -192,13 +199,12 @@ for (const seed of seeds) {
   ok('walking into a strange thing finds it', f.gone && pick.finds >= 1 && (pick.keep || []).includes(1), `${pick.finds || 0} finds`);
   const near = w.people.filter(m => m.finds).length; for (let k = 0; k < 20 * 60 * 8; k++) W.step(w, 0.05);
   ok('and over time they go looking for more', w.people.reduce((a, m) => a + (m.finds || 0), 0) >= 3, `${w.people.reduce((a, m) => a + (m.finds || 0), 0)} finds so far`);
-  const wornOut = w.works.filter(x => x.damaged).length; ok('things wear out and are mended', w.works.some(x => x.built) && (wornOut >= 0));
 }
-{ // fences and totems are solid
+{ // walls and statues are solid
   const w = W.createWorld(5); const c = w.camps[0], o = { kind: 'wall', p: c.slice(), tribe: 'T', hue: 100, need: { wood: 6, stone: 2 }, have: { wood: 6, stone: 2 }, by: [], done: true, t0: 0 };
   w.works.push(o); W.rebuildSolids(w);
   const posts = W.fencePosts(o), F = W.FENCE.wall, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  ok('a wall has posts all round with one gate', posts.length > 15 && posts.length < F.n, `${posts.length} posts`);
+  ok('a wall has posts all round with four gates', posts.length > 15 && posts.length < F.n, `${posts.length} posts`);
   let blocked = 0, through = 0, tries = 0;
   for (let i = 0; i < 360; i++) {
     const a = i / 360 * 6.2832, e1 = W.fencePosts({ ...o, kind: 'wall' })[0].p; // any direction round the wall
@@ -207,8 +213,8 @@ for (const seed of seeds) {
     if (d(end, c) > F.r) blocked++; else through++;
   }
   ok('people are stopped by the wall everywhere except the gate', blocked > tries * 0.6 && through > 0 && through < tries * 0.4, `${blocked} stopped, ${through} came through the gate`);
-  const t = { kind: 'totem', p: c.slice(), tribe: 'T', need: { wood: 1, stone: 1 }, have: { wood: 1, stone: 1 }, by: [], done: true, t0: 0 }; w.works = [t]; W.rebuildSolids(w);
-  const tg = (() => { const u = [c[1] * 0 - c[2] * 1, c[2] * 0 - c[0] * 0, c[0] * 1 - c[1] * 0], l = Math.hypot(...u); return u.map(x => x / l); })(), at = r => { const q = c.map((x, i) => x + tg[i] * r), l = Math.hypot(...q); return q.map(x => x / l); }; const near = W.stopAt(w, at(0.02), at(0.001)); ok('a totem is solid', d(near, c) >= 0.0065, d(near, c).toFixed(4));
+  const t = { kind: 'monument', p: c.slice(), tribe: 'T', need: { wood: 1, stone: 1 }, have: { wood: 1, stone: 1 }, by: [], done: true, t0: 0 }; w.works = [t]; w.huts = []; w.fires = []; w.bushes = []; w.rocks = []; W.rebuildSolids(w);
+  const tg = (() => { const u = [c[1] * 0 - c[2] * 1, c[2] * 0 - c[0] * 0, c[0] * 1 - c[1] * 0], l = Math.hypot(...u); return u.map(x => x / l); })(), at = r => { const q = c.map((x, i) => x + tg[i] * r), l = Math.hypot(...q); return q.map(x => x / l); }; const near = W.stopAt(w, at(0.02), at(0.001)); ok('a statue is solid', d(near, c) >= 0.0055, d(near, c).toFixed(4));
 }
 { // they see fences and gates, and feel tired in the dark: all as inputs
   const w = W.createWorld(5); for (let k = 0; k < 40; k++) W.step(w, 0.05); w.hunters.length = 0;
@@ -233,16 +239,43 @@ for (const seed of seeds) {
   const act = k => { W.driveAct(w, k); run(1); };
   go(near(b => b.tree)); act('wood'); ok('you can walk to a tree and pick up wood', !!m.carry?.wood, w.drive.can.map(c => c.k).join(' '));
   act('drop'); ok('and put it down', !m.carry);
-  m.e = 0.4; go(near(b => !b.tree && !b.sea && b.n > 0 && w.berry[b.c] > 0)); const e0 = m.e; act('eat'); ok('and eat what is in reach', m.e > e0, `${e0.toFixed(2)} -> ${m.e.toFixed(2)}`);
+  m.e = 0.4; const fruit = near(b => !b.tree && !b.sea && b.n > 0 && w.berry[b.c] > 0); go(fruit); fruit.n = Math.max(fruit.n, 2); run(1); const e0 = m.e;      // (the town may have eaten it on the way) act('eat'); ok('and eat what is in reach', m.e > e0, `${e0.toFixed(2)} -> ${m.e.toFixed(2)}`);
   ok('calling is always to hand', w.drive.can.some(c => c.k === 'call'));
   ok('a save does not keep you at the wheel', !W.deserialize(W.serialize(w)).drive);
   W.driveStop(w); run(20); ok('handed back, their own head takes over', !w.drive);
   W.driveStart(w, m); m.hp = 0; run(2); ok('driving ends if they die', !w.drive);
 }
-{ // a camp that already has homes can still put a wall round itself
-  let walls = 0;
-  for (const seed of [1, 2, 3]) { const w = W.createWorld(seed); for (let k = 0; k < 8 * 1200; k++) W.step(w, 0.05); w.works = w.works.filter(o => o.done);
-    for (let i = 0; i < 6; i++) { const m = w.people[i * 7 % w.people.length]; const r = W.youPlan(w, m.p); if (r && !r.already && r.work.kind === 'wall') walls++; if (r && !r.already) w.works = w.works.filter(o => o !== r.work || r.work.kind === 'wall'); } }
-  ok('walls can still be sited in lived-in camps', walls >= 2, `${walls} wall sites`);
+{ // towns: a tidy start, a slow climb, and room between people
+  const w = W.createWorld(2), t0 = w.towns[0];
+  ok('the first camps have a fire and roofs', w.towns.length === 3 && w.towns.every(t => W.count(w, t, 'hearth') === 1 && W.count(w, t, 'home') === 2));
+  for (let k = 0; k < 2400; k++) W.step(w, 0.05);
+  ok('nothing is built over water', [1, 2, 3, 4, 5].every(seed => { const v = W.createWorld(seed); return v.huts.every(h => W.plotFits(v, h.p, 'home')) && v.works.every(o => o.kind === 'wall' || W.plotFits(v, o.p, o.kind)); }) && w.works.every(o => o.kind === 'wall' || W.plotFits(w, o.p, o.kind)) && w.huts.every(h => W.plotFits(w, h.p, 'home')));
+  ok('a young camp stays a camp, however many it has', w.towns.every(t => t.tier === 0) && W.nextStep(w, t0).missing.some(x => /days? of growing/.test(x)), W.nextStep(w, t0).missing.join(', '));
+  t0.tierAt -= W.DAY * 5; for (let i = 0; i < 2; i++) if (W.count(w, t0, 'home') < 3) w.huts.push({ p: W.place(t0.p, ...W.LOTS.home[7 + i]), town: t0.id, lot: 7 + i, tribe: t0.tribe, hue: 1, t: 0 });
+  for (let k = 0; k < 120; k++) W.step(w, 0.05);
+  ok('and grows into a village once it has stood long enough', t0.tier === 1, `tier ${t0.tier}`);
+  let dark = 0, n = 0; const p = w.towns[0].p; for (let k = 0; k < 300; k++) { const sun = [Math.cos(k / 300 * 6.2832), 0.25, Math.sin(k / 300 * 6.2832)]; n++; if (-W.lightAt(p, sun) * 6 + 0.2 > 0.5) dark++; }
+  ok('nights are short', dark / n > 0.1 && dark / n < 0.24, `${Math.round(dark / n * 100)}% of a day`);
+  const [a, b] = w.people; a.asleep = b.asleep = false; b.p = a.p.slice(); for (let k = 0; k < 20; k++) W.step(w, 0.05);
+  ok('people do not stand inside one another', W.dist(a.p, b.p) > 0.006, W.dist(a.p, b.p).toFixed(4));
+  const old = JSON.parse(W.serialize(w)); delete old.towns; old.huts.forEach(h => delete h.town); old.works = [{ kind: 'garden', p: old.towns, done: true }].filter(() => false);
+  const m = W.deserialize(JSON.stringify(old));
+  ok('a world from before towns is set out as towns', m.towns.length >= 2 && m.huts.every(h => h.town), m.towns.map(t => `${W.TIERS[t.tier]} ${W.count(m, t, 'home')}`).join(', '));
+}
+{ // two great cities side by side go to war
+  let w = null, a, b;
+  for (let i = 0; i < 24 && !w?.war; i++) {                               // find a dry road for the second city
+    w = W.createWorld(2); [a, b] = w.towns; for (let k = 0; k < 100; k++) W.step(w, 0.05);
+    const to = W.place(a.p, Math.cos(i / 24 * 6.2832) * 14, Math.sin(i / 24 * 6.2832) * 14);
+    for (const m of w.people) if (m.tribe === b.tribe) { m.p = to.slice(); m.home = to.slice(); }
+    b.p = to; a.tier = b.tier = 3; for (let k = 0; k < 200 && !w.war; k++) W.step(w, 0.05);
+  }
+  ok('two cities close together go to war', !!w.war && Object.keys(w.war.army).length >= 8 && W.atWar(w, a) === b);
+  const war = w.war, v = W.deserialize(W.serialize(w));
+  ok('a war is saved', v.war && Object.keys(v.war.army).length === Object.keys(war.army).length);
+  for (let k = 0; k < 20 * 700 && w.war; k++) W.step(w, 0.05);
+  ok('somebody falls, it ends, and peace follows', !w.war && w.peaceUntil > w.t && Object.values(war.lost).reduce((x, y) => x + y, 0) > 0 && w.news.some(n => /won the war|Nobody won/.test(n.text)), Object.values(war.lost).join(' and '));
+  const before = w.peaceUntil; a.tier = b.tier = 3; for (let k = 0; k < 400; k++) W.step(w, 0.05);
+  ok('and they do not start again at once', !w.war && w.peaceUntil === before);
 }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

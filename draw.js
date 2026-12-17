@@ -72,6 +72,13 @@ function body_(c, m, x, y, s, dir, t, day, now) {
   if (has('fur')) { const f = skin(hue, 76 * lit, 55); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU; ball(c, x + Math.cos(a) * s * 0.5, hip - s * 0.2 + Math.sin(a) * s * 0.58, s * 0.17, f); } }
   oval(c, x, hip - s * 0.2, s * 0.52, s * 0.62, 0, body);
   oval(c, x + dir * s * 0.1, hip - s * 0.08, s * 0.28, s * 0.38, 0, pale);
+  if (m.wear) {
+    const h = (m.cloth + 200) % 360, cloth = `hsl(${h} 62% ${46 * lit}%)`, trim = `hsl(${h} 70% ${72 * lit}%)`;
+    if (m.wear >= 3) { c.beginPath(); c.moveTo(x - dir * s * 0.3, hip - s * 0.62); c.quadraticCurveTo(x - dir * s * 0.95, hip - s * 0.2, x - dir * s * 0.66, hip + s * 0.28); c.lineTo(x - dir * s * 0.24, hip + s * 0.1); c.closePath(); c.fillStyle = `hsl(${h} 58% ${32 * lit}%)`; c.fill(); }
+    c.beginPath(); c.moveTo(x - s * 0.45, hip - s * 0.42); c.lineTo(x + s * 0.45, hip - s * 0.42); c.lineTo(x + s * 0.6, hip + s * 0.22); c.quadraticCurveTo(x, hip + s * 0.42, x - s * 0.6, hip + s * 0.22); c.closePath(); c.fillStyle = cloth; c.fill();
+    line(c, [x - s * 0.5, hip - s * 0.06, x + s * 0.5, hip - s * 0.06], trim, Math.max(1, s * 0.11));
+    if (m.wear >= 2) line(c, [x - s * 0.34, hip - s * 0.5, x, hip - s * 0.38, x + s * 0.34, hip - s * 0.5], trim, Math.max(1, s * 0.16));
+  }
   if (has('sun')) for (let k = 0; k < 7; k++) { const a = Math.PI * (0.86 + k * 0.214) + Math.sin(t * 1.5 + k + m.id) * 0.05; oval(c, hx + Math.cos(a) * hr * 1.12, head + Math.sin(a) * hr * 1.12, s * 0.34, s * 0.16, a, `hsl(${100 + (k % 2) * 22} 62% ${(42 + (k % 2) * 8) * lit}%)`); }
   if (has('fur')) { const f = skin(hue, 76 * lit, 55); for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; ball(c, hx + Math.cos(a) * hr, head + Math.sin(a) * hr, s * 0.17, f); } }
   // ears
@@ -194,15 +201,6 @@ export function bush(c, b, x, y, s, day, t) {
   for (let k = 0; k < b.n; k++) { const [dx, dy] = spots[k]; ball(c, x + dx * s, y + dy * s, s * 0.22, BERRY[b.c]); ball(c, x + dx * s - s * 0.07, y + dy * s - s * 0.07, s * 0.07, 'rgba(255,255,255,.85)'); }
 }
 
-export function hut(c, h, x, y, s, day) {
-  const lit = 0.62 + 0.38 * day;
-  c.beginPath(); c.moveTo(x - s * 1.15, y); c.bezierCurveTo(x - s * 1.2, y - s * 1.5, x + s * 1.2, y - s * 1.5, x + s * 1.15, y); c.closePath();
-  c.fillStyle = skin(h.hue, 46 * lit, 42); c.fill(); c.strokeStyle = skin(h.hue, 22 * lit, 36); c.lineWidth = s * 0.1; c.stroke();
-  for (const k of [0.72, 0.42]) { c.beginPath(); c.moveTo(x - s * k * 1.4, y - s * (1.18 - k)); c.quadraticCurveTo(x, y - s * (1.5 - k * 0.55), x + s * k * 1.4, y - s * (1.18 - k)); c.stroke(); }
-  c.beginPath(); c.moveTo(x - s * 0.34, y); c.lineTo(x - s * 0.34, y - s * 0.38); c.arc(x, y - s * 0.38, s * 0.34, Math.PI, 0); c.lineTo(x + s * 0.34, y); c.fillStyle = day < 0.5 ? '#ffc766' : '#2a1a14'; c.fill();
-  line(c, [x, y - s * 1.12, x + s * 0.05, y - s * 1.45], skin(28, 30 * lit, 45), s * 0.09);
-}
-
 export function fire(c, x, y, s, t, seed) {
   for (const [dx, dy] of [[-0.6, 0], [0.6, 0], [-0.25, 0.18], [0.28, 0.18]]) ball(c, x + dx * s, y + dy * s, s * 0.22, '#6d6660');
   for (const [col, k] of [['#e8451f', 1], ['#ff9b22', 0.68], ['#ffe780', 0.38]]) {
@@ -321,50 +319,195 @@ export function curio(c, f, x, y, s, day, t) {
   c.strokeStyle = `rgba(255,255,255,${0.4 + pulse * 0.5})`; c.lineWidth = Math.max(1, s * 0.07); const k = s * (0.5 + pulse * 0.3);
   c.beginPath(); c.moveTo(x + s * 0.5, y - s * 1.3 - k * 0.5); c.lineTo(x + s * 0.5, y - s * 1.3 + k * 0.5); c.moveTo(x + s * 0.5 - k * 0.5, y - s * 1.3); c.lineTo(x + s * 0.5 + k * 0.5, y - s * 1.3); c.stroke();
 }
-// a work of a camp: bare stakes and a progress bar while it is being built, then the thing itself
-export function work(c, o, x, y, s, day, t) {
-  const lit = 0.6 + 0.4 * day, need = o.need.wood + o.need.stone, have = o.have.wood + o.have.stone, p = Math.min(1, have / need), wood = `hsl(28 38% ${36 * lit}%)`, deep = `hsl(24 40% ${24 * lit}%)`;
-  oval(c, x, y, s * 1.9, s * 0.62, 0, o.done ? 'rgba(70,50,30,.22)' : 'rgba(0,0,0,.2)');
-  if (o.kind === 'pump') {
-    const hub = y - s * (0.6 + 2.7 * p);
-    for (const side of [-1, 1]) line(c, [x + side*s*.85,y,x,hub],wood,s*.22);
-    line(c,[x-s*.55,y-s*.8*p,x+s*.55,y-s*.8*p],deep,s*.16);
-    if (o.done) {
-      oval(c,x+s*.8,y,s*.74,s*.23,0,'#4bbdc6');
-      c.save(); c.translate(x,hub); c.rotate(t*1.65);
-      for (let blade=0;blade<6;blade++) {
-        c.rotate(Math.PI/3);
-        line(c,[0,0,0,-s*1.62],deep,s*.1);
-        c.fillStyle = blade%2 ? '#e8b35e' : '#fff2cd';
-        c.beginPath(); c.moveTo(0,-s*.36); c.lineTo(s*.42,-s*1.5); c.lineTo(0,-s*1.62); c.fill();
-      }
-      c.restore();
-      ball(c,x,hub,s*.25,'#895236');
-    }
-  } else if (o.kind === 'garden') {                                                              // the posts are drawn one by one (post), so people walk between them
-    oval(c, x, y - s * 0.05, s * 3.0, s * 3.0 * 0.85, 0, `hsl(24 32% ${24 * lit}%)`);
-  } else if (o.kind === 'wall') {
-    if (!o.done) { const bw = s * 2.4; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y - s * 0.2, bw, s * 0.24); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y - s * 0.2, bw * p, s * 0.24); }
-    return;
-  } else {                                                                               // a totem
-    const hue = o.hue || 30, H = s * (0.9 + 2.3 * (o.done ? 1 : p));
-    line(c, [x, y, x, y - H], wood, s * 0.55);
-    const blocks = Math.max(1, Math.round(H / (s * 0.75)));
-    for (let i = 0; i < blocks; i++) {
-      const by = y - s * 0.35 - i * s * 0.75; if (i % 2 === 0) { line(c, [x - s * 0.34, by, x + s * 0.34, by], `hsl(${(hue + i * 50) % 360} 55% ${48 * lit}%)`, s * 0.3); oval(c, x - s * 0.12, by - s * 0.02, s * 0.06, s * 0.07, 0, '#fff'); oval(c, x + s * 0.12, by - s * 0.02, s * 0.06, s * 0.07, 0, '#fff'); }
-      else line(c, [x - s * 0.3, by, x + s * 0.3, by], `hsl(${(hue + i * 50) % 360} 40% ${34 * lit}%)`, s * 0.2);
-    }
-    if (o.done && day < 0.55) glow(c, x, y - H, s * 2.2, hueRgb(hue), (0.55 - day) * 0.8);
-  }
-  if (!o.done) {                                                                         // how far along, and whether it needs mending
-    const bw = s * 1.6; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - bw / 2, y + s * 0.9, bw, s * 0.2); c.fillStyle = o.damaged ? '#ff9a5a' : '#ffd34d'; c.fillRect(x - bw / 2, y + s * 0.9, bw * p, s * 0.2);
-    if (o.damaged) { c.strokeStyle = '#ff7a4a'; c.lineWidth = Math.max(1, s * 0.08); c.beginPath(); c.moveTo(x - s * 0.5, y - s * 0.4); c.lineTo(x - s * 0.1, y - s * 0.8); c.lineTo(x + s * 0.1, y - s * 0.45); c.lineTo(x + s * 0.5, y - s * 0.9); c.stroke(); }
-  }
+// the wind pump
+export function pump(c, o, x, y, s, day, t) {
+  const lit = 0.6 + 0.4 * day, wood = `hsl(28 38% ${36 * lit}%)`, deep = `hsl(24 40% ${24 * lit}%)`, hub = y - s * 3.3;
+  oval(c, x, y, s * 1.3, s * 0.4, 0, 'rgba(0,0,0,.22)');
+  for (const side of [-1, 1]) line(c, [x + side * s * 0.85, y, x, hub], wood, s * 0.22);
+  line(c, [x - s * 0.55, y - s * 0.8, x + s * 0.55, y - s * 0.8], deep, s * 0.16);
+  oval(c, x + s * 0.8, y, s * 0.74, s * 0.23, 0, '#4bbdc6');
+  c.save(); c.translate(x, hub); c.rotate(t * 1.65);
+  for (let blade = 0; blade < 6; blade++) { c.rotate(Math.PI / 3); line(c, [0, 0, 0, -s * 1.62], deep, s * 0.1); c.fillStyle = blade % 2 ? '#e8b35e' : '#fff2cd'; c.beginPath(); c.moveTo(0, -s * 0.36); c.lineTo(s * 0.42, -s * 1.5); c.lineTo(0, -s * 1.62); c.fill(); }
+  c.restore(); ball(c, x, hub, s * 0.25, '#895236');
 }
-// one post of a fence: standing, or just a stump while the ring is still going up
+
+// a post: at a town gate, or the corner of a field
 export function post(c, x, y, s, up, day) {
   const lit = 0.6 + 0.4 * day, wood = `hsl(28 38% ${36 * lit}%)`, h = up ? s * 1.25 : s * 0.35;
   oval(c, x, y, s * 0.2, s * 0.08, 0, 'rgba(0,0,0,.22)');
   line(c, [x, y, x, y - h], up ? wood : `hsl(24 40% ${24 * lit}%)`, s * 0.24);
   if (up) { c.beginPath(); c.moveTo(x - s * 0.12, y - h); c.lineTo(x, y - h - s * 0.32); c.lineTo(x + s * 0.12, y - h); c.fillStyle = wood; c.fill(); }
+}
+
+// a fighter's spear and shield, held beside them; s is their size
+export function streetLamp(c, x, y, s, day, t) {
+  oval(c, x, y, s * 0.18, s * 0.07, 0, 'rgba(0,0,0,.24)');
+  line(c, [x, y, x, y - s * 1.5], `hsl(24 20% ${24 * (0.6 + 0.4 * day)}%)`, s * 0.13);
+  if (day < 0.6) glow(c, x, y - s * 1.6, s * 1.2 * (0.9 + 0.1 * Math.sin(t * 7 + x)), '255,200,110', (0.6 - day) * 0.7);
+  oval(c, x, y - s * 1.6, s * 0.2, s * 0.26, 0, day < 0.5 ? '#ffd47a' : '#5a4a3a');
+}
+export function arms(c, x, y, s, hue, day, swing) {
+  const lit = 0.6 + 0.4 * day, lean = swing ? 0.9 : 0.15;
+  const bx = x + s * 1.05, by = y - s * 0.2, tx = bx + Math.sin(lean) * s * 2.6, ty = by - Math.cos(lean) * s * 2.6;
+  line(c, [bx, by + s * 0.5, tx, ty], `hsl(28 40% ${34 * lit}%)`, Math.max(1, s * 0.18));
+  c.beginPath(); c.moveTo(tx - s * 0.22, ty + s * 0.1); c.lineTo(tx + Math.sin(lean) * s * 0.55, ty - Math.cos(lean) * s * 0.55); c.lineTo(tx + s * 0.22, ty + s * 0.1); c.fillStyle = `hsl(210 14% ${82 * lit}%)`; c.fill();
+  oval(c, x - s * 0.9, y - s * 0.55, s * 0.5, s * 0.62, 0, `hsl(${hue} 70% ${46 * lit}%)`);
+  oval(c, x - s * 0.9, y - s * 0.55, s * 0.17, s * 0.2, 0, `hsl(45 80% ${72 * lit}%)`);
+}
+
+// ---------- the buildings of a town. x,y is the middle of the front step; s is one unit; they get grander with the town ----------
+const shade = (h, sat, l, day) => `hsl(${h} ${sat}% ${l * (0.6 + 0.4 * day)}%)`;
+const poly = (c, pts, fill, edge, w) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fillStyle = fill; c.fill(); if (edge) { c.strokeStyle = edge; c.lineWidth = w; c.stroke(); } };
+const box = (c, x, y, w, h, fill) => { c.fillStyle = fill; c.fillRect(x, y, w, h); };
+const shadow = (c, x, y, w) => oval(c, x, y, w, w * 0.22, 0, 'rgba(0,0,0,.26)');
+const lamp = day => (day < 0.5 ? '#ffd076' : '#3a2a26');
+function flag(c, x, y, s, hue, day, t) {
+  line(c, [x, y, x, y - s * 0.95], shade(30, 30, 30, day), Math.max(1, s * 0.09));
+  const f = Math.sin(t * 3 + x * 0.05) * s * 0.1;
+  poly(c, [x, y - s * 0.95, x + s * 0.72, y - s * 0.78 + f, x, y - s * 0.55], shade(hue, 75, 58, day));
+}
+function door(c, x, y, w, h, day) { c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x - w / 2, y - h + w / 2); c.arc(x, y - h + w / 2, w / 2, Math.PI, 0); c.lineTo(x + w / 2, y); c.fillStyle = lamp(day); c.fill(); }
+function win_(c, x, y, s, day) { box(c, x - s * 0.13, y - s * 0.13, s * 0.26, s * 0.26, lamp(day)); c.strokeStyle = shade(30, 30, 24, day); c.lineWidth = Math.max(1, s * 0.05); c.strokeRect(x - s * 0.13, y - s * 0.13, s * 0.26, s * 0.26); }
+
+export function house(c, x, y, s, tier, hue, day, t) {
+  const edge = shade(24, 30, 18, day), lw = Math.max(1, s * 0.07);
+  shadow(c, x, y, s * 1.2);
+  if (tier <= 0) {                                             // a tent
+    poly(c, [x - s, y, x, y - s * 1.45, x + s, y], shade(hue, 42, 68, day), edge, lw);
+    poly(c, [x, y - s * 1.45, x + s, y, x + s * 0.3, y], shade(hue, 40, 56, day));
+    poly(c, [x - s * 0.34, y, x, y - s * 0.72, x + s * 0.2, y], lamp(day));
+    line(c, [x - s * 0.18, y - s * 1.7, x, y - s * 1.45, x + s * 0.18, y - s * 1.7], shade(28, 40, 32, day), lw);
+    return;
+  }
+  if (tier === 1) {                                            // a cottage with a thatched roof
+    box(c, x - s * 0.9, y - s * 0.85, s * 1.8, s * 0.85, shade(34, 46, 68, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 0.9, y - s * 0.85, s * 1.8, s * 0.85);
+    poly(c, [x - s * 1.15, y - s * 0.78, x - s * 0.55, y - s * 1.6, x + s * 0.55, y - s * 1.6, x + s * 1.15, y - s * 0.78], shade(43, 68, 52, day), edge, lw);
+    for (const k of [-0.6, -0.2, 0.2, 0.6]) line(c, [x + k * s * 0.8, y - s * 1.5, x + k * s * 1.3, y - s * 0.86], shade(40, 60, 40, day), lw);
+    door(c, x - s * 0.3, y, s * 0.42, s * 0.6, day); win_(c, x + s * 0.4, y - s * 0.45, s, day);
+    box(c, x - s * 0.55, y - s * 0.7, s * 0.5, s * 0.1, shade(hue, 62, 50, day));
+    return;
+  }
+  if (tier === 2) {                                            // stone, tiles and a chimney
+    box(c, x + s * 0.42, y - s * 1.85, s * 0.32, s * 0.6, shade(20, 14, 52, day));
+    for (let i = 0; i < 3; i++) { const q = (t * 0.35 + i / 3 + x * 0.013) % 1; c.globalAlpha = (1 - q) * 0.35; ball(c, x + s * (0.58 + Math.sin(q * 5) * 0.14 + q * 0.3), y - s * (1.95 + q * 1.1), s * (0.12 + q * 0.2), '#e8e8f4'); } c.globalAlpha = 1;
+    box(c, x - s * 0.95, y - s * 0.95, s * 1.9, s * 0.95, shade(36, 14, 72, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 0.95, y - s * 0.95, s * 1.9, s * 0.95);
+    poly(c, [x - s * 1.18, y - s * 0.9, x, y - s * 1.72, x + s * 1.18, y - s * 0.9], shade(12, 62, 50, day), edge, lw);
+    for (const k of [0.3, 0.55]) line(c, [x - s * 1.18 * (1 - k), y - s * (0.9 + 0.82 * k), x + s * 1.18 * (1 - k), y - s * (0.9 + 0.82 * k)], shade(12, 55, 38, day), lw);
+    door(c, x, y, s * 0.42, s * 0.62, day); win_(c, x - s * 0.55, y - s * 0.5, s, day); win_(c, x + s * 0.55, y - s * 0.5, s, day);
+    return;
+  }
+  box(c, x - s * 0.88, y - s * 1.65, s * 1.76, s * 1.65, shade(40, 38, 82, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 0.88, y - s * 1.65, s * 1.76, s * 1.65);      // two floors
+  line(c, [x - s * 0.88, y - s * 0.86, x + s * 0.88, y - s * 0.86], shade(22, 40, 30, day), lw * 1.4);
+  poly(c, [x - s * 1.08, y - s * 1.6, x - s * 0.5, y - s * 2.3, x + s * 0.5, y - s * 2.3, x + s * 1.08, y - s * 1.6], shade(215, 36, 42, day), edge, lw);
+  door(c, x, y, s * 0.42, s * 0.62, day); for (const dx of [-0.55, 0.55]) { win_(c, x + s * dx, y - s * 0.48, s, day); win_(c, x + s * dx, y - s * 1.23, s, day); } win_(c, x, y - s * 1.23, s, day);
+  box(c, x - s * 0.7, y - s * 0.98, s * 1.4, s * 0.1, shade(hue, 68, 52, day));
+}
+
+export function hall(c, x, y, s, tier, hue, day, t) {
+  const edge = shade(24, 30, 18, day), lw = Math.max(1, s * 0.08);
+  shadow(c, x, y, s * 2.3);
+  if (tier <= 1) {                                             // a long house
+    box(c, x - s * 1.8, y - s * 1.05, s * 3.6, s * 1.05, shade(28, 44, 46, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 1.8, y - s * 1.05, s * 3.6, s * 1.05);
+    poly(c, [x - s * 2.15, y - s * 0.95, x - s * 1.25, y - s * 2.15, x + s * 1.25, y - s * 2.15, x + s * 2.15, y - s * 0.95], shade(40, 62, 46, day), edge, lw);
+    line(c, [x - s * 1.25, y - s * 2.15, x - s * 1.55, y - s * 2.55], edge, lw); line(c, [x + s * 1.25, y - s * 2.15, x + s * 1.55, y - s * 2.55], edge, lw);
+    door(c, x, y, s * 0.7, s * 0.9, day); win_(c, x - s * 1.15, y - s * 0.55, s, day); win_(c, x + s * 1.15, y - s * 0.55, s, day);
+    for (const k of [-0.65, 0.65]) poly(c, [x + s * (k - 0.17), y - s * 1, x + s * (k + 0.17), y - s * 1, x + s * (k + 0.17), y - s * 0.3, x + s * k, y - s * 0.45, x + s * (k - 0.17), y - s * 0.3], shade(hue, 72, 55, day));
+    return;
+  }
+  if (tier === 2) {                                            // a town hall with columns
+    box(c, x - s * 2, y - s * 0.18, s * 4, s * 0.18, shade(36, 8, 56, day));
+    box(c, x - s * 1.75, y - s * 1.45, s * 3.5, s * 1.3, shade(38, 20, 78, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 1.75, y - s * 1.45, s * 3.5, s * 1.3);
+    for (let i = -2; i <= 2; i++) if (i) box(c, x + s * i * 0.72 - s * 0.11, y - s * 1.42, s * 0.22, s * 1.25, shade(40, 25, 90, day));
+    door(c, x, y - s * 0.18, s * 0.6, s * 0.95, day);
+    poly(c, [x - s * 2.05, y - s * 1.45, x, y - s * 2.45, x + s * 2.05, y - s * 1.45], shade(12, 58, 48, day), edge, lw);
+    ball(c, x, y - s * 1.82, s * 0.24, shade(hue, 70, 62, day));
+    flag(c, x, y - s * 2.42, s, hue, day, t);
+    return;
+  }
+  for (const k of [-1.55, 1.55]) {                             // a keep
+    box(c, x + s * k - s * 0.48, y - s * 2.25, s * 0.96, s * 2.25, shade(225, 10, 62, day));
+    poly(c, [x + s * k - s * 0.62, y - s * 2.2, x + s * k, y - s * 3.15, x + s * k + s * 0.62, y - s * 2.2], shade(hue, 55, 46, day), edge, lw);
+    win_(c, x + s * k, y - s * 1.5, s, day);
+  }
+  box(c, x - s * 1.1, y - s * 2.6, s * 2.2, s * 2.6, shade(225, 12, 70, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 1.1, y - s * 2.6, s * 2.2, s * 2.6);
+  for (let i = 0; i < 4; i++) box(c, x - s * 1.1 + i * s * 0.62, y - s * 2.92, s * 0.34, s * 0.34, shade(225, 12, 70, day));
+  door(c, x, y, s * 0.75, s * 1.1, day); for (const dx of [-0.55, 0.55]) win_(c, x + s * dx, y - s * 1.75, s, day);
+  flag(c, x, y - s * 2.6, s * 1.25, hue, day, t);
+}
+
+export function store(c, x, y, s, tier, hue, day, food) {
+  const edge = shade(10, 40, 18, day), lw = Math.max(1, s * 0.08);
+  shadow(c, x, y, s * 1.5);
+  box(c, x - s * 1.15, y - s * 1, s * 2.3, s, shade(tier >= 2 ? 16 : 26, 48, 46, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 1.15, y - s * 1, s * 2.3, s);
+  poly(c, [x - s * 1.3, y - s * 0.95, x - s * 0.95, y - s * 1.55, x, y - s * 1.95, x + s * 0.95, y - s * 1.55, x + s * 1.3, y - s * 0.95], shade(8, 44, 32, day), edge, lw);
+  box(c, x - s * 0.45, y - s * 0.75, s * 0.9, s * 0.75, shade(30, 40, 28, day));
+  line(c, [x - s * 0.45, y - s * 0.75, x + s * 0.45, y, x + s * 0.45, y - s * 0.75, x - s * 0.45, y], shade(36, 40, 62, day), lw);
+  ball(c, x, y - s * 1.35, s * 0.2, lamp(day));
+  for (let i = 0; i < Math.min(5, Math.ceil((food || 0) / 6)); i++) { const sx = x + s * (1.35 + (i % 2) * 0.42 - (i > 3 ? 0.2 : 0)), sy = y - s * 0.05 - (i >> 1) * s * 0.32; oval(c, sx, sy - s * 0.24, s * 0.26, s * 0.3, 0, shade(40, 48, 68, day)); line(c, [sx - s * 0.1, sy - s * 0.5, sx + s * 0.1, sy - s * 0.5], edge, lw); }
+}
+
+export function well(c, x, y, s, tier, hue, day) {
+  const lw = Math.max(1, s * 0.09);
+  shadow(c, x, y, s);
+  for (const k of [-0.6, 0.6]) line(c, [x + s * k, y - s * 0.4, x + s * k, y - s * 1.45], shade(28, 40, 34, day), s * 0.14);
+  box(c, x - s * 0.7, y - s * 0.55, s * 1.4, s * 0.55, shade(220, 8, 58, day)); oval(c, x, y - s * 0.55, s * 0.7, s * 0.22, 0, shade(220, 8, 70, day)); oval(c, x, y - s * 0.55, s * 0.5, s * 0.14, 0, shade(200, 70, 50, day));
+  poly(c, [x - s * 0.9, y - s * 1.35, x, y - s * 1.95, x + s * 0.9, y - s * 1.35], shade(tier >= 2 ? 12 : 40, 58, 46, day), shade(24, 30, 18, day), lw);
+  line(c, [x, y - s * 1.35, x, y - s * 0.9], shade(30, 20, 30, day), Math.max(1, s * 0.05)); box(c, x - s * 0.13, y - s * 0.95, s * 0.26, s * 0.24, shade(28, 46, 40, day));
+}
+
+export function market(c, x, y, s, tier, hue, day) {
+  shadow(c, x, y, s * 1.9);
+  for (const [dx, dy, h] of [[-0.85, 0, hue], [0.95, -0.25, (hue + 150) % 360]]) {
+    const X = x + s * dx, Y = y + s * dy, lw = Math.max(1, s * 0.07);
+    for (const k of [-0.72, 0.72]) line(c, [X + s * k, Y, X + s * k, Y - s * 1.25], shade(28, 40, 34, day), lw * 1.4);
+    box(c, X - s * 0.78, Y - s * 0.55, s * 1.56, s * 0.55, shade(30, 44, 48, day));
+    for (let i = 0; i < 6; i++) ball(c, X - s * 0.6 + i * s * 0.24, Y - s * 0.66, s * 0.13, BERRY[(i + (dx > 0 ? 2 : 0)) % 4]);
+    for (let i = 0; i < 4; i++) poly(c, [X - s * 0.9 + i * s * 0.45, Y - s * 1.2, X - s * 0.68 + i * s * 0.34, Y - s * 1.6, X - s * 0.34 + i * s * 0.34, Y - s * 1.6, X - s * 0.45 + i * s * 0.45, Y - s * 1.2], shade(h, i % 2 ? 20 : 72, i % 2 ? 88 : 56, day));
+  }
+}
+
+export function tower(c, x, y, s, tier, hue, day, t) {
+  const edge = shade(24, 30, 18, day), lw = Math.max(1, s * 0.08);
+  shadow(c, x, y, s);
+  if (tier >= 3) {
+    box(c, x - s * 0.6, y - s * 2.6, s * 1.2, s * 2.6, shade(225, 10, 64, day)); c.strokeStyle = edge; c.lineWidth = lw; c.strokeRect(x - s * 0.6, y - s * 2.6, s * 1.2, s * 2.6);
+    for (let i = 0; i < 3; i++) box(c, x - s * 0.72 + i * s * 0.55, y - s * 2.95, s * 0.34, s * 0.36, shade(225, 10, 68, day));
+    win_(c, x, y - s * 1.9, s, day); door(c, x, y, s * 0.4, s * 0.6, day); flag(c, x, y - s * 2.9, s, hue, day, t); return;
+  }
+  for (const [a, b] of [[-0.62, -0.4], [0.62, 0.4]]) line(c, [x + s * a, y, x + s * b, y - s * 1.9], shade(28, 40, 36, day), s * 0.16);
+  line(c, [x - s * 0.55, y - s * 0.4, x + s * 0.45, y - s * 1.35], shade(28, 40, 28, day), lw); line(c, [x + s * 0.55, y - s * 0.4, x - s * 0.45, y - s * 1.35], shade(28, 40, 28, day), lw);
+  box(c, x - s * 0.65, y - s * 2.2, s * 1.3, s * 0.34, shade(30, 44, 46, day));
+  poly(c, [x - s * 0.82, y - s * 2.65, x, y - s * 3.25, x + s * 0.82, y - s * 2.65], shade(hue, 55, 46, day), edge, lw);
+  for (const k of [-0.5, 0.5]) line(c, [x + s * k, y - s * 2.2, x + s * k, y - s * 2.65], shade(28, 40, 30, day), lw);
+  if (day < 0.5) glow(c, x, y - s * 2.35, s * 1.1, '255,190,90', (0.5 - day) * 1.4);
+}
+
+export function monument(c, x, y, s, tier, hue, day) {
+  shadow(c, x, y, s * 1.2);
+  box(c, x - s * 0.8, y - s * 0.3, s * 1.6, s * 0.3, shade(220, 8, 52, day)); box(c, x - s * 0.55, y - s * 0.95, s * 1.1, s * 0.66, shade(220, 8, 66, day));
+  box(c, x - s * 0.3, y - s * 0.75, s * 0.6, s * 0.24, shade(46, 70, 58, day));
+  const gold = shade(42, 72, 58, day), dark = shade(36, 60, 34, day);
+  oval(c, x, y - s * 1.4, s * 0.36, s * 0.46, 0, gold); ball(c, x, y - s * 2.05, s * 0.46, gold);
+  for (const q of [-1, 1]) { ball(c, x + q * s * 0.16, y - s * 2.08, s * 0.07, dark); line(c, [x + q * s * 0.26, y - s * 1.5, x + q * s * 0.68, y - s * (q > 0 ? 2.05 : 1.2)], gold, s * 0.14); }
+  line(c, [x, y - s * 2.5, x, y - s * 2.75], dark, s * 0.09); oval(c, x + s * 0.14, y - s * 2.78, s * 0.18, s * 0.09, -0.5, gold);
+}
+
+// a building going up: its outline, scaffolding, and the wood and stone carried there so far
+export function site(c, o, x, y, s, wide, tall, day) {
+  const need = o.need.wood + o.need.stone, p = Math.min(1, (o.have.wood + o.have.stone) / need), lw = Math.max(1, s * 0.07), pole = shade(32, 46, 52, day);
+  c.save(); c.setLineDash([s * 0.22, s * 0.18]); c.strokeStyle = 'rgba(255,240,200,.75)'; c.lineWidth = lw; c.strokeRect(x - s * wide, y - s * tall, s * wide * 2, s * tall); c.restore();
+  for (const k of [-1, 1]) line(c, [x + s * wide * k, y, x + s * wide * k, y - s * (0.4 + tall * p)], pole, s * 0.14);
+  if (p > 0) { box(c, x - s * wide * 0.9, y - s * tall * p * 0.8, s * wide * 1.8, s * tall * p * 0.8, shade(34, 26, 56, day)); line(c, [x - s * wide, y - s * tall * p * 0.8, x + s * wide, y - s * tall * p * 0.8], pole, s * 0.13); }
+  for (let i = 0; i < Math.min(8, o.have.wood); i++) line(c, [x - s * (wide + 0.75), y + s * 0.2 - (i >> 1) * s * 0.17 - (i & 1) * s * 0.02, x - s * (wide + 0.1), y + s * 0.2 - (i >> 1) * s * 0.17], shade(26, 46, (i & 1) ? 40 : 34, day), s * 0.15);
+  for (let i = 0; i < Math.min(8, o.have.stone); i++) ball(c, x + s * (wide + 0.22 + (i % 3) * 0.26), y + s * 0.12 - ((i / 3) | 0) * s * 0.22, s * 0.16, shade(220, 8, 56 + (i % 2) * 10, day));
+  const bw = s * Math.max(1.4, wide * 1.6); box(c, x - bw / 2, y + s * 0.42, bw, s * 0.24, 'rgba(0,0,0,.55)'); box(c, x - bw / 2, y + s * 0.42, bw * p, s * 0.24, '#ffd34d');
+}
+
+// one stretch of town wall, from a to b
+export function wallPiece(c, ax, ay, bx, by, s, stoneWork, up, day) {
+  if (!up) { line(c, [ax, ay, bx, by], 'rgba(255,240,200,.45)', Math.max(1, s * 0.12)); return; }
+  const h = s * (stoneWork ? 1.05 : 0.95);
+  poly(c, [ax, ay, bx, by, bx, by - h, ax, ay - h], stoneWork ? shade(225, 10, 58, day) : shade(28, 40, 36, day), stoneWork ? shade(225, 12, 36, day) : shade(24, 40, 22, day), Math.max(1, s * 0.08));
+  if (stoneWork) { line(c, [ax, ay - h * 0.5, bx, by - h * 0.5], shade(225, 12, 44, day), Math.max(1, s * 0.06)); box(c, ax - s * 0.14, ay - h - s * 0.24, s * 0.28, s * 0.26, shade(225, 10, 66, day)); }
+  else for (const k of [0.17, 0.5, 0.83]) { const x = ax + (bx - ax) * k, y = ay + (by - ay) * k; line(c, [x, y, x, y - h], shade(28, 42, 46, day), s * 0.16); poly(c, [x - s * 0.1, y - h, x, y - h - s * 0.3, x + s * 0.1, y - h], shade(28, 42, 46, day)); }
 }

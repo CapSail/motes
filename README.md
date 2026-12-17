@@ -11,6 +11,7 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Minds.** Every person has a small recurrent neural net that takes in what they see, hear and feel, and decides what to do.
 - **Learning while alive.** What turns out well gets stronger, what hurts gets weaker. Pet or scold them and you steer it yourself.
 - **Learning from each other.** One berry colour is poisonous and nobody is born knowing which.
+- **Towns.** People haul wood and stone to build a fire and huts on tidy lots along streets. A camp that keeps at it becomes a village, a town and at last a city, with fields, a hall, a storehouse, a well, a market, towers, walls and statues. It takes a long time: days for a village, weeks of their time for a town, far longer for a city. Crowded places send families out to settle new land. Tap a building to see what it is for. Buildings, walls, trees and rocks are solid, and people bump instead of walking through each other.
 - **Words.** Eight sounds with no meanings. Each village settles on its own, and you can teach yours.
 - **Evolution.** Children get a mix of both parents' brains and bodies, with mistakes. Brains can gain neurons (now and then a genius), and eight new body parts can turn up: webbed feet, night eyes, big eyes, wings, fur, leaf skin, spines, a glow. Each helps and costs something. People who share them become a named kind.
 - **Watching it happen.** The Evolve page charts brains and bodies over time. Every person has a family tree. Open a mind and play tricks on its senses. Give someone a gift and see whether it spreads.
@@ -19,6 +20,8 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 - **Using them is up to the brain.** A new output, "use a tool", is decided by each person's own network. Some reach for the spear at exactly the right moment, some wave it at nothing and tire themselves out. Children are born with their parents' guesses. The Mind sheet shows what makes each one reach, and the handy ones get a badge.
 - **Shelter and families.** A roof keeps off the cold and the teeth and helps you sleep. Children stay by their parents until grown, then go off with their brothers and sisters to found a camp or join a small one.
 - **Drive them.** Tap someone, then Drive. A thumb stick walks them (or tap the ground) and the buttons offer whatever is in reach: eat, fetch, build, fight, share, call. Keyboard: arrows or WASD, space, Esc. Press Done and their own brain takes over.
+- **War.** Two cities close together send fighters to the ground between them. The beaten one loses walls, towers and houses and falls back to a town, and there is a long peace after.
+- **Short nights.** About a fifth of each day is dark.
 - **Powers.** Bless a village (restore, wind pump, farming, medicine, seafaring), change the land where you are looking, send trouble, start a project.
 - **Director mode.** Menu → 🎬. The camera follows the most interesting thing going on and captions it; touch the screen to look around.
 - **Hold and drag** a person to move them. **Rain** and **drought** in Powers; **heal** and **longer life** on the Gift page.
@@ -35,6 +38,7 @@ Runs in any browser, installs to a phone home screen as an app and works offline
 | `brain.js` | genes, the neural net, learning, words |
 | `world.js` | the planet's life: senses, eating, speaking, breeding, saving |
 | `planet.js` | the globe, drawn with one WebGL shader |
+| `town.js` | towns: what gets built, where it stands, when a place grows |
 | `draw.js` | people, homes, plants and scenery |
 | `app.js` | camera, touch, pages, sound, saving |
 

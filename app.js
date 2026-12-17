@@ -19,7 +19,7 @@ let W_ = 0, H_ = 0, dpr = 1, w = null, planet = null, decor = null;
 const anchors = new Map();
 let tool = 'look', selId = 0, lifting = 0, follow = false, paused = false, speed = 1, lastWord = 0, villages = [], villageAt = 0, mindOpen = false;
 const cam = { c: [0, 0, 1], up: [0, 1, 0], R: 160, goalC: null, goalR: null, vx: 0, vy: 0 };
-const R_MIN = () => Math.min(W_, H_) * 0.42, R_MAX = 5600, R_NEAR = () => clamp(Math.min(W_, H_) * 8, 2400, 4600);
+const R_MIN = () => Math.min(W_, H_) * 0.42, R_MAX = 5600, R_NEAR = () => clamp(Math.min(W_, H_) * 6, 2100, 3800);
 
 function resize() {
   W_ = innerWidth; H_ = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
@@ -76,7 +76,7 @@ function camTick(dt) {
 }
 
 // ---------- drawing the living things ----------
-const dayAt = (p, sun) => clamp((dot(p, sun) + 0.16) / 0.46, 0, 1);
+const dayAt = (p, sun) => clamp((W.lightAt(p, sun) + 0.05) / 0.35, 0, 1);
 // Terrain light and water change slowly. Keep moving cameras and actors at display rate.
 let lastTerrain = null;
 function drawTerrain(t, sun) {
@@ -91,6 +91,77 @@ function drawTerrain(t, sun) {
   lastTerrain = { x: cx, y: cy, radius: cam.R, matrix, seed: w.seed, width: glCv.width,
     height: glCv.height, time: t, worldTime: w.t };
 }
+// ---------- the ground a town stands on: streets and fields, and the roads between towns ----------
+const roads = new Map();
+function roadPath(a, b) {
+  const key = `${w.seed}:${a.id}-${b.id}`; let r = roads.get(key); if (r) return r;
+  const n = Math.max(2, Math.ceil(W.dist(a.p, b.p) / 0.022)), side = norm(cross(a.p, b.p)); r = [];
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, bend = Math.sin(k * Math.PI * 3 + b.id) * 0.012 * Math.sin(k * Math.PI), q = norm([0, 1, 2].map(j => a.p[j] + (b.p[j] - a.p[j]) * k + side[j] * bend));
+    r.push({ p: q, dry: W.firm(w, q) });
+  }
+  roads.set(key, r); return r;
+}
+function stroke(pts, color, width, dash) {
+  ctx.beginPath(); let on = false;
+  for (const p of pts) { const q = proj(p); if (q[2] < 0.15) { on = false; continue; } if (on) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); on = true; }
+  ctx.strokeStyle = color; ctx.lineWidth = width; if (dash) ctx.setLineDash(dash); ctx.stroke(); if (dash) ctx.setLineDash([]);
+}
+function drawRoads(S, sun, near) {
+  for (const b of w.towns) {
+    const a = b.from && w.towns.find(t => t.id === b.from); if (!a) continue;
+    const path = roadPath(a, b), lit = 0.55 + 0.45 * dayAt(b.p, sun);
+    for (let i = 1; i < path.length; i++) {
+      const seg = [path[i - 1].p, path[i].p];
+      if (path[i - 1].dry && path[i].dry) stroke(seg, near ? `hsl(32 34% ${44 * lit}%)` : `rgba(255,214,150,0.8)`, near ? Math.max(1.5, S * 1.05) : 1.6);
+    }
+  }
+}
+// how far the buildings reach from the fire, in lots
+function reach(t) {
+  const r = { x: 1.3, up: 0.9, down: 0.9 };
+  const add = o => { const l = W.LOTS[o.kind || 'home'][o.lot]; if (!l || o.kind === 'wall') return; r.x = Math.max(r.x, Math.abs(l[0])); r.up = Math.max(r.up, l[1]); r.down = Math.max(r.down, -l[1]); };
+  for (const h of w.huts) if (h.town === t.id) add(h);
+  for (const o of w.works) if (o.town === t.id) add(o);
+  return r;
+}
+function townGround(t, S, sun, fields) {
+  const mid = proj(t.p), R = cam.R; if (mid[2] < 0.3 || mid[0] < -R * 0.16 || mid[0] > W_ + R * 0.16 || mid[1] < -R * 0.16 || mid[1] > H_ + R * 0.16) return;
+  const c = ctx, lit = 0.6 + 0.4 * dayAt(t.p, sun), L = W.STEP, at_ = (x, y) => W.place(t.p, x, y), tier = t.tier;
+  const surface = [`hsl(32 36% ${40 * lit}%)`, `hsl(33 34% ${47 * lit}%)`, `hsl(36 18% ${60 * lit}%)`, `hsl(40 24% ${72 * lit}%)`][tier];
+  const rim = [`hsl(30 36% ${32 * lit}%)`, `hsl(30 34% ${36 * lit}%)`, `hsl(34 14% ${46 * lit}%)`, `hsl(36 20% ${56 * lit}%)`][tier];
+  const plaza = R * L * (0.62 + tier * 0.13);
+  if (tier >= 1) {
+    const e = reach(t), streets = [[at_(-e.x - 0.5, 0), at_(e.x + 0.5, 0)], [at_(0, -e.down - 0.3), at_(0, e.up + 0.2)]];
+    if (e.up > 1.9) streets.push([at_(-Math.min(e.x, 2.7) - 0.3, 1.45), at_(Math.min(e.x, 2.7) + 0.3, 1.45)]);
+    if (e.down > 1.9) streets.push([at_(-Math.min(e.x, 3.7) - 0.3, -1.5), at_(Math.min(e.x, 3.7) + 0.3, -1.5)]);
+    c.lineCap = 'round';
+    // streets stop where the land does
+    const dry = streets.flatMap(([a, b]) => { const n = Math.ceil(W.dist(a, b) / 0.012), pts = []; for (let i = 0; i <= n; i++) pts.push(norm([0, 1, 2].map(j => a[j] + (b[j] - a[j]) * i / n))); const runs = [[]]; for (const q of pts) { if ([[0, 0], [.007, 0], [-.007, 0], [0, .007], [0, -.007]].every(([x, y]) => W.firm(w, W.place(q, x, y, 1)))) runs[runs.length - 1].push(q); else if (runs[runs.length - 1].length) runs.push([]); } return runs.filter(r => r.length > 1); });
+    streets.length = 0; streets.push(...dry);
+    for (const st of streets) stroke(st, rim, S * (tier >= 2 ? 1.75 : 1.25));
+    for (const st of streets) stroke(st, surface, S * (tier >= 2 ? 1.35 : 0.9));
+    if (tier >= 2) for (const st of streets) stroke(st, `hsla(36 20% ${80 * lit}% / .55)`, Math.max(1, S * 0.16), [S * 0.45, S * 0.55]);
+  }
+  c.fillStyle = surface; c.strokeStyle = rim; c.lineWidth = Math.max(1, S * 0.22);
+  c.beginPath();                                                            // the square, pulled in wherever the water comes close
+  for (let i = 0; i < 28; i++) {
+    const a = i / 28 * 6.2832, r = plaza / (R * L), x = Math.cos(a) * r, y = Math.sin(a) * r * 0.78; let k = 1;
+    while (k > 0.15 && !W.firm(w, at_(x * k, y * k))) k -= 0.1;
+    const q = proj(at_(x * k, y * k)); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]);
+  }
+  c.closePath(); c.fill(); c.stroke();
+  for (const o of fields) {                                                  // ploughed, in rows
+    const [fx, fy] = W.LOTS.farm[o.lot] || [0, 0], corner = (dx, dy) => proj(at_(fx + dx, fy + dy));
+    const box = [corner(-1.02, -0.56), corner(1.02, -0.56), corner(1.02, 0.56), corner(-1.02, 0.56)];
+    c.beginPath(); box.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath();
+    c.fillStyle = `hsl(34 46% ${46 * lit}%)`; c.fill(); c.strokeStyle = `hsl(36 50% ${64 * lit}%)`; c.lineWidth = Math.max(1.5, S * 0.3); c.stroke();
+    for (const y of [-0.27, 0, 0.27]) stroke([at_(fx - 0.9, fy + y), at_(fx + 0.9, fy + y)], y ? `hsl(95 45% ${38 * lit}%)` : `hsl(30 42% ${34 * lit}%)`, Math.max(1, S * 0.36));
+    for (const q of box) D.post(c, q[0], q[1], R * 0.0045, true, dayAt(t.p, sun));
+  }
+}
+const SITE = { home: [1, 1.3], hall: [1.9, 1.8], store: [1.2, 1.5], well: [0.75, 1.2], market: [1.6, 1.1], tower: [0.7, 2.4], monument: [0.8, 2], pump: [0.8, 2.6], hearth: [0.7, 0.45], farm: [2.2, 0.9], lamp: [0.3, 1.2] };
+
 function draw(t) {
   const panel = mindOpen ? $('mind') : $('words').style.display === 'block' ? $('words') : $('card').style.display === 'block' ? $('card') : null;
   const wantX = panel && sideways() ? panel.offsetWidth / 2 : 0, wantY = panel && !sideways() ? Math.max(0, H_ / 2 - (panel.offsetTop + 70) / 2) : 0;
@@ -104,6 +175,20 @@ function draw(t) {
   const S = R * 0.0068, near = S > 3.4;
   const items = [], lights = [];
   if (near && decor) decor.draw(c, proj, cam, Math.hypot(W_, H_) / 2 / R, R, p => dayAt(p, sun), t, W_, H_);
+  const towns = new Map(w.towns.map(o => [o.id, o]));
+  if (near) {
+    drawRoads(S, sun, true);
+    for (const town of w.towns) townGround(town, S, sun, w.works.filter(o => o.town === town.id && o.kind === 'farm' && o.done));
+  } else {                                                    // from space: whose land is whose, and the roads that join it
+    for (const town of w.towns) {
+      const q = proj(town.p); if (q[2] < 0.25 || !town.n) continue;
+      c.beginPath(); c.ellipse(q[0], q[1], R * (0.11 + town.tier * 0.035), R * (0.11 + town.tier * 0.035) * Math.max(0.3, q[2]), 0, 0, 6.2832);
+      c.fillStyle = `hsla(${town.hue} 85% 62% / .2)`; c.fill(); c.strokeStyle = `hsla(${town.hue} 90% 72% / .65)`; c.lineWidth = 1.5; c.stroke();
+    }
+    drawRoads(S, sun, false);
+    const foes = w.war && !w.war.over && [towns.get(w.war.a), towns.get(w.war.b)];
+    if (foes && foes[0] && foes[1]) stroke([foes[0].p, w.war.field, foes[1].p], 'rgba(255,80,70,.95)', 2.5, [6, 5]);
+  }
   const see = (p, margin) => { const q = proj(p); if (q[2] < 0.12 || q[0] < -margin || q[0] > W_ + margin || q[1] < -margin || q[1] > H_ + margin * 2) return null; return q; };
   const add = (list, fn) => { for (const o of list) { const q = see(o.p, S * 6); if (q) items.push([q[1], q, o, fn, o.p]); } };
   const addWalkers = (list, fn) => { for (const o of list) { const p = at(o), q = see(p, S * 6); if (q) items.push([q[1], q, o, (o, x, y, k, day) => { const g = gh(o), real = o.walk; o.walk = g.walk; fn(o, x, y, k, day, facing(o)); o.walk = real; }, p]); } };
@@ -114,20 +199,49 @@ function draw(t) {
       items.push([y, [x, y, q[2]], k, (i, X, Y, s, day) => { if (day < 0.5) D.glow(c, X, Y - R * 0.006, R * 0.012, '130,180,255', (0.5 - day) * 0.7); D.stone(c, X, Y, R * 0.0056 * s, i, day); }, o.p]);
     }
     add(w.rocks, (o, x, y, k, day) => { if (o.n > 0) D.rock(c, o, x, y, R * 0.0062 * k, day); });
-    add(w.works, (o, x, y, k, day) => D.work(c, o, x, y, R * 0.0085 * k, day, o.kind === 'pump' ? w.t + Math.min(acc, 0.05) : t));
-    for (const o of w.works) {                                    // fences: every post is its own thing, sorted with whoever walks past
-      if (!W.FENCE[o.kind] || see(o.p, R * 0.08) === null) continue;
-      const ps = W.fencePosts(o), have = o.have.wood + o.have.stone, need = o.need.wood + o.need.stone, upN = o.done ? ps.length : Math.floor(ps.length * have / need);
-      ps.forEach((q0, i) => { const q = see(q0.p, S * 4); if (q && (i < upN || i % 5 === 0)) items.push([q[1], q, i < upN, (up, x, y, k, day) => D.post(c, x, y, R * 0.0085 * k, up, day), q0.p]); });
+    const U = R * 0.0085;
+    for (const o of w.works) {
+      if (o.kind === 'wall') {                                    // every stretch of wall is its own thing, sorted with whoever walks past
+        if (see(o.p, R * 0.2) === null) continue;
+        const ps = W.fencePosts(o, w), have = o.have.wood + o.have.stone, need = o.need.wood + o.need.stone, upN = o.done ? ps.length : Math.floor(ps.length * have / need), stonework = (towns.get(o.town)?.tier || 0) >= 3;
+        ps.forEach((a, i) => {
+          const b = ps[(i + 1) % ps.length], qa = see(a.p, S * 8), qb = qa && see(b.p, S * 12); if (!qb) return;
+          const gate = ((b.a - a.a + 6.2832) % 6.2832) > 0.1;                  // a gate, or the wall meets the sea
+          if (gate) { for (const q of [qa, qb]) items.push([q[1], q, 0, (_, x, y, k, day) => D.post(c, x, y, U * 1.5 * k, i < upN, day), a.p]); return; }
+          items.push([(qa[1] + qb[1]) / 2, qa, qb, (to, x, y, k, day) => D.wallPiece(c, x, y, to[0], to[1], U * k, stonework, i < upN, day), a.p]);
+        });
+        continue;
+      }
+      const q = see(o.p, S * 12); if (!q) continue;
+      if (!o.done) { const [wide, tall] = SITE[o.kind]; items.push([q[1], q, o, (o, x, y, k, day) => D.site(c, o, x, y + (o.kind === 'farm' ? U * 0.5 : 0), U * k, wide, tall, day), o.p]); continue; }
+      if (o.kind === 'farm') continue;                              // (drawn on the ground)
+      const town = towns.get(o.town), tier = town ? town.tier : 1, hue = o.hue, age = w.t + Math.min(acc, 0.05);
+      items.push([q[1], q, o, (o, x, y, k, day) => {
+        if (o.kind === 'hall') D.hall(c, x, y, U * k, tier, hue, day, t);
+        else if (o.kind === 'store') D.store(c, x, y, U * k, tier, hue, day, town?.food);
+        else if (o.kind === 'well') D.well(c, x, y, U * k, tier, hue, day);
+        else if (o.kind === 'market') D.market(c, x, y, U * k, tier, hue, day);
+        else if (o.kind === 'tower') D.tower(c, x, y, U * k, tier, hue, day, t);
+        else if (o.kind === 'monument') D.monument(c, x, y, U * k, tier, hue, day);
+        else if (o.kind === 'lamp') D.streetLamp(c, x, y, U * k, day, t);
+        else D.pump(c, o, x, y, U * k, day, age);
+        if (day < 0.55 && o.kind !== 'pump' && o.kind !== 'monument') lights.push([x, y - U, R * 0.022, '255,190,110', (0.55 - day) * 0.6]);
+      }, o.p]);
     }
     add(w.finds, (o, x, y, k, day) => { if (!o.gone) D.curio(c, o, x, y, R * 0.0058 * k, day, t); });
     add(w.bushes, (o, x, y, k, day) => D.bush(c, o, x, y, R * 0.0078 * k, day, t));
-    add(w.huts, (o, x, y, k, day) => { D.hut(c, o, x, y, R * 0.0092 * k, day); if (day < 0.55) lights.push([x, y - R * 0.004, R * 0.022, '255,180,90', (0.55 - day) * 0.8]); });
+    add(w.huts, (o, x, y, k, day) => { const town = towns.get(o.town); D.house(c, x, y, U * 0.92 * k, town ? town.tier : 1, o.hue, town && !town.n ? day * 0.35 : day, t); if (day < 0.55 && town?.n) lights.push([x, y - R * 0.004, R * 0.022, '255,180,90', (0.55 - day) * 0.8]); });
   } else if (S > 1.2) for (const b of w.bushes) { if (!b.tree) continue; const q = see(b.p, 10); if (q) D.ball(c, q[0], q[1], S * 0.9, `hsl(140 40% ${12 + 16 * dayAt(b.p, sun)}%)`); }
-  for (const f of w.fires) { const q = see(f.p, S * 8); if (!q) continue; const day = dayAt(f.p, sun); if (near) items.push([q[1], q, f, (o, x, y, k) => D.fire(c, x, y, R * 0.006 * k, t, o.p[0] * 100), f.p]); lights.push([q[0], q[1], Math.max(5, R * 0.034), '255,150,50', 0.25 + (1 - day) * 0.4]); }
+  for (const f of w.fires) { const q = see(f.p, S * 8); if (!q) continue; const day = dayAt(f.p, sun); if (near) items.push([q[1], q, f, (o, x, y, k) => D.fire(c, x, y, R * (o.town && towns.get(o.town)?.tier ? 0.0085 : 0.006) * k, t, o.p[0] * 100), f.p]); lights.push([q[0], q[1], Math.max(5, R * 0.034), '255,150,50', 0.25 + (1 - day) * 0.4]); }
   for (const d of w.drops) { const q = see(d.p, 20); if (q) items.push([q[1], q, d, (o, x, y) => { D.ball(c, x, y - S * 0.2, Math.max(1.2, S * 0.22), D.BERRY[o.c]); }, d.p]); }
   if (near) {
-    addWalkers(w.people, (m, x, y, k, day, f) => D.person(c, m, x, y, R * 0.0066 * m.mind.g.size * k, f, t, day, w.t));
+    const dress = new Map(w.towns.map(o => [o.tribe, o]));
+    for (const m of w.people) { const town = dress.get(m.tribe); m.wear = town ? town.tier : 0; m.cloth = town ? town.hue : 0; }
+    addWalkers(w.people, (m, x, y, k, day, f) => {
+      const size = R * 0.0066 * m.mind.g.size * k, side = w.war && w.war.army[m.id];
+      D.person(c, m, x, y, size, f, t, day, w.t);
+      if (side) D.arms(c, x, y, size, towns.get(side)?.hue ?? 0, day, w.t - (m.blowT ?? -9) < 0.35);
+    });
     addWalkers(w.hunters, (h, x, y, k, day, f) => D.hunter(c, h, x, y, R * 0.0072 * k, f, t, day));
   }
   items.sort((a, b) => a[0] - b[0]);
@@ -150,9 +264,16 @@ function draw(t) {
       if (B.has(m.mind.g, 'glow') && dayAt(m.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(6, R * 0.022), '150,255,200', 0.55]);   // the glowing ones light up the night side
     }
     for (const h of w.hunters) { const q = see(at(h), 6); if (q) { if (h.alpha) D.glow(c, q[0], q[1], Math.max(10, S * 3), '255,40,40', 0.6); D.ball(c, q[0], q[1], Math.max(1.6, S * (h.alpha ? 1.5 : 0.9)), h.alpha ? '#ff2a2a' : '#ff4fd0'); } }
-    for (const o of w.huts) { const q = see(o.p, 6); if (q && dayAt(o.p, sun) < 0.5) lights.push([q[0], q[1], Math.max(4, R * 0.018), '255,190,100', 0.55]); }
-    for (const o of w.works) { if (!o.done || o.kind !== 'totem') continue; const q = see(o.p, 10); if (q) D.ball(c, q[0], q[1], Math.max(1.6, S * 1.1), `hsl(${o.hue || 30} 60% 62%)`); }
+    for (const town of w.towns) {
+      const q = see(town.p, 20); if (!q) continue; const r = Math.max(2.4, S * (1.1 + town.tier * 0.6));
+      D.ball(c, q[0], q[1], r + 1.3, '#fff'); D.ball(c, q[0], q[1], r, `hsl(${town.hue} 75% ${town.n ? 55 : 30}%)`);
+      if (town.n && dayAt(town.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(8, R * 0.035 * (1 + town.tier)), '255,200,110', 0.75]);
+    }
     for (const o of w.stones) { const q = see(o.p, 10); if (q && o.n >= 3) { D.ball(c, q[0], q[1], Math.max(1.6, S * 1.2), '#c7d2ee'); if (dayAt(o.p, sun) < 0.6) lights.push([q[0], q[1], Math.max(8, R * 0.035), '130,180,255', 0.6]); } }
+  }
+  if (w.war && !w.war.over) {                                  // where the fighting is
+    const q = see(w.war.field, 30);
+    if (q) { c.font = `${near ? 26 : 18}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⚔️', q[0], q[1] - (near ? S * 6 + Math.sin(t * 4) * 3 : 10)); c.textBaseline = 'alphabetic'; }
   }
   // lanterns climb into the night, and can be seen from space
   for (const f of w.lanterns) {
@@ -203,12 +324,15 @@ function draw(t) {
     const q = see(m ? at(m) : v.p, 40); if (q) D.bubble(c, q[0], q[1] - (m ? S * 2.9 : 20), v.word, m ? m.mind.g.hue : null, w.t - v.t);
   }
   if (sel && near) label(sel, S);
-  if (R > R_MIN() * 1.5 && R < 1500) for (const v of villages) {
-    let a = anchors.get(v.key); anchors.set(v.key, a = a ? norm([0, 1, 2].map(i => a[i] + (v.p[i] - a[i]) * 0.03)) : v.p.slice());
-    const q = see(a, 80); if (!q || q[2] < 0.5) continue;
-    const text = `${v.name}'s people`, sub = v.words.map((x, i) => (x < 0 ? '' : `${B.WORDS[x]} = ${B.MEANINGS[i]}`)).filter(Boolean).slice(0, 2).join('   ');
-    c.font = '700 14px system-ui'; c.lineWidth = 4; c.strokeStyle = '#060818cc'; c.strokeText(text, q[0], q[1] - 26); c.fillStyle = '#fff'; c.fillText(text, q[0], q[1] - 26);
-    c.font = '12px system-ui'; c.strokeText(sub, q[0], q[1] - 11); c.fillStyle = '#ffd98a'; c.fillText(sub, q[0], q[1] - 11);
+  if (R > R_MIN() * 1.15 && R < 4200) {
+    const placed = [];
+    for (const town of w.towns.slice().sort((a, b) => b.tier - a.tier || b.n - a.n)) {
+      const close = R >= 1500, q = see(close ? W.place(town.p, 0, town.tier ? 3.15 : 1.9) : town.p, 80); if (!q || q[2] < 0.5) continue;
+      const y = q[1] - (close ? S * 2.4 : 24); if (placed.some(o => Math.abs(o[0] - q[0]) < 110 && Math.abs(o[1] - y) < 30)) continue; placed.push([q[0], y]);
+      const title = `${town.tribe}’s ${W.TIERS[town.tier]}`, sub = town.n ? `${town.n} people` : 'empty';
+      c.font = '700 14px system-ui'; c.lineWidth = 4; c.strokeStyle = '#060818cc'; c.strokeText(title, q[0], y); c.fillStyle = `hsl(${town.hue} 90% 84%)`; c.fillText(title, q[0], y);
+      if (!close) { c.font = '12px system-ui'; c.strokeText(sub, q[0], y + 15); c.fillStyle = '#fff'; c.fillText(sub, q[0], y + 15); }
+    }
   }
 }
 // the one thing most on their mind, if anything stands out
@@ -500,6 +624,26 @@ function personAt(sx, sy) {
   for (const m of w.people) { const q = proj(at(m)); if (q[2] < 0.2) continue; const d = Math.hypot(q[0] - sx, q[1] - cam.R * 0.006 - sy); if (d < bd) { bd = d; best = m; } }
   return best;
 }
+// whatever building is under the finger, and what it is for
+function buildingAt(sx, sy) {
+  if (cam.R < 900) return null;
+  const U = cam.R * 0.0085; let best = null, bd = 1e9;
+  const test = (o, kind) => {
+    const q = proj(o.p); if (q[2] < 0.3) return; const [wide, tall] = kind === 'wall' ? [1, 1] : SITE[kind], dx = Math.abs(sx - q[0]) / (U * wide), dy = (q[1] - sy) / U;
+    if (dx > 1.15 || dy < -0.7 || dy > tall + 0.4) return; const d = Math.hypot(sx - q[0], sy - (q[1] - U * tall / 2)); if (d < bd) { bd = d; best = { o, kind }; }
+  };
+  for (const h of w.huts) test(h, 'home');
+  for (const f of w.fires) if (f.town) test(f, 'hearth');
+  for (const o of w.works) if (o.kind !== 'wall') test(o, o.kind);
+  return best;
+}
+function aboutBuilding({ o, kind }) {
+  const def = W.WORKS[kind], town = w.towns.find(t => t.id === o.town), where = town ? `${esc(town.tribe)}’s ${W.TIERS[town.tier]}` : '';
+  if (o.done === false) return `<b>${def.icon} ${def.name}, going up</b> in ${where}. Wood ${o.have.wood}/${o.need.wood}, stone ${o.have.stone}/${o.need.stone}.`;
+  let more = '';
+  if (town && (kind === 'hearth' || kind === 'hall')) { const next = W.nextStep(w, town); if (next) more = `<br>To become a ${next.name}: ${next.missing.join(', ')}.`; }
+  return `<b>${def.icon} ${def.name}</b> · ${where}. ${def.does}${more}`;
+}
 function tap(sx, sy) {
   const p = unproj(sx, sy); if (!p) return;
   if (w.drive) { w.drive.to = p; pin = { p: p.slice(), at: performance.now() - 7600 }; return; }
@@ -529,6 +673,8 @@ function tap(sx, sy) {
   } else {
     const h = w.hunters.find(h => { const q = proj(at(h)); return Math.hypot(q[0] - sx, q[1] - sy) < 34; });
     if (h) toast(h.alpha ? `The alpha prowler. ${h.kills ? 'It has killed ' + h.kills + '. ' : ''}It does not fear fire, and it remembers who hurt it.` : 'A prowler. It hunts the people, and fears fire.');
+    const b = !h && buildingAt(sx, sy);
+    if (b) { toast(aboutBuilding(b), 6500); tone(360, 520, 0.08, 'triangle', 0.04); }
     closeMind(); selId = 0; follow = false;
   }
   renderCard();
@@ -801,7 +947,7 @@ function mindText(m) {
 
 // ---------- pages ----------
 let page = '', trail = [];
-const TITLES = { powers: 'Powers', menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Villages and words', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const TITLES = { powers: 'Powers', menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Towns', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
 const STILL = new Set(['powers', 'menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
@@ -850,7 +996,7 @@ function powersPage() {
   return `${village}
     <h4>WHERE YOU ARE LOOKING</h4>
     <div class="tiles">${s('rain', '🌧️', 'Rain', 'Bushes fill up')}${s('dry', '☀️', 'Drought', 'Bushes wither')}
-    ${s('grove', '🌳', 'Grove', 'New berry bushes')}${s('plan', '🏗️', 'Project', 'The camp starts building')}
+    ${s('grove', '🌳', 'Grove', 'New berry bushes')}${s('plan', '🏗️', 'Project', 'The town starts its next build')}
     ${s('scatter', '🔮', 'Strange finds', 'Who goes looking?')}${s('land', '🍂', 'Turn the land', 'New poison berry')}</div>
     <h4>TROUBLE</h4>
     <div class="tiles">${s('prey', '🐺', 'Prowlers', 'Two hungry ones')}${s('alpha', '👹', 'The alpha', 'One huge one')}
@@ -861,7 +1007,7 @@ const PAGE = {
   powers: powersPage,
 
   menu: () => `<div class="tiles">${tile('data-dir="1"', '🎬', 'Director', 'The camera follows the action')}${tile('data-p="evo"', '🧬', 'Evolve', 'Brains, ideas, bodies')}
-    ${tile('data-p="people"', '👥', 'People', `${w.people.length} alive`)}${tile('data-p="words"', '💬', 'Villages', 'Their own words')}
+    ${tile('data-p="people"', '👥', 'People', `${w.people.length} alive`)}${tile('data-p="words"', '🏘️', 'Towns', `${w.towns.filter(t => t.n).length} and growing`)}
     ${tile('data-p="story"', '📖', 'Story', 'Firsts and farewells')}${tile('data-p="how"', '✨', 'How it works')}
     ${tile('data-p="settings"', '⚙️', 'Settings', 'Sound, backups')}${tile('data-p="about"', 'ℹ️', 'About')}</div>`,
   evo: () => {
@@ -920,9 +1066,15 @@ const PAGE = {
   },
   words: () => {
     villages = W.dialects(w);
-    if (!villages.length) return '<p class="dim">No village is big enough to have words of its own yet.</p>';
-    return `<p class="dim">Nobody gave them these. Each village settled on its own by saying things and being understood. Villages that grow apart end up with different words.</p>` +
-      villages.map((v, i) => `<div class="item"><div><b>${esc(v.name)}'s people</b> <span class="dim">${v.n}</span><br>${v.words.map((x, k) => `<span class="chip">${x < 0 ? '<span class="dim">no word yet</span>' : `<b>${B.WORDS[x]}</b>`} ${B.MEANINGS[k]}</span>`).join('')}</div><button data-village="${i}">Visit</button></div>`).join('');
+    const towns = w.towns.slice().sort((a, b) => b.tier - a.tier || b.n - a.n);
+    const list = towns.map(town => {
+      const next = town.n && W.nextStep(w, town), v = villages.slice().sort((a, b) => W.dist(a.p, town.p) - W.dist(b.p, town.p))[0], near = v && W.dist(v.p, town.p) < 0.2;
+      const said = near ? v.words.map((x, k) => (x < 0 ? '' : `<span class="chip"><b>${B.WORDS[x]}</b> ${B.MEANINGS[k]}</span>`)).join('') : '';
+      const foe = W.atWar(w, town), war = foe ? `<b>⚔️ At war with ${esc(foe.tribe)}’s City.</b><br>` : '';
+      return `<div class="item"><span style="width:14px;height:14px;flex:none;border-radius:50%;background:hsl(${town.hue} 75% 60%)"></span><div><b>${esc(town.tribe)}’s ${W.TIERS[town.tier]}</b> <span class="dim">${town.n ? plural(town.n, 'person', 'people') : 'empty'}</span><br>
+        ${war}<span class="dim">${next ? `To become a ${next.name}: ${next.missing.join(', ')}.` : town.n ? 'As grand as a place gets.' : 'Waiting for someone to move back in.'}</span><br>${said}</div><button data-town="${town.id}">Go</button></div>`;
+    }).join('');
+    return `<p class="dim">Camps grow into villages, towns and cities, and send people out to found new ones. It takes a long time. Words are their own: places that grow apart end up saying different things.</p>${list || '<p class="dim">Nobody has settled anywhere yet.</p>'}`;
   },
   story: () => w.news.length ? w.news.slice().reverse().map((n, i) => `<div class="item"><div>${esc(n.text)}<br><span class="dim">${when(n.t)}</span></div>${n.p ? `<button data-news="${w.news.length - 1 - i}">Go</button>` : ''}</div>`).join('') : '<p class="dim">Nothing yet.</p>',
   how: () => `<p>Every person here has their own <b>neural network</b>. It takes in what they see, hear and feel, and decides what to do. Nothing they do is scripted. Tap someone, then <b>Mind</b>, to watch it work and to play tricks on their senses.</p>
@@ -941,7 +1093,7 @@ const PAGE = {
     <h4>DRIVE THEM</h4><p>Tap someone, then <b>Drive</b>. Walk with your thumb (or tap the ground), and use the buttons for whatever is in reach: eat, fetch, build, fight, share, call. On a keyboard: arrows or WASD, space, Esc. Their brain keeps thinking, and takes over again when you press <b>Done</b>.</p>
     <h4>YOU CAN MOVE THEM</h4><p><b>Hold</b> someone and drag them where you want. Let go and they stay. Set them down among strangers and their words and ideas may catch on.</p>
     <h4>SIT BACK</h4><p>In the menu, <b>Director mode</b> hands the camera over. It follows whatever is happening, a hunt, a first idea, a super mote, and says what it is. Touch the screen to look around, then it carries on.</p>
-    <h4>THEY BUILD, MAKE AND FIND</h4><p>A camp with enough hands decides what it needs: a <b>garden</b>, a <b>wall</b>, a <b>totem</b>, a <b>home</b> or a <b>hearth</b>. Then they go and fetch wood from the trees and stone from the rocks and bring it back, and you can watch it go up. Things wear out and get mended. Odd things lie far from camp, and whoever is curious goes looking: finding one is a thrill, and can set off an idea. Nobody tells them to. Wanting to is part of the brain they are born with, and it can change.</p>
+    <h4>TOWNS</h4><p>Every community has a fire at its heart, streets, and a lot for each building. They fetch wood and stone and put up houses, fields, a granary, a well, a meeting hall, a market, towers and walls. A <b>camp</b> becomes a <b>village</b>, a <b>town</b> and at last a <b>city</b>, and that takes a long time. Crowded places send a party out to settle somewhere new, joined by a road. If two cities stand close together, they go to <b>war</b>: fighters meet between them, some do not come home, and the beaten city falls back to a town. Tap any building to hear what it is for.</p>
     <h4>DRAMA</h4><p>Once enough prowlers have been brought down, an <b>alpha</b> may come: huge, unafraid of fire, and it goes after whoever hurt it. Hungry people from two camps at one bare grove shove each other off it, and feuds are remembered. Pairs stay together, and whoever is left feels it. Save a friend from dying and you are a hero. In <b>Shake things up</b> you can send storms, comets and a plague. Tap the ☆ on anyone to follow them: you get told when they are in trouble.</p>
     <h4>WEATHER AND BLESSINGS</h4><p>In <b>Powers</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
@@ -973,14 +1125,14 @@ $('body').onclick = e => {
   if (t.dataset.p) return openPage(t.dataset.p);
   if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (m) visit(m.p, m.id); }
   else if (t.dataset.dir) dirStart();
-  else if (t.dataset.village) { const v = villages[+t.dataset.village]; visit(v.p, 0); }
+  else if (t.dataset.town) { const town = w.towns.find(o => o.id === +t.dataset.town); if (town) { closePage(); setTool('look'); selId = 0; follow = false; goTo(town.p, clamp(Math.min(W_, H_) * 5, 1500, 3200)); renderCard(); } }
   else if (t.dataset.news) { const n = w.news[+t.dataset.news]; if (n) visit(n.p, n.id); }
   else if (t.dataset.evo) { const n = w.evo[+t.dataset.evo]; if (n) visit(n.p, n.id); }
   else if (t.dataset.shake) {
     const k = t.dataset.shake, here = cam.c.slice(); closePage(); fanfare(); buzz([20, 40, 20]);
     if (k === 'prey') { W.youSendPrey(w, here); toast('Two prowlers have come. Watch what they do.'); }
     else if (k === 'land') { W.youTurnLand(w); toast('The land has turned. A different berry is poison now.'); }
-    else if (k === 'plan') { const r = W.youPlan(w, here); toast(!r ? 'No camp close enough. Go near some people.' : r.already ? `They are already busy with a ${W.WORKS[r.work.kind].name}.` : `${esc(r.work.tribe)}’s camp starts on a ${W.WORKS[r.work.kind].name}.`); }
+    else if (k === 'plan') { const r = W.youPlan(w, here); toast(!r ? 'No town close enough. Go near one.' : r.already ? `They are already busy with a ${W.WORKS[r.work.kind].name}.` : `${esc(r.work.tribe)}’s camp starts on a ${W.WORKS[r.work.kind].name}.`); }
     else if (k === 'scatter') { W.youScatter(w, here); toast('Strange things have turned up all round here.'); }
     else if (k === 'alpha') toast(W.youSendAlpha(w, here) ? 'The alpha prowler has come. Watch what it does.' : 'There is already an alpha prowler out there.');
     else if (k === 'storm') { const n = W.youStorm(w, here); tone(120, 50, 1.4, 'sawtooth', 0.07); toast('A storm. Lightning, and the bushes fill up.'); }
@@ -1139,7 +1291,7 @@ async function boot() {
   if (fresh || !store.get('motesx.seen')) intro();
   else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); catchUp((Date.now() - (rec?.at || Date.now())) / 1000); }
   requestAnimationFrame(frame); countOpen();
-  if (location.hostname === 'localhost') window.__x = { personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, sel: id => { selId = id; renderCard(); } };
+  if (location.hostname === 'localhost') window.__x = { personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, newWorld, sel: id => { selId = id; renderCard(); } };
 }
 boot();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});

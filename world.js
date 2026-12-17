@@ -1,12 +1,14 @@
 // A small round world. Everything lives on the surface of a sphere: a position is a unit vector, a heading is a unit
 // vector lying flat on the ground. No screen code here, so the whole world can be run and tested on its own.
 import { NIN, NOUT, INSTINCT5, INSTINCT6, ACTS, USEI, USE_BASE, SENSES, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
+import { WORKS, FENCE, WALL_R, MAX_TOWNS, TIERS, basis, townOf, townAt, foundTown, findSite, planTowns, finishBuilding, startBuilding, wantNext, migrate, place, LOTS, lotFor, plotFits, seaGaps } from './town.js';
+export { WORKS, FENCE, WALL_R, TIERS, STEP, LOTS, place, townOf, townAt, count, nextStep, firm, plotFits, seaGaps, atWar, planWar, WAR_NEAR } from './town.js';
 
 export const DAY = 150, MAXP = 130, MAXH = 7, SEA = 0;
 const SIGHT = 0.16, REACH = 0.017, HEAR = 0.22;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; };
+export const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export function dist(a, b) {
   const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
@@ -27,7 +29,7 @@ export const height = (seed, p) => (fbm(p, seed, 1.5, 5) - 0.52) * 2.4;
 export const moisture = (seed, p) => fbm(p, seed + 90, 2.3, 3);
 
 // ---------- a world ----------
-function rng(w) { w.rs = (Math.imul(w.rs ^ (w.rs >>> 15), 2246822519) + 374761393) | 0; return ((w.rs ^ (w.rs >>> 13)) >>> 0) / 4294967296; }
+export function rng(w) { w.rs = (Math.imul(w.rs ^ (w.rs >>> 15), 2246822519) + 374761393) | 0; return ((w.rs ^ (w.rs >>> 13)) >>> 0) / 4294967296; }
 const randomPoint = r => { const z = r() * 2 - 1, a = r() * 6.2832, s = Math.sqrt(1 - z * z); return [Math.cos(a) * s, z, Math.sin(a) * s]; };
 export const tangent = (p, r) => { let v; do { v = [r() - 0.5, r() - 0.5, r() - 0.5]; const d = dot(v, p); v = [v[0] - p[0] * d, v[1] - p[1] * d, v[2] - p[2] * d]; } while (Math.hypot(...v) < 0.05); return norm(v); };
 export const isLand = (w, p) => height(w.seed, p) > SEA;
@@ -143,10 +145,10 @@ function impact(w, p) {
   w.fx.push({ k: 'boom', p: p.slice(), t: w.t });
   log(w, `☄️ A comet hit the ground${hurt ? ` and ${hurt} ${hurt === 1 ? 'was' : 'were'} hurt` : ''}. Everyone nearby is wide awake and thinking.`, p, 'drama', near && nd < 0.3 ? near.id : 0);
 }
-function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
+export function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
 
 export function createWorld(seed = (Math.random() * 1e9) | 0) {
-  const w = { seed, rs: seed | 1, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0, feuds: {}, slain: 0, works: [], rocks: [], finds: [], workAt: {}, findAt: 0 };
+  const w = { seed, rs: seed | 1, towns: [], townId: 0, works: [], workAt: {}, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0, feuds: {}, slain: 0, works: [], rocks: [], finds: [], workAt: {}, findAt: 0 };
   const r = () => rng(w);
   // which berries are good here is different on every planet, and nobody is born knowing
   const order = [0, 1, 2, 3].sort(() => r() - 0.5);
@@ -175,18 +177,22 @@ export function createWorld(seed = (Math.random() * 1e9) | 0) {
   }
   while (camps.length < 3) camps.push(nearbyLand(w, [1, 0, 0], 1));
   w.t = ((Math.atan2(camps[0][2], camps[0][0]) - 0.6) / 6.2832 * DAY + DAY * 2) % DAY;      // you arrive on a bright morning
-  for (const c of camps) {
+  for (const c of camps.slice()) {
     for (let k = 0; k < 9; k++) addBush(w, nearbyLand(w, c, 0.2), (r() * 4) | 0);
     const hue = r() * 360; let first = null;
     for (let k = 0; k < 18; k++) {
       const g = newGenome(r); g.hue = (hue + (r() - 0.5) * 40 + 360) % 360;
       if (!k) g.n = 7;                                                  // every band has one who is a bit sharper
-      const m = makePerson(w, g, nearbyLand(w, c, 0.12)); m.age = r() * DAY; m.home = c.slice(); m.tribe = first ? first.name : m.name; first = first || m;
+      const m = makePerson(w, g, nearbyLand(w, c, 0.08)); m.age = r() * DAY; m.home = c.slice(); m.tribe = first ? first.name : m.name; first = first || m;
     }
+    const town = foundTown(w, first.name, c, 0, hue); town.n = 18; camps[camps.indexOf(c)] = town.p.slice();
+    w.fires.push({ p: town.p.slice(), tribe: town.tribe, t: 1e12, town: town.id });
+    for (let i = 0; i < 2; i++) { const at = lotFor(w, town, 'home'); if (at) w.huts.push({ p: at.p, tribe: town.tribe, hue: town.hue, t: 0, town: town.id, lot: at.lot }); }
   }
   for (let k = 0; k < 3; k++) { let p; do p = randomPoint(r); while (!isLand(w, p) || camps.some(o => dist(o, p) < 0.5)); makeHunter(w, p); }
   w.camps = camps; w.rocks = seedRocks(w); w.finds = seedFinds(w); w.season = w.t + DAY * 5; census(w);
   log(w, 'The first people wake up.', camps[0], 'first');
+  rebuildSolids(w);
   return w;
 }
 
@@ -196,26 +202,18 @@ export const FINDS = [
   { key: 'bone', name: 'an enormous old bone', icon: '🦴', hue: 45 }, { key: 'feather', name: 'a feather of every colour', icon: '🪶', hue: 140 },
   { key: 'fossil', name: 'a stone with a spiral in it', icon: '🌀', hue: 215 }, { key: 'amber', name: 'a piece of golden amber', icon: '🟠', hue: 32 },
 ];
-export const WORKS = {
-  pump: { name: 'wind pump', icon: '💧', need: { wood: 3, stone: 2 }, does: 'Nearby land berries grow twice as fast and keep growing through drought.' },
-  garden: { name: 'garden', icon: '🌱', need: { wood: 2, stone: 1 }, does: 'A fenced plot of the best berries, and they grow back fast.' },
-  wall: { name: 'wall', icon: '🪵', need: { wood: 6, stone: 2 }, does: 'A fence round the camp. Prowlers keep away, and inside it is safe like under a roof.' },
-  totem: { name: 'totem', icon: '🗿', need: { wood: 2, stone: 3 }, does: 'A place to gather, where ideas come easier.' },
-  home: { name: 'home', icon: '🛖', need: { wood: 3, stone: 1 }, does: 'Somewhere to sleep out of the cold and the teeth.' },
-  hearth: { name: 'hearth', icon: '🔥', need: { wood: 2, stone: 2 }, does: 'A fire the whole camp gathers round, for days.' },
-};
 const localRng = seed => { let s = seed | 1; return () => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 374761393) | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; }; };
-// ---------- fences you cannot walk through: a ring of posts with one gate, and a totem you walk round ----------
-export const FENCE = { wall: { r: 0.046, n: 30, gate: 0.4 }, garden: { r: 0.028, n: 22, gate: 0.55 } };
-const TAU2 = Math.PI * 2;
-function basis(p) { const e1 = norm(cross(p, Math.abs(p[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return [e1, cross(p, e1)]; }
-const gateAt = o => ((o.hue || 0) / 360 * TAU2 + (o.p[0] * 7.3 + o.p[2] * 3.1)) % TAU2;
+// ---------- what you cannot walk through: town walls with four gates, and the buildings themselves ----------
+const TAU2 = Math.PI * 2, GATES = [0, TAU2 / 4, TAU2 / 2, TAU2 * 3 / 4];
 const angDiff = (a, b) => { const d = Math.abs(a - b) % TAU2; return d > Math.PI ? TAU2 - d : d; };
-// where the posts of a wall or garden fence stand (in order, with the gate left open)
-export function fencePosts(o) {
+// how much ground each thing takes up: half its width, and half how far back it goes from its front step
+const FOOT = { hall: [0.0155, 0.0048], store: [0.01, 0.0045], market: [0.0132, 0.0034], well: [0.0058, 0.003], tower: [0.0055, 0.0036], monument: [0.006, 0.0032], pump: [0.0072, 0.003] };
+const HOUSE = [0.0072, 0.0037];
+// where the stretches of a town wall stand (in order, with the gates left open)
+export function fencePosts(o, w) {
   const f = FENCE[o.kind]; if (!f) return [];
-  const [e1, e2] = basis(o.p), g = gateAt(o), out = [];
-  for (let i = 0; i < f.n; i++) { const a = i / f.n * TAU2; if (angDiff(a, g) < f.gate) continue; out.push({ a, p: norm([o.p[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * f.r, o.p[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * f.r, o.p[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * f.r]) }); }
+  const [e1, e2] = basis(o.p), out = [], wet = w && seaGaps(w, o);
+  for (let i = 0; i < f.n; i++) { const a = i / f.n * TAU2; if ((wet && wet[i]) || GATES.some(g => angDiff(a, g) < f.gate)) continue; out.push({ a, p: norm([0, 1, 2].map(k => o.p[k] + (e1[k] * Math.cos(a) + e2[k] * Math.sin(a)) * f.r)) }); }
   return out;
 }
 const ringPoint = (o, a) => norm([o.p[0] + (o.e1[0] * Math.cos(a) + o.e2[0] * Math.sin(a)) * o.r, o.p[1] + (o.e1[1] * Math.cos(a) + o.e2[1] * Math.sin(a)) * o.r, o.p[2] + (o.e1[2] * Math.cos(a) + o.e2[2] * Math.sin(a)) * o.r]);
@@ -223,36 +221,72 @@ const ringPoint = (o, a) => norm([o.p[0] + (o.e1[0] * Math.cos(a) + o.e2[0] * Ma
 function seeFences(w, m, x) {
   if (!w.solids || !w.solids.length) return;
   for (const o of w.solids) {
-    const d = dist(o.p, m.p); if (d > (o.disc ? 0.06 : o.r + 0.06)) continue;
-    if (o.disc) { sector(x, 39, m, o.p, clamp(1 - d / 0.05, 0, 1)); continue; }
+    const d = dist(o.p, m.p); if (d > o.r + 0.06) continue;
     const v = [m.p[0] - o.p[0], m.p[1] - o.p[1], m.p[2] - o.p[2]], a = (Math.atan2(dot(v, o.e2), dot(v, o.e1)) + TAU2) % TAU2, near = clamp(1 - Math.abs(d - o.r) / 0.05, 0, 1);
-    if (angDiff(a, o.g) >= o.gate) sector(x, 39, m, ringPoint(o, a), near);
-    sector(x, 42, m, ringPoint(o, o.g), near * 0.9);
+    const gate = GATES.reduce((best, g) => (angDiff(a, g) < angDiff(a, best) ? g : best), 0);
+    if (angDiff(a, gate) >= o.gate) sector(x, 39, m, ringPoint(o, a), near);
+    sector(x, 42, m, ringPoint(o, gate), near * 0.9);
   }
 }
 export function rebuildSolids(w) {
-  w.solids = [];
+  w.solids = []; w.walls = []; w.totems = []; w.pumps = []; w.wells = []; w.granary = new Map();
+  const things = [];
+  const block = (p, [hw, hd]) => { const [e, n] = basis(p); things.push({ p: norm([0, 1, 2].map(i => p[i] + n[i] * hd)), e, n, hw, hd }); };
+  const post = (p, disc) => things.push({ p, disc });
   for (const o of w.works) {
     if (!o.done || o.damaged) continue;
-    if (FENCE[o.kind]) { const [e1, e2] = basis(o.p); w.solids.push({ p: o.p, e1, e2, r: FENCE[o.kind].r, gate: FENCE[o.kind].gate, g: gateAt(o) }); }
-    else if (o.kind === 'totem' || o.kind === 'pump') w.solids.push({ p: o.p, r: 0, disc: 0.007 });
+    if (o.kind === 'wall') { const [e1, e2] = basis(o.p); w.solids.push({ p: o.p, e1, e2, r: FENCE.wall.r, gate: FENCE.wall.gate, wet: seaGaps(w, o) }); w.walls.push(o); continue; }
+    if (FOOT[o.kind]) block(o.p, FOOT[o.kind]);
+    if (o.kind === 'tower') w.walls.push(o);
+    else if (o.kind === 'hall' || o.kind === 'monument') w.totems.push(o);
+    else if (o.kind === 'pump') w.pumps.push(o);
+    else if (o.kind === 'well') w.wells.push(o);
+    else if (o.kind === 'store') { const town = w.towns.find(t => t.id === o.town); if (town) w.granary.set(town.tribe, { town, p: o.p }); }
   }
-  w.pumps = w.works.filter(o => o.kind === 'pump' && o.done && !o.damaged);
-  w.totems = w.works.filter(o => o.done && o.kind === 'totem'); w.walls = w.works.filter(o => o.done && o.kind === 'wall');
+  for (const h of w.huts) block(h.p, HOUSE);
+  for (const f of w.fires) if (f.town) post(f.p, 0.0045);
+  for (const r of w.rocks) if (r.n > 0) post(r.p, 0.0038);
+  for (const b of w.bushes) if (!b.sea && !b.garden) post(b.p, b.tree ? 0.0038 : 0.0028);
+  for (const o of w.stones) { const [e, n] = basis(o.p); for (let k = 0; k < o.n; k++) { const a = k / 8 * TAU2 + 0.4; post(norm([0, 1, 2].map(i => o.p[i] + e[i] * Math.cos(a) * 0.019 - n[i] * Math.sin(a) * 0.011)), 0.0032); } }
+  // filed under every small cell it can reach into, so a step only has to look in one
+  w.blocks = new Map();
+  for (const o of things) {
+    const lo = i => cell(o.p[i] - 0.017), hi = i => cell(o.p[i] + 0.017);
+    for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) for (let z = lo(2); z <= hi(2); z++) { const k = x + 128 * (y + 128 * z), list = w.blocks.get(k); if (list) list.push(o); else w.blocks.set(k, [o]); }
+  }
 }
-// somebody tried to step from p0 to q: a fence stops them (slide along it) unless they come through the gate
+const cell = v => ((v + 1.05) * 40) | 0;
+// pushed back out of whatever they walked into, and eased round the side of it rather than stuck against it
+function pushOut(o, p0, q) {
+  const dx = q[0] - o.p[0], dy = q[1] - o.p[1], dz = q[2] - o.p[2];
+  if (o.disc) {
+    const d = Math.hypot(dx, dy, dz); if (d >= o.disc) return q;
+    const k = o.disc / (d || 1e-6), side = cross(o.p, [dx, dy, dz]);
+    return norm([o.p[0] + dx * k + side[0] * 0.08, o.p[1] + dy * k + side[1] * 0.08, o.p[2] + dz * k + side[2] * 0.08]);
+  }
+  let x = dx * o.e[0] + dy * o.e[1] + dz * o.e[2], y = dx * o.n[0] + dy * o.n[1] + dz * o.n[2];
+  if (Math.abs(x) >= o.hw || Math.abs(y) >= o.hd) return q;
+  const x0 = dot(p0, o.e) - dot(o.p, o.e), y0 = dot(p0, o.n) - dot(o.p, o.n);
+  if (Math.abs(y0) >= o.hd) { y = Math.sign(y0) * o.hd; x += x >= 0 ? 0.0005 : -0.0005; }           // came at the front or back: ease toward the nearer corner
+  else if (Math.abs(x0) >= o.hw) x = Math.sign(x0) * o.hw;
+  else if (o.hw - Math.abs(x) < o.hd - Math.abs(y)) x = (x >= 0 ? 1 : -1) * o.hw; else y = (y >= 0 ? 1 : -1) * o.hd;      // it went up around them
+  return norm([0, 1, 2].map(i => o.p[i] + o.e[i] * x + o.n[i] * y));
+}
+// somebody tried to step from p0 to q: a town wall stops them (slide along it) unless they come through a gate, and solid things are solid
 export function stopAt(w, p0, q) {
-  if (!w.solids || !w.solids.length) return q;
-  for (const o of w.solids) {
-    const c = o.p, d1 = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]); if (d1 > 0.07) continue;
-    if (o.disc) { if (d1 < o.disc) { const k = o.disc / (d1 || 1e-6); return norm([c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k, c[2] + (q[2] - c[2]) * k]); } continue; }
+  for (const o of w.solids || []) {
+    const c = o.p; if (Math.abs(q[0] - c[0]) > 0.13 || Math.abs(q[1] - c[1]) > 0.13 || Math.abs(q[2] - c[2]) > 0.13) continue;
+    const d1 = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]);
     const d0 = Math.hypot(p0[0] - c[0], p0[1] - c[1], p0[2] - c[2]), edge = 0.0016;
-    if (Math.abs(d1 - o.r) > edge && (d0 - o.r) * (d1 - o.r) > 0) continue;               // not at the fence
+    if (Math.abs(d1 - o.r) > edge && (d0 - o.r) * (d1 - o.r) > 0) continue;               // not at the wall
     const v = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], a = Math.atan2(dot(v, o.e2), dot(v, o.e1));
-    if (angDiff((a + TAU2) % TAU2, o.g) < o.gate) continue;                                   // the gate
+    if (GATES.some(g => angDiff((a + TAU2) % TAU2, g) < o.gate)) continue;                   // one of the gates
+    if (o.wet[Math.round((a + TAU2) / TAU2 * o.wet.length) % o.wet.length]) continue;           // the wall stops at the shore
     const rt = d0 > o.r ? o.r + edge : o.r - edge, cs = Math.cos(a) * rt, sn = Math.sin(a) * rt;
     q = norm([c[0] + o.e1[0] * cs + o.e2[0] * sn, c[1] + o.e1[1] * cs + o.e2[1] * sn, c[2] + o.e1[2] * cs + o.e2[2] * sn]);
   }
+  const near = w.blocks && w.blocks.get(cell(q[0]) + 128 * (cell(q[1]) + 128 * cell(q[2])));
+  if (near) for (const o of near) q = pushOut(o, p0, q);
   return q;
 }
 
@@ -319,86 +353,25 @@ function findGoal(w, m, G) {
 }
 function deposit(w, m, o) {
   const mat = m.carry.wood ? 'wood' : 'stone'; if (o.have[mat] >= o.need[mat]) return;
-  o.have[mat]++; m.carry = null; m.act = 'build'; m.actT = w.t; m.busyT = w.t; m.built = (m.built || 0) + 1; reward(m.mind, 0.9);
+  o.have[mat] = Math.min(o.need[mat], o.have[mat] + (m.skills.has('hut') ? 2 : 1)); m.carry = null;      // a practised builder makes a load go twice as far
+  m.act = 'build'; m.actT = w.t; m.busyT = w.t; m.built = (m.built || 0) + 1; reward(m.mind, 0.9);
   if (!o.by.includes(m.id)) { o.by.push(m.id); if (o.by.length > 14) o.by.shift(); }
   if (o.have.wood >= o.need.wood && o.have.stone >= o.need.stone) finishWork(w, o, m);
 }
 function finishWork(w, o, m) {
-  o.done = true; o.t = w.t; const def = WORKS[o.kind], by = o.by.map(id => w.byId.get(id)).filter(Boolean), mended = !!o.built;
+  o.done = true; o.t = w.t; const by = o.by.map(id => w.byId.get(id)).filter(Boolean), mended = !!o.built;
   for (const b of by) { reward(b.mind, mended ? 0.4 : 0.8); b.act = 'happy'; b.actT = w.t; if (!mended) for (const c of by) if (c !== b) b.friends.set(c.id, clamp((b.friends.get(c.id) || 0) + 0.15, -1, 1)); }
   w.fx.push({ k: 'idea', p: o.p.slice(), t: w.t });
   if (mended) { o.damaged = false; rebuildSolids(w); return; }
   o.built = true; w.fx.push({ k: 'lift', p: o.p.slice(), t: w.t });
-  if (o.kind === 'garden') { const best = w.berry.indexOf(Math.max(...w.berry)); for (let k = 0; k < 5; k++) { const n0 = w.bushes.length; addBush(w, nearbyLand(w, o.p, 0.045), best); if (w.bushes.length > n0) w.bushes.at(-1).garden = true; } }
-  if (o.kind === 'home') { if (w.huts.length < 90) w.huts.push({ p: o.p.slice(), tribe: o.tribe, hue: m.mind.g.hue, t: w.t }); w.works = w.works.filter(x => x !== o); }
-  if (o.kind === 'hearth') { w.fires.push({ p: o.p.slice(), tribe: o.tribe, t: DAY * 3 }); w.works = w.works.filter(x => x !== o); }
-  const key = 'work:' + o.kind;
-  if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${def.icon} ${m.name} and ${Math.max(0, by.length - 1)} others finished the first ${def.name} on this world. ${def.does}`, o.p, 'first', 0); }
-  else if (o.kind !== 'home') log(w, `${def.icon} ${o.tribe}’s camp finished a ${def.name}.`, o.p, 'event', 0);
+  finishBuilding(w, o, m);
   rebuildSolids(w);
 }
-// A wall may surround a building, but its posts and gate need clearance.
-function clearSite(w, p, kind, hue = 0) {
-  if (!isLand(w, p)) return false;
-  const radius = k => FENCE[k]?.r ?? (k === 'hearth' ? 0.009 : 0.015);
-  // A wall goes round a camp that is already there: homes and fires stand inside it, so only other walls rule a site out.
-  if (kind === 'wall') {
-    if (w.works.some(o => o.kind === 'wall' && dist(p, o.p) < FENCE.wall.r * 2 + 0.008)) return false;
-    const posts = fencePosts({ kind, p, hue });
-    return posts.filter(post => isLand(w, post.p)).length >= posts.length * 0.85;
-  }
-  const overlaps = (q, other) => {
-    const d = dist(p, q), r = radius(kind);
-    if (other === 'wall') return Math.abs(d - FENCE.wall.r) < r * 0.6 + 0.003;           // anything else just keeps off the line of posts
-    return d < r + radius(other) + (FENCE[kind] || FENCE[other] ? 0.004 : 0);
-  };
-  if (w.works.some(o => overlaps(o.p, o.kind)) ||
-      w.huts.some(h => overlaps(h.p, 'home')) ||
-      w.fires.some(f => overlaps(f.p, 'hearth'))) return false;
-  return !FENCE[kind] || fencePosts({ kind, p, hue }).every(post => isLand(w, post.p));
-}
-
-function startWork(w, tribe, home, kind, who, why = '') {
-  let q = null;
-  const round = kind === 'wall' || kind === 'totem';                                       // a fence goes round the camp, a totem stands in the middle of it
-  const hue = [...tribe].reduce((a, ch) => a + ch.charCodeAt(0) * 37, 0) % 360;
-  for (let k = 0; k < 14 && !q; k++) {
-    const c = nearbyLand(w, home, round ? 0.03 : 0.16);
-    if (height(w.seed, c) > 0.02 && clearSite(w, c, kind, hue)) q = c;
-  }
-  if (!q) return null;
-  const def = WORKS[kind], o = { kind, p: q, tribe, hue, need: { ...def.need }, have: { wood: 0, stone: 0 }, by: [], done: false, t0: w.t };
-  w.works.push(o); w.workAt[tribe] = w.t;
-  if (!w.firsts['plan:' + kind]) { w.firsts['plan:' + kind] = w.t; log(w, `${def.icon} ${why} ${tribe}’s camp is building the first ${def.name} on this world. ${def.does}`, q, 'first', 0); }
-  else log(w, `${def.icon} ${why} ${tribe}’s camp is building a ${def.name}.`, q, 'event', 0);
-  return o;
-}
-// every few seconds: a camp that has enough hands and nothing in the works decides what it needs most
+// every few seconds: each town takes stock, and the weather gets at the walls
 function planWorks(w) {
-  // wind and weather wear things out: every so often a finished work loses a piece, and the camp mends it
-  for (const o of w.works) if (o.done && o.kind !== 'home' && o.kind !== 'hearth' && (o.wear = (o.wear || 0) + 5) > DAY * 3 * (0.7 + (o.p[0] * 977 % 1 + 1) % 1 * 0.6)) { o.wear = 0; const mat = o.need.wood >= o.need.stone ? 'wood' : 'stone'; o.have[mat] = Math.max(0, o.have[mat] - 1); o.done = false; o.damaged = true; }
-  const by = new Map();
-  for (const m of w.people) { if (!m.tribe) continue; let t = by.get(m.tribe); if (!t) by.set(m.tribe, t = { n: 0, home: m.home, who: [] }); t.n++; if (m.age > DAY * 0.6 && !m.asleep) t.who.push(m); }
-  w.works = w.works.filter(o => by.has(o.tribe) || w.t - (o.t || o.t0) < DAY * 6);
+  for (const o of w.works) if (o.done && o.kind === 'wall' && (o.wear = (o.wear || 0) + 5) > DAY * 5) { o.wear = 0; o.have.wood = Math.max(0, o.have.wood - 2); o.done = false; o.damaged = true; }
+  planTowns(w);
   rebuildSolids(w);
-  if (w.works.length >= 80) return;
-  for (const [tribe, t] of by) {
-    if (t.n < 5 || t.who.length < 3 || rng(w) > 0.25 || w.works.some(o => !o.done && o.tribe === tribe) || w.t - (w.workAt[tribe] ?? -1e9) < DAY * 0.7) continue;
-    const mine = w.works.filter(o => o.tribe === tribe), has = k => mine.filter(o => o.kind === k).length;
-    let food = 0; for (const b of w.bushes) if (!b.tree && b.n > 0 && w.berry[b.c] > 0 && dist(b.p, t.home) < 0.25 &&
-      (!b.sea || t.who.some(m => m.raft || has(m.mind.g, 'swim') || m.skills.has('raft')))) food += b.n;
-    const roofs = w.huts.filter(h => dist(h.p, t.home) < 0.14).length, fire = w.fires.some(f => dist(f.p, t.home) < 0.15);
-    // they only build what they have a reason to: a wall when prowlers are about, a garden when berries are short, and so on
-    const near = (h, r) => dist(h.p, t.home) < r, scary = w.hunters.filter(h => near(h, 0.35)), alpha = scary.some(h => h.alpha);
-    const opts = [
-      ['wall', has('wall') >= 1 || !scary.length ? 0 : 1 + scary.length * 1.5 + (alpha ? 4 : 0), alpha ? 'A great prowler keeps coming round.' : 'Prowlers keep coming near.'],
-      ['garden', has('garden') >= 2 || food >= 14 ? 0 : 3, 'Berries are running short.'],
-      ['home', roofs >= Math.min(6, Math.ceil(t.n / 3)) || w.huts.length >= 90 ? 0 : 2.6, 'Not enough roofs for everyone.'],
-      ['hearth', fire ? 0 : 2.2, 'No fire to gather round.'],
-      ['totem', has('totem') >= 1 || t.n < 8 ? 0 : 1, 'They want a place to gather and share ideas.']];
-    let roll = rng(w) * opts.reduce((a, o) => a + o[1], 0), pick = null; for (const o of opts) { if (o[1] > 0 && roll < o[1]) { pick = o; break; } roll -= o[1]; }
-    if (pick) startWork(w, tribe, t.home, pick[0], t.who[(rng(w) * t.who.length) | 0], pick[2]);
-  }
 }
 
 // ---------- looking around ----------
@@ -449,7 +422,9 @@ function move(w, m, d, swims) {
   m.p = q; const k = dot(m.h, q); m.h = norm([m.h[0] - q[0] * k, m.h[1] - q[1] * k, m.h[2] - q[2] * k]);
   return true;
 }
-export const light = (w, p) => dot(p, sunDir(w));
+// how light it is somewhere: the sun reaches well round the back of the world, so nights are short (about a fifth of a day)
+export const lightAt = (p, sun) => (p[0] * sun[0] + p[2] * sun[2]) / (Math.hypot(p[0], p[2]) * Math.hypot(sun[0], sun[2]) + 1e-6) * 0.95 + 0.75;
+export const light = (w, p) => lightAt(p, sunDir(w));
 export const sunDir = w => { const a = w.t / DAY * 6.2832; return [Math.cos(a), 0.25, Math.sin(a)].map(v => v / 1.0308); };
 
 // ---------- speaking ----------
@@ -543,19 +518,12 @@ export function youPlague(w, p) {
 }
 // you can start a camp on a project, and scatter strange things for them to find
 export function youPlan(w, p) {
-  let near = null, nd = 0.6; for (const m of w.people) { const d = dist(m.p, p); if (m.tribe && d < nd) { near = m; nd = d; } }
-  if (!near) return null;
-  const mine = w.works.filter(o => o.tribe === near.tribe && !o.done); if (mine.length) return { work: mine[0], already: true };
-  // Completed homes and hearths move out of the project list.
-  const counts = { home: 0, hearth: 0 };
-  for (const hut of w.huts) if (hut.tribe === near.tribe) counts.home++;
-  for (const fire of w.fires) if (fire.tribe === near.tribe) counts.hearth++;
-  for (const o of w.works) {
-    if (o.tribe === near.tribe) counts[o.kind] = (counts[o.kind] || 0) + 1;
-  }
-  const kinds = Object.keys(WORKS).filter(k => k !== 'pump').sort((a, b) => (counts[a] || 0) - (counts[b] || 0));
-  for (const k of kinds) { const o = startWork(w, near.tribe, near.home, k, near, 'You asked.'); if (o) return { work: o, already: false }; }
-  return null;
+  const town = w.towns.filter(t => t.n > 0 && dist(t.p, p) < 0.6).sort((a, b) => dist(a.p, p) - dist(b.p, p))[0];
+  if (!town) return null;
+  const busy = w.works.find(o => o.town === town.id && !o.done); if (busy) return { work: busy, already: true };
+  const work = startBuilding(w, town, wantNext(w, town), 'You asked.'); if (!work) return null;
+  log(w, `${WORKS[work.kind].icon} You asked, and ${town.tribe}’s people are building a ${WORKS[work.kind].name}.`, work.p, 'event', 0);
+  return { work, already: false };
 }
 export function youScatter(w, p) {
   let n = 0; for (let k = 0; k < 6; k++) { const q = nearbyLand(w, p, 0.5); w.finds.push({ p: q, kind: (rng(w) * FINDS.length) | 0 }); n++; }
@@ -735,8 +703,8 @@ function driveChoices(w, m, s, G) {
   if (!m.carry && tree) add('wood', '🪵', 'Pick up wood', tree);
   if (!m.carry && rock) add('stone', '🪨', 'Pick up stone', rock);
   if (!m.carry && food && !food.sea && !food.yours && food.n > 0 && sk.has('farm') && w.bushes.length < 700) add('seed', '🌱', 'Take a seed', food);
-  if (m.carry?.wood && sk.has('fire') && !w.fires.some(f => dist(f.p, m.p) < 0.1) && clearSite(w, m.p, 'hearth')) add('fire', '🔥', 'Light a fire');
-  if (m.carry?.wood && sk.has('hut') && w.huts.length < 90 && clearSite(w, m.p, 'home')) add('hut', '🛖', 'Build a home');
+  const larder = w.granary?.get(m.tribe); if (larder && larder.town.food >= 1 && m.e < 0.9 && dist(larder.p, m.p) < 0.03) add('larder', '🧺', 'Eat from the granary', larder);
+  if (m.carry?.wood && sk.has('fire') && isLand(w, m.p) && !townAt(w, m.p, 0.16) && !w.fires.some(f => dist(f.p, m.p) < 0.1)) add('fire', '🔥', 'Light a fire');
   if (m.carry?.seed !== undefined && isLand(w, m.p) && w.bushes.length < 700) add('plant', '🌱', 'Plant it');
   if (food && sk.has('basket') && m.stash < 3 && food.n > 0) add('store', '🧺', 'Save for later', food);
   if (mouth && m.e > 0.3) add('share', '🤝', `Feed ${mouth.name}`, mouth);
@@ -758,7 +726,7 @@ function driveDo(w, m, G, s, c, drv) {
   else if (k === 'seed') { c.thing.n--; m.carry = { seed: c.thing.c }; m.act = 'pick'; m.actT = w.t; say('A berry to plant.'); }
   else if (k === 'give') { deposit(w, m, c.thing); say(c.thing.done ? 'Finished!' : `${c.thing.have.wood}/${c.thing.need.wood} wood, ${c.thing.have.stone}/${c.thing.need.stone} stone.`); }
   else if (k === 'fire') { w.fires.push({ p: m.p.slice(), t: DAY * 0.5, tribe: m.tribe }); m.carry = null; m.act = 'build'; m.actT = w.t; m.litAt = w.t; watchAndCopy(w, m, 'fire', G); say('A fire.'); }
-  else if (k === 'hut') { w.huts.push({ p: m.p.slice(), tribe: m.tribe, hue: m.mind.g.hue, t: w.t }); m.carry = null; m.act = 'build'; m.actT = w.t; watchAndCopy(w, m, 'hut', G); say('A home.'); }
+  else if (k === 'larder') { c.thing.town.food--; m.e = clamp(m.e + 0.3, 0, 1); m.act = 'eat'; m.actT = w.t; say('From the town’s own store.'); }
   else if (k === 'plant') { addBush(w, m.p, m.carry.seed); m.carry = null; m.act = 'build'; m.actT = w.t; watchAndCopy(w, m, 'farm', G); say('Planted.'); }
   else if (k === 'drop') { m.carry = null; say('Put down.'); }
   else if (k === 'share') { m.e -= 0.12; c.thing.e = clamp(c.thing.e + 0.12, 0, 1); m.act = 'share'; m.actT = w.t; c.thing.friends.set(m.id, clamp((c.thing.friends.get(m.id) || 0) + 0.3, -1, 1)); reward(c.thing.mind, 0.5); say(`Shared a meal with ${c.thing.name}.`); }
@@ -789,7 +757,11 @@ function driveBody(w, m, dt, G, s, swims) {
       m.v = power * 0.036 * g.speed * (has(g, 'wings') ? 1.3 : 1) * (m.wet ? (swims ? 0.85 : 0.45) : 1);
       const d = m.v * dt, q = norm([m.p[0] + m.h[0] * d, m.p[1] + m.h[1] * d, m.p[2] + m.h[2] * d]);
       if (!swims && !m.wet && height(w.seed, q) <= SEA - 0.02) { m.v = 0; drv.to = null; drv.msg = 'They cannot swim.'; drv.msgAt = w.t; }
-      else { move(w, m, d, swims); m.walk += d * 700; m.e -= d * 0.1 * g.speed; }
+      else {
+        const was = m.p; move(w, m, d, swims); m.walk += d * 700; m.e -= d * 0.1 * g.speed;
+        drv.stuck = drv.to && dist(was, drv.to) - dist(m.p, drv.to) < d * 0.2 ? (drv.stuck || 0) + 1 : 0;
+        if (drv.stuck > 30) { drv.to = null; drv.stuck = 0; }                    // something solid is in the way
+      }
     }
   }
   drv.can = driveChoices(w, m, s, G);
@@ -821,7 +793,7 @@ function nearbyRefuge(w, m, hunter, reach) {
 
 function senses(w, m, G) {
   const x = m.mind.in, g = m.mind.g; x.fill(0);
-  const night = clamp(-light(w, m.p) * 3 + 0.2, 0, 1), dim = has(g, 'night') ? 0 : night;
+  const night = clamp(-light(w, m.p) * 6 + 0.2, 0, 1), dim = has(g, 'night') ? 0 : night;
   x[0] = 1; x[13] = clamp(1 - m.e, 0, 1);
   let food = null, fd = 1e9;
   const see = SIGHT * (m.asleep ? 0.4 : 1) * (1 - 0.4 * dim) * (has(g, 'far') ? 1.55 : 1);
@@ -867,7 +839,7 @@ function senses(w, m, G) {
   m.refuge = refuge ? (danger ? 'escape' : 'warm') : null;
   if (refuge) hearth = refuge;
   const distanceHome = dist(hearth, m.p);
-  if (refuge || distanceHome > 0.05) {
+  if (refuge || distanceHome > 0.075) {
     const [forward, side] = bearing(m, hearth);
     const pull = refuge ? 1.2 : clamp(distanceHome * 3 + night * 0.6, 0, 1.2);
     x[16] = side * pull;
@@ -895,6 +867,8 @@ function senses(w, m, G) {
       m.job = { t: w.t, k: gl.work.kind, mat: gl.mat, carry: gl.carry };
     }
   } else if (m.goal) m.goal = null;
+  const larder = m.e < 0.4 && !m.asleep && w.granary?.get(m.tribe);
+  if (larder && larder.town.food >= 1) { const d = dist(larder.p, m.p); if (d > 0.012 && d < 0.3) sector(x, 30, m, larder.p, 0.9); }
   m.seekingWood = false;
   if (chilled && !refuge && !danger && !m.goal && !m.carry && m.e > 0.35 && m.skills.has('fire')) {
     let tree = null, nearest = see;
@@ -944,28 +918,30 @@ function eat(w, m, b, G) {
 // ---------- families: children stay close, then the grown ones go and start camps of their own ----------
 function leaveHome(w, m, G, r) {
   if (!m.pa) return;
-  let crowd = 0; around(G.people, m.home, 0.2, () => crowd++);
-  if (r() > (crowd >= 16 ? 0.4 : 0.04)) return;
-  const was = m.tribe, size = w.tribeSize || {}, tribes = Object.keys(size).filter(k => size[k] >= 3);
-  let q = null, to = null, band = [m];
-  around(G.people, m.p, 0.25, o => { if (o !== m && o.pa === m.pa && band.length < 4 && o.age > DAY * 0.4) band.push(o); });
-  if (tribes.length < 9) {                                                  // room for one more camp: go and found it
-    for (let k = 0; k < 12 && !q; k++) {
-      const c = nearbyLand(w, m.home, 0.9 + r() * 0.6);
-      if (height(w.seed, c) < 0.02 || dist(c, m.home) < 0.22 || w.camps.some(o => dist(o, c) < 0.25) || w.people.some((o, i) => i % 7 === 0 && dist(o.home, c) < 0.22)) continue;
-      q = c;
+  const was = m.tribe, size = w.tribeSize || {}, crowd = size[was] || 0;
+  if (r() > (crowd >= 20 ? 0.5 : 0.05)) return;
+  const town = townOf(w, was), band = [m];
+  around(G.people, m.p, 0.3, o => { if (o !== m && o.tribe === was && band.length < 8 && o.age > DAY * 0.4 && o.age < DAY * 3) band.push(o); });
+  const living = w.towns.filter(t => size[t.tribe] > 0).length;
+  if (town && town.tier >= 1 && w.t - (town.sentAt ?? town.tierAt) > DAY * 6 && crowd >= 16 && band.length >= 3 && living < MAX_TOWNS && !townOf(w, m.name)) {
+    const ruin = w.towns.find(t => !size[t.tribe] && dist(t.p, town.p) < 0.9);
+    const site = ruin ? ruin.p : findSite(w, town.p);
+    if (site) {
+      const next = ruin || foundTown(w, m.name, site, town.id, m.mind.g.hue); next.n = band.length;
+      if (ruin) { ruin.tribe = m.name; ruin.hue = Math.round(m.mind.g.hue); for (const o of w.works) if (o.town === ruin.id) o.tribe = m.name; }
+      for (const o of band) { o.home = next.p.slice(); o.tribe = m.name; o.grown = true; }
+      size[m.name] = band.length; size[was] = crowd - band.length; town.sentAt = w.t;
+      const first = !w.firsts.split; if (first || w.t - w.splitAt > DAY) {
+        w.firsts.split = w.firsts.split || w.t; w.splitAt = w.t;
+        log(w, `🧭 ${m.name} and ${band.length - 1} others set out from ${was}’s ${TIERS[town.tier].toLowerCase()} to found a new one.`, next.p, first ? 'first' : 'event', m.id);
+      }
+      return;
     }
   }
-  if (!q) {                                                                 // enough camps already: join a small one, and bring what you know
-    const small = w.people.filter((o, i) => o.tribe !== was && size[o.tribe] < 12 && i % 3 === 0 && dist(o.home, m.home) < 1.4);
-    to = small[(r() * small.length) | 0]; if (!to) return; q = to.home;
-  }
-  for (const o of band) { o.home = q.slice(); o.tribe = to ? to.tribe : m.name; o.grown = true; }
-  if (to) return;
-  if (!w.firsts.split || w.t - w.splitAt > DAY * 3) {
-    const first = !w.firsts.split; w.firsts.split = w.firsts.split || w.t; w.splitAt = w.t;
-    log(w, `${m.name}${band.length > 1 ? ` and ${band.length - 1} other${band.length > 2 ? 's' : ''}` : ''} grew up and left ${was ? was + '’s' : 'the'} camp to start a home of their own.`, m.p, first ? 'evo' : 'event', m.id);
-  }
+  // too few to set out alone: sometimes one moves to a smaller place and takes what they know with them
+  const small = w.towns.filter(t => t.tribe !== was && size[t.tribe] > 0 && size[t.tribe] < 8 && dist(t.p, m.home) < 1.2);
+  const to = small[(r() * small.length) | 0]; if (!to || crowd < 10) return;
+  m.home = to.p.slice(); m.tribe = to.tribe; m.grown = true;
 }
 
 // ---------- tools: knowing how is one thing, reaching for it at the right moment is the network's job ----------
@@ -1009,12 +985,12 @@ function toolUse(w, m, s, G, dt, r) {
   } else if (s.night > 0.55 && sk.has('lantern') && !s.fire) {
     used = true;
     if (now - (m.lanT || -99) > 5 && w.lanterns.length < 40) { m.lanT = now; w.lanterns.push({ p: m.p.slice(), t: now, hue: m.mind.g.hue }); m.act = 'build'; m.actT = now; watchAndCopy(w, m, 'lantern', G); win(m, 'lantern', 0.2, [15], w); }
-  } else if (s.night < 0.5 && sk.has('stones') && !m.wet) {
+  } else if (s.night < 0.5 && sk.has('stones') && !m.wet && !townAt(w, m.p, WALL_R + 0.03)) {      // the circles stand out in the country
     let ring = w.stones.find(o => dist(o.p, m.p) < 0.1);
-    if (!ring && w.stones.length < 6 && !w.stones.some(o => dist(o.p, m.p) < 0.5)) { w.stones.push(ring = { p: m.p.slice(), n: 0, name: m.name }); if (w.stones.length === 1) log(w, `${m.name} stood a great stone on its end. Others are coming to help.`, m.p, 'evo', m.id); }
+    if (!ring && w.stones.length < 6 && !w.stones.some(o => dist(o.p, m.p) < 0.5) && plotFits(w, m.p, 'hearth') && plotFits(w, m.p, 'farm')) { w.stones.push(ring = { p: m.p.slice(), n: 0, name: m.name }); if (w.stones.length === 1) log(w, `${m.name} stood a great stone on its end. Others are coming to help.`, m.p, 'evo', m.id); }
     if (ring && ring.n < 8) {
       used = true;
-      if (now - (m.stoneT || -99) > 3) { m.stoneT = now; ring.n++; m.act = 'build'; m.actT = now; watchAndCopy(w, m, 'stones', G); win(m, 'stones', 0.15, [5], w); if (ring.n === 8) log(w, `${ring.name}'s circle of standing stones is finished.`, ring.p, w.stones.filter(o => o.n >= 8).length > 1 ? 'event' : 'evo'); }
+      if (now - (m.stoneT || -99) > 3 && now - (ring.t || -99) > 3) { m.stoneT = ring.t = now; ring.n++; m.act = 'build'; m.actT = now; watchAndCopy(w, m, 'stones', G); win(m, 'stones', 0.15, [5], w); if (ring.n === 8) log(w, `${ring.name}'s circle of standing stones is finished.`, ring.p, w.stones.filter(o => o.n >= 8).length > 1 ? 'event' : 'evo'); }
     }
   }
   // reaching for a tool with nothing to use it on wears them out
@@ -1028,16 +1004,60 @@ function toolUse(w, m, s, G, dt, r) {
   }
 }
 
+// getting somewhere past a town wall means going by a gate: out of your own first, then in at theirs
+function byGate(w, from, to) {
+  for (const o of w.solids) {
+    const inside = dist(from, o.p) < o.r, going = dist(to, o.p) < o.r;
+    if (inside === going) continue;
+    const end = inside ? to : from, v = [end[0] - o.p[0], end[1] - o.p[1], end[2] - o.p[2]];
+    const a = Math.round(Math.atan2(dot(v, o.e2), dot(v, o.e1)) / (TAU2 / 4)) * (TAU2 / 4);          // the gate on that side
+    const at = r => norm([0, 1, 2].map(i => o.p[i] + (o.e1[i] * Math.cos(a) + o.e2[i] * Math.sin(a)) * r));
+    const gate = at(o.r), aim = at(inside ? o.r + 0.03 : o.r - 0.03);
+    return dist(from, gate) < 0.03 ? aim : at(inside ? o.r - 0.012 : o.r + 0.012);
+  }
+  return to;
+}
+// fighters march to the ground between the two cities, fight whoever they meet there, and walk home after
+function warStep(w, dt, G) {
+  const war = w.war;
+  for (const id in war.army) {
+    const m = w.byId.get(+id); if (!m || m.hp <= 0 || m.held > w.t || w.drive?.id === m.id) continue;
+    const side = war.army[id], home = w.towns.find(t => t.id === side); if (!home) continue;
+    m.asleep = false; m.e = Math.max(m.e, 0.45);                              // marching rations
+    let to = war.over ? home.p : war.field, foe = null, fd = 0.12;
+    if (!war.over) around(G.people, m.p, fd, (o, d) => { const s = war.army[o.id]; if (s && s !== side && o.hp > 0 && d < fd) { foe = o; fd = d; } });
+    if (foe) to = foe.p;
+    if (war.over && dist(m.p, home.p) < WALL_R * 0.6) continue;
+    if (dist(m.p, to) > 0.016) {
+      const aim = byGate(w, m.p, to), v = [aim[0] - m.p[0], aim[1] - m.p[1], aim[2] - m.p[2]], k = dot(v, m.p);
+      const h = norm([v[0] - m.p[0] * k, v[1] - m.p[1] * k, v[2] - m.p[2] * k]), mix = Math.min(1, dt * 5);
+      m.h = norm([0, 1, 2].map(i => m.h[i] * (1 - mix) + h[i] * mix));
+      move(w, m, dt * 0.024, has(m.mind.g, 'swim')); m.walk += dt * 12;
+    }
+    if (foe && fd < 0.028 && w.t - (m.blowT || -9) > 1.6) {
+      m.blowT = w.t; m.act = 'hit'; m.actT = w.t; m.foe = foe.id; m.foeAt = w.t;
+      foe.hp -= (0.035 + rng(w) * 0.035) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1);
+      foe.act = 'hurt'; foe.actT = w.t; foe.cause = 'the war'; reward(foe.mind, -0.25);
+      w.fx.push({ k: 'clash', p: foe.p.slice(), t: w.t });
+      if (foe.hp <= 0) { war.lost[war.army[foe.id]]++; reward(m.mind, 0.3); }
+    }
+  }
+}
+// room for a baby: a small place may always grow (up to a point), a big one has to send people out first
+function roomFor(w, m) {
+  const size = w.tribeSize?.[m.tribe] || 0;
+  return size < 20 ? w.people.length < MAXP + 30 : size < 44 && w.people.length < MAXP;
+}
 function liveOne(w, m, dt, G) {
   const r = () => rng(w);
   m.age += dt;
   if (m.held > w.t) { m.v = 0; return; }                                         // in your hand
   if (!m.grown && m.age > DAY * 0.7) { m.grown = true; leaveHome(w, m, G, r); }
-  m.roof = (w.huts.length > 0 && w.huts.some(h => dist(h.p, m.p) < 0.035)) || (w.walls && w.walls.some(o => dist(o.p, m.p) < 0.05));          // a roof (or a wall) keeps off the cold and the teeth
+  m.roof = (w.huts.length > 0 && w.huts.some(h => dist(h.p, m.p) < 0.035)) || (w.walls && w.walls.some(o => dist(o.p, m.p) < (o.kind === 'wall' ? WALL_R : 0.035)));          // a roof (or a wall) keeps off the cold and the teeth
   if (m.sick) {                                                                      // a fever: it wears them down and passes to whoever is close
     if (m.sick > w.t) {
       m.hp -= dt * 0.012; m.cause = 'a sickness'; m.e -= dt / DAY * 0.12;
-      if (w.plague && r() < dt * 0.12) around(G.people, m.p, 0.03, o => { if (o !== m && !(o.sick > w.t) && !(o.immune > w.t) && r() < (o.roof ? 0.4 : 1)) fall(w, o); });
+      if (w.plague && w.t - w.plague.t < DAY * 1.6 && r() < dt * 0.1) { /* an outbreak burns itself out */ let caught = 0; around(G.people, m.p, 0.028, o => { if (caught < 2 && o !== m && !(o.sick > w.t) && !(o.immune > w.t) && r() < (o.roof ? 0.4 : 1) && fall(w, o)) caught++; }); }
     } else { m.sick = 0; m.immune = w.t + DAY * 3; if (w.plague) w.plague.well = (w.plague.well || 0) + 1; }
   }
   const s = senses(w, m, G), out = think(m.mind, r);
@@ -1120,15 +1140,11 @@ function liveOne(w, m, dt, G) {
   if (m.carry?.wood && !reservedWood && !m.asleep && !driven) {
     if ((s.night > 0.5 || m.cold) && !m.skills.has('fire') && r() < dt * 0.004 * bright) discover(w, m, 'fire');
     if (!m.skills.has('hut') && r() < dt * 0.0016 * bright) discover(w, m, 'hut');
-    if ((s.night > 0.45 || m.cold || s.hunter) && m.skills.has('fire') && !w.fires.some(f => dist(f.p, m.p) < 0.1) && clearSite(w, m.p, 'hearth')) { w.fires.push({ p: m.p.slice(), t: DAY * 0.5 }); m.carry = null; m.act = 'build'; m.actT = w.t; m.litAt = w.t; reward(m.mind, 0.6); watchAndCopy(w, m, 'fire', G); }
-    else if (m.skills.has('hut') && dist(m.home, m.p) < 0.09 && w.huts.filter(h => dist(h.p, m.home) < 0.14).length < 6 && w.huts.length < 90 && clearSite(w, m.p, 'home')) {
-      w.huts.push({ p: m.p.slice(), hue: m.mind.g.hue, t: w.t }); m.carry = null; m.act = 'build'; m.actT = w.t; reward(m.mind, 0.7); watchAndCopy(w, m, 'hut', G);
-      if (w.huts.length === 1) log(w, `${m.name} put up the first home on this world.`, m.p, 'first');
-    }
+    if ((s.night > 0.45 || m.cold || s.hunter) && m.skills.has('fire') && !townAt(w, m.p, 0.16) && !w.fires.some(f => dist(f.p, m.p) < 0.1) && isLand(w, m.p)) { w.fires.push({ p: m.p.slice(), t: DAY * 0.5 }); m.carry = null; m.act = 'build'; m.actT = w.t; m.litAt = w.t; reward(m.mind, 0.6); watchAndCopy(w, m, 'fire', G); }
   }
   if (!m.skills.has('farm') && s.food && !s.food.sea && w.berry[s.food.c] > 0 && m.age > DAY && r() < dt * 0.0012 * bright) discover(w, m, 'farm');
   // a garden only holds so much: a seed with no room is simply eaten
-  if (!m.asleep && !driven && m.carry?.seed !== undefined && dist(m.home, m.p) < 0.1 &&
+  if (!m.asleep && !driven && m.carry?.seed !== undefined && dist(m.home, m.p) < 0.22 && !townAt(w, m.p) &&      // never in the streets
       r() < dt * 0.3 && isLand(w, m.p)) {
     if (w.bushes.length >= 700 || w.bushes.filter(b => !b.sea && dist(b.p, m.p) < 0.07).length >= 8) {
       m.e = clamp(m.e + 0.1, 0, 1);
@@ -1139,10 +1155,13 @@ function liveOne(w, m, dt, G) {
     }
     m.carry = null;
   }
-  // a home drifts to where life is good
-  if (m.act === 'eat' && w.t === m.actT && !w.huts.some(h => dist(h.p, m.home) < 0.1)) { m.home = norm([m.home[0] * 0.9 + m.p[0] * 0.1, m.home[1] * 0.9 + m.p[1] * 0.1, m.home[2] * 0.9 + m.p[2] * 0.1]); }
+  // the town's own store, when the day has gone badly
+  if (!driven && !m.asleep && m.e < 0.45 && w.t - m.actT > 1) {
+    const larder = w.granary?.get(m.tribe);
+    if (larder && larder.town.food >= 1 && dist(larder.p, m.p) < 0.024) { larder.town.food--; m.e = clamp(m.e + 0.3, 0, 1); m.act = 'eat'; m.actT = w.t; }
+  }
   // love
-  if (s.mate && !m.asleep && !s.mate.asleep && m.id < s.mate.id && w.people.length < MAXP && courted(w, m, s.mate, r(), dt)) {
+  if (s.mate && !m.asleep && !s.mate.asleep && m.id < s.mate.id && roomFor(w, m) && courted(w, m, s.mate, r(), dt)) {
     const o = s.mate; m.e -= 0.26; o.e -= 0.26; m.bred = o.bred = w.t; m.act = o.act = 'love'; m.actT = o.actT = w.t;
     m.friends.set(o.id, 1); o.friends.set(m.id, 1); reward(m.mind, 0.6); reward(o.mind, 0.6);
     const free = (x, y) => !x.pair || x.pair === y.id || !w.byId.has(x.pair);         // a pair keeps to each other while both live
@@ -1151,14 +1170,14 @@ function liveOne(w, m, dt, G) {
       if (!w.firsts.pair) { w.firsts.pair = w.t; log(w, `💞 ${m.name} and ${o.name} are the first pair on this world.`, m.p, 'first', m.id); }
       else if (m.fav || o.fav) log(w, `★ ${(m.fav ? m : o).name} has found a partner: ${(m.fav ? o : m).name}.`, m.p, 'fav', (m.fav ? m : o).id);
     }
-    const kid = makePerson(w, breed(m.mind.g, o.mind.g, r), m.p, [m, o]); kid.e = 0.55; w.born++;
+    const kid = makePerson(w, breed(m.mind.g, o.mind.g, r), m.p, [m, o]); kid.e = 0.55; w.born++; if (w.tribeSize) w.tribeSize[kid.tribe] = (w.tribeSize[kid.tribe] || 0) + 1;
     if (m.fav || o.fav) log(w, `★ ${(m.fav ? m : o).name} has a baby: ${kid.name}.`, m.p, 'fav', (m.fav ? m : o).id);
     if (kid.gen > (w.deepest || 1)) { w.deepest = kid.gen; if (kid.gen % 3 === 0) log(w, `${kid.name} is born, the first of generation ${kid.gen}.`, kid.p, 'event'); }
     for (const sk in SKILLS) if ((m.skills.has(sk) || o.skills.has(sk)) && fits(w, kid.mind.g, sk) && r() < 0.7) kid.skills.add(sk);
     newborn(w, kid);
   }
   if (m.e <= 0) { m.hp -= dt * 0.05; m.e = 0; m.cause = 'hunger'; }
-  else if (!m.asleep && m.hp > 0 && m.hp < 1 && !(m.sick > w.t) && !(m.wet && !swims)) m.hp = Math.min(1, m.hp + dt * 0.006);
+  else if (!m.asleep && m.hp > 0 && m.hp < 1 && !(m.sick > w.t) && !(m.wet && !swims)) m.hp = Math.min(1, m.hp + dt * (w.wells?.some(o => dist(o.p, m.p) < 0.06) ? 0.018 : 0.006));
   if (m.age > m.life) { m.hp = 0; m.cause = 'old age'; }
 }
 
@@ -1175,7 +1194,7 @@ function liveHunter(w, h, dt, G) {
   }
   let fire = null; for (const f of w.fires) if (dist(f.p, h.p) < 0.1) fire = f;
   for (const f of w.lanterns) if (dist(f.p, h.p) < 0.13) fire = f;
-  if (w.walls) for (const o of w.walls) if (dist(o.p, h.p) < 0.1) fire = o;
+  if (w.walls) for (const o of w.walls) if (dist(o.p, h.p) < (o.kind === 'wall' ? WALL_R + 0.03 : 0.1)) fire = o;
   const hungry = h.e < 0.6 * cap || grudged;
   if (fire && h.bold < 0.9) { const [f, s] = bearing(h, fire.p); turn(h, (s > 0 ? -1 : 1) * dt * 5 * (f > -0.3 ? 1 : 0.2)); }
   else if (prey && hungry) { const [f, s] = bearing(h, prey.p); turn(h, clamp(Math.atan2(s, f), -1, 1) * dt * 3); }
@@ -1212,11 +1231,13 @@ export function step(w, dt) {
   const G = { people: grid(w.people), hunters: grid(w.hunters), bushes: grid(w.bushes), drops: grid(w.drops), rocks: grid(w.rocks), finds: grid(w.finds) };
   for (let i = 0, n = w.people.length; i < n; i++) liveOne(w, w.people[i], dt, G);
   for (let i = 0, n = w.hunters.length; i < n; i++) liveHunter(w, w.hunters[i], dt, G);
+  if (w.war) warStep(w, dt, G);
   // nobody stands inside anybody else
-  for (const m of w.people) around(G.people, m.p, 0.012, (o, d) => {
+  for (const m of w.people) if (!(m.held > w.t) && (w.tick + m.id) % 10 === 0) m.p = stopAt(w, m.p, m.p);
+  for (const m of w.people) around(G.people, m.p, 0.013, (o, d) => {
     if (o === m || m.held > w.t) return;
     const v = [m.p[0] - o.p[0], m.p[1] - o.p[1], m.p[2] - o.p[2]], n = Math.hypot(v[0], v[1], v[2]);
-    const dir = n > 1e-6 ? v.map(a => a / n) : m.id < o.id ? m.h : o.h, push = (0.012 - d) * Math.min(1, dt * 9) * 0.5;
+    const dir = n > 1e-6 ? v.map(a => a / n) : m.id < o.id ? m.h : o.h, push = (0.013 - d) * Math.min(1, dt * 9) * 0.5;
     const q = [m.p[0] + dir[0] * push, m.p[1] + dir[1] * push, m.p[2] + dir[2] * push], l = Math.hypot(q[0], q[1], q[2]);
     q[0] /= l; q[1] /= l; q[2] /= l;
     if (!has(m.mind.g, 'swim') && !m.raft && !isLand(w, q)) return;
@@ -1392,11 +1413,10 @@ export function villagePower(w, key, power) {
     for (const m of people) if (m.tribe) camps.set(m.tribe, (camps.get(m.tribe) || 0) + 1);
     const tribe = [...camps].sort((a,b) => b[1] - a[1])[0]?.[0];
     if (!tribe) return { error: 'This village needs a settled camp first.' };
-    const existing = w.works.find(o => o.tribe === tribe && o.kind === 'pump');
+    const town = townOf(w, tribe); if (!town) return { error: 'This village needs a settled camp first.' };
+    const existing = w.works.find(o => o.town === town.id && o.kind === 'pump');
     if (existing) return { p: existing.p, text: existing.done ? 'The wind pump is running.' : 'Work on the pump is underway.' };
-    if (w.works.length >= 80) return { error: 'The world has no room for another project.' };
-    const lead = people.find(m => m.tribe === tribe);
-    const work = startWork(w, tribe, village.p, 'pump', lead, 'You gave them plans for irrigation.');
+    const work = startBuilding(w, town, 'pump', 'You gave them plans for irrigation.');
     if (!work) return { error: 'No clear, dry site near this village.' };
     w.fx.push({ k: 'lift', p: work.p.slice(), t: w.t });
     return { p: work.p, text: name + ' received wind pump plans. They need 3 wood and 2 stone.' };
@@ -1435,8 +1455,8 @@ export function villagePower(w, key, power) {
 // ---------- keeping it ----------
 const r3 = v => Math.round(v * 1000) / 1000, arr = a => Array.from(a, r3);
 export function serialize(w) {
-  return JSON.stringify({ v: 6, wet: w.wet, dry: w.dry, pending: w.pending, storm: w.storm,
-    drops: w.drops.filter(d => !d.gone), lanterns: w.lanterns, need: w.need, splitAt: w.splitAt, feuds: w.feuds, slain: w.slain, alphaAt: w.alphaAt, alphaSlain: w.alphaSlain, plague: w.plague, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
+  return JSON.stringify({ v: 6, towns: w.towns, townId: w.townId, wet: w.wet, dry: w.dry, pending: w.pending, storm: w.storm,
+    drops: w.drops.filter(d => !d.gone), lanterns: w.lanterns, need: w.need, splitAt: w.splitAt, feuds: w.feuds, slain: w.slain, alphaAt: w.alphaAt, alphaSlain: w.alphaSlain, plague: w.plague, war: w.war, peaceUntil: w.peaceUntil, stones: w.stones, talk: w.talk, talkAt: w.talkAt, evo: w.evo, fam: w.fam, hist: w.hist, kinds: w.kinds, maxN: w.maxN, season: w.season, seed: w.seed, rs: w.rs, t: w.t, nextId: w.nextId, born: w.born, died: w.died, tick: w.tick, firsts: w.firsts, deepest: w.deepest, berry: w.berry, camps: w.camps, news: w.news.slice(-60),
     bushes: w.bushes.map(b => [...arr(b.p), b.c, b.n, b.tree ? 1 : 0, r3(b.size), b.sea ? 1 : 0, b.garden ? 1 : 0, b.t || 0]), works: w.works, rocks: w.rocks.map(r => ({ p: r.p.map(r3), n: r.n, t: r.t || 0 })), finds: w.finds.filter(f => !f.gone), workAt: w.workAt, findAt: w.findAt, huts: w.huts, fires: w.fires, hunters: w.hunters,
     people: w.people.map(m => { const g = m.mind.g; return { ...m, goal: undefined, job: undefined, recall: null, drum: 0, dance: 0, said: null, heard: null, youSaid: null, pretend: undefined, mind: undefined, friends: [...m.friends].slice(-8), skills: [...m.skills],
       g: { ...g, w: packBorn(g) }, w: pack(m.mind.w), wo: pack(m.mind.wo), q: arr(m.mind.q), lex: arr(m.mind.lex) }; }) });
@@ -1487,6 +1507,7 @@ export function deserialize(str) {
   w.tribeSize = {}; for (const m of w.people) w.tribeSize[m.tribe] = (w.tribeSize[m.tribe] || 0) + 1;
   if (!d.rocks) w.rocks = seedRocks(w); else w.rocks = d.rocks.map(r => ({ t: 0, ...r }));
   if (!d.finds) w.finds = seedFinds(w);
+  if (!d.towns) migrate(w);
   rebuildSolids(w);
   return w;
 }
