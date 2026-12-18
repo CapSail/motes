@@ -1202,7 +1202,7 @@ const PAGE = {
     return `<p class="dim">Camps grow into villages, towns and cities, and send people out to found new ones. It takes a long time. Words are their own: places that grow apart end up saying different things.</p>${list || '<p class="dim">Nobody has settled anywhere yet.</p>'}`;
   },
   story: () => w.news.length ? w.news.slice().reverse().map((n, i) => `<div class="item"><div>${esc(n.text)}<br><span class="dim">${when(n.t)}</span></div>${n.p ? `<button data-news="${w.news.length - 1 - i}">Go</button>` : ''}</div>`).join('') : '<p class="dim">Nothing yet.</p>',
-  how: () => `<p>Every person here has their own <b>neural network</b>. It takes in what they see, hear and feel, and decides what to do. Nothing they do is scripted. Tap someone, then <b>Mind</b>, to watch it work and to play tricks on their senses.</p>
+  how: () => `<p class="dim">Your world only moves while you are looking at it. Close the app or lock the phone and everyone freezes, then carries on from exactly there. If you want to see a city grow, you have to watch it grow.</p><p>Every person here has their own <b>neural network</b>. It takes in what they see, hear and feel, and decides what to do. Nothing they do is scripted. Tap someone, then <b>Mind</b>, to watch it work and to play tricks on their senses.</p>
     <h4>THEY LEARN WHILE THEY LIVE</h4><p>Good things strengthen whatever led to them. Pain weakens it. You can do both yourself with <b>Pet</b> and <b>Scold</b>.</p>
     <h4>THEY LEARN FROM EACH OTHER</h4><p>One berry colour is poisonous, and nobody is born knowing which. Every so often the land turns and it is a different one.</p>
     <h4>THEY MAKE UP WORDS</h4><p>There are eight sounds and no meanings. Meanings grow when one says something and another can see what they meant.</p>
@@ -1226,14 +1226,14 @@ const PAGE = {
     <h4>WEATHER AND BLESSINGS</h4><p>In <b>Powers</b>, rain fills the bushes where you are and drought strips them. On someone’s <b>Gift</b> page you can heal them or give them a longer life.</p>`,
   settings: () => `<label class="chk"><input type="checkbox" id="sSound" ${sndOn ? 'checked' : ''}> Sound</label>
     <label class="chk"><input id="cCount" type="checkbox" ${countEnabled() ? 'checked' : ''}> Share anonymous daily opens</label>
-    <h4>YOUR WORLD</h4><p class="dim">It saves itself on this device.</p>
+    <h4>YOUR WORLD</h4><p class="dim">It saves itself on this device. It only grows while you watch: close the app and everything waits for you.</p>
     <button class="big" id="sBackup">Save a backup file</button>
     <button class="big" id="sLoad">Load a backup file</button><input type="file" id="sFile" accept=".json,application/json" hidden>
     <button class="big bad" id="sNew">Make a new world<small>This one will be gone</small></button>
     <h4>ON YOUR PHONE</h4>${GET.settings()}`,
   about: () => `<div class="aboutHead"><div class="aboutName">MOTES X</div><div class="dim">made by <b>Mind Cappy</b></div></div>
     <p>A little planet of little people, each with a mind of its own. They learn, talk, build towns, fight wars, grow cleverer over the generations, and none of what they do is scripted.</p>
-    <h4>WHAT IT IS MADE WITH</h4><p>Plain JavaScript, written by hand: no game engine, no libraries, no accounts, no servers. The planet is drawn with WebGL, the people, towns and wildlife on a 2D canvas on top, and the sounds are made on the spot. Every mind is a small recurrent neural network, written from scratch. Worlds are saved on this device and the app installs to a home screen and works with no signal.</p>
+    <h4>WHAT IT IS MADE WITH</h4><p>Plain JavaScript, written by hand: no game engine, no libraries, no accounts, no servers. The planet is drawn with WebGL, the people, towns and wildlife on a 2D canvas on top, and the sounds are made on the spot. Every mind is a small recurrent neural network, written from scratch. Worlds are saved on this device and the app installs to a home screen and works with no signal. Time only passes while you are watching: close the app and the whole world holds its breath.</p>
     <h4>THE WORLD</h4><p>A round planet with a day and a night, weather, seas, shores and groves of berries in four colours. One colour is poison, and the land sometimes turns so that another one is. Prowlers hunt at the edges, and alpha prowlers hunt back. Deer, gulls and fish are only scenery. The people are the only ones who live here, and everyone you see has a name, a family and a story you can read.</p>
     <h4>WHAT THEY CAN SENSE</h4><p>Berries, friends, prowlers, water, fences and gates, odd finds and jobs to do, each on their left, ahead or right. Hunger, tiredness, night, how far home is, a friend who is hurt, a fire close by, a cry of food or danger, and what they remember.</p>
     <h4>WHAT THEY CAN DO</h4><p>Turn, walk, eat, share, fight, speak, pick things up, sleep and use a tool. They are born with instincts for staying alive and getting on, and their network decides the rest.</p>
@@ -1304,21 +1304,7 @@ let savedAt = 0;
 function save() { if (!w || catching) return; savedAt = performance.now(); idb('readwrite', s => s.put({ world: W.serialize(w), at: Date.now(), cam: { c: cam.c, R: cam.R } }, 'world')).catch(() => {}); }
 function newWorld(nw) { stopDrive(); closeMind(); w = nw; lifting = 0; selId = 0; follow = false; villages = []; villageAt = 0; anchors.clear(); newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; planet.reseed(w.seed); decor = D.makeDecor(w.seed); wild = D.makeWildlife(w.seed); renderCard(); save(); }
 let catching = null;
-function catchUp(away) {
-  if (away < 90 || catching) return;
-  stopDrive();                                                     // hours go by: they look after themselves
-  const secs = Math.min(away * 0.25, 420), total = Math.floor(secs / 0.1), before = { born: w.born, died: w.died, t: w.t };
-  catching = { done: 0, total };
-  const run = () => {
-    const t0 = performance.now();
-    while (catching.done < total && performance.now() - t0 < 60) { W.step(w, 0.1); catching.done++; }
-    if (catching.done < total) { toast(`Bringing your world up to now… ${Math.round(catching.done / total * 100)}%`, 2000); return setTimeout(run, 0); }
-    catching = null; newsSeen = w.t; heardUpTo = w.t; save();
-    const firsts = w.news.filter(n => n.t > before.t && BIG.has(n.kind)), last = firsts[firsts.length - 1];
-    toast(`While you were away: ${w.born - before.born} born, ${w.died - before.died} died.${last ? '<br>' + esc(last.text) : ''}`, 11000, last?.p ? last : null);
-  };
-  run();
-}
+// The world only moves while you are watching it. Close the app, switch away, lock the phone: everything waits, exactly as it was.
 
 // ---------- the loop ----------
 let pillShown = '';
@@ -1385,7 +1371,7 @@ async function countOpen() {
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); ptrs.clear(); down = pinch = null; keys.clear(); releaseStick(); if (w?.drive) w.drive.dir = w.drive.to = null; save(); }
-  else { countOpen(); last = performance.now(); if (hiddenAt && w) catchUp((Date.now() - hiddenAt) / 1000); hiddenAt = 0; }
+  else { countOpen(); last = performance.now(); acc = 0; hiddenAt = 0; }
 });
 async function boot() {
   let rec = null; try { rec = await idb('readonly', s => s.get('world')); } catch (_) {}
@@ -1396,7 +1382,7 @@ async function boot() {
   newsSeen = w.news.length ? w.news[w.news.length - 1].t : 0; heardUpTo = w.t; villages = W.dialects(w);
   if (fresh) newsSeen = 0;
   if (fresh || !store.get('motesx.seen')) intro();
-  else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); catchUp((Date.now() - (rec?.at || Date.now())) / 1000); }
+  else { cam.c = rec?.cam?.c || w.camps[0].slice(); cam.R = clamp(rec?.cam?.R || R_NEAR(), R_MIN(), R_MAX); levelUp(); }
   requestAnimationFrame(frame); countOpen();
   if (location.hostname === 'localhost') window.__x = { screenOf: m => { const q = proj(at(m)); return q[2] > 0.2 && q[0] > 0 && q[0] < W_ && q[1] > 60 && q[1] < H_ - 120 ? [q[0], q[1] - cam.R * 0.006] : null; }, state: () => ({ tool, sheetOpen, sheetTab, page, mindOpen, lifting, drag: !!drag, down: !!down, ptrs: ptrs.size, drive: !!w.drive, dir: DIR.on, paused, speed, selId, follow, catching: !!catching, touch: isTouch(tool) }), get wild() { return wild; }, set wild(v) { wild = v; }, personAt, get drag() { return drag; }, draw: () => { glide(1); draw(performance.now() / 1000); }, get w() { return w; }, cam, W, B, goTo, setTool, openPage, openMind, save, newWorld, sel: id => { selId = id; renderCard(); } };
 }

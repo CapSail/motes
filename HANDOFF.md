@@ -544,3 +544,6 @@ Notes: Cap is on his phone, short plain replies, result first. Don't edit other 
 
 ## x-27 (2026-12-18): menus and branding
 - Cap asked for every menu to be up to date and branded "Mind Cappy" (his own name for it; written as his app). Menu page has a "Motes X · made by Mind Cappy" line; About page rewritten (what it is made with, the world, what they sense, do and can become, what you can do); How it works gained "Born knowing" (instincts), 8-12 starting neurons, the 12 ideas, city sprawl. Manifest description, README and a meta author tag carry the name. The About page does not mention the play counter (keep it that way); the Settings checkbox for it is unchanged.
+
+## x-28 (2026-12-18): the world only moves while you watch
+- Cap: the "Bringing your world up to now" bar took too long and he wants growth to pay off only when watched. `catchUp()` removed from app.js (boot and visibilitychange). Opening the app is instant; time stops when the page is hidden or closed (rAF already skips hidden frames; `acc` is reset on return). Settings, How it works and About say so. `catching` stays as a harmless always-null variable.
