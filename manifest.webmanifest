@@ -1,7 +1,7 @@
 {
   "name": "Motes X",
   "short_name": "Motes X",
-  "description": "A small world of little people with real neural networks. They learn, invent words and teach each other.",
+  "description": "By Mind Cappy. A small world of little people with real neural networks. They learn, invent words and teach each other.",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",

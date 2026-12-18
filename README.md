@@ -1,5 +1,7 @@
 # Motes X
 
+By Mind Cappy.
+
 A tiny planet of little people, each with its own neural network. Zoom from space down to a single face, open its mind and watch it think. Nothing they do is scripted.
 
 Runs in any browser, installs to a phone home screen as an app and works offline. Plain JavaScript: no build step, no libraries, no accounts. Worlds stay on your device. If you switch it on in Settings, it sends one anonymous open count per device per day (the end of `app.js`, nothing personal).
