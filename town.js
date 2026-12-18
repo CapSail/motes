@@ -60,7 +60,25 @@ export function plotFits(w, p, kind) {
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (!firm(w, place(p, (i / 2 - 1) * hw, (back + front) * j / 4 - front, 1))) return false;
   return true;
 }
-const HOMES = [6, 9, 12, 16], FARMS = [0, 2, 3, 4], DOCKS = [0, 1, 2, 3];
+// two things cannot share ground (in lots); fields and the hall are wide
+const clash = (a, ak, b, bk) => Math.abs(a[0] - b[0]) < (ak === 'farm' || bk === 'farm' ? 1.7 : ak === 'hall' || bk === 'hall' ? 1.2 : 0.95) && Math.abs(a[1] - b[1]) < 0.75;
+// the far districts of a great city: more fields, wells, markets and lamps out along the roads, then houses filling every gap
+LOTS.farm.push([-6.4, -2.2], [6.4, -2.2], [-6.4, -4.4], [6.4, -4.4], [-1.6, -5.9], [1.6, -5.9]);
+LOTS.well.push([-5.6, 1.7], [5.6, 1.7], [-6, -1.7], [6, -1.7]);
+LOTS.market.push([6.3, 2.2], [-6.3, 2.2], [0, -3.4]);
+for (let x = 4.3; x <= 10.9; x += 1.2) LOTS.lamp.push([x, 0], [-x, 0]);
+for (let y = 3.7; y <= 10.9; y += 1.2) LOTS.lamp.push([0, y]);
+{ // a street grid out to eleven lots from the fire, nearest first; a main street, an avenue, and room kept for the rest
+  const spots = [];
+  for (let y = -10; y <= 10; y += 1.5) for (let x = -10.5; x <= 10.5; x += 1.3) {
+    if (Math.hypot(x, y) > 10.8 || Math.abs(x) < 0.7 || Math.abs(y) < 1.05) continue;
+    if (Math.abs(x) <= 4.4 && y > -2.9 && y < 3.7) continue;                  // the old town already fills this
+    if (Object.entries(LOTS).some(([k, l]) => k !== 'home' && k !== 'hearth' && k !== 'wall' && l.some(o => clash([x, y], 'home', o, k)))) continue;
+    spots.push([+x.toFixed(2), +y.toFixed(2)]);
+  }
+  LOTS.home.push(...spots.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)));
+}
+const HOMES = [6, 9, 12, 80], FARMS = [0, 2, 3, 10], DOCKS = [0, 1, 2, 3];
 // where a town could keep boats: a bit of beach with deep water just off it
 const docks = new WeakMap();
 export function dockSites(w, town) {
@@ -141,8 +159,6 @@ export function count(w, town, kind) {
   if (kind === 'hearth') return w.fires.some(f => f.town === town.id) ? 1 : 0;
   return w.works.reduce((a, o) => a + (o.town === town.id && o.kind === kind && o.done ? 1 : 0), 0);
 }
-// two things cannot share ground (in lots); fields and the hall are wide
-const clash = (a, ak, b, bk) => Math.abs(a[0] - b[0]) < (ak === 'farm' || bk === 'farm' ? 1.7 : ak === 'hall' || bk === 'hall' ? 1.2 : 0.95) && Math.abs(a[1] - b[1]) < 0.75;
 const dryLots = new WeakMap();                                             // the land never changes, so each lot is judged once
 function dryLot(w, town, kind, i) {
   let m = dryLots.get(town); if (!m) dryLots.set(town, m = new Map());
@@ -185,7 +201,7 @@ export function finishBuilding(w, o, m) {
     const v = [o.sea[0] - o.p[0], o.sea[1] - o.p[1], o.sea[2] - o.p[2]], k = v[0] * o.sea[0] + v[1] * o.sea[1] + v[2] * o.sea[2];
     (w.boats ||= []).push({ id: (w.boatId = (w.boatId || 0) + 1), town: o.town, tribe: o.tribe, hue: o.hue, p: o.sea.slice(), sea: o.sea.slice(), land: o.p.slice(), h: norm([v[0] - o.sea[0] * k, v[1] - o.sea[1] * k, v[2] - o.sea[2] * k]), crew: [], state: 'moored', wait: w.t + 8, haul: 0, trips: 0 });
   }
-  if (town) town.nextAt = w.t + DAY * (0.15 + rng(w) * 0.3);                 // they rest on it before the next thing
+  if (town) town.nextAt = w.t + DAY * (0.15 + rng(w) * 0.3) * (town.tier >= 3 ? 0.4 : 1);                 // they rest on it before the next thing
   const key = 'work:' + o.kind;
   if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${def.icon} ${m.name} and friends finished the first ${def.name} on this world. ${def.does}`, o.p, 'first', 0); }
   else if (town && o.kind !== 'home' && o.kind !== 'farm') log(w, `${def.icon} ${town.tribe}’s ${TIERS[town.tier].toLowerCase()} finished its ${def.name}.`, o.p, 'event', 0);
@@ -221,7 +237,7 @@ function nextNeeds(w, town, busy, scary) {
     want(has('farm') < FARMS[tier] && has('farm') * 8 < n, 'farm', 'More mouths, more fields.');
     want(!has('well'), 'well', 'They want clean water.');
     want(has('dock') < DOCKS[tier] && n >= 8 && lotFor(w, town, 'dock'), 'dock', 'There is food out in the sea that nobody can reach on foot.');
-    want(has('lamp') < [0, 3, 6, 8][tier] && n >= 8, 'lamp', 'The streets are dark at night.');
+    want(has('lamp') < [0, 3, 6, 8 + Math.min(16, n >> 2)][tier] && n >= 8, 'lamp', 'The streets are dark at night.');
   }
   if (tier >= 2) {
     want(!has('market'), 'market', 'They have things to trade.');
@@ -231,7 +247,9 @@ function nextNeeds(w, town, busy, scary) {
   if (tier >= 3) {
     want(!has('monument'), 'monument', 'A city should have something to show.');
     want(homes < HOMES[3] && n > homes * 1.6, 'home', 'The city keeps growing.');
-    want(has('farm') < FARMS[3], 'farm', 'A city eats a lot.');
+    want(has('farm') < FARMS[3] && has('farm') * 8 < n + 4, 'farm', 'A city eats a lot.');
+    want(has('well') < 1 + (n >= 40) + (n >= 70), 'well', 'So many people need more water.');
+    want(has('market') < 1 + (n >= 55), 'market', 'The city is big enough for a second market.');
   }
   return out;
 }
@@ -277,10 +295,10 @@ export function planTowns(w) {
     if (count(w, town, 'market') && rng(w) < 0.05) trade(w, town, list, by);
     // what to build next
     const busy = worksOf(w, town).filter(o => !o.done);
-    if (busy.length >= (town.tier >= 3 ? 2 : 1) || list.length < 3 || w.t < town.nextAt) continue;
+    if (busy.length >= (town.tier >= 3 ? (town.n >= 30 ? 3 : 2) : 1) || list.length < 3 || w.t < town.nextAt) continue;
     const scary = w.hunters.some(h => dist(h.p, town.p) < 0.35);
     for (const [kind, why] of nextNeeds(w, town, busy, scary)) {
-      if (busy.some(o => o.kind === kind)) break;                            // one of a kind at a time
+      if (busy.some(o => o.kind === kind) && !(kind === 'home' && town.tier >= 3 && town.n >= 30 && busy.filter(o => o.kind === 'home').length < 2)) break;                            // one of a kind at a time
       if (startBuilding(w, town, kind, why)) break;
     }
   }

@@ -985,7 +985,7 @@ function leaveHome(w, m, G, r) {
   const town = townOf(w, was), band = [m];
   around(G.people, m.p, 0.3, o => { if (o !== m && o.tribe === was && band.length < 8 && o.age > DAY * 0.4 && o.age < DAY * 3) band.push(o); });
   const living = w.towns.filter(t => size[t.tribe] > 0).length;
-  if (town && town.tier >= 1 && w.t - (town.sentAt ?? town.tierAt) > DAY * 5 && crowd >= (town.tier >= 3 ? 34 : 24) && band.length >= 3 && living < MAX_TOWNS && !townOf(w, m.name)) {
+  if (town && town.tier >= 1 && w.t - (town.sentAt ?? town.tierAt) > DAY * 5 && crowd >= (town.tier >= 3 ? 110 : town.tier === 2 ? 60 : 30) && band.length >= 3 && living < MAX_TOWNS && !townOf(w, m.name)) {
     const ruin = w.towns.find(t => !size[t.tribe] && dist(t.p, town.p) < 0.9);
     const site = ruin ? ruin.p : findSite(w, town.p);
     if (site) {
@@ -1193,7 +1193,7 @@ function boatStep(w, dt, G) {
 // room for a baby: a small place may always grow (up to a point), a big one has to send people out first
 function roomFor(w, m) {
   const size = w.tribeSize?.[m.tribe] || 0;
-  return size < 30 ? w.people.length < MAXP + 30 : size < 64 && w.people.length < MAXP;
+  return size < 30 ? w.people.length < MAXP + 30 : size < 130 && w.people.length < MAXP + 30;
 }
 const AI = Object.fromEntries(ACTS.map((k, i) => [k, i]));
 function liveOne(w, m, dt, G) {
