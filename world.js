@@ -563,7 +563,7 @@ export function youCall(w, p) {
 }
 // dropping in new life. 'new': a few strangers with fresh minds. 'wild': one odd one with a big random brain and random bodies.
 // 'super': a copy of the best mind in the world with a huge head, every body gift, a long life and every idea it can hold
-export const DROP_ROOM = 12;
+export const DROP_ROOM = 40;
 export function youDrop(w, p, kind) {
   if (w.people.length >= MAXP + DROP_ROOM) return { made: [], full: true };
   const r = () => rng(w), made = [], here = () => nearbyLand(w, p, 0.05), firstsBefore = new Set(Object.keys(w.firsts)), items = [];
