@@ -305,7 +305,7 @@ function seedFinds(w) {
 function collectFind(w, m, f) {
   f.gone = true; w.foundN = (w.foundN || 0) + 1; m.findT = w.t; m.foundAt = w.t; m.finds = (m.finds || 0) + 1; m.busyT = w.t; reward(m.mind, 1.5);
   const k = FINDS[f.kind]; (m.keep || (m.keep = [])).push(f.kind); if (m.keep.length > 5) m.keep.shift();
-  if (m.mind.g.n >= 5 && rng(w) < 0.4) m.spark = w.t + 60;
+  if (m.mind.g.n >= 5 && rng(w) < 0.4) m.glimmer = w.t + 60;
   w.fx.push({ k: 'idea', p: f.p.slice(), t: w.t });
   const key = 'find:' + f.kind; if (!w.firsts[key]) { w.firsts[key] = w.t; log(w, `${k.icon} ${m.name} found ${k.name}. Nobody here had seen one.`, f.p, 'first', 0); }
 }
@@ -620,7 +620,19 @@ export const IDEAS = [
   { key: 'drum', can: 'drum', need: 11, icon: '🥁', does: 'Night dances by the fire, and fast friends.' },
   { key: 'lantern', can: 'fly lanterns', need: 14, icon: '🏮', does: 'Lights in the night sky that prowlers will not come near.' },
   { key: 'stones', can: 'raise standing stones', need: 17, icon: '🗿', does: 'The stones tell the seasons: berries nearby grow back twice as fast.' },
+  { key: 'trap', can: 'set traps', need: 8, icon: '🪤', does: 'A prowler that comes close to someone who sets traps slowly wears itself out.' },
+  { key: 'shield', can: 'carry shields', need: 12, icon: '🛡️', does: 'Fights cost far less: blows and teeth hurt the one with the shield much less.' },
+  { key: 'plow', can: 'plow fields', need: 13, icon: '🚜', does: 'The town’s fields give much more, so the granary fills faster.' },
+  { key: 'school', can: 'teach the young', need: 15, icon: '🎓', does: 'What one person knows spreads to the people round them much faster.' },
+  { key: 'writing', can: 'write things down', need: 19, icon: '📜', does: 'Ideas that somebody has already had come back to everyone faster, even after they were nearly forgotten.' },
 ];
+// the ideas come in a world’s own order, one rung of the ladder at a time: nobody thinks of the next big thing in the first few days
+const ranks = new WeakMap();
+export function rankOf(w, key) {
+  let r = ranks.get(w); if (!r || r.n !== IDEAS.length) { const order = IDEAS.map(i => i.key).sort((a, b) => needOf(w, a) - needOf(w, b) || (a < b ? -1 : 1)); r = { n: IDEAS.length, m: Object.fromEntries(order.map((k, i) => [k, i])) }; ranks.set(w, r); }
+  return r.m[key];
+}
+export const IDEA_DAYS = 9;                                              // the days between one rung and the next
 export const IDEA = Object.fromEntries(IDEAS.map(i => [i.key, i]));
 export const SKILLS = { fire: 'make fire', hut: 'build a home', farm: 'plant berries', ...Object.fromEntries(IDEAS.map(i => [i.key, i.can])) };
 // every world hands out the same sizes of head in its own order: here the lantern may come first and the spear last
@@ -644,19 +656,20 @@ function discover(w, m, skill) {
     log(w, idea ? `💡 ${m.name}, with ${m.mind.g.n} neurons, worked out how to ${idea.can}. ${idea.does}` : `${m.name} worked out how to ${SKILLS[skill]}. Nobody here had ever done that.`, m.p, idea ? 'evo' : 'first', m.id);
   }
 }
-const canCopy = (w, o, skill) => !o.asleep && !o.skills.has(skill) && fits(w, o.mind.g, skill) && rng(w) < 0.25 * o.mind.g.learn;
-function watchAndCopy(w, m, skill, G) { around(G.people, m.p, 0.09, o => { if (o !== m && canCopy(w, o, skill)) { o.skills.add(skill); teachUse(o, skill, 0.6); } }); }
+const canCopy = (w, o, skill, boost = 1) => !o.asleep && !o.skills.has(skill) && fits(w, o.mind.g, skill) && rng(w) < 0.25 * o.mind.g.learn * boost;
+function watchAndCopy(w, m, skill, G) { const boost = m.skills.has('school') ? 2.2 : 1; around(G.people, m.p, 0.09, o => { if (o !== m && canCopy(w, o, skill, boost)) { o.skills.add(skill); teachUse(o, skill, 0.6); } }); }
 // now and then someone with room in their head has a new thought, if the moment is right for it
 function wonder(w, m, dt, s, G) {
   const r = () => rng(w), g = m.mind.g, x = m.mind.in;
   // being shown: stay near someone who knows, and you may catch on
-  if (s.friend && s.frd < 0.06 && r() < dt * 0.12) for (const k of s.friend.skills) if (IDEA[k] && canCopy(w, m, k)) { m.skills.add(k); teachUse(m, k, 0.6); break; }
-  const eager = (m.spark > w.t ? 60 : 1) * (0.35 + g.curious) * (w.totems && w.totems.some(o => dist(o.p, m.p) < 0.1) ? 2.5 : 1);
+  if (s.friend && s.frd < 0.06 && r() < dt * 0.12 * (s.friend.skills.has('school') ? 3 : 1)) for (const k of s.friend.skills) if (IDEA[k] && canCopy(w, m, k, s.friend.skills.has('school') ? 2.2 : 1)) { m.skills.add(k); teachUse(m, k, 0.6); break; }
+  const eager = (m.spark > w.t ? 60 : m.glimmer > w.t ? 10 : 1) * (0.35 + g.curious) * (w.totems && w.totems.some(o => dist(o.p, m.p) < 0.1) ? 2.5 : 1);
   for (const i of IDEAS) {
     const need = needOf(w, i.key);
     if (g.n < need || m.skills.has(i.key)) continue;
-    const moment = i.key === 'spear' ? x[7] || x[8] || x[9] || m.carry?.wood : i.key === 'basket' ? x[14] || x[1] || x[2] || x[3] : i.key === 'raft' ? x[10] || x[11] || x[12] || m.wet : i.key === 'drum' || i.key === 'lantern' ? s.night > 0.4 : s.friend;
-    if ((moment || m.spark > w.t) && r() < dt * 0.0005 * eager * (1 + 0.35 * (g.n - need))) { discover(w, m, i.key); teachUse(m, i.key, 1); m.spark = 0; return; }
+    if (!(m.spark > w.t) && w.t < DAY * (2 + rankOf(w, i.key) * IDEA_DAYS)) continue;
+    const moment = i.key === 'trap' || i.key === 'shield' ? x[7] || x[8] || x[9] : i.key === 'plow' ? x[14] || x[1] || x[2] || x[3] : i.key === 'spear' ? x[7] || x[8] || x[9] || m.carry?.wood : i.key === 'basket' ? x[14] || x[1] || x[2] || x[3] : i.key === 'raft' ? x[10] || x[11] || x[12] || m.wet : i.key === 'drum' || i.key === 'lantern' ? s.night > 0.4 : s.friend;
+    if ((moment || m.spark > w.t) && r() < dt * 0.00015 * eager * (w.lit && w.wk?.[i.key] ? 4 : 1) * (1 + 0.35 * Math.min(10, g.n - need))) { discover(w, m, i.key); teachUse(m, i.key, 1); m.spark = 0; return; }
   }
 }
 // ---------- memory: a bigger head holds more good places, for longer ----------
@@ -1098,7 +1111,7 @@ function warStep(w, dt, G) {
     }
     if (foe && fd < 0.028 && w.t - (m.blowT || -9) > 1.6) {
       m.blowT = w.t; m.act = 'hit'; m.actT = w.t; m.foe = foe.id; m.foeAt = w.t;
-      foe.hp -= (0.015 + rng(w) * 0.02) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1);
+      foe.hp -= (0.015 + rng(w) * 0.02) * m.mind.g.size * (m.skills.has('spear') ? 1.4 : 1) * (has(foe.mind.g, 'spikes') ? 0.75 : 1) * (foe.skills.has('shield') ? 0.6 : 1);
       foe.act = 'hurt'; foe.actT = w.t; foe.cause = 'the war'; reward(foe.mind, -0.25);
       w.fx.push({ k: 'clash', p: foe.p.slice(), t: w.t });
       if (foe.hp <= 0) { war.lost[war.army[foe.id]]++; reward(m.mind, 0.3); }
@@ -1285,6 +1298,7 @@ function liveOne(w, m, dt, G) {
       if (s.hunter.alpha) s.hunter.grudge = { id: m.id, t: w.t };
       if (s.hunter.e <= 0 && !s.hunter.dead) { reward(m.mind, 1); slay(w, s.hunter, m, G, `${m.name} brought down a prowler${mob > 1 ? ' with the others at their back' : ''}.`); }
     }
+    if (s.hunter && !s.hunter.dead && s.hd < 0.05 && m.skills.has('trap') && !m.asleep) { s.hunter.e -= dt * 0.03; if (s.hunter.e <= 0) { reward(m.mind, 0.6); slay(w, s.hunter, m, G, `${m.name}’s trap caught a prowler.`); } }
     // two camps at one bare grove: hungry people shove each other off it
     if (!s.hunter && m.tribe && O('hit') > 0 && m.e < 0.5 && w.t - m.actT > 1.2) rivalFight(w, m, G);
     // hands: pick up what the work needs, and take what lies in your way
@@ -1375,7 +1389,7 @@ function liveHunter(w, h, dt, G) {
   if (move(w, h, h.v * dt, false)) h.walk += h.v * dt * 700;
   if (prey && hungry && dist(prey.p, h.p) < 0.016) {
     const spiny = has(prey.mind.g, 'spikes'); if (spiny) h.e -= dt * 0.35;
-    prey.hp -= dt * (spiny ? 0.35 : 0.9) * (h.alpha ? 1.2 : 1) * (prey.roof ? 0.4 : 1); prey.cause = h.alpha ? 'the alpha prowler' : 'a prowler'; prey.act = 'hurt'; prey.actT = w.t; prey.asleep = false; reward(prey.mind, -0.12);
+    prey.hp -= dt * (spiny ? 0.35 : 0.9) * (h.alpha ? 1.2 : 1) * (prey.roof ? 0.4 : 1) * (prey.skills.has('shield') ? 0.7 : 1); prey.cause = h.alpha ? 'the alpha prowler' : 'a prowler'; prey.act = 'hurt'; prey.actT = w.t; prey.asleep = false; reward(prey.mind, -0.12);
     if (prey.hp <= 0 && !prey.slain) {
       prey.slain = true; h.e = Math.min(cap, h.e + 0.5);
       if (h.alpha) {
@@ -1513,10 +1527,11 @@ export function census(w) {
   }
   // an idea lives only as long as somebody who has it
   // only something that had caught on is worth mourning: a thought that dies with its first thinker passes quietly
+  const wk = {}; w.wk = wk; w.lit = w.people.some(m => m.skills.has('writing'));
   for (const i of IDEAS) {
     if (!w.firsts[i.key]) continue;
     const know = w.people.reduce((a, m) => a + (m.skills.has(i.key) ? 1 : 0), 0);
-    if (know >= 5) w.firsts['wide:' + i.key] ||= w.t;
+    wk[i.key] = know > 0; if (know >= 5) w.firsts['wide:' + i.key] ||= w.t;
     else if (!know && w.firsts['wide:' + i.key]) { delete w.firsts['wide:' + i.key]; w.firsts['lost:' + i.key] = w.t; log(w, `Nobody alive knows how to ${i.can} any more.`, null, 'evo'); }
   }
   TRAITS.forEach((t, i) => { if (tr[i] >= 25 && !w.firsts['s:' + t.key]) { w.firsts['s:' + t.key] = w.t; const m = w.people.find(m => has(m.mind.g, t.key)); log(w, `${t.name[0].toUpperCase() + t.name.slice(1)} ${/s$/.test(t.name) ? 'are' : 'is'} spreading: ${tr[i]} people now.`, m.p, 'evo', m.id); } });

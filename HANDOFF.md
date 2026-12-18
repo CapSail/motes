@@ -535,3 +535,9 @@ Notes: Cap is on his phone, short plain replies, result first. Don't edit other 
 - world.js: anti-circling. m.spin accumulates steering; after >6.5 rad of turning it locks the network's steering to 10% until it falls under 3. Several news lines now have 2-3 wordings (`pickOf`): deaths, widowing, new towns, generations, first pair, feuds, plague.
 - Sims (dt 0.1, seeds 1 and 3, 90 min) old vs new: hunger deaths 144 -> 62 and 77 -> 7, prowler deaths 28 -> 13 and 51 -> 6, cities 100+ people, nobody stuck or circling.
 - Tests: fuzz seeds 5,7,9,11,13,15,17,19 pass; village-powers and balance-test pass. Node 24 on this PC still crashes at random on long runs (about 1 in 8 fuzz runs, old code too), so the full `scripts/test.mjs` could not be completed. Rerun it when possible.
+
+## x-26 (2026-12-18): more ideas, paced
+- world.js: 5 new ideas (12 in all): trap (need 8: prowlers near a trapper wear down and die), shield (12: war and prowler damage x0.6/0.7), plow (13: town fields give x1.6 food, in town.js), school (15: copying spreads x2.2 and teacher-friend teaching x3), writing (19: ideas somebody already has come back x4 faster). Sizes are still dealt out per world in random order (w.need).
+- Pacing: `rankOf(w, key)` is the idea's rung in the world's own ladder; rung r cannot be thought of before day 2 + 9r (`IDEA_DAYS`), except by your comet/brain gifts (m.spark). Discovery rate is 0.3x of before. Curio finds now set `m.glimmer` (x10 eagerness, no gate bypass) instead of `m.spark`; before, every mote had n>=5, so 40% of them bypassed the pacing.
+- Sims (150 min, seeds 1 and 3): ideas arrive spread from day 2 to day ~113, brains hit 32 around day 100+. Fuzz 5/9/13 and village-powers pass.
+- Still open: the full scripts/test.mjs cannot finish on this PC (random node 24 V8 crashes). Brains reach the 32-neuron ceiling by about day 70-120; if "running out" is felt again, add more ideas or raise NHMAX.

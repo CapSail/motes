@@ -291,7 +291,7 @@ export function planTowns(w) {
       w.firsts['tier:' + up] ||= w.t; w.fx.push({ k: 'lift', p: town.p.slice(), t: w.t });
     }
     // fields fill the granary; markets carry ideas along the roads
-    if (count(w, town, 'store')) town.food = Math.min(30, town.food + count(w, town, 'farm') * 0.3);
+    if (count(w, town, 'store')) town.food = Math.min(30, town.food + count(w, town, 'farm') * 0.3 * (list.some(m => m.skills.has('plow')) ? 1.6 : 1));
     if (count(w, town, 'market') && rng(w) < 0.05) trade(w, town, list, by);
     // what to build next
     const busy = worksOf(w, town).filter(o => !o.done);
