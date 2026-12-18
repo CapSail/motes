@@ -18,7 +18,7 @@ export const ACTS = ['turn', 'walk', 'eat', 'share', 'hit', 'speak', 'carry', 's
 // how the actions are named on screen
 export const ACT_WORD = { turn: 'turn', walk: 'walk', eat: 'eat', share: 'share', hit: 'fight', speak: 'speak', carry: 'pick up', sleep: 'sleep', use: 'use a tool' };
 export const USEI = ACTS.indexOf('use');
-export const NIN = SENSES.length, NOUT = ACTS.length, NHMAX = 32, NHSTART = 3;
+export const NIN = SENSES.length, NOUT = ACTS.length, NHMAX = 32, NHSTART = 3, NSTART = 8;
 export const WORDS = ['ka', 'mo', 'ri', 'tu', 'po', 'shi', 'na', 'bo'];
 export const MEANINGS = ['food', 'danger', 'come', 'hello'];
 export const COLORS = ['red', 'blue', 'gold', 'violet'];
@@ -75,17 +75,36 @@ export const INSTINCT6 = [
 ];
 INSTINCT.push(...INSTINCT6);
 
+// What every mote is simply born doing, and always will: reflexes that no amount of living or breeding can unlearn. They are added
+// under whatever the network says, so the network can still push past them, but nobody has to learn to run from a prowler,
+// eat what is in front of them, sleep when worn out, answer a cry, go home at night, haul wood to a work site or look at something strange.
+const HARD = [
+  ['hunter left', 'turn', -1.6], ['hunter right', 'turn', 1.6], ['hunter ahead', 'turn', 1.2], ['hunter left', 'walk', 1.2], ['hunter right', 'walk', 1.2], ['hunter ahead', 'walk', 1.4],
+  ['hunter ahead', 'sleep', -3], ['"danger" side', 'turn', -1.4], ['"danger" heard', 'walk', 1],
+  ['food in reach', 'eat', 2.4], ['hunger', 'eat', 1], ['berry left', 'turn', 1.4], ['berry right', 'turn', -1.4], ['berry ahead', 'walk', 0.9], ['hunger', 'walk', 0.4],
+  ['"food" side', 'turn', 1.2], ['"food" heard', 'walk', 0.6],
+  ['water left', 'turn', -1.6], ['water right', 'turn', 1.6], ['water ahead', 'turn', 2], ['water ahead', 'walk', -0.8],
+  ['fence ahead', 'walk', -1], ['fence left', 'turn', -0.8], ['fence right', 'turn', 0.8], ['gate left', 'turn', 1.4], ['gate right', 'turn', -1.4], ['gate ahead', 'walk', 1.1],
+  ['sleepy', 'sleep', 2.4], ['sleepy', 'walk', -0.8], ['night', 'sleep', 1.2], ['night', 'walk', -0.2], ['home side', 'turn', 0.4], ['home ahead', 'walk', 0.3],
+  ['job left', 'turn', 1.4], ['job right', 'turn', -1.4], ['job ahead', 'walk', 0.9], ['material in reach', 'carry', 2.2], ['work site in reach', 'use', 2.4],
+  ['curio left', 'turn', 1.4], ['curio right', 'turn', -1.4], ['curio ahead', 'walk', 0.9], ['restless', 'walk', 0.5],
+  ['friend left', 'turn', 0.3], ['friend right', 'turn', -0.3], ['friend hurt', 'use', 0.6], ['your side', 'turn', 1.6], ['your pull', 'walk', 0.6],
+];
+const HARDW = new Float32Array(NIN * NOUT);
+for (const [se, a, v] of HARD) HARDW[ACTS.indexOf(a) * NIN + SENSES.indexOf(se)] += v;
+
 // When to reach for a tool is nobody's rule. Each person is born with their own guesses, and these are the typical ones.
 export const USE_BASE = [['always', -0.35], ['hunter ahead', 1], ['hunter left', 0.7], ['hunter right', 0.7], ['food in reach', 0.6], ['hunger', 0.4], ['night', 0.45], ['fire near', 0.5],
   ['water left', 0.7], ['water ahead', 0.7], ['water right', 0.7], ['friend hurt', 1]];
 
 export function newGenome(rnd) {
-  const w = new Float32Array(NW);
+  const w = new Float32Array(NW), n = NSTART + ((rnd() * 5) | 0);              // a real head from birth: eight to twelve neurons
   for (let i = 0; i < SKIP; i++) w[i] = gauss(rnd) * 0.12;
   for (const [s, a, v] of INSTINCT) w[ACTS.indexOf(a) * NIN + SENSES.indexOf(s)] += v * (0.8 + rnd() * 0.4);
   for (const [s, v] of USE_BASE) w[USEI * NIN + SENSES.indexOf(s)] += s === 'always' ? v + gauss(rnd) * 0.2 : v * (0.2 + rnd() * 1.4);
-  for (let i = SKIP; i < NW; i++) w[i] = gauss(rnd) * (i < HH ? 0.4 : i < HO ? 0.3 : 0.22);
-  return { w, n: 2 + ((rnd() * 3) | 0), size: 0.9 + rnd() * 0.3, speed: 0.9 + rnd() * 0.2, curious: 0.2 + rnd() * 0.8, social: 0.2 + rnd() * 0.8, learn: 0.5 + rnd(),
+  const calm = Math.sqrt(4 / n);                                     // more neurons, quieter ones, so a big head is not a twitchy one
+  for (let i = SKIP; i < NW; i++) w[i] = gauss(rnd) * (i < HH ? 0.4 : i < HO ? 0.3 * calm : 0.22 * calm);
+  return { w, n, size: 0.9 + rnd() * 0.3, speed: 0.9 + rnd() * 0.2, curious: 0.2 + rnd() * 0.8, social: 0.2 + rnd() * 0.8, learn: 0.5 + rnd(),
     hue: rnd() * 360, crest: (rnd() * 5) | 0, ears: (rnd() * 3) | 0, tail: rnd() < 0.5 ? 1 : 0, traits: 0 };
 }
 
@@ -102,7 +121,7 @@ export function breed(a, b, rnd) {
   if (leap || rnd() < 0.16) {
     n = Math.min(NHMAX, leap ? n * 2 + 2 : n + 1 + (rnd() < 0.15 ? 2 : 0));
     for (let k = pa.n; k < n; k++) for (let o = 0; o < NOUT; o++) w[HO + o * NHMAX + k] *= 0.5;   // a new neuron arrives quietly
-  } else if (rnd() < 0.08) n = Math.max(1, n - 1);
+  } else if (rnd() < 0.08) n = Math.max(NSTART - 2, n - 1);
   // new bodies: rare to appear, usually passed on, sometimes lost
   let traits = 0;
   for (let t = 0; t < TRAITS.length; t++) {
@@ -141,7 +160,7 @@ export function think(mind, rnd) {
   for (let a = 0; a < NOUT; a++) {
     noise[a] = noise[a] * 0.9 + (rnd() - 0.5) * 0.12 * (0.4 + g.curious);       // restlessness: how new things get tried
     let s = noise[a] * (a < 2 ? 2.4 : 1.2);
-    for (let j = 0; j < m; j++) s += w[a * NIN + live[j]] * x[live[j]];
+    for (let j = 0; j < m; j++) s += (w[a * NIN + live[j]] + HARDW[a * NIN + live[j]]) * x[live[j]];
     for (let k = 0; k < n; k++) s += wo[a * NHMAX + k] * h[k];
     const post = out[a] = Math.tanh(s);
     // remember which connections were just busy, and which way this action leaned
@@ -171,7 +190,7 @@ export function learned(mind, n = 5) {
 // why it is doing what it is doing: the senses pushing hardest on one action right now
 export function why(mind, a, n = 3) {
   const list = [];
-  for (let i = 0; i < NIN; i++) if (i && mind.in[i]) { const v = mind.w[a * NIN + i] * mind.in[i]; if (Math.abs(v) > 0.15) list.push({ i, name: SENSES[i], v }); }
+  for (let i = 0; i < NIN; i++) if (i && mind.in[i]) { const v = (mind.w[a * NIN + i] + HARDW[a * NIN + i]) * mind.in[i]; if (Math.abs(v) > 0.15) list.push({ i, name: SENSES[i], v }); }
   return list.sort((p, q) => Math.abs(q.v) - Math.abs(p.v)).slice(0, n);
 }
 

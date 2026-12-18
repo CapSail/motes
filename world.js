@@ -1,6 +1,6 @@
 // A small round world. Everything lives on the surface of a sphere: a position is a unit vector, a heading is a unit
 // vector lying flat on the ground. No screen code here, so the whole world can be run and tested on its own.
-import { NIN, NOUT, INSTINCT5, INSTINCT6, ACTS, USEI, USE_BASE, SENSES, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
+import { NIN, NOUT, INSTINCT5, INSTINCT6, ACTS, USEI, USE_BASE, SENSES, WORDS, MEANINGS, COLORS, TRAITS, TI, NW, SKIP, IH, HH, HO, NHMAX, NSTART, has, traitList, wits, pack, unpack, newGenome, breed, newMind, think, reward, wordFor, meaningOf, hearWord } from './brain.js';
 import { WORKS, FENCE, WALL_R, MAX_TOWNS, TIERS, basis, townOf, townAt, foundTown, findSite, planTowns, finishBuilding, startBuilding, wantNext, migrate, place, LOTS, lotFor, plotFits, seaGaps } from './town.js';
 export { WORKS, FENCE, WALL_R, TIERS, STEP, LOTS, place, townOf, townAt, count, nextStep, firm, plotFits, seaGaps, atWar, planWar, WAR_NEAR, CLAIM, claimOf } from './town.js';
 
@@ -148,7 +148,7 @@ function impact(w, p) {
 export function addBush(w, p, color, tree = false) { if (w.bushes.length < 900) w.bushes.push({ p: p.slice(), c: color, n: tree ? 0 : 3, t: 0, tree, size: 0.8 + rng(w) * 0.5 }); }
 
 export function createWorld(seed = (Math.random() * 1e9) | 0) {
-  const w = { seed, rs: seed | 1, towns: [], townId: 0, boats: [], rub: {}, truce: {}, works: [], workAt: {}, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 5, season: 0, talk: {}, talkAt: 0, feuds: {}, slain: 0, works: [], rocks: [], finds: [], workAt: {}, findAt: 0 };
+  const w = { seed, rs: seed | 1, towns: [], townId: 0, boats: [], rub: {}, truce: {}, works: [], workAt: {}, t: 0, nextId: 1, people: [], hunters: [], bushes: [], huts: [], fires: [], drops: [], news: [], byId: new Map(), born: 0, died: 0, tick: 0, firsts: {}, you: null, voices: [], fx: [], stones: [], lanterns: [], fam: {}, hist: [], kinds: {}, evo: [], maxN: 13, season: 0, talk: {}, talkAt: 0, feuds: {}, slain: 0, works: [], rocks: [], finds: [], workAt: {}, findAt: 0 };
   const r = () => rng(w);
   // which berries are good here is different on every planet, and nobody is born knowing
   const order = [0, 1, 2, 3].sort(() => r() - 0.5);
@@ -182,7 +182,7 @@ export function createWorld(seed = (Math.random() * 1e9) | 0) {
     const hue = r() * 360; let first = null;
     for (let k = 0; k < 18; k++) {
       const g = newGenome(r); g.hue = (hue + (r() - 0.5) * 40 + 360) % 360;
-      if (!k) g.n = 7;                                                  // every band has one who is a bit sharper
+      if (!k) g.n = 12;                                                  // every band has one who is a bit sharper
       const m = makePerson(w, g, nearbyLand(w, c, 0.08)); m.age = r() * DAY; m.home = c.slice(); m.tribe = first ? first.name : m.name; first = first || m;
     }
     const town = foundTown(w, first.name, c, 0, hue); town.n = 18; camps[camps.indexOf(c)] = town.p.slice();
@@ -191,7 +191,7 @@ export function createWorld(seed = (Math.random() * 1e9) | 0) {
   }
   for (let k = 0; k < 3; k++) { let p; do p = randomPoint(r); while (!isLand(w, p) || camps.some(o => dist(o, p) < 0.5)); makeHunter(w, p); }
   w.camps = camps; w.rocks = seedRocks(w); w.finds = seedFinds(w); w.season = w.t + DAY * 5; census(w);
-  log(w, 'The first people wake up.', camps[0], 'first');
+  log(w, 'The first people wake up, blink at the light, and go looking for breakfast.', camps[0], 'first');
   rebuildSolids(w);
   return w;
 }
@@ -995,7 +995,7 @@ function leaveHome(w, m, G, r) {
       size[m.name] = band.length; size[was] = crowd - band.length; town.sentAt = w.t;
       const first = !w.firsts.split; if (first || w.t - w.splitAt > DAY) {
         w.firsts.split = w.firsts.split || w.t; w.splitAt = w.t;
-        log(w, `🧭 ${m.name} and ${band.length - 1} others set out from ${was}’s ${TIERS[town.tier].toLowerCase()} to found a new one.`, next.p, first ? 'first' : 'event', m.id);
+        log(w, pickOf(w, [`🧭 ${m.name} and ${band.length - 1} others set out from ${was}’s ${TIERS[town.tier].toLowerCase()} to found a new one.`, `🧭 Too crowded at home: ${m.name} leads ${band.length - 1} others away from ${was}’s ${TIERS[town.tier].toLowerCase()} to start again.`, `🧭 ${m.name} has seen enough of ${was}’s streets. ${band.length - 1} others follow them out.`]), next.p, first ? 'first' : 'event', m.id);
       }
       return;
     }
@@ -1195,6 +1195,7 @@ function roomFor(w, m) {
   const size = w.tribeSize?.[m.tribe] || 0;
   return size < 30 ? w.people.length < MAXP + 30 : size < 130 && w.people.length < MAXP + 30;
 }
+const pickOf = (w, list) => list[(rng(w) * list.length) | 0];
 const AI = Object.fromEntries(ACTS.map((k, i) => [k, i]));
 function liveOne(w, m, dt, G) {
   const r = () => rng(w);
@@ -1243,7 +1244,11 @@ function liveOne(w, m, dt, G) {
   }
   else if (driven) driveBody(w, m, dt, G, s, swims);
   else {
-    turn(m, clamp(O('turn'), -1, 1) * 3.4 * dt * (m.wander ? 0.08 : 1));
+    // nobody goes round in circles: after more than a full turn without getting anywhere, the network's steering is ignored until they straighten out
+    let tu = clamp(O('turn'), -1, 1) * 3.4 * dt * (m.wander ? 0.08 : 1);
+    m.spin = (m.spin || 0) * (1 - dt * 0.25) + tu;
+    if (m.spinLock) { if (Math.abs(m.spin) < 3) m.spinLock = 0; } else if (Math.abs(m.spin) > 6.5) m.spinLock = 1;
+    turn(m, m.spinLock ? tu * 0.1 : tu);
     const walk = clamp(O('walk') * 0.8 + 0.25, 0, 1);
     const full = 0.028 * g.speed * (m.age < DAY * 0.4 ? 0.75 : 1) * (has(g, 'wings') ? 1.35 : 1) * (has(g, 'sun') ? 0.86 : 1) * (m.wet ? (swims ? 0.85 : 0.45) : 1);
     m.v = walk * full;
@@ -1334,12 +1339,12 @@ function liveOne(w, m, dt, G) {
     const free = (x, y) => !x.pair || x.pair === y.id || !w.byId.has(x.pair);         // a pair keeps to each other while both live
     if (free(m, o) && free(o, m) && m.pair !== o.id) {
       m.pair = o.id; o.pair = m.id;
-      if (!w.firsts.pair) { w.firsts.pair = w.t; log(w, `💞 ${m.name} and ${o.name} are the first pair on this world.`, m.p, 'first', m.id); }
+      if (!w.firsts.pair) { w.firsts.pair = w.t; log(w, pickOf(w, [`💞 ${m.name} and ${o.name} are the first pair on this world.`, `💞 ${m.name} and ${o.name} have chosen each other. The first pair on this world.`]), m.p, 'first', m.id); }
       else if (m.fav || o.fav) log(w, `★ ${(m.fav ? m : o).name} has found a partner: ${(m.fav ? o : m).name}.`, m.p, 'fav', (m.fav ? m : o).id);
     }
     const kid = makePerson(w, breed(m.mind.g, o.mind.g, r), m.p, [m, o]); kid.e = 0.55; w.born++; if (w.tribeSize) w.tribeSize[kid.tribe] = (w.tribeSize[kid.tribe] || 0) + 1;
     if (m.fav || o.fav) log(w, `★ ${(m.fav ? m : o).name} has a baby: ${kid.name}.`, m.p, 'fav', (m.fav ? m : o).id);
-    if (kid.gen > (w.deepest || 1)) { w.deepest = kid.gen; if (kid.gen % 3 === 0) log(w, `${kid.name} is born, the first of generation ${kid.gen}.`, kid.p, 'event'); }
+    if (kid.gen > (w.deepest || 1)) { w.deepest = kid.gen; if (kid.gen % 3 === 0) log(w, pickOf(w, [`${kid.name} is born, the first of generation ${kid.gen}.`, `Generation ${kid.gen} begins with a squalling ${kid.name}.`, `${kid.name} opens their eyes: generation ${kid.gen}, and still going.`]), kid.p, 'event'); }
     for (const sk in SKILLS) if ((m.skills.has(sk) || o.skills.has(sk)) && fits(w, kid.mind.g, sk) && r() < 0.7) kid.skills.add(sk);
     newborn(w, kid);
   }
@@ -1415,12 +1420,12 @@ export function step(w, dt) {
   let gone = false;
   for (const m of w.people) if (m.hp <= 0) {
     gone = true; w.byId.delete(m.id); w.died++; w.fx.push({ k: 'soul', p: m.p.slice(), t: w.t, hue: m.mind.g.hue });
-    if (m.kids >= 5 || m.fav) log(w, `${m.fav ? '★ ' : ''}${m.name} died of ${m.cause}, leaving ${m.kids} children.`, m.p, m.fav ? 'fav' : 'life');
+    if (m.kids >= 5 || m.fav) log(w, (m.fav ? '★ ' : '') + pickOf(w, [`${m.name} died of ${m.cause}, leaving ${m.kids} children.`, `${m.name} is gone, taken by ${m.cause}. ${m.kids} children carry on.`, `The world is quieter without ${m.name} (${m.cause}). ${m.kids} children remember.`]), m.p, m.fav ? 'fav' : 'life');
     if (m.cause === 'a sickness' && w.plague) w.plague.dead++;
     const mate = m.pair && w.byId.get(m.pair);                     // whoever is left behind feels it
     if (mate && mate.hp > 0 && mate.pair === m.id) {
       mate.pair = 0; reward(mate.mind, -0.6); mate.act = 'hurt'; mate.actT = w.t;
-      if (mate.fav || (m.kids >= 5 && w.t - (w.widowAt ?? -1e9) > DAY * 2)) { if (!mate.fav) w.widowAt = w.t; log(w, `${mate.fav ? '★ ' : ''}${mate.name} lost their partner, ${m.name}.`, mate.p, mate.fav ? 'fav' : 'drama', mate.id); }
+      if (mate.fav || (m.kids >= 5 && w.t - (w.widowAt ?? -1e9) > DAY * 2)) { if (!mate.fav) w.widowAt = w.t; log(w, (mate.fav ? '★ ' : '') + pickOf(w, [`${mate.name} lost their partner, ${m.name}.`, `${mate.name} sits a long while where ${m.name} used to be.`, `${mate.name} is alone now. ${m.name} is gone.`]), mate.p, mate.fav ? 'fav' : 'drama', mate.id); }
     }
     // grief is also a lesson: those close by learn that this was bad
     around(G.people, m.p, 0.08, o => { if (o !== m && o.hp > 0 && (o.friends.get(m.id) || 0) > 0.3) { reward(o.mind, -0.4); o.act = 'hurt'; o.actT = w.t; } });
@@ -1464,8 +1469,8 @@ export function step(w, dt) {
   if (second % 20 === 0) {
     prune(w);
     if (!w.hunters.some(h => h.alpha) && w.people.length > 45 && w.t - (w.alphaAt ?? -1e9) > DAY * 4 && ((w.slain || 0) >= (w.alphaSlain || 0) + 3 || w.t - (w.alphaAt ?? 0) > DAY * 16) && rng(w) < 0.5) spawnAlpha(w);
-    for (const k in w.feuds) { const f = w.feuds[k]; if (w.t - f.t > DAY * 3) { if (f.n >= 3) log(w, `🕊️ The fighting between ${k.split('|').join(' and ')} has died down.`, f.p, 'drama'); delete w.feuds[k]; } }
-    if (w.plague && w.t - w.plague.t > 5 && !w.people.some(m => m.sick > w.t)) { const p = w.plague; w.plague = null; log(w, `☠️ The sickness has passed. ${p.ill} fell ill, ${p.dead ? p.dead + ' did not get better' : 'and everyone got better'}.`, p.p, 'drama'); }
+    for (const k in w.feuds) { const f = w.feuds[k]; if (w.t - f.t > DAY * 3) { if (f.n >= 3) log(w, pickOf(w, [`🕊️ The fighting between ${k.split('|').join(' and ')} has died down.`, `🕊️ ${k.split('|').join(' and ')} have stopped throwing punches. For now.`]), f.p, 'drama'); delete w.feuds[k]; } }
+    if (w.plague && w.t - w.plague.t > 5 && !w.people.some(m => m.sick > w.t)) { const p = w.plague; w.plague = null; log(w, pickOf(w, [`☠️ The sickness has passed. ${p.ill} fell ill, ${p.dead ? p.dead + ' did not get better' : 'and everyone got better'}.`, `☠️ The fever is over. ${p.ill} caught it; ${p.dead ? p.dead + ' will not wake' : 'every one of them lived'}.`]), p.p, 'drama'); }
     if (w.hunters.length < 2) { let p, k = 0; do p = randomPoint(() => rng(w)); while (k++ < 80 && (!isLand(w, p) || w.people.some(m => dist(m.p, p) < 0.3))); makeHunter(w, p); }
     wordNews(w);
   }
@@ -1664,6 +1669,7 @@ export function deserialize(str) {
     const early = d.v < 6, nIn = d.v === 5 ? 39 : d.v === 4 ? 30 : d.v === 3 ? 28 : 26, born = old ? oldBrain(o.g.w) : unpack(o.g.w);
     const g = { ...o.g, ...(old ? { n: 12, traits: 0 } : null), w: early ? nudge(widen(born, nIn), d.v) : born }, mind = newMind(g, () => 0.5);
     const now = old ? o.w : unpack(o.w); mind.w.set(early ? nudge(widen(now, nIn), d.v).subarray(0, SKIP) : now); if (!old) mind.wo.set(unpack(o.wo)); mind.q.set(o.q); mind.lex.set(o.lex);
+    if (g.n < NSTART) { for (let k = g.n; k < NSTART; k++) for (let a = 0; a < ACTS.length; a++) { g.w[HO + a * NHMAX + k] *= 0.5; mind.wo[a * NHMAX + k] *= 0.5; } g.n = NSTART; }   // worlds from before: nobody is left with a tiny head
     const m = { mem: [], stash: 0, recall: null, hits: 0, misses: 0, ...o, mind, friends: new Map(o.friends), skills: new Set(o.skills) }; delete m.g; delete m.w; delete m.wo; delete m.q; delete m.lex;
     w.byId.set(m.id, m); if (!w.fam[m.id]) record(w, m); return m;
   });
