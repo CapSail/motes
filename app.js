@@ -461,17 +461,26 @@ const GET = (() => {
   // wait until they have had a little time with the world and nothing else is on screen
   let tries = 0;
   const timer = setInterval(() => {
-    if (standalone() || ++tries > 120 || (tries > 4 && hidden())) return clearInterval(timer);
-    if (tries < 5 || $('intro').style.display === 'flex' || page || mindOpen || selId || performance.now() - toastAt < 6000 || $('toast').classList.contains('show')) return;
+    if (standalone() || ++tries > 120 || (tries > 1 && hidden())) return clearInterval(timer);
+    if (tries < 2 || $('intro').style.display === 'flex' || page || mindOpen || selId || performance.now() - toastAt < 6000 || $('toast').classList.contains('show')) return;
     if (show()) clearInterval(timer);
   }, 5000);
+  const edge = /Edg\//.test(ua), firefox = /Firefox|FxiOS/.test(ua), android = /Android/.test(ua), safariMac = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg/.test(ua) && !ios;
+  // what to tell this particular browser, in the fewest words
+  const how = () => standalone() ? '<p class="dim">This is the installed app.</p>'
+    : ev ? '<p class="dim">Opens full screen, like a real app, and keeps going without a connection.</p><button class="big warm" id="sInstall">📲 Install Motes X</button>'
+    : ios ? `<p class="dim">Add it to your home screen: full screen, like a real app. (In Chrome or Firefox the Share button is at the top right. Any other browser: open this link in Safari.)</p>${steps}`
+    : firefox && !android ? '<p class="dim">Firefox on a computer cannot install web apps. Open this same link in Chrome or Edge and click the install button in the address bar (or the ⋮ menu, then Install Motes X).</p>'
+    : safariMac ? '<p class="dim">In Safari choose <b>File</b>, then <b>Add to Dock</b>. It opens as its own app.</p>'
+    : android || firefox ? '<p class="dim">Open your browser’s menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.</p>'
+    : `<p class="dim">Click the install button at the right end of the address bar, or open the ⋮ menu and choose <b>${edge ? 'Apps, then Install Motes X' : 'Cast, save and share, then Install Motes X'}</b>. It opens in its own window and works offline.</p>`;
   return {
     install,
     show: () => show(),
-    settings: () => standalone() ? '<p class="dim">This is the installed app.</p>'
-      : ev ? '<p class="dim">Opens full screen and keeps going without a connection.</p><button class="big warm" id="sInstall">Install Motes X</button>'
-      : ios ? `<p class="dim">Add it to your home screen:</p>${steps}`
-      : '<p class="dim">In your browser’s menu choose “Add to Home screen” or “Install app”. It then opens full screen and works without a connection.</p>',
+    ready: () => !!ev,
+    app: standalone,
+    how,
+    settings: how,
   };
 })();
 
@@ -1092,7 +1101,7 @@ function mindText(m) {
 
 // ---------- pages ----------
 let page = '', trail = [];
-const TITLES = { menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Towns', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
+const TITLES = { install: 'Install', menu: 'Menu', evo: 'Evolve', family: 'Family', gift: 'Gift', people: 'People', words: 'Towns', story: 'The story', how: 'How it works', settings: 'Settings', about: 'About' };
 const STILL = new Set(['menu', 'settings', 'family', 'gift', 'evo', 'people']);          // the world waits while you are on these
 function openPage(name, back) {
   if (name === 'mind') return openMind();
@@ -1134,7 +1143,9 @@ const PAGE = {
   menu: () => `<p class="dim brand">Motes X · made by <b>Mind Cappy</b></p><div class="tiles">${tile('data-dir="1"', '🎬', 'Director', 'The camera follows the action')}${tile('data-p="evo"', '🧬', 'Evolve', 'Brains, ideas, bodies')}
     ${tile('data-p="people"', '👥', 'People', `${w.people.length} alive`)}${tile('data-p="words"', '🏘️', 'Towns', `${w.towns.filter(t => t.n).length} and growing`)}
     ${tile('data-p="story"', '📖', 'Story', 'Firsts and farewells')}${tile('data-p="how"', '✨', 'How it works')}
-    ${tile('data-p="settings"', '⚙️', 'Settings', 'Sound, backups')}${tile('data-p="about"', 'ℹ️', 'About')}</div>`,
+    ${tile('data-p="settings"', '⚙️', 'Settings', 'Sound, backups')}${tile('data-p="about"', 'ℹ️', 'About')}
+    ${GET.app() ? '' : tile('data-p="install"', '📲', 'Install app', 'Full screen, works offline')}</div>`,
+  install: () => `<div class="aboutHead"><div class="aboutName">MOTES X</div><div class="dim">made by <b>Mind Cappy</b></div></div><p>Get it as an app: it opens full screen with no browser around it, keeps your world, and works with no signal.</p>${GET.how()}`,
   evo: () => {
     const clever = w.people.reduce((a, b) => (b.mind.g.n > a.mind.g.n ? b : a), w.people[0]);
     const tooly = w.people.reduce((a, b) => (b.hits > a.hits ? b : a), w.people[0]);
@@ -1243,6 +1254,7 @@ const PAGE = {
 };
 $('body').onclick = e => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.p === 'install' && GET.ready()) return GET.install();
   if (t.dataset.p) return openPage(t.dataset.p);
   if (t.dataset.go) { const m = w.byId.get(+t.dataset.go); if (m) visit(m.p, m.id); }
   else if (t.dataset.dir) dirStart();
@@ -1291,7 +1303,8 @@ addEventListener('popstate', () => {
 function intro() {
   const el = $('intro'); closeMind(); cam.R = R_MIN(); cam.goalR = cam.goalC = null; selId = 0; follow = false; cam.c = w.camps[0].slice(); cam.up = [0, 1, 0]; levelUp(); renderCard();
   el.style.display = 'flex'; $('top').style.visibility = $('dock').style.visibility = 'hidden';
-  el.innerHTML = `<div><h1>MOTES X</h1><p>A small world. Real minds.<br>Nobody has told them anything.</p></div><div><button class="warm" id="down">Come down</button></div>`;
+  el.innerHTML = `<div><h1>MOTES X</h1><p>A small world. Real minds.<br>Nobody has told them anything.</p></div><div><button class="warm" id="down">Come down</button>${GET.app() ? '' : '<button id="introGet">📲 Install app</button><div id="introHow" class="dim"></div>'}</div>`;
+  if ($('introGet')) $('introGet').onclick = () => { if (GET.ready()) GET.install(); else { const h = $('introHow'); h.innerHTML = h.innerHTML ? '' : GET.how(); } };
   $('down').onclick = () => {
     el.style.display = 'none'; $('top').style.visibility = $('dock').style.visibility = 'visible'; store.set('motesx.seen', '1'); audio(); say(2, 0.1); setTimeout(() => say(5, 0.1), 220);
     goTo(w.camps[0], R_NEAR()); setTimeout(() => toast('These are the first people. Tap anyone.', 6000), 1400);

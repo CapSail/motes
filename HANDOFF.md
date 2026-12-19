@@ -547,3 +547,6 @@ Notes: Cap is on his phone, short plain replies, result first. Don't edit other 
 
 ## x-28 (2026-12-18): the world only moves while you watch
 - Cap: the "Bringing your world up to now" bar took too long and he wants growth to pay off only when watched. `catchUp()` removed from app.js (boot and visibilitychange). Opening the app is instant; time stops when the page is hidden or closed (rAF already skips hidden frames; `acc` is reset on return). Settings, How it works and About say so. `catching` stays as a harmless always-null variable.
+
+## x-29 (2026-12-19): install button for browser players
+- app.js `GET` (the install card code) now exposes `ready()`, `app()`, `how()`. The first screen has an "📲 Install app" button under "Come down": one tap runs the browser's own install prompt when the browser offers it (Chrome, Edge, Samsung, Android), otherwise it opens short steps for that browser (iPhone/Safari, Firefox on a computer cannot install, Safari on Mac = Add to Dock, other Android/desktop = menu steps). Menu has an "Install app" tile (hidden inside the installed app) that installs in one tap when it can, else opens the Install page. The floating install card now appears after about 10 s instead of 25 s. Intro title no longer wraps on a phone.
