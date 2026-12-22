@@ -1,13 +1,13 @@
 {
-  "name": "Motes X",
-  "short_name": "Motes X",
-  "description": "By Mind Cappy. A small world of little people with real neural networks. They learn, invent words and teach each other.",
+  "name": "Motes",
+  "short_name": "Motes",
+  "description": "Two little people in a wide, round world, with no words and no tools. Watch them learn everything.",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "categories": ["games", "education"],
+  "categories": ["games"],
   "background_color": "#04050b",
   "theme_color": "#04050b",
   "icons": [
