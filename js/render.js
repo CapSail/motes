@@ -108,11 +108,20 @@ R.buildChunk = function (W, c) {
   var ks = Object.keys(R.chunks); if (ks.length > 72) { ks.sort(function (p, q) { return R.chunks[p].u - R.chunks[q].u; }); for (var k = 0; k < 12; k++) delete R.chunks[ks[k]]; }
 };
 R.chV = function (W, c) { var CW = W.w >> 4, v = 0; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) v += W.chV[c + dy * CW + dx] || 0; return v; }; // edges reach a little into the next piece
+// the ground just out of sight, one piece at a time, ready before anyone zooms out to it
+R.ahead = function (W) {
+  if (!R.vw) return false; var z = K.Atlas.ZB, w = R.vw / z / R.TS / 2 + 1, h = R.vh / z / R.TS / 2 + 1, CW = W.w >> 4, best = null, bd = 1e9;
+  for (var cy = Math.max(0, R.cam.y - h >> 4); cy <= Math.min((W.h >> 4) - 1, R.cam.y + h >> 4); cy++) for (var cx = R.cam.x - w >> 4; cx <= R.cam.x + w >> 4; cx++) {
+    var id = cy * CW + (cx % CW + CW) % CW, ch = R.chunks[id]; if (ch) ch.u = Date.now(); if (ch && ch.v === R.chV(W, id) && ch.s === K.seasonOf(W.t)) continue;
+    var d = Math.hypot(cx * 16 + 8 - R.cam.x, cy * 16 + 8 - R.cam.y); if (d < bd) { bd = d; best = id; }
+  }
+  if (best != null) R.buildChunk(W, best); return best != null;
+};
 R.drawGround = function (W, c, x0, y0, x1, y1) {
   var n = K.CH * R.TS, CW = W.w >> 4, CHh = W.h >> 4, t0 = performance.now(), built = 0;
   for (var cy = Math.max(0, y0 >> 4); cy <= Math.min(CHh - 1, y1 >> 4); cy++) for (var cx = x0 >> 4; cx <= x1 >> 4; cx++) {
     var id = cy * CW + ((cx % CW) + CW) % CW, ch = R.chunks[id];
-    if ((!ch || ch.v !== R.chV(W, id) || ch.s !== K.seasonOf(W.t)) && (!built || performance.now() - t0 < 14)) { R.buildChunk(W, id); ch = R.chunks[id]; built++; }
+    if ((!ch || ch.v !== R.chV(W, id) || ch.s !== K.seasonOf(W.t)) && (!built || performance.now() - t0 < 7)) { R.buildChunk(W, id); ch = R.chunks[id]; built++; }
     if (ch) {
       ch.u = Date.now(); c.drawImage(ch.cv, cx * n, cy * n, n + 0.5, n + 0.5);
       if (ch.foam) { c.globalAlpha = 0.16 + 0.34 * (0.5 + 0.5 * Math.sin(Date.now() / 1300)); c.drawImage(ch.foam, cx * n, cy * n, n + 0.5, n + 0.5); c.globalAlpha = 1; }

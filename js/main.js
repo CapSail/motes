@@ -160,7 +160,7 @@ M.camTick2 = function (W, dt) {
     back.push([o, kx, ky, x, y]); o[kx] = px + (x - px) * f; o[ky] = py + (y - py) * f;
   };
   W.agents.forEach(function (a) { g(a, 'x', 'y'); }); W.animals.forEach(function (a) { g(a, 'x', 'y'); }); W.structs.forEach(function (s) { if (s.sx != null) g(s, 'sx', 'sy'); });
-  try { M.camTick(W, dt); if (!K.Atlas.on || K.Atlas.div) R.draw(W, $('map')); } finally { back.forEach(function (b) { b[0][b[1]] = b[3]; b[0][b[2]] = b[4]; }); }
+  try { if (K.Atlas.on) K.Atlas.frame(); if (!K.Atlas.on) M.camTick(W, dt); if (K.Atlas.mix < 1) R.draw(W, $('map')); M.early(W); } finally { back.forEach(function (b) { b[0][b[1]] = b[3]; b[0][b[2]] = b[4]; }); }
 };
 M.frame = function (ts) {
   requestAnimationFrame(M.frame);
@@ -214,6 +214,25 @@ M.frame = function (ts) {
 // ---------- the camera: it moves with the finger, coasts a little when let go, and zooms toward where the fingers are
 M.Z0 = 1.2; M.Z1 = 8;
 M.cam = { vx: 0, vy: 0, tz: null, ax: 0, ay: 0, down: 0 };
+// slow painting is done ahead of time, in the quiet moments, so nothing has to stop and wait in the middle of a zoom
+M.early = function (W) {
+  var now = performance.now(); if (!M.started || document.hidden || M.cam.down || K.Atlas.fingers || K.Atlas.on || M.cam.tz != null || now - M.touchT < 500 || now - (M.earlyT || 0) < 140) return; M.earlyT = now;
+  if (R.ahead(W)) return; if (K.Atlas.bakedW !== W || Date.now() - K.Atlas.painted > 240000) K.Atlas.warm();
+};
+// one pinch for the whole way, from their faces out to the globe and back
+M.canRise = function () { return M.started && !K.UI.mode; };
+M.pinchBy = function (k, x, y, dx, dy, t) {
+  var c = M.cam, dt = Math.max(4, t - (c.pt || t)); c.zv = dt > 120 ? 0 : (c.zv || 0) * 0.7 + Math.log(k) / dt * 1000 * 0.3; c.pt = t; c.px = x; c.py = y;
+  if (K.Atlas.on) { K.Atlas.pinch(k, x, y, dx, dy); return; }
+  var nz = R.cam.z * k; if (nz < M.Z0 && M.canRise()) { var was = R.cam.z; M.zoomAt(x, y, M.Z0); K.Atlas.enter(); K.Atlas.pinch(Math.min(1, nz / Math.min(was, M.Z0)), x, y, dx, dy); return; }
+  M.zoomAt(x, y, nz); if (R.follow == null) M.pan(dx, dy);
+};
+M.letGo = function (t) { // the zoom coasts a little too
+  var c = M.cam, v = t - (c.pt || 0) < 70 ? K.clamp(c.zv || 0, -5, 5) : 0; c.zv = 0;
+  if (K.Atlas.on) { K.Atlas.release(v); return; } if ($('globe') && !$('globe').hidden) K.Atlas.hide();
+  if (Math.abs(v) > 0.4) { c.tz = K.clamp(R.cam.z * Math.exp(v * 0.1), M.Z0, M.Z1); c.ax = c.px; c.ay = c.py; c.slow = 0; }
+};
+M.pan = function (dx, dy) { if (K.Atlas.on) { K.Atlas.turn(dx, dy); return; } var k = 1 / (R.TS * R.cam.z); R.cam.x -= dx * k; R.cam.y -= dy * k; };
 M.zoomAt = function (sx, sy, nz) { // the ground under (sx, sy) stays under it; while following someone, they stay in the middle
   nz = K.clamp(nz, M.Z0, M.Z1); var z = R.cam.z; if (nz === z) return;
   if (R.follow == null) { var k = (1 / z - 1 / nz) / R.TS; R.cam.x += (sx - R.vw / 2) * k; R.cam.y += (sy - R.vh / 2) * k; }
@@ -225,19 +244,15 @@ M.camTick = function (W, dt) {
     R.cam.x += c.vx * dt; R.cam.y += c.vy * dt; var f = Math.exp(-dt * 4.2); c.vx *= f; c.vy *= f;
     if (Math.hypot(c.vx, c.vy) * R.TS * R.cam.z < 8) c.vx = c.vy = 0;
   }
-  if (c.tz != null) { var z = R.cam.z, nz = z + (c.tz - z) * (1 - Math.exp(-dt * 13)); if (Math.abs(c.tz - nz) < 0.004) { nz = c.tz; c.tz = null; } M.zoomAt(c.ax, c.ay, nz); }
+  if (c.to) { if (c.down || R.follow != null || c.vx || c.vy) c.to = null; else { var gk = 1 - Math.exp(-dt * 8), gx = R.wx(c.to.x) - R.cam.x, gy = c.to.y - R.cam.y; R.cam.x += gx * gk; R.cam.y += gy * gk; if (Math.hypot(gx, gy) < 0.03) c.to = null; } }
+  if (c.tz != null) { var z = R.cam.z, nz = z * Math.pow(c.tz / z, 1 - Math.exp(-dt * (c.slow ? 4.6 : 13))); if (Math.abs(c.tz - nz) < 0.004) { nz = c.tz; c.tz = null; c.slow = 0; } M.zoomAt(c.ax, c.ay, nz); }
   R.followTick(W, dt);
-};
-// already as far out as the land goes: keep pulling back and you see the whole world
-M.farOut = function (k) {
-  var c = M.cam; if (R.cam.z > M.Z0 + 0.001 || k > 1.01) { c.out = 1; return false; } c.out = (c.out || 1) * Math.min(1, k);
-  if (c.out > 0.78 || !M.started || K.UI.mode) return false; c.out = 1; K.Atlas.open(null, null, 1); return true;
 };
 // go straight to someone and stay with them
 M.snap = function (i) {
   var W = K.W; if (!W || !W.agents[i]) return;
   M.cam.vx = M.cam.vy = 0; R.follow = i; R.snapT = 0.45; M.aim(i); M.viewT = 1;
-  if (R.cam.z < 2) { M.cam.tz = 2.6; }
+  M.cam.to = null; if (R.cam.z < 2) { M.cam.tz = 2.6; M.cam.slow = 0; }
 };
 document.addEventListener('click', function (e) { // a name anywhere in the writing takes you to that person
   var n = e.target.closest && e.target.closest('.pn'); if (!n || !K.W || !M.started) return;
@@ -249,12 +264,12 @@ M.input = function () {
   var cv = $('map'), ptrs = {}, start = null, pinch = null, moved = false, trail = [];
   var two = function () { var i = Object.keys(ptrs), a = ptrs[i[0]], b = ptrs[i[1]]; return { d: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   var still = function () { clearTimeout(M.holdT); clearInterval(M.holdT); M.ring(); };
-  var pan = function (dx, dy) { var k = 1 / (R.TS * R.cam.z); R.cam.x -= dx * k; R.cam.y -= dy * k; };
+  var pan = M.pan;
   cv.addEventListener('pointerdown', function (e) {
     if (e.button > 0) return;
     try { cv.setPointerCapture(e.pointerId); } catch (e2) { }
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var ids = Object.keys(ptrs), c = M.cam; c.down = ids.length; c.vx = c.vy = 0; c.tz = null; trail = [];
+    var ids = Object.keys(ptrs), c = M.cam; c.down = ids.length; c.vx = c.vy = 0; c.tz = c.to = null; c.slow = 0; trail = [];
     if (ids.length === 1) {
       start = { x: e.clientX, y: e.clientY, t: Date.now() }; moved = false;
       still(); M.held = false;
@@ -275,9 +290,8 @@ M.input = function () {
     var dx = e.clientX - p.x, dy = e.clientY - p.y; if (!dx && !dy) return;
     p.x = e.clientX; p.y = e.clientY;
     if (pinch) {
-      var q = two(), k = q.d / pinch.d; M.zoomAt(pinch.x, pinch.y, R.cam.z * k); if (M.farOut(k)) { ptrs = {}; pinch = start = null; M.cam.down = 0; return; }
-      if (R.follow != null) { pinch.far += Math.hypot(q.x - pinch.x, q.y - pinch.y); if (pinch.far > 90) R.follow = null; } // zooming keeps following them; dragging with two fingers lets go
-      else pan(q.x - pinch.x, q.y - pinch.y);
+      var q = two(); M.pinchBy(q.d / pinch.d, pinch.x, pinch.y, q.x - pinch.x, q.y - pinch.y, e.timeStamp);
+      if (R.follow != null && !K.Atlas.on) { pinch.far += Math.hypot(q.x - pinch.x, q.y - pinch.y); if (pinch.far > 90) R.follow = null; } // zooming keeps following them; dragging with two fingers lets go
       pinch.d = q.d; pinch.x = q.x; pinch.y = q.y; return;
     }
     if (!start) return;
@@ -295,7 +309,7 @@ M.input = function () {
     var ids = Object.keys(ptrs); M.cam.down = ids.length; still();
     if (ids.length >= 2) { pinch = two(); pinch.far = 0; return; }
     if (ids.length === 1) { pinch = null; trail = []; return; } // the finger that stays carries on from where it is
-    var was = pinch; pinch = null;
+    var was = pinch || K.Atlas.on; pinch = null; if (was || M.cam.pt > e.timeStamp - 70) M.letGo(e.timeStamp);
     if (M.held) { M.held = false; start = null; return; }
     if (e.type === 'pointercancel') { start = null; return; }
     if (start && !moved && Date.now() - start.t < 600) M.tap(e.clientX, e.clientY);
@@ -311,8 +325,8 @@ M.input = function () {
   window.addEventListener('blur', function () { ptrs = {}; start = pinch = null; M.cam.down = 0; still(); });
   cv.addEventListener('wheel', function (e) {
     e.preventDefault(); var c = M.cam, d = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
-    c.vx = c.vy = 0; c.ax = e.clientX; c.ay = e.clientY; c.tz = K.clamp((c.tz || R.cam.z) * Math.exp(-K.clamp(d, -160, 160) * (e.ctrlKey ? 0.008 : 0.0016)), M.Z0, M.Z1);
-    if (d > 0) M.farOut(Math.exp(-Math.min(d, 160) * 0.0012));
+    c.vx = c.vy = 0; if (d > 0 && R.cam.z <= M.Z0 * 1.01 && M.canRise()) { K.Atlas.enter(); K.Atlas.wheel(Math.exp(-Math.min(d, 160) * (e.ctrlKey ? 0.008 : 0.0022)), e.clientX, e.clientY); return; }
+    c.ax = e.clientX; c.ay = e.clientY; c.slow = 0; c.to = null; c.tz = K.clamp((c.tz || R.cam.z) * Math.exp(-K.clamp(d, -160, 160) * (e.ctrlKey ? 0.008 : 0.0016)), M.Z0, M.Z1);
   }, { passive: false });
   document.querySelectorAll('#speed button').forEach(function (b) { b.onclick = function () { M.setSpeed(+b.dataset.s); }; });
   $('bannerX').onclick = function () { K.UI.mode = null; $('banner').hidden = true; };
@@ -336,7 +350,7 @@ M.input = function () {
     var onBtn = /button|^a$/i.test(document.activeElement.tagName);
     if (e.key === ' ' && !onBtn) { e.preventDefault(); M.setSpeed(M.speed ? 0 : 1); }
     var sp = { '1': 1, '2': 3, '3': 10, '4': 30 }[e.key]; if (sp) M.setSpeed(sp);
-    if (e.key === 'Escape') { if (K.Atlas.on) K.Atlas.close(); else if (!$('overlay').hidden) K.UI.closeOverlay(); else if (K.UI.mode) $('bannerX').click(); else K.UI.closeSheet(); }
+    if (e.key === 'Escape') { if (K.Atlas.on) K.Atlas.back(); else if (!$('overlay').hidden) K.UI.closeOverlay(); else if (K.UI.mode) $('bannerX').click(); else K.UI.closeSheet(); }
     if (e.key === 'Tab' && !onBtn && !e.shiftKey && $('overlay').hidden) { e.preventDefault(); var n = K.UI.open == null ? 0 : (K.UI.open + 1) % 2; K.UI.openSheet(n); M.snap(n); }
     var pk = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (pk && !K.Atlas.on && $('overlay').hidden && K.UI.open == null) { e.preventDefault(); R.follow = null; M.cam.vx = K.clamp(M.cam.vx + pk[0] * 9, -16, 16); M.cam.vy = K.clamp(M.cam.vy + pk[1] * 9, -16, 16); }

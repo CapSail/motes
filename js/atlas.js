@@ -19,15 +19,15 @@ AT.map = function () { // which bit of the world each pixel of the disc looks at
   for (var y = 0; y < D; y++) for (var x = 0; x < D; x++) { var i = y * D + x, nx = (x - D / 2 + 0.5) / r, ny = (y - D / 2 + 0.5) / r, d = nx * nx + ny * ny; if (d >= 1) { AT.my[i] = -1; AT.rim[i] = Math.sqrt(d); continue; } var nz = Math.sqrt(1 - d), Y = ny * ct - nz * st, Z = ny * st + nz * ct; AT.mx[i] = Math.atan2(nx, Z); AT.my[i] = K.clamp((Math.asin(K.clamp(Y, -1, 1)) / Math.PI + 0.5) * K.GH, 0, K.GH - 1); AT.cl2[i] = Math.sqrt(Math.max(0, 1 - Y * Y)); AT.rim[i] = nz; }
   AT.mapped = AT.tilt;
 };
-AT.project = function (x, y) { var D = AT.D, r = D / 2 - 5, lon = (x / K.GW) * 6.28319 - AT.spin, lat = (y / K.GH - 0.5) * Math.PI, X = Math.cos(lat) * Math.sin(lon), Y = Math.sin(lat), Z = Math.cos(lat) * Math.cos(lon), st = Math.sin(AT.tilt), ct = Math.cos(AT.tilt); return { x: D / 2 + X * r, y: D / 2 + (Y * ct + Z * st) * r, z: -Y * st + Z * ct }; };
-AT.face = function (x, y) { AT.spin = x / K.GW * 6.28319; AT.tilt = K.clamp(-(y / K.GH - 0.5) * Math.PI, -1.2, 1.2); AT.vs = AT.vt = 0; AT.goal = null; };
+AT.project = function (x, y) { var D = AT.D, r = D / 2 - 5, lon = (x / K.GW) * 6.28319 - AT.spin, lat = (y / K.GH - 0.5) * Math.PI, X = Math.cos(lat) * Math.sin(lon), Y = Math.sin(lat), Z = Math.cos(lat) * Math.cos(lon), st = Math.sin(AT.tilt), ct = Math.cos(AT.tilt); var f = AT.flat(), dl = ((lon % 6.28319) + 9.42478) % 6.28319 - 3.14159; return { x: D / 2 + (X * (1 - f) + dl * f) * r, y: D / 2 + ((Y * ct + Z * st) * (1 - f) + (lat + AT.tilt) * f) * r, z: -Y * st + Z * ct }; };
+AT.face = function (x, y) { AT.spin = x / K.GW * 6.28319; AT.tilt = K.clamp(-(y / K.GH - 0.5) * Math.PI, -1.54, 1.54); AT.vs = AT.vt = 0; AT.goal = null; };
 K.tint = function (W, a, soft) { return !a.idn ? (soft ? '#ffe9a0' : '#ffd25c') : W.steve ? (soft ? '#c6e8ff' : '#6fc3ff') : (soft ? '#ffc0d2' : '#ff8fb0'); };
 AT.kinds = function (W, id) { var L = W.lands[id], n = 0, s = 0, a = W.agents[0].seen, b = W.agents[1].seen; for (var y = L.y0; y <= L.y1; y += 2) for (var x = L.x0; x <= L.x1; x += 2) { var i = y * W.w + x; if (W.land[i] === id && W.ter[i] > 1) { n++; if (a[i] || b[i]) s++; } } return n ? s / n : 0; };
 
 // ---- the shader globe
 AT.VS = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
 AT.FS = ['precision highp float;',
-'uniform vec2 uC; uniform float uR, uT, uPx, uSpin, uTilt; uniform vec3 uSun, uSunV; uniform sampler2D uTex, uMask;',
+'uniform vec2 uC; uniform float uR, uT, uPx, uSpin, uTilt, uF; uniform vec3 uSun, uSunV; uniform sampler2D uTex, uMask;',
 'float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
 'float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);',
 '  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),',
@@ -43,6 +43,7 @@ AT.FS = ['precision highp float;',
 '  if (r > 1.0 + edge) { gl_FragColor = vec4(space, 1.0); return; }',
 '  vec3 n = vec3(q.x, -q.y, sqrt(max(0.0, 1.0 - r2)));',
 '  float st = sin(uTilt), ct = cos(uTilt), ss = sin(uSpin), cs = cos(uSpin), Y = n.y * ct - n.z * st, Z = n.y * st + n.z * ct;',
+'  if (uF > 0.0) { float lo = mix(atan(n.x, Z), n.x, uF), la = clamp(mix(asin(clamp(Y, -1.0, 1.0)), n.y - uTilt, uF), -1.57, 1.57); Y = sin(la); Z = cos(la) * cos(lo); n.x = cos(la) * sin(lo); }',
 '  vec3 w = normalize(vec3(n.x * cs + Z * ss, Y, Z * cs - n.x * ss));',
 '  vec2 uv = at(w); vec4 tex = texture2D(uTex, uv);',
 '  float zoom = clamp((uR / uPx - 260.0) / 700.0, 0.0, 1.0);',
@@ -84,7 +85,7 @@ AT.gpu = function (cv) { // null when the phone has no WebGL
     var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, AT.VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, AT.FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || 'link');
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    ['uC', 'uR', 'uT', 'uPx', 'uSpin', 'uTilt', 'uSun', 'uSunV', 'uTex', 'uMask'].forEach(function (k) { P[k] = gl.getUniformLocation(pr, k); });
+    ['uC', 'uR', 'uT', 'uPx', 'uSpin', 'uTilt', 'uF', 'uSun', 'uSunV', 'uTex', 'uMask'].forEach(function (k) { P[k] = gl.getUniformLocation(pr, k); });
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     P.t = [0, 1].map(function (u) { var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; });
     P.c = P.m = 0;
@@ -92,7 +93,7 @@ AT.gpu = function (cv) { // null when the phone has no WebGL
   setup(); cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); P.lost = 1; }); cv.addEventListener('webglcontextrestored', function () { P.lost = 0; setup(); });
   return { draw: function (x, y, r, t, px, sun, sunV) {
     if (P.lost) return; if (P.c !== AT.verC) { P.c = AT.verC; tx(0, 4, gl.RGBA, AT.gc); } if (P.m !== AT.verM) { P.m = AT.verM; tx(1, 1, gl.LUMINANCE, AT.gm); }
-    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(P.uC, x * px, cv.height - y * px); gl.uniform1f(P.uR, r * px); gl.uniform1f(P.uT, t); gl.uniform1f(P.uPx, px); gl.uniform1f(P.uSpin, AT.spin); gl.uniform1f(P.uTilt, AT.tilt);
+    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(P.uC, x * px, cv.height - y * px); gl.uniform1f(P.uR, r * px); gl.uniform1f(P.uT, t); gl.uniform1f(P.uPx, px); gl.uniform1f(P.uSpin, AT.spin); gl.uniform1f(P.uTilt, AT.tilt); gl.uniform1f(P.uF, AT.on ? AT.flat() : 0);
     gl.uniform3f(P.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(P.uSunV, sunV[0], sunV[1], sunV[2]); gl.uniform1i(P.uTex, 0); gl.uniform1i(P.uMask, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }, end: function () { var x = gl.getExtension('WEBGL_lose_context'); P.lost = 1; if (x) x.loseContext(); } };
 };
@@ -116,11 +117,64 @@ AT.bake = function (W, colour, all) {
 
 // ---- the page
 AT.R0 = function () { return Math.min(AT.w * 0.44, AT.room * 0.46, 330); };
-AT.ZMAX = 9;
+// One long zoom joins the map and the globe. A step on the map is as wide as the same step on the middle of the globe, so
+// the two pictures can lie exactly on top of each other while one melts into the other under the fingers.
+AT.ZB = 0.8; AT.mix = 0; // the map zoom at which only the globe is left; how much of the globe is showing
+AT.unit = function () { return R.TS * K.GW / 6.28319 / AT.R0(); }; // globe zoom for one step of map zoom
+AT.zOf = function (z) { return z * AT.unit(); };
+AT.ease = function (v, a, b) { v = K.clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+AT.far = function () { return Math.log(Math.max(1, AT.zoom)) / Math.log(AT.zOf(AT.ZB)); }; // 0 the whole world, 1 where the land takes over
+AT.lim = function () { return 1.2 + 0.34 * AT.ease(AT.far(), 0.3, 1); };
+AT.centre = function () { var k = AT.ease(AT.far(), 0.1, 0.85); AT.cy = (62 + AT.room / 2) * (1 - k) + AT.h / 2 * k; AT.tilt = K.clamp(AT.tilt, -AT.lim(), AT.lim()); };
+AT.flat = function () { return AT.g ? AT.ease(AT.far(), 0.5, 1) : 0; }; // close to the ground the ball opens out flat, as the map is
+AT.under = function (sx, sy, max) { // the exact spot under a point on the screen, as angles
+  var r = AT.R0() * AT.zoom, nx = (sx - AT.cx) / r, ny = (sy - AT.cy) / r, d = nx * nx + ny * ny; if (d >= (max || 0.72)) return null;
+  var nz = Math.sqrt(1 - d), st = Math.sin(AT.tilt), ct = Math.cos(AT.tilt), f = AT.flat(); return { s: AT.spin + Math.atan2(nx, ny * st + nz * ct) * (1 - f) + nx * f, t: Math.asin(K.clamp(ny * ct - nz * st, -1, 1)) * (1 - f) + (ny - AT.tilt) * f };
+};
+AT.turn = function (dx, dy) { var r = AT.R0() * AT.zoom, f = AT.flat(); AT.spin -= dx / r / (Math.max(0.3, Math.cos(AT.tilt)) * (1 - f) + f); AT.tilt = K.clamp(AT.tilt + dy / r, -AT.lim(), AT.lim()); }; // the ground stays under the finger
+AT.zoomTo = function (z, sx, sy) { // the ground under (sx, sy) stays there
+  var q = AT.under(sx, sy), w = AT.ease(AT.zoom, 1, 2.2); AT.zoom = K.clamp(z, 0.8, AT.zOf(K.Main.Z0) * 1.001); AT.centre();
+  var p = q && w && AT.under(sx, sy); if (p) { AT.spin += (q.s - p.s) * w; AT.tilt = K.clamp(AT.tilt - (q.t - p.t) * w, -AT.lim(), AT.lim()); }
+  if (!AT.free && AT.zoom > AT.zOf(AT.ZB) * 0.8) { // coming down over haze: lean toward somewhere they know, or stop
+    var c = AT.mid(), X = Math.floor(c.x), Y = Math.floor(c.y), n = K.nearTile({ w: K.GW, h: K.GH }, X, Y, 16, function (i) { return AT.mask[i]; });
+    if (n && n.d > 0) { AT.spin += (n.x + 0.5 - c.x) / K.GW * 6.28319 * 0.25; AT.tilt -= (n.y + 0.5 - c.y) / K.GH * Math.PI * 0.25; }
+    if (!n || n.d > 3) { AT.zoom = Math.min(AT.zoom, AT.zOf(AT.ZB) * 0.98); if (!n) AT.say('Only haze. Nobody has been there yet.'); }
+  }
+};
+AT.mid = function () { return { x: (AT.spin / 6.28319 % 1 + 1) % 1 * K.GW, y: (0.5 - AT.tilt / Math.PI) * K.GH }; };
+AT.pinch = function (k, x, y, dx, dy) { AT.goal = null; if (AT.zoom > AT.zOf(K.Main.Z0) * 1.002) { AT.land(); K.Main.pinchBy(k, x, y, dx, dy, K.Main.cam.pt); return; } AT.vs = AT.vt = 0; AT.touchT = performance.now(); AT.zoomTo(AT.zoom * k, x, y); if (dx || dy) AT.turn(dx, dy); if (AT.zoom >= AT.zOf(K.Main.Z0)) AT.land(); };
+AT.wheel = function (f, x, y) { var b = AT.goal && AT.goal.w ? AT.goal.z : AT.zoom; AT.vs = AT.vt = 0; AT.touchT = performance.now(); AT.goal = { z: K.clamp(b * f, 0.9, AT.zOf(K.Main.Z0) * 1.03), w: 1, x: x, y: y }; };
+AT.warm = function () { // everything slow is done early, while nobody is touching anything
+  var W = K.W; AT.dom(); AT.bake(W, 1); AT.bakedW = W; if (!AT.on && AT.g) { $('globeGl').width = $('globeGl').height = 8; AT.g.draw(4, 4, 3, 0, 1, [0, 0, 1], [0, 0, 1]); }
+};
+AT.enter = function () { // rise from the land
+  var W = K.W, M = K.Main; AT.dom(); if (AT.bakedW !== W) { AT.bake(W, 1); AT.bakedW = W; } AT.list(); AT.say(); U.closeOverlay(); if (U.open != null) U.closeSheet(); $('peek').hidden = true;
+  var g = $('globe'); g.style.opacity = 0; g.hidden = false; AT.on = 1; AT.t0 = performance.now(); AT.last = 0; AT.free = 1; AT.size(); M.cam.vx = M.cam.vy = 0; M.cam.tz = M.cam.to = null;
+  AT.from = { x: R.cam.x, y: R.cam.y, z: R.cam.z }; AT.face(R.cam.x, R.cam.y); AT.zoom = AT.zOf(Math.max(M.Z0, R.cam.z)); AT.centre();
+};
+AT.land = function () { // the land takes over again, exactly where the globe was
+  var M = K.Main, G = AT.goal, c = AT.mid(), f; AT.on = AT.mix = 0; AT.goal = null; R.cam.x = c.x; R.cam.y = c.y; R.cam.z = M.Z0; M.zoomAt(R.vw / 2, R.vh / 2, AT.zoom / AT.unit()); AT.hide();
+  if (R.follow != null) { f = K.W.agents[R.follow]; if (Math.hypot(R.wx(f.x) - c.x, f.y - c.y) > 14) R.follow = null; }
+  if (!G) return; M.touchT = performance.now();
+  if (G.who != null) { M.snap(G.who); R.snapT = 0.9; } else if (G.x != null && R.follow == null && !G.w) M.cam.to = { x: G.x, y: G.y };
+  if (G.m) { M.cam.tz = G.m; M.cam.ax = R.vw / 2; M.cam.ay = R.vh / 2; M.cam.slow = 1; }
+};
+AT.fingers = 0;
+AT.hide = function () { var g = $('globe'); g.style.opacity = 0; if (!AT.fingers) { g.hidden = true; g.style.opacity = ''; } }; // a page that vanishes under a finger would drop the pinch
+AT.release = function (v) { // let go: carry on a little, and never stop halfway between the two pictures
+  if (!AT.on) { AT.hide(); return; } v = v || 0; AT.touchT = performance.now();
+  var c = AT.mid(), ok = AT.free || AT.mix < 1 || AT.mask[Math.floor(c.y) * K.GW + Math.floor(c.x)], far = AT.far(), rest = Math.exp(0.42 * Math.log(AT.zOf(AT.ZB)));
+  if (far > 0.46) { if (ok && (AT.mix <= 0.3 || v > 0.3 || v > -0.3 && AT.mix < 0.5)) AT.goal = { z: AT.zOf(K.Main.Z0 * 1.12), m: K.Main.Z0 * 1.12 }; else AT.goal = { z: v < -0.3 ? 1 : rest }; }
+  else if (Math.abs(v) > 0.4 || AT.zoom < 1) AT.goal = { z: K.clamp(AT.zoom * Math.exp(K.clamp(v, -6, 6) * 0.13), 1, rest) };
+};
+AT.down = function (x, y, z, who) { AT.goal = { s: AT.near(x / K.GW * 6.28319), t: -(y / K.GH - 0.5) * Math.PI, z: AT.zOf(z), m: z, x: x, y: y, who: who }; AT.vs = AT.vt = 0; }; // through the air to a place
+AT.back = function () { // back to where they were looking
+  if (!AT.on) return; var f = AT.from, a = R.follow != null && K.W.agents[R.follow]; AT.down(a ? a.x + 0.5 : f.x, a ? a.y : f.y, Math.max(K.Main.Z0 * 1.25, f.z), a ? R.follow : null);
+};
 AT.dom = function () {
   if ($('globe')) return; var d = document.createElement('section'); d.id = 'globe'; d.hidden = true; d.setAttribute('aria-label', 'The world');
   d.innerHTML = '<canvas id="globeGl" aria-hidden="true"></canvas><canvas id="globeCv" aria-label="The world, seen from far away"></canvas><header><button class="btn" id="globeX">‹ Back</button><h2>The world</h2><button class="x" id="globeMe" aria-label="Find them">⌖</button></header><div id="globeFoot"><p id="globeSay"></p><div class="globeStat" id="globeStat"></div><div class="lands" id="globeLands"></div></div>';
-  document.body.appendChild(d); AT.wire($('globeCv')); $('globeX').onclick = function () { AT.close(); };
+  document.body.appendChild(d); AT.wire($('globeCv')); $('globeX').onclick = function () { AT.back(); };
   $('globeMe').onclick = function () { AT.who = ((AT.who == null ? 1 : AT.who) + 1) % 2; var a = K.W.agents[AT.who]; AT.fly(a.x, a.y); AT.say(K.nameOf(K.W, a) + ' is here. Tap again for the other one.'); };
   try { AT.g = AT.gpu($('globeGl')); } catch (e) { console.warn('globe', e && e.message); AT.g = null; } if (!AT.g) $('globeGl').hidden = true;
 };
@@ -139,55 +193,57 @@ AT.list = function () {
     AT.dive(p || L);
   }; });
 };
-AT.open = function (x, y, near) {
-  var W = K.W; AT.dom(); AT.bake(W, 1); AT.list(); AT.say(); U.closeOverlay(); if (U.open != null) U.closeSheet();
-  $('globe').hidden = false; $('globe').style.opacity = ''; AT.on = 1; AT.t0 = performance.now(); AT.div = null; AT.size(); K.Main.cam.vx = K.Main.cam.vy = 0;
-  AT.face(x != null ? x : R.cam.x, y != null ? y : R.cam.y); AT.zoom = near ? AT.ZMAX * 0.8 : 2.2; AT.goal = { z: 1 }; AT.last = 0; if (!AT.raf) AT.raf = requestAnimationFrame(AT.frame);
-};
-AT.close = function () { AT.on = 0; if ($('globe')) $('globe').hidden = true; };
-AT.look = function (p) { AT.close(); U.closeOverlay(); U.closeSheet(); R.follow = null; K.Main.cam.tz = null; R.cam.x = p.x + 0.5; R.cam.y = p.y; if (R.cam.z < 1.6) K.Main.cam.tz = 2.4; K.Main.touchT = performance.now(); };
+AT.open = function () { if (!AT.on) AT.enter(); AT.goal = { z: 1 }; };
+AT.close = function () { AT.on = AT.mix = 0; AT.goal = null; if ($('globe')) $('globe').hidden = true; R.cam.z = Math.max(K.Main.Z0, R.cam.z); };
 AT.near = function (lon) { return AT.spin + ((lon - AT.spin) % 6.28319 + 9.42478) % 6.28319 - 3.14159; }; // the short way round
-AT.fly = function (x, y, z) { AT.vs = AT.vt = 0; AT.goal = { s: AT.near(x / K.GW * 6.28319), t: K.clamp(-(y / K.GH - 0.5) * Math.PI, -1.2, 1.2), z: z || Math.max(AT.zoom, 1.8) }; };
-AT.dive = function (p) { AT.fly(p.x, p.y, AT.ZMAX); AT.div = { p: p, t: performance.now() }; }; // down through the air to a place
-AT.size = function () { var g = $('globe'), w = g.clientWidth, h = g.clientHeight; AT.w = w; AT.h = h; AT.cx = w / 2; AT.room = Math.max(120, h - 62 - $('globeFoot').offsetHeight); AT.cy = 62 + AT.room / 2; };
+AT.fly = function (x, y, z) { AT.vs = AT.vt = 0; AT.goal = { s: AT.near(x / K.GW * 6.28319), t: K.clamp(-(y / K.GH - 0.5) * Math.PI, -1.2, 1.2), z: Math.min(AT.zOf(AT.ZB) * 0.9, z || Math.max(AT.zoom, 1.8)) }; };
+AT.dive = function (p, who) { AT.down(p.x + 0.5, p.y, 2.6, who); };
+AT.size = function () { var g = $('globe'), w = g.clientWidth, h = g.clientHeight; AT.w = w; AT.h = h; AT.cx = w / 2; AT.room = Math.max(120, h - 62 - $('globeFoot').offsetHeight); AT.centre(); };
 AT.pick = function (sx, sy) { // the bit of the world under a point on the screen
-  var r = AT.R0() * AT.zoom, nx = (sx - AT.cx) / r, ny = (sy - AT.cy) / r, d = nx * nx + ny * ny; if (d >= 1) return null;
-  var nz = Math.sqrt(1 - d), st = Math.sin(AT.tilt), ct = Math.cos(AT.tilt), Y = ny * ct - nz * st, Z = ny * st + nz * ct;
-  return { x: Math.floor((((Math.atan2(nx, Z) + AT.spin) / 6.28319 % 1) + 1) % 1 * K.GW), y: K.clamp(Math.floor((Math.asin(K.clamp(Y, -1, 1)) / Math.PI + 0.5) * K.GH), 0, K.GH - 1) };
+  var q = AT.under(sx, sy, 1); return q && { x: Math.floor(((q.s / 6.28319 % 1) + 1) % 1 * K.GW), y: K.clamp(Math.floor((q.t / Math.PI + 0.5) * K.GH), 0, K.GH - 1) };
 };
 AT.wire = function (cv) {
-  var P = {}, st = null, pin = null, moved = 0, tr = [];
-  var two = function () { var i = Object.keys(P), a = P[i[0]], b = P[i[1]]; return Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); };
-  var turn = function (dx, dy) { var r = AT.R0() * AT.zoom; AT.spin -= dx / r / Math.max(0.45, Math.cos(AT.tilt)); AT.tilt = K.clamp(AT.tilt + dy / r, -1.2, 1.2); }; // the ground stays under the finger
-  var zoom = function (z) { AT.zoom = K.clamp(z, 0.8, AT.ZMAX); if (AT.zoom >= AT.ZMAX * 0.97 && !AT.div) { var p = AT.pick(AT.cx, AT.cy); if (p && AT.mask[p.y * K.GW + p.x]) AT.look(p); else AT.say('Only haze. Nobody has been there yet.'); } };
-  cv.addEventListener('pointerdown', function (e) { if (e.button > 0 || AT.div) return; try { cv.setPointerCapture(e.pointerId); } catch (x) { } P[e.pointerId] = { x: e.clientX, y: e.clientY }; AT.goal = null; AT.vs = AT.vt = 0; AT.touched = 1; tr = []; if (Object.keys(P).length === 1) { st = { x: e.clientX, y: e.clientY }; moved = 0; } else { moved = 1; pin = two(); } });
+  var P = {}, st = null, pin = null, moved = 0, tr = [], count = function () { return (AT.fingers = Object.keys(P).length); };
+  var two = function () { var i = Object.keys(P), a = P[i[0]], b = P[i[1]]; return { d: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  cv.addEventListener('pointerdown', function (e) { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId); } catch (x) { } P[e.pointerId] = { x: e.clientX, y: e.clientY }; AT.goal = null; AT.vs = AT.vt = 0; tr = []; if (count() === 1) { st = { x: e.clientX, y: e.clientY }; moved = 0; } else { moved = 1; pin = two(); } });
   cv.addEventListener('pointermove', function (e) {
     var p = P[e.pointerId]; if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (pin) { var d = two(); zoom(AT.zoom * d / pin); pin = d; turn(dx / 2, dy / 2); return; }
+    if (pin) { var q = two(); K.Main.pinchBy(q.d / pin.d, pin.x, pin.y, q.x - pin.x, q.y - pin.y, e.timeStamp); pin = q; return; }
+    if (!AT.on) { K.Main.pan(dx, dy); return; }
     if (!moved) { if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 7) moved = 1; return; }
-    turn(dx, dy); tr.push({ t: e.timeStamp, x: e.clientX, y: e.clientY }); while (tr.length > 2 && e.timeStamp - tr[0].t > 90) tr.shift();
+    AT.free = 0; AT.touchT = performance.now(); AT.turn(dx, dy); tr.push({ t: e.timeStamp, x: e.clientX, y: e.clientY }); while (tr.length > 2 && e.timeStamp - tr[0].t > 90) tr.shift();
   });
   var up = function (e) {
-    if (!P[e.pointerId]) return; delete P[e.pointerId]; var n = Object.keys(P).length, was = pin; if (n < 2) pin = null; if (n) { tr = []; return; }
+    if (!P[e.pointerId]) return; delete P[e.pointerId]; var n = count(), was = pin; if (n >= 2) { pin = two(); return; } pin = null; if (n) { tr = []; return; }
+    if (was || !AT.on || AT.mix > 0) { K.Main.letGo(e.timeStamp); if (was || !AT.on) return; }
     if (e.type === 'pointerup' && !moved) AT.tap(e.clientX, e.clientY);
     else if (!was && tr.length > 1 && e.timeStamp - tr[tr.length - 1].t < 60) { var a = tr[0], b = tr[tr.length - 1], s = Math.max(8, b.t - a.t) / 1000, r = AT.R0() * AT.zoom; AT.vs = K.clamp(-(b.x - a.x) / s / r / Math.max(0.45, Math.cos(AT.tilt)), -7, 7); AT.vt = K.clamp((b.y - a.y) / s / r, -5, 5); }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
-  cv.addEventListener('wheel', function (e) { e.preventDefault(); if (AT.div) return; AT.touched = 1; AT.goal = null; zoom(AT.zoom * Math.exp(-K.clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -160, 160) * (e.ctrlKey ? 0.008 : 0.0018))); }, { passive: false });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); if (AT.on) AT.wheel(Math.exp(-K.clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -160, 160) * (e.ctrlKey ? 0.008 : 0.0022)), e.clientX, e.clientY); }, { passive: false });
 };
 AT.tap = function (sx, sy) {
   var h = (AT.hits || []).filter(function (q) { return Math.abs(q.x - sx) < Math.max(22, q.w) && Math.abs(q.y - sy) < 18; }).sort(function (p, q) { return Math.hypot(p.x - sx, p.y - sy) - Math.hypot(q.x - sx, q.y - sy); })[0];
-  if (h) { AT.dive(K.W.agents[h.i]); AT.div.who = h.i; return; }
+  if (h) { AT.dive(K.W.agents[h.i], h.i); return; }
   var p = AT.pick(sx, sy); if (!p) return; if (AT.mask[p.y * K.GW + p.x]) AT.dive(p); else AT.say('Only haze. Nobody has been there yet.');
 };
 AT.frame = function () {
-  AT.raf = 0; if (!AT.on || $('globe').hidden) return; AT.raf = requestAnimationFrame(AT.frame);
   var W = K.W, now = performance.now(), dt = Math.min(0.1, (now - (AT.last || now)) / 1000), G = AT.goal; AT.last = now; if (!W) return;
-  AT.size();
-  if (G) { var k = 1 - Math.exp(-dt * (AT.div ? 6.5 : 4)); if (G.s != null) { AT.spin += (G.s - AT.spin) * k; AT.tilt += (G.t - AT.tilt) * k; } AT.zoom *= Math.pow(G.z / AT.zoom, k); }
-  else { AT.spin += AT.vs * dt; AT.tilt = K.clamp(AT.tilt + AT.vt * dt, -1.2, 1.2); var f = Math.exp(-dt * 2.6); AT.vs *= f; AT.vt *= f; }
-  if (AT.div) { var da = now - AT.div.t; $('globe').style.opacity = da > 420 ? Math.max(0, 1 - (da - 420) / 260) : ''; if (da > 680) { var who = AT.div.who, p0 = AT.div.p; AT.div = null; AT.look(p0); $('globe').style.opacity = ''; if (who != null) K.Main.snap(who); return; } }
-  if (!AT.div && Date.now() - AT.painted > 5000) AT.bake(W, 0);
+  AT.size(); var Z0 = K.Main.Z0, busy = AT.fingers || K.Main.cam.down;
+  if (!G && !busy && AT.far() > 0.46 && now - AT.touchT > 200) { AT.release(); G = AT.goal; }
+  if (G) {
+    G.t0 = G.t0 || now - 16; var on = AT.ease(now - G.t0, -120, 300), k = 1 - Math.exp(-dt * (G.w ? 14 : G.m ? 4.6 : 4) * (G.w ? 1 : on));
+    if (G.w) AT.zoomTo(AT.zoom * Math.pow(G.z / AT.zoom, k), G.x, G.y);
+    else { if (G.s != null) { var ks = 1 - Math.pow(1 - k, G.m ? 2.6 : 1); AT.spin += (G.s - AT.spin) * ks; AT.tilt += (G.t - AT.tilt) * ks; } var lz = Math.log(G.z / AT.zoom), top = dt * 3.3; AT.zoom *= Math.exp(K.clamp(lz * k, -top, top)); AT.centre(); }
+    if (Math.abs(Math.log(G.z / AT.zoom)) < 0.004 && (G.s == null || Math.abs(G.s - AT.spin) < 0.002)) AT.goal = null;
+    if (AT.zoom >= AT.zOf(Z0) && G.z >= AT.zOf(Z0)) { AT.goal = G; AT.land(); return; }
+  }
+  else if (AT.zoom >= AT.zOf(Z0)) { AT.land(); return; }
+  else if (!busy) { AT.spin += AT.vs * dt; AT.tilt = K.clamp(AT.tilt + AT.vt * dt, -AT.lim(), AT.lim()); var f = Math.exp(-dt * 2.6); AT.vs *= f; AT.vt *= f; }
+  var mz = AT.zoom / AT.unit(); AT.mix = AT.ease(Z0 - mz, 0, Z0 - AT.ZB); $('globe').style.opacity = AT.mix; if (AT.mix === 1 && AT.zoom < AT.zOf(AT.ZB) * 0.5) AT.free = 0;
+  if (AT.mix < 1) { var mc = AT.mid(); R.cam.x = mc.x; R.cam.y = mc.y; R.cam.z = Math.max(AT.ZB, mz); } // the map underneath keeps step
+  var ch = 1 - AT.ease(AT.far(), 0.46, 0.75); if (ch !== AT.chrome) { AT.chrome = ch; var gl = $('globe'); gl.firstElementChild.nextElementSibling.nextElementSibling.style.opacity = $('globeFoot').style.opacity = ch; gl.classList.toggle('near', ch < 0.5); }
+  if (!busy && !AT.goal && AT.mix === 1 && Date.now() - AT.painted > 5000) AT.bake(W, 0);
   var r = AT.R0() * AT.zoom, dpr = Math.min(2, window.devicePixelRatio || 1), hr = K.hourOf(W.t), sl = W.spawn.x / K.GW * 6.28319 + (12 - hr) / 24 * 6.28319;
   AT.slow = (AT.slow || 0) * 0.95 + dt * 50; if (AT.slow > 33 && now - AT.t0 > 1500 && (AT.q || 1) > 0.45) { AT.q = (AT.q || 1) * 0.8; AT.slow = 0; AT.t0 = now; } // a slower phone draws fewer dots
   if (AT.g) {
@@ -203,7 +259,7 @@ AT.frame = function () {
   for (var k2 in W.lmSeen) mark(k2 % W.w, (k2 / W.w) | 0, function (x, y) { c.fillStyle = '#ffe9a0'; c.strokeStyle = 'rgba(40,24,6,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y); c.lineTo(x, y + 5); c.lineTo(x - 4, y); c.closePath(); c.fill(); c.stroke(); });
   var used = [], label = function (txt, x, y, col, size) { c.font = '700 ' + size + 'px "Pixelify Sans", monospace'; var hw = c.measureText(txt).width / 2; if (used.some(function (q) { return Math.abs(q[0] - x) < q[2] + hw + 3 && Math.abs(q[1] - y) < 15; })) return 0; used.push([x, y, hw]); c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(4,10,24,.8)'; c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y); return hw; };
   var A = W.agents, close = Math.abs(R.wx(A[0].x) - R.wx(A[1].x)) + Math.abs(A[0].y - A[1].y) < 40 / u * K.GH / 60;
-  A.forEach(function (a) { mark(a.x, a.y, function (x, y) { var pu = 5 + Math.sin(now / 300 + a.idn) * 0.8, X = x + (close ? a.idn * 14 - 7 : 0); c.fillStyle = 'rgba(4,10,24,.85)'; c.beginPath(); c.arc(X, y, pu + 2, 0, 7); c.fill(); c.fillStyle = K.tint(W, a); c.beginPath(); c.arc(X, y, pu, 0, 7); c.fill(); var hw = label(K.nameOf(W, a), X + (close ? (a.idn ? 22 : -26) : 0), y - 17, K.tint(W, a, 1), 14); AT.hits.push({ i: a.idn, x: X, y: y - 8, w: hw || 16 }); }); });
+  A.forEach(function (a) { mark(a.x + 0.5, a.y + 0.4, function (x, y) { var pu = 5 + Math.sin(now / 300 + a.idn) * 0.8, X = x + (close ? a.idn * 14 - 7 : 0); c.fillStyle = 'rgba(4,10,24,.85)'; c.beginPath(); c.arc(X, y, pu + 2, 0, 7); c.fill(); c.fillStyle = K.tint(W, a); c.beginPath(); c.arc(X, y, pu, 0, 7); c.fill(); var hw = label(K.nameOf(W, a), X + (close ? (a.idn ? 22 : -26) : 0), y - 17, K.tint(W, a, 1), 14); AT.hits.push({ i: a.idn, x: X, y: y - 8, w: hw || 16 }); }); });
   mark(W.spawn.x, W.spawn.y, function (x, y) { label('home', x, y + 20, '#ffe9c0', 13); });
   for (var id in W.been) if (W.been[id].n && W.lands[id]) { var L = W.lands[id]; mark(L.x, L.y, function (x, y) { label(W.been[id].n, x, y + 27, '#ffffff', 13); }); }
 };
