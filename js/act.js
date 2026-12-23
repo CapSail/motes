@@ -75,6 +75,8 @@ K.startStep = function (W, a) {
         if (st.explore) a.seen[K.idx(W, tx, ty)] = 2;
         return K.planFail(W, a, 'unreachable', true);
       }
+      // stopped between two squares: near enough by the map, too far for a hand. Step onto the square first.
+      if (!path.length && Math.abs(a.x - Math.round(a.x)) + Math.abs(a.y - Math.round(a.y)) > 0.05 && K.walkable(W, Math.round(a.x), Math.round(a.y))) path = [[Math.round(a.x), Math.round(a.y)]];
       a.path = path;
       a.act = { k: 'move', st: st, repath: W.t + 40 };
       return;

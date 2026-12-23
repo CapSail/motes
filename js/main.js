@@ -193,7 +193,7 @@ M.frame = function (ts) {
     $('day').textContent = 'Day ' + K.dayOf(W.t);
     var wx = W.weather.k === 'clear' ? '' : ' · ' + W.weather.k;
     var narrow = window.innerWidth < 520, wy = W.agents[R.follow || 0].y, tmp = Math.round(K.tempAt(W, wy)), sea = K.cap(K.SEASONS[K.seasonAt(W, wy)]);
-    $('tinfo').textContent = narrow ? K.fmtTime(W.t).replace(' ', '') + ' · ' + tmp + '°' : sea + ' · ' + K.fmtTime(W.t) + wx + ' · ' + tmp + '°';
+    $('tinfo').textContent = narrow ? K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + tmp + '°' : sea + ' · ' + K.fmtTime(W.t) + wx + ' · ' + tmp + '°';
     $('day').textContent = narrow ? { Spring: '🌸', Summer: '☀️', Autumn: '🍂', Winter: '❄️' }[sea] + ' Day ' + K.dayOf(W.t) : 'Day ' + K.dayOf(W.t);
     K.Show.watch(W); K.UI.renderCards(); K.Show.glow(W);
     if (K.UI.open != null) K.UI.renderSheet();

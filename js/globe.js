@@ -262,9 +262,15 @@ K.landing = function (W, L, fx, fy, home) { // a beach on that land, near water 
   var best = null, bs = 1e9; for (var y = L.y0; y <= L.y1; y++) for (var x = L.x0; x <= L.x1; x++) {
     var i = y * W.w + x; if (W.land[i] !== L.id || W.ter[i] !== K.T.SAND && W.ter[i] !== K.T.SNOW || !K.coastal(W, x, y) || W.obj[i] && K.BLOCKS[W.obj[i].k]) continue;
     var s = K.gdist(W, fx, fy, x, y); if (home) s += K.dist(x, y, home.x, home.y) * 0.5; else if (L.water && L.water.length) s += Math.min.apply(null, L.water.map(function (q) { return K.dist(x, y, q[0], q[1]); })) * 0.7;
-    if (s < bs) { bs = s; best = { x: x, y: y }; }
+    if (s < bs && K.roomToWalk(W, x, y, 30)) { bs = s; best = { x: x, y: y }; }
   }
   return best;
+};
+// is there anywhere to go from here, or is it a pocket shut in by rocks and water?
+K.roomToWalk = function (W, x, y, need) {
+  x = Math.round(x); y = Math.round(y); if (!K.inb(W, x, y)) return false; var seen = {}, q = [y * W.w + x], n = 0; seen[q[0]] = 1;
+  while (q.length) { var c = q.pop(), cx = c % W.w, cy = (c / W.w) | 0; if (++n >= need) return true; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { var nx = cx + d[0], ny = cy + d[1], k = ny * W.w + nx; if (seen[k] || !K.inb(W, nx, ny) || !K.walkable(W, nx, ny)) return; seen[k] = 1; q.push(k); }); }
+  return false;
 };
 // on two different lands, further apart than home and its islet
 K.parted = function (W) {

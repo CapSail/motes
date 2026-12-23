@@ -17,6 +17,8 @@ K.simCommit = function (dst, src) { dst.inv = src.inv; dst.x = src.x; dst.y = sr
 K.simHasTool = function (sim, spec) { for (var id in sim.inv) if (sim.inv[id] > 0 && K.isTool(id, spec)) return id; return null; };
 
 // nearest believed place to gather item `id` from object kind k
+// while the bushes are full, the winter store is left alone
+K.saveStores = function (W, a) { var s = K.seasonOf(W.t); return (s === 1 || s === 2) && a.needs.food > 0.18; };
 K.nearestSource = function (W, a, k, s, sim) {
   var best = null, bd = 1e9, used = sim.used || {};
   if (k === 't_sand' || k === 't_clay') {
@@ -63,7 +65,7 @@ K.obtain = function (W, a, spec, sim, depth, opts) {
   for (var sid in opts.stock ? {} : a.bmS) {
     var bs = a.bmS[sid]; if (!bs.n) continue;
     var hit = bs.n.find(function (q) { return K.matches(q, spec) && ok(q) && (sim.used['s' + sid + q] || 0) < bs.n.filter(function (z) { return z === q; }).length; });
-    if (hit && K.here(W, sim, bs)) cands.push({ cost: K.dist(bs.x, bs.y, sim.x, sim.y) + 3, kind: 'store', sid: +sid, x: bs.x, y: bs.y, id: hit });
+    if (hit && K.here(W, sim, bs)) cands.push({ cost: K.dist(bs.x, bs.y, sim.x, sim.y) + (K.saveStores(W, a) && bs.type === 'cache' ? 34 : 3), kind: 'store', sid: +sid, x: bs.x, y: bs.y, id: hit });
   }
   // nature
   K.idsFor(spec).forEach(function (iid) {
@@ -738,7 +740,7 @@ K.planSail = function (W, a, back, land, seek) {
     steps = ps || []; // with nothing else, hands will do
   }
   steps.push({ a: 'go', x: raft.x, y: raft.y, adj: true });
-  if (land != null) for (var fd = 0, s0 = K.simOf(a); fd < 2 && K.invFree(a) > fd; fd++) { var fs = K.obtain(W, a, 'food', s0, 2, { quiet: true, filter: function (id) { return !K.hasTag(id, 'container') && K.foodScore(a, id) > 0.1; } }); if (fs && fs.length) steps = fs.concat(steps); } // something to eat on the way
+  if (land != null && a.needs.food > 0.2 && a.needs.health > 0.5) for (var fd = 0, s0 = K.simOf(a); fd < 2 && K.invFree(a) > fd; fd++) { var fs = K.obtain(W, a, 'food', s0, 2, { quiet: true, filter: function (id) { return !K.hasTag(id, 'container') && K.foodScore(a, id) > 0.1; } }); if (fs && fs.length) steps = fs.concat(steps); } // something to eat on the way
   steps.push({ a: 'sail', sid: raft.id, back: back, land: land, seek: seek ? 1 : 0 });
   return steps;
 };

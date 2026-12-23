@@ -452,8 +452,8 @@ K.goals = function (W, a) {
   }
   // food stores
   var s = K.seasonOf(t), stock = K.foodStock(W, a);
-  if (s === 2 && n.food > 0.44 && stock < 20) add('stock', 1.3 + tr.consc * 0.6 - stock / 35, 'putting food by before winter');
-  else if ((s === 3 || tr.consc > 0.7) && n.food > 0.5 && stock < 8) add('stock', 0.45 + tr.consc * 0.45, 'keeping food in reserve');
+  if ((s === 2 || s === 1 && K.seasonDay(t) > 4) && n.food > 0.44 && stock < 42) add('stock', 1.4 + tr.consc * 0.6 - stock / 60, 'putting food by before winter');
+  else if ((s === 3 || tr.consc > 0.7) && n.food > 0.5 && stock < 14) add('stock', 0.45 + tr.consc * 0.45, 'keeping food in reserve');
   // making beautiful things, music
   var artR = ['carving', 'painted_stone', 'necklace', 'crown'].filter(function (r) { return a.recipes[r]; });
   if (artR.length && W.t - (a.lastArt || -99999) > K.DAY * (0.9 - (a.hobby === 'carving' ? 0.4 : 0))) add('art', (1 - n.fun) * (0.4 + tr.open * 0.5) + (a.hobby === 'carving' ? 0.2 : 0) + a.om.aff * 0.1, 'wants to make something beautiful', K.pick(artR));

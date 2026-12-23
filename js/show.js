@@ -42,7 +42,7 @@ S.drawBars = function (W, c, dpr, z) {
   W.structs.forEach(function (s) {
     if (s.type !== 'work' || s.done) return; var p = R.toScreen(s.x + 0.5, s.y + 1); if (p.x < -60 || p.x > R.vw + 60 || p.y < 0 || p.y > R.vh) return;
     var f = K.workFrac(s); S.bar(c, p.x, p.y + 6, 64, f, '#8fd3ff');
-    c.font = '600 11px "Pixelify Sans", monospace'; c.textAlign = 'center'; c.textBaseline = 'top'; var tx = K.cap(K.WORKS[s.w].name) + ' ' + Math.round(f * 100) + '%';
+    c.font = '800 13px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; var tx = K.cap(K.WORKS[s.w].name) + ' ' + Math.round(f * 100) + '%';
     c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(tx, p.x + 1, p.y + 15); c.fillStyle = '#cfeeff'; c.fillText(tx, p.x, p.y + 14); c.textAlign = 'left';
   });
   var last = null;
