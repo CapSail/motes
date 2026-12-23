@@ -385,11 +385,10 @@ K.findPath = function (W, sx, sy, gx, gy, adj, maxLen) {
     for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
       var nx = cx + dx, ny = cy + dy;
-      if (nx < bx0 || nx > bx1 || ny < by0 || ny > by1 || !K.walkable(W, nx, ny)) continue;
-      if (dx && dy && (!K.walkable(W, cx + dx, cy) || !K.walkable(W, cx, cy + dy))) continue;
-      var ni = ny * w + nx; if (closed[ni]) continue;
+      if (nx < bx0 || nx > bx1 || ny < by0 || ny > by1) continue;
+      var ni = ny * w + nx; if (closed[ni] || !K.canStep(W, cx, cy, nx, ny)) continue;
       var sp = K.TSPEED[W.ter[ni]] || 0.5;
-      var cost = g[cur] + (dx && dy ? 1.414 : 1) / sp * (tr && tr[ni] >= 4 ? 0.72 : 1);
+      var cost = g[cur] + (dx && dy ? 1.414 : 1) / sp * (tr && tr[ni] >= 4 ? 0.72 : 1) + (K.avoid && K.avoid.indexOf(ni) >= 0 ? 40 : 0);
       if (cost < g[ni]) { g[ni] = cost; came[ni] = cur; push([cost + K.dist(nx, ny, gx, gy), ni]); }
     }
   }
