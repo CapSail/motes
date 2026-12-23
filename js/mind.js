@@ -64,7 +64,7 @@ K.remember = function (W, a, kind, text, val, sal, extra) {
     var old = a.eps[z]; old.n = (old.n || 1) + 1; old.s = Math.max(old.s, ep.s * 0.8); old.last = W.t; if (old.v < 0) old.v = Math.min(-0.3, old.v * 0.92); return old;
   }
   a.eps.push(ep);
-  if (a.eps.length > 160) {
+  if (a.eps.length > (K.memCap ? K.memCap(W, a) : 160)) {
     var low = 0;
     for (var i = 1; i < a.eps.length; i++) if (!a.eps[i].core && (a.eps[low].core || a.eps[i].s < a.eps[low].s)) low = i;
     a.eps.splice(low, 1);

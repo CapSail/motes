@@ -483,7 +483,7 @@ K.moveTick = function (W, a) {
   var nx = a.path[0][0], ny = a.path[0][1];
   var tt = K.ter(W, Math.round(a.x), Math.round(a.y));
   var sp = 0.11 * (K.TSPEED[tt] || 0.6) * (0.8 + 0.2 * a.needs.energy) * (a.sick > 0.2 ? 0.75 : 1);
-  if (K.wearing(a, 'sandals')) sp *= 1.2;
+  if (K.wearing(a, 'sandals')) sp *= 1.2; if (K.pace) sp *= K.pace(W);
   if (a.needs.health < 0.3) sp *= 0.7;
   var hx = Math.round(a.x), hy = Math.round(a.y);
   if ((K.shareRoof(W, hx, hy) || K.shareRoof(W, nx, ny)) && (hx !== nx || hy !== ny) && Math.abs((nx - hx) * (a.y - hy)) + Math.abs((ny - hy) * (a.x - hx)) > 0.06) { a.path.unshift([hx, hy]); nx = hx; ny = hy; } // line up with the doorway first

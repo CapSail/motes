@@ -618,7 +618,7 @@ K.animalsTick = function (W) {
   var counts = { rabbit: 0, fish: 0, crab: 0 };
   for (var i = 0; i < W.animals.length; i++) {
     var an = W.animals[i]; if (!W.agents.some(function (a) { return Math.abs(a.x - an.x) < 30 && Math.abs(a.y - an.y) < 30; })) continue; if (an.tame == null) counts[an.k] = (counts[an.k] || 0) + 1;
-    var spd = { rabbit: 0.12, fish: 0.05, deer: 0.13, fox: 0.11, goat: 0.09, parrot: 0.14, turtle: 0.02, penguin: 0.05 }[an.k] || 0.06;
+    var spd = { rabbit: 0.12, fish: 0.05, deer: 0.13, fox: 0.11, goat: 0.09, parrot: 0.14, turtle: 0.02, penguin: 0.05, wolf: 0.13, cat: 0.14, bear: 0.08 }[an.k] || 0.06;
     // flee people
     var scared = false;
     if (an.k !== 'fish' && an.k !== 'turtle' && an.k !== 'penguin' && an.tame == null && !(an.calm > W.t)) W.agents.forEach(function (a) {

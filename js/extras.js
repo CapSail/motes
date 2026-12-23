@@ -10,11 +10,15 @@ SKY.POWERS = [
   { id: 'meet', name: 'Call together', icon: '👣', note: 'They go and find each other', cd: 0.3 },
   { id: 'mend', name: 'Mend', icon: '💗', note: 'Heal one of them', cd: 1 },
   { id: 'lullaby', name: 'Lullaby', icon: '🎶', note: 'Soothe fear, sadness, quarrels', cd: 0.6 },
+  { id: 'idea', name: 'Show them how', icon: '💡', note: 'One of them learns something new, whole', cd: 2 },
+  { id: 'house', name: 'Look after the house', icon: '🏡', note: 'Roof mended, fire lit, store filled', cd: 3 },
+  { id: 'wind', name: 'Following wind', icon: '⛵', note: 'Crossings take half as long, 3 days', cd: 4 },
   { g: 'Land and weather', id: 'grow', name: 'Grow', icon: '🌱', note: 'Ripen and regrow a place', cd: 0.6, tap: 'Tap the place that should grow' },
   { id: 'spring', name: 'A spring', icon: '💧', note: 'Fresh water where you tap', cd: 3, tap: 'Tap open grass for the spring' },
   { id: 'rain', name: 'Rain', icon: '🌧', note: 'Water the plants', cd: 0.4 },
   { id: 'sun', name: 'Sunshine', icon: '☀️', note: 'Clear the sky', cd: 0.4 },
   { id: 'warm', name: 'Warm wind', icon: '🍃', note: 'Warm them through', cd: 0.5 },
+  { id: 'mild', name: 'Soft winter', icon: '❄️', note: 'Hold back the frost for 4 days', cd: 8 },
   { g: 'Wonders', id: 'rainbow', name: 'Rainbow', icon: '🌈', note: 'Something beautiful (day)', cd: 1 },
   { id: 'star', name: 'Falling star', icon: '🌠', note: 'Something to wish on (night)', cd: 1 },
   { id: 'aurora', name: 'Northern lights', icon: '🌌', note: 'The whole sky dances (night)', cd: 2 },
@@ -39,6 +43,7 @@ SKY.use = function (id) {
   if (id === 'whisper') { SKY.pickPerson('Whisper to whom?', function (a) { K.UI.whisperPicker(a); }); return; }
   var doIt = function (a) { var no = K.DO[id](W, a); if (no) { K.UI.toast(no, 'sky'); return; } K.UI.closeOverlay(); SKY.spent(id); if (K.Snd) K.Snd.cue(id); K.Main.dirty = true; };
   if (id === 'mend') { var hurt = W.agents.filter(function (a) { return a.down; }); if (hurt.length === 1) doIt(hurt[0]); else SKY.pickPerson('Mend whom?', doIt); return; }
+  if (id === 'idea') { SKY.pickPerson('Show whom?', doIt); return; }
   if (p.tap) { K.UI.closeOverlay(); K.UI.closeSheet(); K.UI.mode = { k: id }; $('bannerText').textContent = p.tap; $('banner').hidden = false; return; }
   if (K.DO[id]) { doIt(); return; }
   K.UI.closeOverlay();

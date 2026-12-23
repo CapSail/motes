@@ -31,6 +31,8 @@ K.DREAMS = [
   { rid: 'hut', d: 'a real house with walls', t: 4 }, { rid: 'bread', d: 'something warm to tear and share', t: 4 }, { rid: 'raft', d: 'the land across the water', t: 4, sail: 1 }, { rid: 'drum', d: 'a sound like a heartbeat', t: 4 }, { rid: 'salt', d: 'the taste hidden in the sea', t: 4 },
   { rid: 'smelt', d: 'whatever is hiding in the green rock', t: 5 }, { rid: 'copper_axe', d: 'an axe that sings', t: 6 }, { rid: 'copper_knife', d: 'an edge that never chips', t: 6 }, { rid: 'bell', d: 'a sound that carries across the island', t: 6 },
   { rid: 'sail', d: 'catching the wind in something', t: 5 }, { rid: 'map', d: 'holding the whole world in two hands', t: 5, need: 'horizon' }, { rid: 'panpipes', d: 'a song from the hot green land', t: 5, need: 'bamboo' }, { rid: 'hammock', d: 'sleeping without touching the ground', t: 4 },
+  { rid: 'tent', d: 'a home that comes along', t: 5, need: 'horizon' }, { rid: 'cloth', d: 'grass that turns into something to wear', t: 6 }, { rid: 'quilt', d: 'a night that is warm right through', t: 7 }, { rid: 'cart', d: 'making the ground carry the weight', t: 7 },
+  { rid: 'book', d: 'never forgetting any of it', t: 7 }, { rid: 'kite', d: 'holding the wind on a string', t: 7 }, { rid: 'spyglass', d: 'seeing the far shore up close', t: 8 }, { rid: 'needle', d: 'always knowing the way', t: 8, need: 'sky_iron' }, { rid: 'sky_boat', d: 'leaving the ground', t: 9, need: 'horizon' },
   { rid: 'glass', d: 'water that stays still forever', t: 5 }, { rid: 'lantern', d: 'a light to carry into the dark', t: 6 }, { rid: 'mirror', d: 'seeing what the other one sees', t: 7 },
   { rid: 'crown', d: 'flowers that stay in your hair', t: 2 }, { rid: 'poultice', d: 'something that stops the hurting', t: 3 }, { rid: 'painted_stone', d: 'keeping a colour forever', t: 3 }, { rid: 'torch', d: 'fire that can walk', t: 3 }
 ];
@@ -41,6 +43,7 @@ K.CATCH = { hide: 'hunt', meat_raw: 'hunt', bone: 'hunt', fish_raw: 'fish' };
 K.canGet = function (a, spec, depth) {
   depth = depth || 0; if (depth > 4) return false;
   return K.idsFor(spec).some(function (id) {
+    if ((id === 'sky_iron' || id.indexOf('r_') === 0) && (K.invFind(a, id) || K.W0 && (K.W0.shelf || []).some(function (q) { return q.id === id; }))) return true; // from far away: only what they brought home
     if ((K.SRC_BY_ITEM[id] || []).some(function (e) { return a.known.src[e.k + '>' + id] && (!e.s.tool || K.canGet(a, e.s.tool, depth + 1)); })) return true;
     if (K.CATCH[id] && a.known.items[id] && K.canGet(a, K.CATCH[id], depth + 1)) return true;
     if (id === 'pot_water' || id === 'pot_seawater') return !!a.recipes.fire_pot;
@@ -183,7 +186,7 @@ K.maybeWork = function (W, a) {
   var o = K.findOther(W, a), cur = K.workOf(W);
   if (cur) { if (a.om.aff > 0.2 && K.chance(0.5)) { a.amb = { work: cur.w, t: W.t }; return true; } return false; }
   if (!a.home || !K.isHome(W, a) || a.om.aff < 0.45 || K.dayOf(W.t) < 16 || Object.keys(a.recipes).length < 24 || W.t - (W.lastWork || 0) < K.DAY * 5) return false;
-  var id = !K.workDone(W, 'ring') ? 'ring' : (W.ruin || 0) >= K.RUIN.length && !K.workDone(W, 'tower') && a.recipes.brick && K.canGet(a, 'log') ? 'tower' : W.structs.filter(function (s) { return s.w === 'figure'; }).length < 4 && K.chance(0.35) && K.canGet(a, 'log') ? 'figure' : null;
+  var id = !K.workDone(W, 'ring') ? 'ring' : (W.ruin || 0) >= K.RUIN.length && !K.workDone(W, 'tower') && a.recipes.brick && K.canGet(a, 'log') ? 'tower' : W.structs.filter(function (s) { return s.w === 'figure'; }).length < 4 && K.chance(0.35) && K.canGet(a, 'log') ? 'figure' : K.laterWork ? K.laterWork(W, a) : null;
   if (!id) return false;
   var site = null, bs = -1e9;
   for (var q = 0; q < 160; q++) {

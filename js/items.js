@@ -125,6 +125,16 @@ I('crystal', 'clear crystal', 'glass shiny decor hard', { icon: ['crystal', '#bf
 I('bluestone', 'deep blue stone', 'decor dye shiny', { icon: ['stone', '#2f55c8', '#ffd86a'], val: 7 });
 I('firestone', 'spark stone', 'tool firestarter shiny', { icon: ['stone', '#c8a83a', '#fff0a0'], val: 8 });
 I('sail', 'leaf sail', 'soft', { icon: ['cloak', '#8fbf6a', '#c9a66b'], val: 9 });
+I('cloth', 'cloth', 'soft fiber', { icon: ['hide', '#e8dcc0'], val: 5 });
+I('quilt', 'quilt', 'soft', { icon: ['cloak', '#d97a8a', '#f0d890'], val: 11 });
+I('cart', 'handcart', 'wood', { icon: ['basket', '#a8713c'], val: 12, carry: 7 });
+I('book', 'bark book', 'decor', { icon: ['relic', '#8a5a34', '#f0e4c8'], val: 14 });
+I('spyglass', 'spyglass', 'shiny', { icon: ['torch', '#d9824a', '#bfeaff'], val: 13 });
+I('kite', 'kite', 'decor soft', { icon: ['cloak', '#e8607e', '#fff0a0'], val: 6 });
+I('sky_iron', 'sky iron', 'shiny hard', { icon: ['lump', '#7a86a0'], val: 12 });
+I('needle', 'needle that knows north', 'shiny', { icon: ['hook', '#9fb0d0'], val: 14 });
+I('sky_boat', 'sky boat', 'soft', { icon: ['bead', '#e8b04a'], val: 16 });
+I('tent', 'rolled tent', 'soft', { icon: ['cloak', '#c98a4a', '#7a4a28'], val: 11 });
 I('map', 'bark map', 'decor', { icon: ['map', '#c9a066', '#3a6a8a'], val: 12 });
 I('panpipes', 'bamboo pipes', 'music', { icon: ['pipes', '#8fc24a', '#c9a66b'], val: 8 });
 I('dish', 'dish', 'food cooked', { icon: ['dishb', '#c98a4a', '#5f9e4a'], food: .3, joy: .6, spoil: 2 });
@@ -285,6 +295,15 @@ K.RECIPES = [
   { id: 'chime', in: [{ t: 'shell', n: 3 }, { t: 'cordage', n: 1 }, { t: 'stick', n: 1 }], out: { s: 'chime' }, tm: 80, serves: ['music', 'beauty'], hint: 'shells clicking together in the wind', tier: 3 },
   { id: 'shrine', in: [{ t: 'stone', n: 3 }, { t: 'decor', n: 1 }], out: { s: 'shrine' }, tm: 120, serves: ['sky'], hint: 'stones piled up so the sky can find them', tier: 3, needSky: 1 },
   { id: 'dish', in: [{ t: 'food', n: 2 }], st: 'fire', out: 'dish', tm: 70, serves: ['food', 'joy'], hint: 'two foods cooked together into something new', tier: 3 },
+  { id: 'cloth', in: [{ t: 'fiber', n: 3 }, { t: 'stick', n: 1 }], out: 'cloth', tm: 160, serves: ['warmth', 'beauty'], hint: 'threads crossing over and under until they are one thing', tier: 5 },
+  { id: 'quilt', in: [{ t: 'cloth', n: 2 }, { t: 'feather', n: 1 }, { t: 'binding', n: 1 }], out: 'quilt', tm: 200, serves: ['warmth', 'sleep'], hint: 'something soft and heavy that keeps the night out', tier: 6 },
+  { id: 'cart', in: [{ t: 'log', n: 3 }, { t: 'rope', n: 1 }], tool: ['chop'], out: 'cart', tm: 260, serves: ['carry', 'travel'], hint: 'round slices of a log, rolling', tier: 6 },
+  { id: 'book', in: [{ t: 'bark', n: 3 }, { t: 'dye', n: 1 }, { t: 'cordage', n: 1 }], out: 'book', tm: 240, serves: ['beauty', 'sky'], hint: 'marks that remember for you', tier: 6 },
+  { id: 'spyglass', in: [{ t: 'glass', n: 2 }, { t: 'copper', n: 1 }], out: 'spyglass', tm: 220, serves: ['light', 'travel'], hint: 'the far shore jumping close', tier: 7 },
+  { id: 'kite', in: [{ t: 'cloth', n: 1 }, { t: 'stick', n: 2 }, { t: 'cordage', n: 1 }], out: 'kite', tm: 90, serves: ['joy', 'beauty'], hint: 'the wind pulling back on a string', tier: 6 },
+  { id: 'needle', in: [{ t: 'sky_iron', n: 1 }, { t: 'cordage', n: 1 }], tool: ['hammer'], out: 'needle', tm: 160, serves: ['travel'], hint: 'a splinter of the sky that always turns the same way', tier: 7 },
+  { id: 'sky_boat', in: [{ t: 'cloth', n: 4 }, { t: 'rope', n: 2 }, { t: 'charcoal', n: 2 }], out: 'sky_boat', tm: 420, serves: ['travel', 'sky'], hint: 'hot smoke caught in cloth, pulling upward', tier: 8 },
+  { id: 'tent', in: [{ t: 'leather', n: 2 }, { t: 'stick', n: 3 }, { t: 'cordage', n: 1 }], out: 'tent', tm: 200, serves: ['shelter', 'travel'], hint: 'a room that folds up small enough to carry', tier: 4 },
   { id: 'salt', in: [{ t: 'pot_seawater', n: 1 }], st: 'fire', out: 'salt', ret: true, tm: 160, serves: ['store'], hint: 'seawater boiling away to white grains', tier: 4 }
 ];
 K.RID = {};
@@ -297,6 +316,7 @@ K.STRUCTS = {
   bed: { name: 'grass bed', sleep: 1.4 },
   hammock: { name: 'hammock', sleep: 1.5 },
   shelter: { name: 'lean-to', sleep: 1.2, warm: 5, roof: 1 },
+  tent: { name: 'tent', sleep: 1.5, warm: 9, roof: 1 },
   hut: { name: 'hut', sleep: 1.8, warm: 12, roof: 1 },
   rack: { name: 'drying rack', station: ['rack'] },
   quern: { name: 'grinding stone', station: ['quern'] },

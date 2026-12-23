@@ -638,7 +638,7 @@ R.draw = function (W, cv, alpha) {
   for (ty = y0; ty <= y1; ty++) for (tx = x0; tx <= x1; tx++) {
     var i = ty * W.w + WX(tx), o = W.obj[i];
     if (o) { // nothing in nature stands in rows: each thing sits a little off its square, and half of them face the other way
-      var jx = 0, jy = 0, fl = false; if (!/^lm_|^ruin/.test(o.k)) { var h1 = K.hash2(WX(tx) * 3 + 1, ty * 5 + 2), h2 = K.hash2(WX(tx) * 7 + 5, ty * 3 + 8); jx = Math.round((h1 - 0.5) * 8); jy = Math.round((h2 - 0.5) * 6); fl = h1 * 7 % 1 > 0.5; }
+      var jx = 0, jy = 0, fl = false; if (!/^lm_|^rich_|^ruin/.test(o.k)) { var h1 = K.hash2(WX(tx) * 3 + 1, ty * 5 + 2), h2 = K.hash2(WX(tx) * 7 + 5, ty * 3 + 8); jx = Math.round((h1 - 0.5) * 8); jy = Math.round((h2 - 0.5) * 6); fl = h1 * 7 % 1 > 0.5; }
       list.push({ y: ty + 0.9 + jy / 16, k: 'o', o: o, x: tx, ty: ty, jx: jx, jy: jy, fl: fl });
     }
     var g = W.gi[i]; if (g) list.push({ y: ty + 0.5, k: 'g', g: g, x: tx, ty: ty });
@@ -693,7 +693,7 @@ R.draw = function (W, cv, alpha) {
       if (R.ROOFS[st.type] && snowAt(Math.round(d.x), Math.round(d.ty))) sp2 = R.snowy(sp2);
       var sx2 = d.x * TS + (TS - sp2.width) / 2, sy2 = (d.ty + 1) * TS - sp2.height;
       var rig = st.sx != null && W.agents.find(function (q) { return q.act && q.act.k === 'sail' && q.act.raft === st.id && q.act.sail; });
-      if (rig) { var bl = Math.sin(tms / 500) * 1.2; R.p(c, d.x * TS + 7, d.ty * TS - 16, 1, 24, '#6b4426'); c.fillStyle = '#8fbf6a'; c.beginPath(); c.moveTo(d.x * TS + 8, d.ty * TS - 15); c.quadraticCurveTo(d.x * TS + 8 + (10 + bl) * (rig.dir || 1), d.ty * TS - 6, d.x * TS + 8, d.ty * TS + 3); c.fill(); c.strokeStyle = '#4f7a3a'; c.lineWidth = 0.6; c.stroke(); }
+      var fly = rig && rig.act.fly; if (fly && R.balloon) { sy2 -= 9; R.balloon(c, d.x * TS + 8, d.ty * TS - 8 + Math.sin(tms / 700) * 1.5, tms); } else if (rig) { var bl = Math.sin(tms / 500) * 1.2; R.p(c, d.x * TS + 7, d.ty * TS - 16, 1, 24, '#6b4426'); c.fillStyle = rig.act.silk ? '#f4eedc' : '#8fbf6a'; c.beginPath(); c.moveTo(d.x * TS + 8, d.ty * TS - 15); c.quadraticCurveTo(d.x * TS + 8 + (10 + bl) * (rig.dir || 1), d.ty * TS - 6, d.x * TS + 8, d.ty * TS + 3); c.fill(); c.strokeStyle = '#4f7a3a'; c.lineWidth = 0.6; c.stroke(); }
       if (st.sx != null) { sy2 += Math.sin(tms / 300) * 0.8; }
       c.drawImage(sp2, sx2, sy2);
       if (st.roofHealth <= 0.68) {
@@ -822,6 +822,7 @@ R.draw = function (W, cv, alpha) {
     }
     c.globalCompositeOperation = 'source-over';
   }
+  if (R.farSky) R.farSky(W, c, cv, dpr, tms);
   if (W.star && Date.now() - W.star.rt < 1800) {
     var sa = (Date.now() - W.star.rt) / 1800, sx0 = W.star.x * cv.width, sy0 = W.star.y * cv.height + 40 * dpr;
     var hx = sx0 + sa * cv.width * 0.45, hy = sy0 + sa * cv.height * 0.18;
