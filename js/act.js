@@ -482,11 +482,11 @@ K.moveTick = function (W, a) {
   if (!a.path || !a.path.length) { a.act = null; a.path = null; return; }
   var nx = a.path[0][0], ny = a.path[0][1];
   var tt = K.ter(W, Math.round(a.x), Math.round(a.y));
-  var sp = 0.11 * (K.TSPEED[tt] || 0.6) * (0.8 + 0.2 * a.needs.energy) * (a.sick > 0.2 ? 0.75 : 1);
+  var sp = 0.12 * (K.TSPEED[tt] || 0.6) * (0.8 + 0.2 * a.needs.energy) * (a.sick > 0.2 ? 0.75 : 1);
   if (K.wearing(a, 'sandals')) sp *= 1.2; if (K.pace) sp *= K.pace(W);
   if (a.needs.health < 0.3) sp *= 0.7;
   var hx = Math.round(a.x), hy = Math.round(a.y);
-  if ((K.shareRoof(W, hx, hy) || K.shareRoof(W, nx, ny)) && (hx !== nx || hy !== ny) && Math.abs((nx - hx) * (a.y - hy)) + Math.abs((ny - hy) * (a.x - hx)) > 0.06) { a.path.unshift([hx, hy]); nx = hx; ny = hy; } // line up with the doorway first
+  if ((K.doorway(W, hx, hy) || K.doorway(W, nx, ny)) && (hx !== nx || hy !== ny) && Math.abs((nx - hx) * (a.y - hy)) + Math.abs((ny - hy) * (a.x - hx)) > 0.06) { a.path.unshift([hx, hy]); nx = hx; ny = hy; } // line up with the doorway first
   if (K.givesWay(W, a, nx, ny, sp)) return;
   var dx = nx - a.x, dy = ny - a.y, d = Math.sqrt(dx * dx + dy * dy);
   if (Math.abs(dx) > 0.01) a.dir = dx > 0 ? 1 : -1;

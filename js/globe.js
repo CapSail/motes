@@ -267,9 +267,10 @@ K.landing = function (W, L, fx, fy, home) { // a beach on that land, near water 
   return best;
 };
 // is there anywhere to go from here, or is it a pocket shut in by rocks and water?
+K.roomy = function (W, x, y) { return K.walkable(W, x, y); }; // solid.js: trees never close off a place, so they do not count here
 K.roomToWalk = function (W, x, y, need) {
   x = Math.round(x); y = Math.round(y); if (!K.inb(W, x, y)) return false; var seen = {}, q = [y * W.w + x], n = 0; seen[q[0]] = 1;
-  while (q.length) { var c = q.pop(), cx = c % W.w, cy = (c / W.w) | 0; if (++n >= need) return true; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { var nx = cx + d[0], ny = cy + d[1], k = ny * W.w + nx; if (seen[k] || !K.inb(W, nx, ny) || !K.walkable(W, nx, ny)) return; seen[k] = 1; q.push(k); }); }
+  while (q.length) { var c = q.pop(), cx = c % W.w, cy = (c / W.w) | 0; if (++n >= need) return true; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { var nx = cx + d[0], ny = cy + d[1], k = ny * W.w + nx; if (seen[k] || !K.inb(W, nx, ny) || !K.roomy(W, nx, ny)) return; seen[k] = 1; q.push(k); }); }
   return false;
 };
 // on two different lands, further apart than home and its islet
