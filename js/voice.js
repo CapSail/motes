@@ -18,9 +18,9 @@ K.VOICE = {
   goal_experiment_focus: ['There must be a way to {x}. Maybe {y}?', 'I keep thinking about {x}. {y}?', 'C:If I could {x}, everything would be easier. {y}?'],
   goal_collect: ['That {x} looks interesting.', 'O:I want to hold a {x}.', 'I\'ll take some {x}. It might be useful.'],
   goal_talk: ['I want to be near {x}.', 'E:I should go talk to {x}.', 'It\'s quiet. Where is {x}?', 'A:I wonder how {x} is doing.', 'N:Is {x} still there? I\'ll check.'],
-  goal_teach: ['{x} doesn\'t know how to {y} yet. I\'ll show them.', 'A:I could show {x} how to {y}.', 'Let me teach {x}: {y}.'],
+  goal_teach: ['{x} doesn\'t know how to {y} yet. I\'ll show {him}.', 'A:I could show {x} how to {y}.', 'Let me teach {x}: {y}.'],
   goal_share: ['{x} looks hungry. I have {y}.', 'A:I\'ll give {x} my {y}.'],
-  goal_comfort: ['{x} seems unhappy. I\'ll go to them.', 'A:{x} needs me.', 'Something\'s wrong with {x}.'],
+  goal_comfort: ['{x} seems unhappy. I\'ll go to {him}.', 'A:{x} needs me.', 'Something\'s wrong with {x}.'],
   goal_art: ['I want to make something beautiful.', 'O:I keep thinking about {x}. I want to make it into something.', 'My hands want to shape {x}.'],
   goal_music: ['I want to play.', 'E:Some music would be nice.', 'The {x} is calling me.'],
   goal_make: ['I need {x}. I know how.', 'C:Time to make {x}.', 'I\'m going to make {x}.', 'With {x} things would be better.'],
@@ -130,7 +130,7 @@ K.think = function (a, key, vars, extra) {
   }) || tpls[0];
   recent.push(tpl); if (recent.length > 26) recent.shift();
   var text = tpl.replace(/^[OCEAN]:/, '');
-  vars = vars || {};
+  vars = vars || {}; text = text.replace('{him}', a.look && a.look.fem ? 'him' : 'her'); // there are only ever the two of them
   text = text.replace(/\{(\w)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ''; });
   text = text.charAt(0).toUpperCase() + text.slice(1).replace(/([.!?] )([a-z])/g, function (_, p, q) { return p + q.toUpperCase(); });
   var W = K.W;
@@ -141,7 +141,7 @@ K.think = function (a, key, vars, extra) {
 };
 
 // ---- dreams: replay the day's strongest memories, sometimes with an idea hidden inside
-K.DREAM_OPEN = ['I dreamt ', 'In my dream ', 'Last night I dreamt ', 'I had a dream: '];
+K.DREAM_OPEN = ['I dreamt ', 'Last night I dreamt ', 'I had a dream ', 'All night long I dreamt '];
 K.DREAM_TWIST = [
   ', but everything was made of water', ', and the sky was watching', ', and {o} was there, laughing', ', but it was night and the stars were very close',
   ', and the island was tiny, small enough to hold', ', and I could fly over all of it', ', but I could not find my way home', ', and it went on and on', ', and nobody needed words'

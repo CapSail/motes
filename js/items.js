@@ -398,14 +398,19 @@ K.recipeOutIds = function (r) {
   if (r.id === 'cook') return Object.keys(K.ITEMS).filter(function (k) { return K.ITEMS[k].cooks; }).map(function (k) { return K.ITEMS[k].cooks; });
   return [];
 };
+// "a spear", but "rope" and "candles"
+K.MASS = /^(cordage|rope|leather|cloth|charcoal|copper|flour|salt|paint|stew|tea|dried meat|flatbread|glass|syrup|silk)$/;
+K.withArt = function (n) { return K.MASS.test(n) || /[^s]s$/.test(n) || /^(a|an|the|some) /.test(n) ? n : K.aOrAn(n); };
+K.howTo = function (r) { return 'how to ' + K.toDo(r); };
+K.toDo = function (r) { var n = K.recipeName(r), V = { making: 'make', building: 'build', knapping: 'knap', feeding: 'feed', firing: 'fire', smelting: 'smelt', inventing: 'invent', drying: 'dry', salting: 'salt', shaping: 'shape', cooking: 'cook' }; return n.replace(/^\w+/, function (w) { return V[w] || w; }); };
 K.recipeName = function (r) {
   if (typeof r === 'string') r = K.RID[r];
   if (!r) return '?';
   var names = { knap: 'knapping flint', cook: 'cooking', campfire: 'making fire', campfire_ember: 'feeding an ember into a fire', fire_pot: 'firing pots',
     lean_to: 'building a lean-to', smelt: 'smelting copper', dish: 'inventing dishes', jerky_fish: 'drying fish', salt_jerky: 'salting meat', pot_raw: 'shaping pots' };
   if (names[r.id]) return names[r.id];
-  if (r.out && r.out.s) return 'building ' + (r.out.s === 'shrine' ? '' : 'a ') + K.STRUCTS[r.out.s].name;
-  if (typeof r.out === 'string') return 'making ' + K.ITEMS[r.out].name.replace(/^pot of /, '');
+  if (r.out && r.out.s) return 'building ' + K.withArt(K.STRUCTS[r.out.s].name);
+  if (typeof r.out === 'string') return 'making ' + (r.out === 'brick' ? 'mud bricks' : K.withArt(K.ITEMS[r.out].name.replace(/^pot of /, '')));
   return r.id;
 };
 

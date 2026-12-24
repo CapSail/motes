@@ -89,4 +89,6 @@ K.listText = function (arr) {
   if (arr.length < 2) return arr.join('');
   return arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1];
 };
+K.he = function (a, cap) { var w = a.look && a.look.fem ? 'she' : 'he'; return cap ? w.charAt(0).toUpperCase() + w.slice(1) : w; };
+K.his = function (a) { return a.look && a.look.fem ? 'her' : 'his'; };
 K.aOrAn = function (w) { return /^[aeiou]/i.test(w) ? 'an ' + w : 'a ' + w; };

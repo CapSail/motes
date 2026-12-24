@@ -22,7 +22,7 @@ K.doingText = function (W, a, st) {
     case 'gather': return 'gathering ' + K.iname(st.i);
     case 'take': return 'picking up ' + K.iname(st.i);
     case 'craft': return K.recipeName(st.rid);
-    case 'try': return 'experimenting: ' + (a.trying || 'trying things');
+    case 'try': return 'trying ' + (a.trying || 'trying things');
     case 'eat': return (K.hasTag(st.i, 'drink') ? 'drinking ' : 'eating ') + K.iname(st.i);
     case 'drink': return 'drinking';
     case 'fill': return 'filling a container';
@@ -184,7 +184,7 @@ K.startStep = function (W, a) {
         other.goal = { g: 'watch', u: 1, why: K.nameOf(W, a) + ' is showing me something', t0: W.t };
         other.plan = [{ a: 'go', who: a.idn, near: 2 }, { a: 'watch', dur: 260 }];
       }
-      K.think(a, 'goal_teach', { x: K.nameOf(W, other), y: K.recipeName(r2).replace(/^making /, 'make ').replace(/^building /, 'build ') });
+      K.think(a, 'goal_teach', { x: K.nameOf(W, other), y: K.toDo(r2) });
       a.act = { k: 'wait', t: 30 };
       return;
     }
@@ -325,7 +325,7 @@ K.firstHandle = function (W, a, id) {
     K.remember(W, a, 'relic', 'I hold a carved thing from the old stone. Little marks, like our words, but older.', 0.6, 0.95, { core: 1, subj: 'the old carved thing' });
     for (var rid in K.RID) { var exi = !a.recipes[rid] && K.RID[rid].tier >= 4 && K.chance(0.25) ? K.exampleIds(a, K.RID[rid]) : null; if (exi) a.ideas.push({ ids: exi, why: 'relic', str: 0.6, t: W.t }); }
   }
-  if (id === 'mirror') { K.think(a, 'mirror'); K.feel(a, 'wonder', 1); K.remember(W, a, 'mirror', 'In the shining metal there was a face. It was mine.', 0.7, 0.95, { core: 1, subj: 'my own face' }); K.log(W, K.nameOf(W, a) + ' saw their own face for the first time.', 'discovery', a.idn); }
+  if (id === 'mirror') { K.think(a, 'mirror'); K.feel(a, 'wonder', 1); K.remember(W, a, 'mirror', 'In the shining metal there was a face. It was mine.', 0.7, 0.95, { core: 1, subj: 'my own face' }); K.log(W, K.nameOf(W, a) + ' saw ' + K.his(a) + ' own face for the first time.', 'discovery', a.idn); }
 };
 
 K.runAct = function (W, a) {
@@ -425,7 +425,7 @@ K.finishAct = function (W, a, act) {
         K.addInv(W, a, K.newItem(W, 'fish_raw'));
         if (K.chance(0.3)) K.addInv(W, a, K.newItem(W, 'bone'));
         K.feel(a, 'joy', 0.3); K.feel(a, 'pride', 0.2);
-        if (!a.fishedOnce) { a.fishedOnce = 1; K.remember(W, a, 'fish', 'I caught a fish!', 0.6, 0.6, { subj: 'the first fish' }); K.log(W, K.nameOf(W, a) + ' caught their first fish.', 'make', a.idn); }
+        if (!a.fishedOnce) { a.fishedOnce = 1; K.remember(W, a, 'fish', 'I caught a fish!', 0.6, 0.6, { subj: 'the first fish' }); K.log(W, K.nameOf(W, a) + ' caught ' + K.his(a) + ' first fish.', 'make', a.idn); }
       } else { K.want(a, 'fish', 0.08); if (K.chance(0.3)) K.think(a, 'experiment_fail', { x: 'Fishing' }); }
       break;
     }
@@ -570,7 +570,7 @@ K.finishCraft = function (W, a, act) {
     if (rec.uses >= 2 && K.chance(0.25 * a.traits.iq)) K.generalize(W, a, r);
   }
   a.stats.crafted++; (a.made = a.made || {})[r.id] = (a.made[r.id] || 0) + 1; if (r.art || r.id === 'crown') a.lastArt = W.t;
-  var out = null, label;
+  var out = null, label, firstOfKind = false;
   if (r.out && r.out.s) {
     var tx = site[0], ty = site[1];
     var s = K.addStruct(W, r.out.s, tx, ty, a.idn);
@@ -583,8 +583,8 @@ K.finishCraft = function (W, a, act) {
     a.bmS[s.id] = { type: s.type, x: s.x, y: s.y, fuel: s.fuel || 0, t: W.t };
     label = K.STRUCTS[r.out.s].name;
     K.fx(W, 'build', tx, ty);
-    var firstOfKind = W.built[r.out.s].t === W.t && W.built[r.out.s].by === a.idn; // the first ever, not the first since the last one fell down
-    if (firstOfKind) { K.log(W, K.nameOf(W, a) + ' built ' + K.aOrAn(label) + '.', 'make', a.idn); K.remember(W, a, 'built', 'I built ' + K.aOrAn(label) + '.', 0.7, 0.7, { subj: 'the ' + label + ' I built' }); if (K.onBig) K.onBig('build', a, label); }
+    firstOfKind = W.built[r.out.s].t === W.t && W.built[r.out.s].by === a.idn; // the first ever, not the first since the last one fell down
+    if (firstOfKind) { K.log(W, K.nameOf(W, a) + ' built ' + (discovered && !(W.folk && K.Folk.total(W) > 40) ? 'the first ' + label + ' there has ever been' : K.withArt(label)) + '.', 'make', a.idn); K.remember(W, a, 'built', 'I built ' + K.withArt(label) + '.', 0.7, 0.7, { subj: 'the ' + label + ' I built' }); if (K.onBig) K.onBig('build', a, label); }
     if (r.out.s === 'fire') { K.want(a, 'warmth', -0.5); K.want(a, 'light', -0.3); }
     if (r.out.s === 'shelter' || r.out.s === 'hut') K.want(a, 'shelter', -0.6);
   } else {
@@ -598,7 +598,7 @@ K.finishCraft = function (W, a, act) {
     out = it; label = K.iname(it);
     r.serves.forEach(function (d) { if (a.desires[d]) a.desires[d] *= 0.5; });
     if (it.d && it.d.art) {
-      K.log(W, K.nameOf(W, a) + ' made ' + K.aOrAn(label) + '.', 'art', a.idn);
+      K.log(W, K.nameOf(W, a) + ' made ' + K.withArt(label) + '.', 'art', a.idn);
       if (it.d.for == null && a.worn.indexOf(it) < 0) {
         var keepS = W.structs.filter(function (s) { return s.type === 'decor'; }); if (keepS.length >= 16) W.structs.splice(W.structs.indexOf(keepS[0]), 1); // the oldest has weathered away
         var spot = K.freeTileNear(W, a.x, a.y, 3), held = a.inv.indexOf(it);
@@ -616,8 +616,8 @@ K.finishCraft = function (W, a, act) {
   if (discovered) {
     a.stats.discovered = (a.stats.discovered || 0) + 1;
     W.stats.discoveries++;
-    K.log(W, K.nameOf(W, a) + ' worked out ' + K.recipeName(r) + '!', 'discovery', a.idn);
-    K.remember(W, a, 'discover', 'I worked out ' + K.recipeName(r) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: label });
+    if (!firstOfKind) K.log(W, K.nameOf(W, a) + ' worked out ' + K.howTo(r) + '!', 'discovery', a.idn);
+    K.remember(W, a, 'discover', 'I worked out ' + K.howTo(r) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: label });
   }
   K.showHow(W, a, r, ids, act.st.teach);
   if (act.st.teach) { a.teaching = null; a.cool.teach = W.t + K.DAY * 0.25; }
@@ -632,11 +632,11 @@ K.showHow = function (W, a, r, ids, teach) { // anyone watching learns
       other.recipes[r.id] = { conf: 0.5, gen: false, ex: ids, by: teach ? 'taught' : 'watch', t: W.t, uses: 0 };
       other.om.knowsR[r.id] = 1; a.om.knowsR[r.id] = 1;
       var vk = teach ? 'learned_taught' : 'learned_watch';
-      K.think(other, vk, { x: K.nameOf(W, a), y: K.recipeName(r).replace(/^making /, 'make ').replace(/^building /, 'build ') });
-      K.remember(W, other, 'learn', K.nameOf(W, a) + ' showed me how: ' + K.recipeName(r) + '.', 0.5, 0.55, { about: r.id });
+      K.think(other, vk, { x: K.nameOf(W, a), y: K.toDo(r) });
+      K.remember(W, other, 'learn', K.nameOf(W, a) + ' showed me ' + K.howTo(r) + '.', 0.5, 0.55, { about: r.id });
       other.om.respect = (other.om.respect || 0) + 0.1; other.om.aff += 0.06; a.om.aff += 0.03;
       K.feel(other, 'joy', 0.2); K.feel(other, 'wonder', 0.2);
-      if (teach) { K.log(W, K.nameOf(W, a) + ' taught ' + K.nameOf(W, other) + ': ' + K.recipeName(r) + '.', 'learn', a.idn); K.feel(a, 'pride', 0.3); }
+      if (teach) { K.log(W, K.nameOf(W, a) + ' taught ' + K.nameOf(W, other) + ' ' + K.howTo(r) + '.', 'learn', a.idn); K.feel(a, 'pride', 0.3); }
       if (K.chance(0.3)) K.think(other, 'admire', { x: K.nameOf(W, a) });
     }
   }
@@ -677,7 +677,7 @@ K.finishTry = function (W, a, act) {
     (a.triedBig = a.triedBig || {})[key] = 1;
     a.stats.discovered = (a.stats.discovered || 0) + 1;
     W.stats.discoveries++;
-    var name = K.recipeName(r);
+    var name = K.howTo(r);
     var firstEver = !W.agents.some(function (o) { return o !== a && o.recipes[r.id]; });
     K.feel(a, 'joy', 0.5); K.feel(a, 'pride', 0.5); K.feel(a, 'wonder', 0.4);
     a.needs.novelty = Math.min(1, a.needs.novelty + 0.35); a.needs.fun = Math.min(1, a.needs.fun + 0.2);
@@ -685,7 +685,7 @@ K.finishTry = function (W, a, act) {
     K.fx(W, 'discover', a.x, a.y);
     var outName = r.out && r.out.s ? K.STRUCTS[r.out.s].name : (typeof r.out === 'string' ? K.ITEMS[r.out].name : name);
     K.think(a, r.out && r.out.s ? 'discovery_struct' : 'discovery', { x: outName });
-    K.remember(W, a, 'discover', 'I worked out ' + name + ' with ' + K.listText(ids.map(K.iname)) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: 'the day I worked out ' + name });
+    K.remember(W, a, 'discover', 'I worked out ' + name + ', from ' + K.listText(ids.map(K.iname)) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: 'the day I worked out ' + name });
     K.log(W, K.nameOf(W, a) + (firstEver ? ' discovered ' : ' worked out ') + name + '!', 'discovery', a.idn);
     if (K.onBig) K.onBig('discovery', a, name);
     // build it now if everything is at hand
@@ -775,7 +775,7 @@ K.giveItem = function (W, a, b, it) {
   var kind = it.id === 'crown' ? 'a flower crown' : it.d && it.d.art ? K.iname(it) : K.aOrAn(name);
   K.remember(W, b, 'gift', K.nameOf(W, a) + ' gave me ' + kind + '.', 0.7, it.d || it.id === 'crown' ? 0.8 : 0.4, { subj: K.nameOf(W, a) + '\'s gift', who: a.idn });
   if (b.down) { K.think(b, 'helped', { x: K.nameOf(W, a) }); K.remember(W, b, 'helped', K.nameOf(W, a) + ' fed me when I could not stand.', 0.9, 0.95, { core: 1, subj: K.nameOf(W, a) + ' caring for me' }); b.om.aff = K.clamp(b.om.aff + 0.2, -1, 1); b.om.trust = Math.min(1, b.om.trust + 0.2); }
-  if (it.id === 'crown' || (it.d && it.d.art)) { var newG = K.once(W, 'gave ' + a.idn + ' ' + (it.id === 'crown' ? 'crown' : kind)); K.log(W, K.nameOf(W, a) + ' gave ' + K.nameOf(W, b) + ' ' + kind + '.', newG ? 'love' : 'note', a.idn); if (newG && K.onBig) K.onBig('gift', a); }
+  if (it.id === 'crown' || (it.d && it.d.art)) { var newG = K.once(W, 'gave ' + a.idn + ' ' + (it.id === 'crown' ? 'crown' : kind)); K.log(W, K.nameOf(W, a) + ' gave ' + K.nameOf(W, b) + ' ' + K.withArt(kind) + '.', newG ? 'love' : 'note', a.idn); if (newG && K.onBig) K.onBig('gift', a); }
   if (K.chance(0.5)) K.think(a, 'goal_gift', { x: K.nameOf(W, b) });
 };
 

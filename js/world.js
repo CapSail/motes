@@ -495,7 +495,7 @@ K.lightning = function (W) {
   W.obj[ti] = { k: 'burning', n: 4, f: 0, v: old, life: 700, age: 0 };
   K.fx(W, 'flash', x, y);
   K.event(W, 'lightning', x, y, {});
-  K.log(W, 'Lightning strikes a tree. It burns.', 'world');
+  if (!(W.ltN > W.t)) { W.ltN = W.t + K.DAY * 12; K.log(W, 'Lightning strikes a tree. It burns.', 'world'); } // once in a while is news
 };
 
 K.growTick = function (W) {

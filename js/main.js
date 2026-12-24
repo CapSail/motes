@@ -570,7 +570,7 @@ M.boot = async function () {
   var ic = $('introPic'), c = ic.getContext('2d'); c.imageSmoothingEnabled = false;
   K.Atlas.title(demo);
   demo.agents[1].dir = -1;
-  R.outfit = (function (f) { return function (a) { return a === demo.agents[0] || a === demo.agents[1] ? { tier: 0, day: 0 } : f(a); }; })(R.outfit);
+  R.outfit = (function (f) { return function (a) { return a === demo.agents[0] || a === demo.agents[1] ? { tier: 0, day: a === demo.agents[0] ? 9 : 0 } : f(a); }; })(R.outfit);
   var wake = function () { // the two of them, standing on the top of the world, breathing
     if ($('intro').hidden || !ic.isConnected || K.W) return; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, ic.width, ic.height); var g = Math.max(1, ic.width / 45), S0 = R._S; c.setTransform(g, 0, 0, g, 0, 0); R._S = g; R._still = 1; var tm = Date.now() - R.t0;
     R.drawPerson(c, demo.agents[0], 17, 28, tm); R.drawPerson(c, demo.agents[1], 28, 28, tm); R._still = 0; R._S = S0; setTimeout(wake, 40);

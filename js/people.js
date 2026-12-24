@@ -121,7 +121,7 @@ R.pose = function (a, tms) {
 
 // ---- the years: hair goes grey, backs bend. 0 is new, 1 is the end of a life
 R.ageOf = function (a) { if (a.ageF != null) return a.ageF; var W = K.W, p = a.pid && W && W.folk && K.Folk.by(W, a.pid); return p ? clamp((W.t - p.b) / K.DAY / 106, 0, 0.94) : 0; }; // the first two grow old like anybody, and at a hundred they stop there
-var mx = function (h, t, k) { var A = hx(h), B = hx(t); return '#' + A.map(function (v, i) { return ('0' + Math.round(lerp(v, B[i], k)).toString(16)).slice(-2); }).join(''); }, grey = function (h, ag) { var k = Math.round(clamp((ag - 0.62) / 0.28, 0, 1) * 8) / 8; return k ? mx(h, '#bdb8b0', k * 0.92) : h; }, wc = {}, worn = function (h) { return wc[h] || (wc[h] = mx(h, '#6e5c48', 0.42)); };
+var blend = function (h, t, k) { var A = hx(h), B = hx(t); return '#' + A.map(function (v, i) { return ('0' + Math.round(lerp(v, B[i], k)).toString(16)).slice(-2); }).join(''); }, grey = function (h, ag) { var k = Math.round(clamp((ag - 0.62) / 0.28, 0, 1) * 8) / 8; return k ? blend(h, '#bdb8b0', k * 0.92) : h; }, wc = {}, worn = function (h) { return wc[h] || (wc[h] = blend(h, '#6e5c48', 0.42)); };
 var hat = function (x, F, back) {
   if (F.hat > 3) { var q; // the age of crowns: veil, felt cap, helmet, crown, circlet
     if (F.hat === 4) { var vc = F.band; if (back) poly(x, [[-3.6, -1], [-3.8, -4.4, 0, -4.7], [3.8, -4.4, 3.6, -1], [4, 3, 3.4, 5], [-3.4, 5], [-4, 3, -3.6, -1]], vc); else { poly(x, [[-1.2, -3.2], [-4.6, -3.8, -4.2, 0.6], [-4.4, 3.4, -3.9, 4.8], [-1.9, 4.2], [-2.4, 1, -1.7, -1.2], [0.6, -2.6, 3.3, -1.5], [3, -4.7, -1.2, -4.5]], vc); line(x, -3.4, -0.6, -3.2, 4, 0.35, sh(vc, 0.7)); } line(x, -3.4, -2.2, 3.2, -2.1, 0.7, F.trim); return; }
@@ -137,12 +137,15 @@ var hat = function (x, F, back) {
   else if (F.hat === 2) { poly(x, [[-3.6, 1.8], [-4.2, -3.6, 0, -4.4], [3.9, -4, 3.4, -1.2], [1.6, -2.6, -0.8, -2.1], [-2.2, -1, -2.2, 2.4]], d); poly(x, [[-3.2, 1.4], [-3.8, -3.3, 0, -4], [3.4, -3.7, 3, -1.6], [1.4, -2.9, -1, -2.4], [-2.5, -1.2, -2.6, 1.8]], c); }
   else { poly(x, [[-2.6, -1.9], [-2.2, -4.9, 0, -5.1], [2.2, -4.9, 2.6, -1.9]], c); line(x, -4.6, -1.7, 4.6, -1.9, 0.95, d); line(x, -2.4, -2.4, 2.4, -2.5, 0.5, F.trim || '#c9ac74'); }
 };
+var apc = {}, apart = function (h, skin) { // cloth never passes for skin, whatever the dye fades to
+  var k = h + skin; if (apc[k]) return apc[k]; var A = hx(h), B = hx(skin), d = abs(A[0] - B[0]) + abs(A[1] - B[1]) + abs(A[2] - B[2]); return (apc[k] = d > 150 ? h : A[0] + A[1] + A[2] > 270 ? blend(h, '#2f4a48', 0.6) : blend(h, '#c9b48c', 0.6)); };
+var kid0 = function (a) { return a.kid > 0; };
 // ---- painting one of them, facing right, feet at nought
 R.figure = function (x, a, P, F, tms) {
   var L = a.look, H = L.h || 1, fem = L.fem, id = a.idn || 0, dn = a.down, ag = R.ageOf(a),  g = function (h) { return dn ? sh(greyH(h), 1) : h; };
   var skin = g(L.skin), skD = warm(skin), skL = sh(skin, 1.3), hair = g(grey(L.hair, ag)), hrD = sh(hair, 0.55), hrL = sh(hair, 1.55), s0 = L.shirt, d0 = hx(s0), d1 = hx(L.skin);
   if (abs(d0[0] - d1[0]) + abs(d0[1] - d1[1]) + abs(d0[2] - d1[2]) < 90) s0 = sh(s0, 0.45);
-  var top = g(worn(s0)), tpD = sh(top, 0.58), tpL = sh(top, 1.35), trim = g(F.trim || (F.tier > 1 ? '#c9ac74' : '#a98a5a')), hide = g(F.tier ? '#6d4a30' : '#7d5a3c'), hdD = sh(hide, 0.6), ink = '#241a2c', back = P.view === 2, front = P.view === 1;
+  var bareM = !fem && F.tier < 1 && !kid0(a), top0 = bareM ? blend(worn(s0), '#6b4a2e', 0.7) : worn(s0), top = g(apart(top0, L.skin)), tpD = sh(top, 0.58), tpL = sh(top, 1.35), trim = g(F.trim || (F.tier > 1 ? '#c9ac74' : '#a98a5a')), hide = g(F.tier ? '#6d4a30' : '#7d5a3c'), hdD = sh(hide, 0.6), ink = '#241a2c', back = P.view === 2, front = P.view === 1;
   var hipX = P.x || 0, hipY = P.hip < -5 ? P.hip - 1.1 : P.hip, kid = a.kid || 0, hs = lerp(0.85, 1.14, kid), ls = P.lean, tl = fem ? 5.3 : 5.7, shX = hipX + sin(ls) * tl, shY = hipY - cos(ls) * tl, br = P.br * 0.12, wS = front || back ? (fem ? 2.05 : 2.65) : (fem ? 1.5 : 1.95); if (kid) wS *= 1 - kid * 0.16; if (ag > 0.72) ls += (ag - 0.72) * 0.7;
   var HX = shX + sin(ls * 0.7) * 3.4 + (P.look > 0 ? P.look * 0.4 : 0), HY = shY - 0.45 - 3.2 * hs - br * 0.6 + (P.look > 0 ? P.look * 0.5 : 0), tilt = ls * 0.35 + P.tilt + P.look * 0.16, drag = P.sw || 0;
   x.save(); x.scale(H, H);
@@ -179,7 +182,7 @@ R.figure = function (x, a, P, F, tms) {
     if (TL && P.tool.hand === (far ? 1 : 0)) drawTool(hX, hY);
     limb(x, [[sx, sy], el, [hX, hY]], w, c1, sh(skin, 0.36)); if (!far) line(x, sx + 0.25, sy + 0.2, el[0] + 0.25, el[1], 0.4, skL);
     var sl = F.wool ? '#e4dac4' : F.tier > 1 ? top : null; if (sl) { sl = F.wool ? g(sl) : sl; limb(x, [[sx, sy], el, [lerp(el[0], hX, 0.55), lerp(el[1], hY, 0.55)]], w + 0.35, far ? sh(sl, 0.62) : sl, sh(sl, 0.42)); oval(x, lerp(el[0], hX, 0.62), lerp(el[1], hY, 0.62), 0.9, 0.9, trim); }
-    else { limb(x, [[sx, sy], [lerp(sx, el[0], 0.45), lerp(sy, el[1], 0.45)]], w + 0.45, far ? tpD : top, sh(top, 0.42)); if (F.tier > 0) { limb(x, [[lerp(el[0], hX, 0.45), lerp(el[1], hY, 0.45)], [lerp(el[0], hX, 0.75), lerp(el[1], hY, 0.75)]], w + 0.2, hide); } }
+    else { if (!bareM) limb(x, [[sx, sy], [lerp(sx, el[0], 0.36), lerp(sy, el[1], 0.36)]], w + 0.2, far ? tpD : top, sh(top, 0.42)); if (F.tier > 0) { limb(x, [[lerp(el[0], hX, 0.45), lerp(el[1], hY, 0.45)], [lerp(el[0], hX, 0.75), lerp(el[1], hY, 0.75)]], w + 0.2, hide); } }
     oval(x, hX, hY, 0.98, 0.95, far ? sh(skD, 1.18) : skin); return [hX, hY];
   };
   leg(P.far, 1); var hF = arm(P.hf, 1), armF = !front && !back && !P.go; leg(P.near, 0);
@@ -189,10 +192,15 @@ R.figure = function (x, a, P, F, tms) {
   poly(x, [[shX - wS + 0.25, shY + 0.5], [shX, shY - 0.1, shX + wS - 0.25, shY + 0.5], [shX + wS, shY + 2, hipX + (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [hipX + wH - 0.25, hipY, hipX + wH + sway - 0.05, hem - 0.25], [hipX, hem + 0.4, hipX - wH + sway + 0.05, hem - 0.25], [hipX - wH + 0.25, hipY, hipX - (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [shX - wS, shY + 2, shX - wS + 0.25, shY + 0.5]], top);
   x.save(); x.beginPath(); x.moveTo(shX - wS + 0.2, shY + 0.4); x.lineTo(shX + wS - 0.2, shY + 0.4); x.lineTo(hipX + wH + sway, hem); x.lineTo(hipX - wH + sway, hem); x.clip();
   poly(x, [[shX - wS - 0.4, shY], [shX - wS + 0.8, shY], [hipX - wH * 0.35 + sway, hem + 1], [hipX - wH - 1 + sway, hem + 1]], tpD); line(x, shX + wS * 0.55, shY + 1, hipX + wS * 0.5, hipY - 2, 0.5, tpL);
-  if (fem || F.tier < 1) for (var fo = 0; fo < 3; fo++) line(x, hipX - 0.9 + fo * 1.1, hipY - 0.6, hipX - 1.4 + fo * 1.5 + sway, hem + 0.4, 0.3, tpD);
-  if (F.tier < 1) for (fo = 0; fo < 5; fo++) poly(x, [[hipX - wH + fo * 1.2 + sway, hem + 0.9], [hipX - wH + 0.5 + fo * 1.2 + sway, hem - 0.5], [hipX - wH + 1 + fo * 1.2 + sway, hem + 0.9]], sh(top, 0.42)); // a hem that was never finished
+  if (fem) for (var fo = 0; fo < 3; fo++) line(x, hipX - 0.9 + fo * 1.1, hipY - 0.6, hipX - 1.4 + fo * 1.5 + sway, hem + 0.4, 0.3, tpD);
+  if (F.tier < 1) for (var fo = 0; fo < 5; fo++) poly(x, [[hipX - wH + fo * 1.2 + sway, hem + 0.9], [hipX - wH + 0.5 + fo * 1.2 + sway, hem - 0.5], [hipX - wH + 1 + fo * 1.2 + sway, hem + 0.9]], sh(top, 0.42)); // a hem that was never finished
   if (F.tier > 0) line(x, hipX - wH + sway - 0.4, hem - 0.55, hipX + wH + sway + 0.4, hem - 0.55, 0.5, trim);
   if (F.tier > 1) for (fo = 0; fo < 4; fo++) oval(x, hipX - wH + 0.8 + fo * 1.25 + sway, hem - 1.5, 0.32, 0.32, fo % 2 ? trim : sh(trim, 0.6));
+  if (bareM) { // one hide over one shoulder, hair side out
+    poly(x, back ? [[shX - wS - 0.6, shY - 0.6], [shX + 0.3, shY - 0.6], [shX - wS - 0.6, shY + 3.4]] : [[shX + (front ? -0.5 : 0.5), shY - 0.6], [shX + wS + 0.6, shY - 0.6], [shX + wS + 0.6, shY + (front ? 3.4 : 2.3)]], skin); line(x, back ? shX + 0.3 : shX + (front ? -0.4 : 0.6), shY + 0.1, back ? shX - wS : shX + wS, shY + (front || back ? 3.2 : 2.1), 0.6, trim);
+    if (front) line(x, shX + 0.9, shY + 1.9, shX + wS - 0.2, shY + 1.8, 0.3, skD);
+    for (fo = 0; fo < 6; fo++) line(x, hipX - wH + 0.5 + fo * 0.85, hipY - 0.2 + fo % 2 * 0.8, hipX - wH + 0.3 + fo * 0.85 + sway, hipY + 0.6 + fo % 2 * 0.8, 0.28, fo % 3 ? tpD : tpL);
+  }
   x.restore();
   line(x, hipX - wS + 0.1, hipY - 1.5, hipX + wS - 0.1, hipY - 1.5, 0.95, F.tier ? hide : g('#b08a50')); if (!back) { oval(x, hipX + 0.7, hipY - 1.5, 0.45, 0.5, trim); if (F.tier) oval(x, hipX - wS + 0.5, hipY - 0.6, 0.85, 1, g('#8a5c38')); }
   if (F.tier > 2 && fem && !kid && !F.royal && !back && !P.sit) { poly(x, [[hipX - 0.9, hipY - 1.1], [hipX + wS - 0.2, hipY - 1.1], [hipX + wH - 0.3 + sway, hem - 1.6], [hipX - 0.9 + sway, hem - 1.6]], g('#ded3ba')); line(x, hipX - 0.8 + sway * 0.6, hipY + 0.4, hipX - 0.7 + sway, hem - 1.8, 0.28, g('#b5a98c')); } // an apron

@@ -203,7 +203,7 @@ K.getSick = function (W, a, ps) {
   K.fact(a, 'tox_' + blame, 'Eating ' + nm + ' made me sick.', 0.6);
   K.remember(W, a, 'sick', 'I ate ' + nm + ' and became sick.', -0.8, 0.85, { about: blame, subj: 'the ' + nm + ' that made me sick' });
   K.want(a, 'medicine', 0.3);
-  K.log(W, K.nameOf(W, a) + ' fell sick. They blame the ' + nm + '.', 'danger', a.idn);
+  K.log(W, K.nameOf(W, a) + ' fell sick. ' + K.he(a, 1) + ' blames the ' + nm + '.', 'danger', a.idn);
 };
 
 // ---- senses
@@ -341,7 +341,7 @@ K.onEvent = function (W, a, e, d) {
       a.sky.b = Math.min(1, a.sky.b + 0.3); a.sky.answered++;
       K.think(a, 'offering_answered'); K.feel(a, 'joy', 0.5);
       K.remember(W, a, 'sky', 'I left a gift for the sky and the sky answered with ' + nmI + '.', 0.9, 0.95, { core: 1, subj: 'the sky answering' });
-      K.log(W, nm + ' believes the sky answered their offering.', 'sky', a.idn);
+      K.log(W, nm + ' believes the sky answered ' + K.his(a) + ' offering.', 'sky', a.idn);
     } else {
       K.remember(W, a, 'sky', nmI + ' fell out of the sky near me.', 0.6, 0.7, { subj: 'the gift from the sky' });
     }
@@ -357,7 +357,7 @@ K.onEvent = function (W, a, e, d) {
       a.recipes.plant = { conf: 0.8, gen: true, ex: [], by: 'self', t: W.t, uses: 0 };
       K.think(a, 'sprout_insight'); K.feel(a, 'wonder', 0.8); K.feel(a, 'pride', 0.4);
       K.remember(W, a, 'insight', 'Where I dropped seeds, a little plant came up. Seeds grow!', 0.8, 0.95, { core: 1, subj: 'the first sprout' });
-      K.log(W, nm + ' noticed a sprout where they had dropped seeds. They understand planting now.', 'discovery', a.idn);
+      K.log(W, nm + ' noticed a sprout where ' + K.he(a) + ' had dropped seeds. ' + K.he(a, 1) + ' understands planting now.', 'discovery', a.idn);
       if (K.onBig) K.onBig('discovery', a, 'planting');
       W.stats.discoveries++;
     }
@@ -632,7 +632,7 @@ K.goalThought = function (W, a, g) {
   a.thT = a.thT || {}; if (W.t - (a.thT[g.g] || -9999) < 700) return; a.thT[g.g] = W.t;
   var o = K.findOther(W, a), d = g.data, x = o ? K.nameOf(W, o) : 'them', y = '';
   if (g.g === 'make' || g.g === 'art') { var r = K.RID[d]; x = g.g === 'art' ? (a.eps.length ? (K.pick(a.eps.filter(function (e) { return e.subj && e.s > 0.3; })) || {}).subj : '') || 'the island' : r ? (r.out && r.out.s ? K.aOrAn(K.STRUCTS[r.out.s].name) : typeof r.out === 'string' ? K.aOrAn(K.ITEMS[r.out].name) : 'something sharp') : 'it'; }
-  else if (g.g === 'teach') { y = K.recipeName(K.RID[d]).replace(/^making /, 'make ').replace(/^building /, 'build ').replace(/^(\w+?)ing /, '$1 '); }
+  else if (g.g === 'teach') { y = K.toDo(K.RID[d]); }
   else if (g.g === 'share') { var f = K.foodInInv(a)[0]; y = f ? K.iname(f) : 'food'; }
   else if (g.g === 'music') x = K.ITEMS[d] ? K.ITEMS[d].name : 'music';
   else if (g.g === 'garden') { var s = K.seedsInInv(a)[0]; x = s ? K.iname(s) : 'seeds'; }

@@ -16,7 +16,7 @@ var sprite0 = V.sprite; V.sprite = function (W, pl, b) { return b[2] === 'statue
 var tick0 = V.tick; V.tick = function (W, tms) {
   tick0(W, tms); if (!L.known(W) || !(K.Main && K.Main.speed) || V.photo) return; var id, m; for (id in V.act) { m = V.act[id]; if (m.act && m.act.k === 'bow') m.act.q = Math.min(1, m.act.q + Math.min(0.06, 0.012 * Math.min(4, K.Main.speed))); }
   if (tms - (V.bowT || 0) < 300 && tms >= (V.bowT || 0)) return; V.bowT = tms; W.agents.forEach(function (a) { if (a.asleep || a.down || a.act && (a.act.k === 'sail' || a.act.lk === 'swim')) return; var n = 0; for (id in V.act) { m = V.act[id]; if (n > 1) return; if (m.inside || m.asleep || m.age < 4 || m.act && (m.act.k === 'bow' || m.act.k === 'guard') || W.t - (m.bowed || -1e9) < K.DAY * 0.7) continue; var dx = a.x - m.x, d = Math.hypot(dx, a.y - m.y); if (d > 3.4 || d < 0.7) continue;
-    n++; m.bowed = W.t; m.path = null; m.then = null; m.wait = 26; m.act = { k: 'bow', q: 0 }; m.dir = dx < 0 ? -1 : 1; if (h2(m.p.id, Math.floor(W.t / K.DAY)) < 0.45) { var T = F.tribe(W, m.p.tr); m.say = { text: L.word(W, T, a) + '.', gloss: a.idn === 1 ? 'First Mother' : 'First Father', rt: Date.now() }; } } });
+    n++; m.bowed = W.t; m.path = null; m.then = null; m.wait = 26; m.act = { k: 'bow', q: 0 }; m.dir = dx < 0 ? -1 : 1; if (h2(m.p.id, Math.floor(W.t / K.DAY)) < 0.6 && !(a._hailT > tms)) { a._hailT = tms + 9000; var T = F.tribe(W, m.p.tr); m.say = { text: L.word(W, T, a) + '.', gloss: a.idn === 1 ? 'First Mother' : 'First Father', rt: Date.now() }; } } });
 };
 var rank0 = V.rank; V.rank = function (W, p) { return p.ag != null && L.known(W) ? K.cap(L.title(W.agents[p.ag])) : rank0(W, p); };
 

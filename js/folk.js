@@ -108,6 +108,7 @@ F.lot = function (W, pl, k) { // the next good spot, going outward from the fire
   for (var dy = -12; dy <= 12; dy++) for (var dx = -14; dx <= 14; dx++) {
     var d = Math.hypot(dx, dy * 1.15), x = pl.x + dx, y = pl.y + dy; if (d < (fld ? 5.5 : 2.9) || fld && pl.out && d < 8 || d > (fld ? pl.out ? 14 : 12 : 10.5) || !F.flat(W, x, y) || !F.flat(W, x, y + 1) || W.land[y * W.w + x] !== pl.l) continue;
     var s = d + K.hash2(x * 3, y * 7) * 3.4 + (K.Road ? K.Road.busy(W, x, y, fld) : 0); if (s >= bs) continue; if (F.near(W, x, y) || K.isWater(W, x - 1, y) || K.isWater(W, x + 1, y) || K.isWater(W, x, y - 1) || !fld && (K.isWater(W, x - 1, y - 1) || K.isWater(W, x + 1, y - 1))) continue; if (fld && !/3|4|10|17|5/.test(String(W.ter[y * W.w + x]))) continue;
+    if (k === 'mill' && (d < 6 || pl.b.some(function (b) { return b[2] !== 'field' && Math.abs(b[0] - x) < 4 && Math.abs(b[1] - y) < 5; }))) continue;
     if (W.structs.some(function (q) { return Math.abs(q.x - x) < 3 && Math.abs(q.y - y) < 3; }) || pl.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 5 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 4 : b[2] === 'field' && fld ? 2 : 3); })) continue;
     if (W.agents.some(function (a) { return Math.round(a.x) === x && Math.round(a.y) === y; }) || S && S[y * W.w + x] || !fld && K.sparesWay && !K.sparesWay(W, x, y, F.blocks(W), 0, 1)) continue; bs = s; best = [x, y];
   }
@@ -178,7 +179,7 @@ F.meet = function (W) {
   var key = Math.min(A.id, B.id) + '_' + Math.max(A.id, B.id), R = O.rel = O.rel || {}, r = R[key];
   if (r == null) {
     r = R[key] = K.clamp((F.VIEW[A.val] + F.VIEW[B.val]) / 2 + K.rf(-0.3, 0.3), -0.8, 0.8); var s = F.alike(A, B);
-    F.tell(W, 'Boats from ' + pa.n + ' reach ' + pb.n + '. ' + K.cap(A.n) + ' and ' + B.n + ' come from the same two people, and ' + (s > 0.6 ? 'they can just about follow each other.' : s > 0.35 ? 'they catch one word in three.' : 'neither side knows it. They have not one word in common.'), 'wonder'); if (K.onBig) K.onBig('people', null, key); return;
+    F.tell(W, 'Boats from ' + pa.n + ' reach ' + pb.n + '. ' + K.cap(A.n) + ' and ' + B.n + ' come from the same two people, and ' + (s > 0.6 ? 'they can just about follow each other.' : s > 0.35 ? 'they catch one word in three.' : 'neither side knows it. They have not one word in common.'), (O.metN = (O.metN || 0) + 1) < 6 ? 'wonder' : 'folk'); if (O.metN < 6 && K.onBig) K.onBig('people', null, key); return;
   }
   var x = K.rand(), big = O.tr.length < 7 ? 'hope' : 'folk';
   if (r > -0.15 && x < 0.55) { R[key] = Math.min(1, r + 0.07); A.k += 10 + A.lv * 25; B.k += 10 + B.lv * 25; pa.food = Math.min(1.4, pa.food + 0.12); pb.food = Math.min(1.4, pb.food + 0.12); if (K.chance(0.4)) F.tell(W, pa.n + ' and ' + pb.n + ' trade ' + K.pick(['salt for hides', 'copper for grain', 'pots for dried fish', 'seed for cloth', 'songs, mostly', 'obsidian for wool']) + '.', 'folk'); }

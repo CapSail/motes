@@ -14,7 +14,7 @@ U.GOALS = {
 for (var lg in K.LIFE) if (lg !== 'raise' && lg !== 'light') U.GOALS['l_' + lg] = K.LIFE[lg].name;
 U.GOALS.l_story = 'Tell a story'; U.GOALS.guided = 'Go where you pointed';
 U.NEEDS = [['food', 'Food', '#e8a04a'], ['water', 'Water', '#5fb5e0'], ['energy', 'Energy', '#b39ae8'], ['warmth', 'Warmth', '#ff7a59'], ['health', 'Health', '#e05a6a'], ['social', 'Company', '#ffd25c'], ['fun', 'Fun', '#9ccf6a'], ['novelty', 'Newness', '#8fd3ff']];
-U.EMO = { joy: 'happy', fear: 'afraid', sad: 'sad', anger: 'cross', wonder: 'full of wonder', pride: 'proud', love: 'loving', lonely: 'lonely', disgust: 'queasy' };
+U.EMO = { joy: 'happy', fear: 'afraid', sad: 'sad', anger: 'cross', wonder: 'amazed', pride: 'proud', love: 'loving', lonely: 'lonely', disgust: 'queasy' };
 U.TRAIT = function (t) {
   var out = [];
   out.push(t.open > 0.66 ? 'endlessly curious' : t.open < 0.42 ? 'sticks to what works' : 'curious');
@@ -58,7 +58,7 @@ U.renderCards = function () {
     el.classList.toggle('sel', U.open === a.idn);
     el.querySelector('.n').textContent = K.nameOf(W, a);
     el.querySelector('.m').textContent = a.asleep ? 'asleep' : a.down ? 'collapsed' : U.desc(W, a);
-    el.querySelector('.dn').textContent = a.doing;
+    var dn = el.querySelector('.dn'); if (dn.textContent !== a.doing) { dn.textContent = a.doing; dn.style.fontSize = ''; if (dn.scrollWidth > dn.clientWidth) dn.style.fontSize = Math.max(10, Math.floor(24 * dn.clientWidth / dn.scrollWidth) / 2) + 'px'; }
     var pg = K.Show.progress(a), wk = el.querySelector('.wk'); wk.className = 'wk' + (pg ? pg.build ? ' on big' : ' on' : ''); wk.firstChild.style.width = pg ? Math.round(pg.f * 100) + '%' : '0';
     var bars = el.querySelectorAll('.bars i');
     U.NEEDS.slice(0, 5).forEach(function (n, i) { bars[i].style.width = Math.round(a.needs[n[0]] * 100) + '%'; });
@@ -189,7 +189,8 @@ U.tab_words = function (W, a) {
   var list = Object.keys(a.lex).map(function (c) { var t = K.lexTop(a, c); return { c: c, w: t[0], s: t[1], sh: o && K.lexTop(o, c) && K.lexTop(o, c)[0] === t[0] }; }).filter(function (x) { return x.w; });
   list.forEach(function (x) { x.g = K.glossOf(W, x.c); x.key = x.g.toLowerCase().replace(/^(the|a|an) /, ''); });
   var seen = {}; list.forEach(function (x) { seen[x.g] = (seen[x.g] || 0) + 1; });
-  list.forEach(function (x) { if (seen[x.g] > 1 && /_/.test(x.c)) { x.g += ' (' + x.c.split('_').pop() + ')'; x.key = x.g.toLowerCase(); } }); // two berry bushes: say which
+  list = list.filter(function (x) { return !/^a_a_/.test(x.c); }); // an old slip in old saves
+  list.forEach(function (x) { if (seen[x.g] > 1 && /_/.test(x.c) && x.c.split('_').pop() !== x.g) { x.g += ' (' + x.c.split('_').pop() + ')'; x.key = x.g.toLowerCase(); } }); // two berry bushes: say which
   list.sort(function (p, q) { return p.key < q.key ? -1 : p.key > q.key ? 1 : 0; }); // A to Z by meaning
   var shared = list.filter(function (x) { return x.sh; }).length;
   var h = '<p class="muted">Every word here was made up by one of them, listed A to Z by what it means. Gold words are shared: both use them. ' + shared + ' shared of ' + list.length + '.</p>';
@@ -413,7 +414,7 @@ U.m_island = function () {
   var W = K.W;
   var shared = K.sharedWords(W).length;
   var counts = {}; W.structs.forEach(function (s) { if (s.type !== 'work') counts[s.type] = (counts[s.type] || 0) + 1; });
-  var h = '<div class="now">Day ' + K.dayOf(W.t) + ', year ' + K.yearOf(W.t) + '. ' + K.cap(K.SEASONS[K.seasonOf(W.t)]) + ', ' + W.weather.k + ', ' + Math.round(K.tempAt(W, W.agents[0].y)) + '°.</div>';
+  var h = '<div class="now">Day ' + K.dayOf(W.t) + '. ' + K.cap(K.SEASONS[K.seasonOf(W.t)]) + ', ' + W.weather.k + ', ' + Math.round(K.tempAt(W, W.agents[0].y)) + '°.</div>';
   h += '<h3>Their language</h3><p>' + shared + ' shared words.</p>';
   h += '<h3>Things built</h3><p>' + (Object.keys(counts).map(function (k) { return counts[k] + ' ' + (counts[k] > 1 ? K.STRUCTS[k].name.replace(/ch$/, 'che') + 's' : K.STRUCTS[k].name); }).join(', ') || 'Nothing yet.') + '</p>';
   var works = W.structs.filter(function (s) { return s.type === 'work'; });

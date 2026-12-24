@@ -91,5 +91,19 @@ L.honour = function (W, dt) {
   O.pl.forEach(function (p, i) { var T = F.tribe(W, p.tr); if (p.b.length < 6 || i && (T.lv < 4 || T.cap !== p.id) || F.pop(W, p) < 40 || has(p, 'statue') || !K.chance(dt * (i ? 0.03 : 0.15))) return; if (F.raise(W, p, 'statue')) F.tell(W, i ? p.n + ' puts up a stone Adam and a stone Eve. Nobody there has met them, and it shows.' : 'Home puts up a statue of Adam and Eve, hand in hand. Eve says the nose is wrong.', i ? 'folk' : 'hope'); });
 };
 L.word = function (W, T, a) { var k = a.idn === 1 ? 'mo1' : 'fa1'; if (!T[k]) T[k] = K.cap(F.syl(T, 2)); return T[k]; };
-var folk0 = K.folkTick; K.folkTick = function (W) { folk0(W); var dt = F.dt(); L.notice(W); L.honour(W, dt); W.agents.forEach(function (a) { L.recall(W, a); }); };
+// ---- what the children know, the first two learn from them, so nobody invents the stone axe next to a railway
+L.learned = 0; L.learn = function (W, dt) {
+  var q = W.folk.pl[0]; if (!q || W.t < K.DAY * 60) return; var lv = F.tribe(W, q.tr).lv, cap = Math.min(8, 2 + Math.floor(lv * 0.8)), away = !!(K.Skip && K.Skip.on); if (F.pop(W, q) < 6) return;
+  W.agents.forEach(function (a) {
+    if (!away && (a.asleep || a.down || !K.isHome(W, a))) return;
+    var c = K.RECIPES.filter(function (r) { return !a.recipes[r.id] && !r.needSky && !r.rich && r.tier <= cap && r.id !== 'needle' && r.id !== 'sky_boat'; }); if (!c.length) return;
+    var low = c.reduce(function (m, r) { return Math.min(m, r.tier); }, 99); if (!K.chance(dt * (low <= 2 ? 0.45 : low <= lv ? 0.22 : 0.08))) return;
+    c = c.filter(function (r) { return r.tier === low; }); var r = K.pick(c), ids = K.exampleIds(a, r) || r.in.map(function (x) { return Object.keys(K.ITEMS).find(function (id) { return K.matches(id, x.t); }); });
+    a.recipes[r.id] = { conf: 0.85, gen: true, ex: ids, by: 'taught', t: W.t, uses: 0 }; ids.concat(typeof r.out === 'string' ? [r.out] : []).forEach(function (id) { if (id && K.ITEMS[id] && !a.known.items[id]) a.known.items[id] = { n: 0, tox: K.isFood(id) ? 0.05 : 0, ate: 0, like: 0, first: W.t }; });
+    if (a.amb && a.amb.rid === r.id) a.amb = null; L.learned++; L.words(W, ids.concat(typeof r.out === 'string' ? [r.out] : []));
+    if (away) return; var who = F.at(W, q).filter(function (p) { return p.ag == null && !p.d && F.age(W, p) > 14 && !!p.f === !!a.look.fem; }), p = who.length && K.pick(who); K.log(W, (p ? p.n + ' shows ' : 'The family show ') + K.nameOf(W, a) + ' ' + K.howTo(r) + '.', 'learn', a.idn); K.remember(W, a, 'learn', (p ? p.n : 'One of the children') + ' showed me ' + K.howTo(r) + '. I used to do the showing.', 0.5, 0.5, { about: r.id });
+  });
+};
+L.words = function (W, ids) { var A = W.agents[0], B = W.agents[1], G = Object.keys(K.GLOSS).filter(function (c) { return !A.lex[c]; }).slice(0, 3); G.concat(ids).forEach(function (c) { if (!c || A.lex[c] && B.lex[c]) return; var w = K.wordFor(W, A.lex[c] ? A : B.lex[c] ? B : A, c); A.lex[c] = [[w, 0.9]]; B.lex[c] = [[w, 0.9]]; }); var n = K.sharedWords(W).length; if (n >= 5) W.lang5 = W.lang5 || 1; if (n >= 20) W.lang20 = W.lang20 || 1; if (n >= 50) W.lang50 = W.lang50 || 1; }; // a thing they were both shown gets one name
+var folk0 = K.folkTick; K.folkTick = function (W) { folk0(W); var dt = F.dt(); L.learn(W, dt); L.notice(W); L.honour(W, dt); W.agents.forEach(function (a) { L.recall(W, a); }); };
 })();

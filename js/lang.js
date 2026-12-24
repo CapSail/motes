@@ -14,11 +14,12 @@ K.GLOSS = {
   wonder: 'wow', angry: 'angry', proud: 'proud', grow: 'grow', island: 'island', home: 'home', rain: 'rain', play: 'play', eat: 'eat'
 };
 K.glossOf = function (W, c) {
+  c = c.replace(/^o_a_/, 'a_'); // a creature, not a thing
   if (K.GLOSS[c]) return K.GLOSS[c];
   if (K.ITEMS[c]) return K.ITEMS[c].name;
   if (c.indexOf('z_') === 0) return 'the ' + c.slice(2);
   if (c.indexOf('s_') === 0) return K.STRUCTS[c.slice(2)] ? K.STRUCTS[c.slice(2)].name : c.slice(2);
-  if (c.indexOf('a_') === 0) return K.BEASTS[c.slice(2)] || c.slice(2);
+  if (c.indexOf('a_') === 0) { var bk = c.replace(/^(a_)+/, ''); return K.BEASTS[bk] || bk; }
   if (c.indexOf('o_') === 0) return K.OBJ_NAMES[c.slice(2)] || c.slice(2);
   if (c === 'p0' || c === 'p1') { var a = W.agents[+c[1]]; return a ? K.nameOf(W, a) : c; }
   return c;
@@ -138,9 +139,9 @@ K.checkNames = function (W) {
     var ta = K.lexTop(a, a.id), tb = K.lexTop(other, a.id);
     if (ta && tb && ta[0] === tb[0] && ta[1] > 0.85 && tb[1] > 0.85) {
       W.names[a.id] = K.cap(ta[0]);
-      K.log(W, K.nameOf(W, a) + ' has a name in their own language now: ' + W.names[a.id] + '. ' + K.nameOf(W, other) + ' calls ' + (a.look.fem ? 'her' : 'him') + ' that.', 'name', a.idn);
+      K.log(W, K.nameOf(W, a) + ' has a name in ' + K.his(a) + ' own language now: ' + W.names[a.id] + '. ' + K.nameOf(W, other) + ' calls ' + (a.look.fem ? 'her' : 'him') + ' that.', 'name', a.idn);
       K.remember(W, a, 'name', 'They call me ' + W.names[a.id] + ' now. It is my name.', 0.7, 0.9, { core: 1 });
-      K.remember(W, other, 'name', 'I call them ' + W.names[a.id] + '. They answer to it.', 0.5, 0.8, { core: 1 });
+      K.remember(W, other, 'name', 'I call ' + (a.look.fem ? 'her ' : 'him ') + W.names[a.id] + '. ' + K.he(a, 1) + ' answers to it.', 0.5, 0.8, { core: 1 });
       K.think(a, 'named', { n: W.names[a.id] });
       if (K.onBig) K.onBig('name', a, a.id);
     }

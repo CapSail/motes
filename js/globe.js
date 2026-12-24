@@ -361,7 +361,7 @@ K.marvel = function (W, a, i) {
 };
 // what is met out on open water
 K.SEASIGHT = [
-  ['whale', 'Something bigger than the raft rises out of the sea, breathes, looks at them, and goes down again.', 'something huge that breathed in the sea'], ['dolphin', 'Quick grey shapes race alongside the raft, leaping, for no reason but joy.', 'the leaping ones'],
+  ['whale', 'Something bigger than the raft rises out of the sea, breathes, looks at the raft, and goes down again.', 'something huge that breathed in the sea'], ['dolphin', 'Quick grey shapes race alongside the raft, leaping, for no reason but joy.', 'the leaping ones'],
   ['glowsea', 'At night every stroke of the paddle lights the water blue.', 'the sea that lit up'], ['birds', 'A line of birds crosses the whole sky, all going one way. There must be land that way.', 'the birds that knew the way'], ['ice', 'A white mountain floats by, silent and cold.', 'the floating mountain']
 ];
 K.atSea = function (W, a, act) {

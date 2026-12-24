@@ -32,7 +32,7 @@ K.RICH = {}; K.RICHES = L.map(function (r) {
   return d;
 });
 K.ITEMS.gourd = { id: 'gourd', name: 'yam', tags: ['food', 'root'], icon: ['lump', '#a86a3a', '#d8a070'], food: 0.3, val: 4, spoil: 9 };
-if (K.recipeName0 == null) { K.recipeName0 = K.recipeName; K.recipeName = function (r) { return r && r.rich ? K.ITEMS[r.out].name : K.recipeName0.apply(this, arguments); }; }
+if (K.recipeName0 == null) { K.recipeName0 = K.recipeName; K.recipeName = function (r) { return r && r.rich ? 'making ' + K.withArt(K.ITEMS[r.out].name) : K.recipeName0.apply(this, arguments); }; }
 
 // which land has which: the nearest lands are all different, and it is the same every time for the same world
 K.richOf = function (W, id) {

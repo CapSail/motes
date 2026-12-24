@@ -24,7 +24,7 @@ S.start = function (years) {
   U.closeOverlay(); if (U.open != null) U.closeSheet(); U.mode = null; $('banner').hidden = true; $('peek').hidden = true;
   W.agents.forEach(function (a) { if (!a.asleep) { K.endAct(W, a); a.goal = null; a.plan = []; } }); W.convo = null;
   S.on = true; S.t0 = W.t; S.age = years ? 0 : S.top(W) + 1; S.end = W.t + (years || 4000) * K.DAY; S.acc = 0; S.ui = 0; S.ending = 0; S.shown = ''; S.newsT = 0;
-  S.was = { n: F.total(W), v: W.folk.pl.length, p: S.peoples(W), lv: S.top(W) }; S.hist0 = W.t;
+  if (K.Founders) K.Founders.learned = 0; S.was = { n: F.total(W), v: W.folk.pl.length, p: S.peoples(W), lv: S.top(W) }; S.hist0 = W.t;
   M.catching = true; M.acc = 0; M.rush = 0; F.coarse(S.STRIDE); document.body.classList.add('skipping'); $('skip').hidden = false; K.Atlas.open(); S.paint(W);
 };
 S.peoples = function (W) { return W.folk.tr.filter(function (T) { return T.n0 || !T.id; }).length; };
@@ -60,7 +60,7 @@ S.finish = function (W) {
   if (N.length > 12) { var step = (N.length - 1) / 11; N = Array.from({ length: 12 }, function (_, i) { return N[Math.round(i * step)]; }); }
   var row = function (a, b, c) { return '<p><b>' + S.nf(b) + '</b> ' + c + (a !== b ? ' <span class="muted">(it was ' + S.nf(a) + ')</span>' : '') + '</p>'; };
   U.overlay(S.nf(y) + (y === 1 ? ' year' : ' years') + ' went by', '<p>It is year <b>' + S.nf(S.year(W)) + '</b>. ' + (lv > w.lv ? 'They had ' + F.LV[w.lv] + '. Now they have <b>' + F.LV[lv] + '</b>.' : 'The best anybody knows is still <b>' + F.LV[lv] + '</b>.') + '</p>' + row(w.n, n, n === 1 ? 'person' : 'people') + row(w.v, v, v === 1 ? 'village' : 'villages') + (p > 1 ? row(w.p, p, 'peoples, each with its own language') : '') +
-    (N.length ? '<h3>What happened</h3>' + N.map(function (h) { return '<div class="log ' + h.k + '">' + K.esc(h.x) + '<small>Year ' + S.nf(K.dayOf(h.t)) + '</small></div>'; }).join('') : '') + '<p class="muted">Close this and tap any village on the globe to go and see it.</p>');
+    (K.Founders && K.Founders.learned ? '<p>Their children taught Adam and Eve <b>' + S.nf(K.Founders.learned) + '</b> ' + (K.Founders.learned === 1 ? 'thing' : 'things') + ' while you were away.</p>' : '') + (N.length ? '<h3>What happened</h3>' + N.map(function (h) { return '<div class="log ' + h.k + '">' + K.esc(h.x) + '<small>Year ' + S.nf(K.dayOf(h.t)) + '</small></div>'; }).join('') : '') + '<p class="muted">Close this and tap any village on the globe to go and see it.</p>');
 };
 $('skipStop').onclick = function () { S.stop(); };
 })();

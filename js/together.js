@@ -130,7 +130,7 @@ K.MUSE = {
 K.muse = function (W, a) {
   var o = K.findOther(W, a), lv = K.bondLv(W), away = !K.isHome(W, a), pool = ['s' + K.seasonAt(W, a.y)], v = { o: K.nameOf(W, o) }; if (lv) pool.push('b' + lv, 'b' + K.ri(1, lv));
   if (away) pool.push('far', 'far'); else if (W.structs.some(function (s) { return s.type === 'hut' || s.type === 'shelter'; })) pool.push('home');
-  var e = K.pick(a.eps.filter(function (q) { return q.subj && q.subj !== a.lastMuse && (q.core || q.s > 0.45); }).slice(-14)); if (e) { pool.push('mem', 'mem'); v.m = e.subj.replace(/^the day I worked out (.*)$/, function (_, n) { var m = /^(?:making|building) (?:an? |the )?(.*)$/.exec(n); return m ? 'the day of the first ' + m[1] : 'the first day of ' + n; }); }
+  var e = K.pick(a.eps.filter(function (q) { return q.subj && q.subj !== a.lastMuse && (q.core || q.s > 0.45); }).slice(-14)); if (e) { pool.push('mem', 'mem'); v.m = e.subj.replace(/^the day I worked out (.*)$/, function (_, n) { var m = /^(?:how to )?(?:making|building|make|build) (?:an? |the )?(.*)$/.exec(n); return m ? 'the day of the first ' + m[1] : 'the day I learned ' + n; }); }
   var k = K.pick(pool), mn = a.museN = a.museN || {}, un = K.MUSE[k].map(function (s, i) { return [mn[k + i] || 0, K.rand(), s, i]; }).sort(function (p, q) { return p[0] - q[0] || p[1] - q[1]; })[0]; // whichever has been thought least
   if (un[0] >= 3 && k !== 'mem') return; // some thoughts are only for the early days
   mn[k + un[3]] = un[0] + 1; if (k === 'mem') a.lastMuse = e.subj; K.VOICE.muse = [un[2]]; K.think(a, 'muse', v);
