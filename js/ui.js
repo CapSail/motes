@@ -453,6 +453,7 @@ U.m_settings = function () {
 
 // ---- toasts
 U.toast = function (text, kind, who) {
+  var now = Date.now(); if (kind !== 'sky' && now - (U._ans || 0) < 2200) return; if (kind === 'sky') U._ans = now; // an answer to a touch is never pushed away by passing news
   var el = document.createElement('div');
   el.className = 'toast ' + (kind || '');
   el.textContent = text;

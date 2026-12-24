@@ -403,7 +403,7 @@ K.lifeGoals = function (W, a, add, c) {
   if (s === 3 && sun > 0.4 && n.warmth > 0.6 && W.structs.filter(function (q) { return q.type === 'snowman'; }).length < 2 && !a.onIslet) L('snowman', 1.1, 'so much snow');
   if ((s === 1 || s === 0 && K.tempAt(W, a.y) > 14) && sun > 0.5 && wk !== 'storm' && wk !== 'rain') { L('sandcastle', 0.55 + tr.open * 0.3, 'warm sand'); if (s === 1 && K.tempAt(W, a.y) > 18 && a.fear !== 'deep water') L('swim', 1.0, 'hot day'); }
   if (sun > 0.3 && s !== 3) L('skim', 0.6, 'flat stones, still water');
-  if (sun < 0.25 && wk === 'clear' && n.energy > 0.3 && (h > 19 && h < 23.5)) add('l_stars', (0.75 + tr.open * 0.7 + (a.hobby === 'stargazing' ? 0.6 : 0)) * (0.5 + bored * 0.6) + 0.95, 'a clear night');
+  if (sun < 0.25 && wk === 'clear' && n.energy > 0.3 && !(W.temp < 1) && (h > 19 && h < 23.5)) add('l_stars', (0.75 + tr.open * 0.7 + (a.hobby === 'stargazing' ? 0.6 : 0)) * (0.5 + bored * 0.6) + 0.95, 'a clear night');
   if (h > 17.2 && h < 19.2 && wk !== 'rain' && wk !== 'storm' && wk !== 'fog') L('sit', 0.75 + (near ? a.om.aff * 0.5 : 0), 'the light is going gold');
   if (near && o.act && o.act.k === 'play') add('l_dance', 1.2 + tr.extra * 0.7 + bored * 0.4, K.nameOf(W, o) + ' is playing');
   if (near && (h > 18 || h < 1) && a.eps.length > 6) L('story', 0.95 + tr.extra * 0.4 + (W.structs.some(function (q) { return K.isLit(q) && K.dist(q.x, q.y, a.x, a.y) < 9; }) ? 0.5 : 0), 'a story to tell');

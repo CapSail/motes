@@ -358,11 +358,16 @@ M.input = function () {
     if (pk && !K.Atlas.on && $('overlay').hidden && K.UI.open == null) { e.preventDefault(); R.follow = null; M.cam.vx = K.clamp(M.cam.vx + pk[0] * 9, -16, 16); M.cam.vy = K.clamp(M.cam.vy + pk[1] * 9, -16, 16); }
   });
 };
+// a tap that began on the land must not also press whatever page it has just opened under the finger
+(function () { var land = false, isLand = function (e) { return e && (e.id === 'map' || e.id === 'globeCv'); };
+  document.addEventListener('pointerdown', function (e) { land = isLand(e.target); }, true);
+  document.addEventListener('click', function (e) { if (land && e.detail && !isLand(e.target)) { e.stopPropagation(); e.preventDefault(); } land = false; }, true);
+})();
 M.personAt = function (sx, sy) {
   var W = K.W; if (!W) return null;
   var p = R.toWorld(sx, sy), best = null, bd = 1.1;
   W.agents.forEach(function (a) { var d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.2 - p.y); if (d < bd) { bd = d; best = a; } });
-  return best;
+  M.personD = bd; return best;
 };
 // whoever was tapped, opened or patted last is the one a hold on the ground will guide
 M.target = 0; try { M.target = +localStorage.getItem('kith.target') === 1 ? 1 : 0; } catch (e) { }
@@ -399,8 +404,9 @@ M.tap = function (sx, sy) {
   M.lastTap = { t: nowT, x: sx, y: sy };
   // people first, generous hit area
   var best = M.personAt(sx, sy);
+  var fv = K.FolkView, fp = fv.at(sx, sy); if (best && fp && fv.atD + 0.15 < M.personD) best = null; // in a crowd, whoever is nearest the finger
   if (best) { K.UI.openSheet(best.idn); M.snap(best.idn); return; }
-  var fv = K.FolkView, fp = fv.at(sx, sy), hv = !fp && fv.houseAt(sx, sy); if (fp) { fv.sel = fp.id; fv.person(fp.id); return; } if (hv) { fv.village(hv.id); return; } fv.sel = 0;
+  var hv = !fp && fv.houseAt(sx, sy); if (fp) { fv.sel = fp.id; fv.person(fp.id); return; } if (hv) { fv.village(hv.id); return; } fv.sel = 0;
   if (K.inb(W, tx, ty)) K.UI.peek(W, tx, ty, sx, sy);
 };
 

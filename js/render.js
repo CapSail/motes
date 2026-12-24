@@ -844,10 +844,10 @@ R.draw = function (W, cv, alpha) {
       c.textAlign = 'left'; c.setTransform(1, 0, 0, 1, 0, 0);
     }
     var up = K.Show && K.Show.hasBar(a, z) ? 3 * z + 5 : 0; // room for the bar over their head
-    var showEm = a.emote || (mem.em && now - mem.emRt < 1500);
+    var showEm = a.emote || (mem.em && now - mem.emRt < 1500); if (!a.asleep && showEm && (a.emote || mem.em).k === 'z') showEm = null;
     if (showEm && !/heart|note|spark/.test((a.emote || mem.em).k)) { var ek = (a.emote || mem.em).k; c.setTransform(dpr * Math.max(2, z * 0.8), 0, 0, dpr * Math.max(2, z * 0.8), p.x * dpr, (p.y - 4.5 * z - up) * dpr); R.drawEmote(c, ek, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0); }
     var dur = mem.say && mem.say.long ? 9000 : 2800, ob0 = W.agents[1 - a.idn];
-    if (mem.say && now - mem.sayRt < dur) {
+    if (mem.say && !a.asleep && now - mem.sayRt < dur) {
       var by = Math.max(96, p.y - 4 * z - 9 - up), pb = R._bub; if (pb && pb.t === tms && pb.id !== a.idn && Math.abs(pb.x - p.x) < 170 && Math.abs(pb.y - by) < 46) by = pb.y - 46; // two talking at once: one above the other
       R._bub = { t: tms, id: a.idn, x: p.x, y: by }; var oo = R.toScreen(ob0.x + 0.5, ob0.y); R.bubble(c, mem.say, p.x, by, dpr, { a: oo.x - 5 * z, b: oo.x + 5 * z, t: oo.y - 4 * z, u: oo.y + 14 * z });
     }

@@ -596,7 +596,7 @@ K.planFish = function (W, a) {
 };
 K.planSleep = function (W, a) {
   var hx = a.home ? a.home.x : Math.round(a.x), hy = a.home ? a.home.y : Math.round(a.y);
-  var spots = W.structs.filter(function (s) { return K.STRUCTS[s.type].sleep && a.bmS[s.id] && K.here(W, a, s, 34); });
+  var spots = W.structs.filter(function (s) { return K.STRUCTS[s.type].sleep && (a.bmS[s.id] || K.dist(s.x, s.y, a.x, a.y) < 5) && K.here(W, a, s, 34); });
   spots.sort(function (p, q) { return K.STRUCTS[q.type].sleep - K.STRUCTS[p.type].sleep; });
   var other = K.findOther(W, a);
   var spot = spots.find(function (s) { return !other || !other.asleep || other.sleepAt !== s.id || s.type === 'hut'; });

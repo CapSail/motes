@@ -389,6 +389,7 @@ K.goals = function (W, a) {
   add('drink', urge(1 - n.water) + (n.water < 0.5 ? 0.3 : 0), 'thirst ' + Math.round((1 - n.water) * 100) + '%');
   add('eat', urge(1 - n.food) + (n.food < 0.55 ? 0.25 : 0), 'hunger ' + Math.round((1 - n.food) * 100) + '%');
   var sleepU = Math.min(3.6, (1 - n.energy) * 1.6 + (night ? 1.1 + (1 - n.energy) : 0) + (n.energy < 0.15 ? 1.5 : 0));
+  if (hour >= 23 || hour < 4.8 || hour > 21 && (W.temp < 3 || W.weather.k === 'storm')) sleepU = Math.min(3.6, sleepU + 1.5); // deep in the night, or a bad one, back to bed even if they have slept
   if (n.water < 0.18 || n.food < 0.12) sleepU *= 0.4;
   if (n.energy > 0.3 && !night) sleepU = 0; // no daytime naps unless they are truly worn out
   if (a.goal && a.goal.g === 'sleep' && a.asleep) sleepU = Math.max(sleepU, 2.4); // once asleep, stay asleep unless something matters more

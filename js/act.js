@@ -801,7 +801,7 @@ K.sleepTick = function (W, a) {
 };
 K.wake = function (W, a) {
   if (!a.asleep) return;
-  a.asleep = false;
+  a.asleep = false; if (a.emote && a.emote.k === 'z') a.emote = null;
   var longSleep = W.t - (a.sleepStart || 0) > K.DAY * 0.12;
   if (a.needs.energy > 0.85 && a.needs.warmth > 0.4) { if (longSleep && K.chance(0.25)) K.think(a, 'slept_well'); K.feel(a, 'joy', 0.1); }
   else { if (longSleep || a.needs.warmth < 0.4) K.think(a, 'slept_badly'); if (a.needs.warmth < 0.4) K.want(a, 'warmth', 0.12); if ((a.sleepQ || 1) <= 1) K.want(a, 'sleep', 0.05); }
