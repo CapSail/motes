@@ -47,10 +47,10 @@ F.at = function (W, pl) { return W.folk.p.filter(function (p) { return !p.d && p
 F.pop = function (W, pl) { return (pl.nn || 0) + Math.floor(pl.more); };
 F.total = function (W) { var O = W.folk; if (!O) return 2; var n = 0; O.p.forEach(function (p) { if (!p.d) n++; }); O.pl.forEach(function (q) { n += Math.floor(q.more); }); O.sail.forEach(function (s) { n += s.more; }); return n; };
 F.tribePop = function (W, T) { var n = 0; W.folk.pl.forEach(function (q) { if (q.tr === T.id) n += F.pop(W, q); }); return n; };
-F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star', 'crowns and castles', 'tall ships and trade'];
-F.SPREAD = [5, 10, 16, 23, 31, 38, 44, 50, 56]; // how many places the world holds, by the best anybody knows: the earth fills slowly
-F.NEED = [0, 530, 5000, 14500, 31000, 52000, 84000, 122000, 172000];
-F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round([13, 22, 40, 74, 130, 240, 480, 760, 980][T.lv] * K.clamp((L ? L.n : 600) / 900, 0.55, 1.5)); };
+F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star', 'crowns and castles', 'tall ships and trade', 'steam and iron rails'];
+F.SPREAD = [5, 10, 16, 23, 31, 38, 44, 50, 56, 60]; // how many places the world holds, by the best anybody knows: the earth fills slowly
+F.NEED = [0, 530, 5000, 14500, 31000, 52000, 84000, 122000, 172000, 230000];
+F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round([13, 22, 40, 74, 130, 240, 480, 760, 980, 1200][T.lv] * K.clamp((L ? L.n : 600) / 900, 0.55, 1.5)); };
 F.hist = function (W, text, kind) { var H = W.folk.hist; H.push({ t: W.t, x: text, k: kind || 'folk' }); if (H.length > 260) { var i = H.findIndex(function (h) { return h.k === 'folk'; }); H.splice(i < 0 || i > 200 ? 12 : i, 1); } }; // small news is forgotten first
 F.tell = function (W, text, kind) { F.hist(W, text, kind); if (kind && kind !== 'folk') K.log(W, text, kind); };
 F.kin = function (W, a, b) { return a.id === b.mo || a.id === b.fa || b.id === a.mo || b.id === a.fa || a.mo && a.mo === b.mo || a.fa && a.fa === b.fa; };
@@ -295,7 +295,7 @@ K.folkTick = function (W) {
   if (W.t % (F.STEP * 60) < stride) { F.prune(W); O.pl.forEach(function (q) { F.see(W, q.x, q.y, Math.min(20, 8 + F.tribe(W, q.tr).lv * 2)); }); }
   var n = F.total(W); O.peak = Math.max(O.peak, n); [10, 50, 100, 500, 1000, 5000, 10000].forEach(function (m) { if (n >= m && !(O.m >= m)) { O.m = m; F.tell(W, 'There are ' + m.toLocaleString('en') + ' people alive in the world.', 'hope'); } });
 };
-F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.', '{t} cut stone square, and stack it higher than any tree.', '{t} build ships with three masts, and stop being afraid of the horizon.'];
+F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.', '{t} cut stone square, and stack it higher than any tree.', '{t} build ships with three masts, and stop being afraid of the horizon.', '{t} boil water in an iron belly. It pulls like forty horses, and never once asks for hay.'];
 var step0 = K.step;
 K.step = function (W) { step0(W); if (W.t % F.STEP === 60) K.folkTick(W); };
 K.fixPair = function (W) { // the first two are a man and a woman, in worlds that began differently too

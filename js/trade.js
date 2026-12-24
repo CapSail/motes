@@ -19,7 +19,7 @@ D.site = function (W, pl) {
     for (var k = 0; k < 4; k++) {
       var v = DIR[k], ok = true, s = d + [0, 0.5, 0.5, 5][k] + K.hash2(x, y); if (s >= bs) continue;
       for (var i = 1; i < 8 && ok; i++) ok = sea(x + v[0] * i, y + v[1] * i) && (i < 3 || sea(x + v[0] * i + v[1], y + v[1] * i + v[0]) && sea(x + v[0] * i - v[1], y + v[1] * i - v[0]));
-      if (!ok || F.near(W, x, y) || W.structs.some(function (q) { return Math.abs(q.x - x) < 4 && Math.abs(q.y - y) < 4; }) || pl.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 6 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 5 : 3); })) continue;
+      if (!ok || F.near(W, x, y) || K.Steam && K.Steam.close(W, x, y) || W.structs.some(function (q) { return Math.abs(q.x - x) < 4 && Math.abs(q.y - y) < 4; }) || pl.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 6 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 5 : 3); })) continue;
       if (W.agents.some(function (a) { return Math.abs(a.x - x) < 2 && Math.abs(a.y - y) < 2; }) || K.sparesWay && !K.sparesWay(W, x, y, S, 0, 1)) continue; bs = s; best = [x, y, k];
     }
   }
@@ -61,7 +61,7 @@ D.captain = function (W, q) { var A = C.adults(W, q); return A.length ? K.pick(A
 D.ships = function (W, frac) {
   var out = [], t = W.t + (frac || 0), n = {}, S = D.shoal(W); D.routes(W).forEach(function (r) {
     var a = F.place(W, r.a), b = F.place(W, r.b); if (!a || !b || !a.hb || !b.hb) return; var i, slot = []; for (i = 0; i < r.s; i++) slot.push([n[r.a] = (n[r.a] || 0) + 1, n[r.b] = (n[r.b] || 0) + 1]);
-    if (D.shut(W, r)) return; var go = r.len * D.TILE, round = 2 * (go + D.STAY); for (i = 0; i < r.s; i++) {
+    if (D.shut(W, r)) return; var go = r.len * (r.st ? 5 : D.TILE), round = 2 * (go + D.STAY); for (i = 0; i < r.s; i++) {
       var u = (t + round * (i / r.s) + r.id * 977) % round, back = u >= go + D.STAY, v = back ? u - go - D.STAY : u, moor = v < D.STAY, f = moor ? 0 : (v - D.STAY) / go, F1 = back ? 1 - f : f, p = K.wayAt(r.w, F1), nx = K.wayAt(r.w, K.clamp(F1 + (back ? -1 : 1) * 1.5 / r.len, 0, 1)), dx = nx[0] - p[0], dy = nx[1] - p[1], x = p[0], y = p[1], m = moor;
       if (moor) { // coming in to its own berth, a while there, then out again
         var q = back ? b : a, B = D.berths(W, q), k = B[(slot[i][back ? 1 : 0] - 1) % B.length], ox = K.gdx(W, q.hb.x, k[0]), oy = k[1] - q.hb.y, g = Math.min(1, v / 110, (D.STAY - v) / 110); g = g * g * (3 - 2 * g); x = q.hb.x + ox * g; y = q.hb.y + oy * g; if (g < 1 && (ox || oy)) { m = false; dx = v < D.STAY / 2 ? ox : -ox; }
@@ -93,7 +93,7 @@ D.tick = function (W, dt) {
     var r1 = L[i], a = F.place(W, r1.a), b = F.place(W, r1.b), A = F.tribe(W, a.tr), B = F.tribe(W, b.tr), key = C.key(a.tr, b.tr); if (D.shut(W, r1)) continue; var far = Math.min(2, r1.len / 90) * r1.s * (D.good(W, a) === D.good(W, b) ? 0.6 : 1), robbed = O.pir && O.pir.r === r1.id;
     if (!robbed) { a.gold = Math.min(90, (a.gold || 0) + dt * far); b.gold = Math.min(90, (b.gold || 0) + dt * far); a.food = Math.min(1.4, a.food + dt * 0.02); b.food = Math.min(1.4, b.food + dt * 0.02); A.k += dt * 4 * far; if (A !== B) { B.k += dt * 4 * far; if (O.rel) O.rel[key] = Math.min(1, (O.rel[key] == null ? 0.1 : O.rel[key]) + dt * 0.012); } }
     if (r1.s < 3 && D.load(W, a.id) < 4 && D.load(W, b.id) < 4 && K.chance(dt * 0.008 * far)) r1.s++;
-    if (r1.s > 0 && K.chance(dt * 0.005)) { var nm = D.name(r1, r1.s - 1); if (r1.s > 1) r1.s--; var c2 = D.captain(W, a); if (c2 && K.chance(0.5)) F.die(W, c2, 'lost at sea'); else c2 = null; F.tell(W, 'A storm takes ' + nm + ', between ' + a.n + ' and ' + b.n + '.' + (c2 ? ' ' + c2.n + ' was aboard.' : ' The crew walk home from a beach, very slowly.'), 'folk'); }
+    if (r1.s > 0 && K.chance(dt * (r1.st ? 0.0025 : 0.005))) { var nm = D.name(r1, r1.s - 1); if (r1.s > 1) r1.s--; var c2 = D.captain(W, a); if (c2 && K.chance(0.5)) F.die(W, c2, 'lost at sea'); else c2 = null; F.tell(W, 'A storm takes ' + nm + ', between ' + a.n + ' and ' + b.n + '.' + (c2 ? ' ' + c2.n + ' was aboard.' : ' The crew walk home from a beach, very slowly.'), 'folk'); }
     if ((a.sick > W.t) !== (b.sick > W.t) && K.chance(dt * 0.03)) { var ill = a.sick > W.t ? b : a, ot = ill === a ? b : a; if (W.t - (ill.illT || -1e9) < K.DAY * 45 || W.t - (ot.illT || -1e9) < K.DAY * 12) continue; ill.illT = W.t; ill.sick = W.t + K.DAY * 5; F.tell(W, 'The sickness comes ashore at ' + ill.n + ' with a cargo of ' + D.good(W, ot) + '.', 'folk'); }
   }
   D.pirates(W, dt, L);
@@ -103,7 +103,7 @@ D.arrive = function (W, q, from) { // the first time a thing nobody has seen com
   var T = F.tribe(W, q.tr), g = D.GOODS[F.styleOf(W, from)]; T.got = T.got || {}; if (T.got[g[0]] || g[0] === D.good(W, q)) return; T.got[g[0]] = W.t; F.hist(W, 'The first ' + g[0] + (g[0] === 'furs' ? ' reach ' : ' reaches ') + q.n + '. ' + g[1]);
 };
 D.light = function (W, q) { // on the shore, a little way along from the harbour
-  var h = q.b.find(function (b) { return b[2] === 'harbour'; }), best = null, bs = 1e9, S = F.blocks(W); if (!h) return; for (var dy = -9; dy <= 9; dy++) for (var dx = -9; dx <= 9; dx++) { var x = h[0] + dx, y = h[1] + dy, d = Math.hypot(dx, dy); if (d < 3.5 || d > 9 || d >= bs || !F.flat(W, x, y) || W.land[y * W.w + x] !== q.l || !K.coastal(W, x, y) || F.near(W, x, y)) continue; if (q.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 5 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 4 : 3); }) || W.structs.some(function (s) { return Math.abs(s.x - x) < 3 && Math.abs(s.y - y) < 3; }) || W.agents.some(function (a) { return Math.abs(a.x - x) < 2 && Math.abs(a.y - y) < 2; }) || K.sparesWay && !K.sparesWay(W, x, y, S, 0, 1)) continue; bs = d; best = [x, y]; }
+  var h = q.b.find(function (b) { return b[2] === 'harbour'; }), best = null, bs = 1e9, S = F.blocks(W); if (!h) return; for (var dy = -9; dy <= 9; dy++) for (var dx = -9; dx <= 9; dx++) { var x = h[0] + dx, y = h[1] + dy, d = Math.hypot(dx, dy); if (d < 3.5 || d > 9 || d >= bs || !F.flat(W, x, y) || W.land[y * W.w + x] !== q.l || !K.coastal(W, x, y) || F.near(W, x, y) || K.Steam && K.Steam.close(W, x, y)) continue; if (q.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 5 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 4 : 3); }) || W.structs.some(function (s) { return Math.abs(s.x - x) < 3 && Math.abs(s.y - y) < 3; }) || W.agents.some(function (a) { return Math.abs(a.x - x) < 2 && Math.abs(a.y - y) < 2; }) || K.sparesWay && !K.sparesWay(W, x, y, S, 0, 1)) continue; bs = d; best = [x, y]; }
   if (best) { q.b.push([best[0], best[1], 'light', W.t]); F.clear(W, best[0], best[1], 1); F._fb = null; F.hist(W, 'There is a light on the rocks at ' + q.n + ' now, and somebody whose whole job is keeping it lit.'); }
 };
 D.pirates = function (W, dt, L) {

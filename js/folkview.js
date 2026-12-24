@@ -57,7 +57,7 @@ V.plan = function (W, m) { // what next
   if (late || wet) { if (h) { if (m.inside) { m.wait = 40; return; } V.go(W, m, h[0], h[1] + 1, 'in'); } else if (late) { var fr = Math.hypot(m.x - pl.x, m.y - pl.y) > 4.5 && V.spot(W, pl, pl.x, pl.y + 1, 3); if (fr) V.go(W, m, fr.x, fr.y, 'bed'); else { m.asleep = true; m.wait = 200; } } return; } // no roof: down by the fire with the others
   m.inside = 0; var k = kid ? K.pick(['walk', 'walk', 'talk', 'sit']) : K.wpick(V.wants(W, m), function (d) { return d[1]; })[0], q = null;
   if (k === 'till') { var f = pl.b.filter(function (b) { return b[2] === 'field'; }); if (f.length && K.seasonAt(W, pl.y) < 3) { f = K.pick(f); q = V.spot(W, pl, f[0], f[1], 1.2); } else k = 'gather'; }
-  if (k === 'guard' || k === 'court' || k === 'market' || k === 'dock') { q = V.goal(W, m, k); if (!q) k = 'walk'; }
+  if (k === 'guard' || k === 'court' || k === 'market' || k === 'dock' || k === 'train') { q = V.goal(W, m, k); if (!q) k = 'walk'; }
   if (k === 'fish') { var wt = V.shore(W, pl); if (wt) { q = wt; m.wx = wt.wx; } else k = 'hunt'; }
   if (k === 'chop') { var tr = V.tree(W, pl); if (tr) { q = tr; m.wx = tr.wx; } else k = 'hunt'; }
   if (k === 'talk') { var o = Object.keys(V.act).map(function (i) { return V.act[i]; }).filter(function (z) { return z !== m && z.p.pl === m.p.pl && !z.inside && !z.asleep && Math.abs(z.x - m.x) < 12; }); if (o.length) { o = K.pick(o); q = V.spot(W, pl, o.x, o.y, 1.4); m.withP = o; } else k = 'walk'; }

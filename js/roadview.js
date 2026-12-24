@@ -91,5 +91,5 @@ var lights0 = V.lights; V.lights = function (W, L) { lights0(W, L); if (!W.folk)
 
 // ---- what the pages say, and thin lines between towns on the globe
 var port0 = V.port; V.port = function (W, q) { var l = q.rl || 0, w = (W.folk.ways || []).filter(function (r) { return r.a === q.id || r.b === q.id; }).map(function (r) { return F.place(W, r.a === q.id ? r.b : r.a); }).filter(Boolean); return (q.b.length > 2 ? '<p>It has ' + N.NAME[l] + (w.length ? ', and a road to ' + K.esc(K.listText(w.map(function (o) { return o.n; }))) : '') + '.</p>' : '') + port0(W, q); };
-var globe0 = V.globe; V.globe = function (W, mark, c, label, u) { var z = Math.min(1.6, Math.sqrt(K.Atlas.zoom)); c.fillStyle = 'rgba(84,54,32,.75)'; N.long(W).forEach(function (r) { for (var i = 2; i < r.p.length - 1; i += 2) mark(r.p[i][0], r.p[i][1], function (x, y) { c.fillRect(x - 0.7 * z, y - 0.7 * z, 1.4 * z, 1.4 * z); }); }); globe0(W, mark, c, label, u); };
+var globe0 = V.globe; V.globe = function (W, mark, c, label, u) { var z = Math.min(1.6, Math.sqrt(K.Atlas.zoom)); c.fillStyle = 'rgba(84,54,32,.75)'; N.allLong(W).forEach(function (r) { for (var i = 2; i < r.p.length - 1; i += 2) mark(r.p[i][0], r.p[i][1], function (x, y) { c.fillRect(x - 0.7 * z, y - 0.7 * z, 1.4 * z, 1.4 * z); }); }); globe0(W, mark, c, label, u); };
 })();

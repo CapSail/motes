@@ -15,7 +15,7 @@ N.root = function (W, q) { // where all the roads of a town meet: the fire, or t
   var S = K.solids ? K.solids(W) : null, H = F.blocks(W), L = [[0, 1], [0, 2], [1, 1], [-1, 1], [1, 2], [-1, 2], [2, 0], [-2, 0], [0, -2]]; for (var i = 0; i < L.length; i++) { var x = q.x + L[i][0], y = q.y + L[i][1], g = y * W.w + x; if (!F.flat(W, x, y) || S && S[g] || H[g]) continue; return L[i]; } return L[0]; };
 N.write = function (q, m) { var s = ''; for (var k in m) { var t = m[k]; s += String.fromCharCode(t.x + 48 + HALF, t.y + 48 + HALF, 48 + t.d); } q.rd = s; };
 N.doors = function (W, q, b) { // where the road should end for this building
-  var x = b[0] - q.x, y = b[1] - q.y, L; if (b[2] === 'field') return []; if (b[2] === 'harbour') { var v = K.Trade.DIR[b[4]]; L = v[1] > 0 ? [[x + 2, y], [x - 2, y], [x, y - 1]] : v[1] < 0 ? [[x, y + 1]] : [[x, y + 1], [x - v[0] * 2, y], [x, y - 1]]; } else L = [[x, y + 1], [x - 1, y + 1], [x + 1, y + 1]];
+  var x = b[0] - q.x, y = b[1] - q.y, L; if (b[2] === 'field' || b[2] === 'halt') return []; if (b[2] === 'station') L = [[x + 2, y], [x - 2, y], [x + 2, y - 1], [x - 2, y - 1], [x + 3, y], [x - 3, y], [x, y - 2]]; else if (b[2] === 'harbour') { var v = K.Trade.DIR[b[4]]; L = v[1] > 0 ? [[x + 2, y], [x - 2, y], [x, y - 1]] : v[1] < 0 ? [[x, y + 1]] : [[x, y + 1], [x - v[0] * 2, y], [x, y - 1]]; } else L = [[x, y + 1], [x - 1, y + 1], [x + 1, y + 1]];
   return L.filter(function (p) { return Math.abs(p[0]) < HALF && Math.abs(p[1]) < HALF && F.flat(W, q.x + p[0], q.y + p[1]); });
 };
 N.cost = function (W, q) { // what it costs to lay a road over each square near here
@@ -25,13 +25,14 @@ N.cost = function (W, q) { // what it costs to lay a road over each square near 
   var put = function (x, y, v) { if (Math.abs(x) <= HALF && Math.abs(y) <= HALF) c[(y + HALF) * n + x + HALF] += v; };
   put(0, 0, 1e6); // never through the fire
   q.b.forEach(function (b) { var bx = b[0] - q.x, by = b[1] - q.y, big = b[2] === 'castle'; for (j = big ? -3 : b[2] === 'field' ? 0 : -2; j <= 0; j++) for (i = big ? -3 : -1; i <= (big ? 3 : 1); i++) put(bx + i, by + j, b[2] === 'field' ? 5 : j === 0 || big && j > -2 ? 1e6 : 3.5); });
-  return c;
+  c.W = W; c.q = q; return c;
 };
+N.rail = function () { return 0; };
 N.route = function (c, m, from) { // cheapest way from a door to the road that is already there
   var n = HALF * 2 + 1, dist = new Float32Array(n * n).fill(1e9), way = new Int8Array(n * n).fill(-1), B = [], s = (from[1] + HALF) * n + from[0] + HALF, i, d; if (c[s] > 1e5) return null; for (i = 0; i < 128; i++) B.push([]); dist[s] = 0; B[0].push(s); var left = 1;
   for (d = 0; left > 0 && d < 4000; d++) { var L = B[d & 127]; while (L.length) { var k = L.pop(); left--; if (Math.round(dist[k]) !== d) continue; var x = k % n - HALF, y = ((k / n) | 0) - HALF; if (m[x + ',' + y]) { // found it: walk back to the door, pointing each step this way
     var out = []; while (k !== s) { var e = way[k], pk = k - D4[e][0] - D4[e][1] * n; out.push([pk % n - HALF, ((pk / n) | 0) - HALF, e]); k = pk; } return out; }
-    for (var a = 0; a < 4; a++) { var X = x + D4[a][0], Y = y + D4[a][1]; if (Math.abs(X) > HALF || Math.abs(Y) > HALF) continue; var j = (Y + HALF) * n + X + HALF, w = c[j]; if (w > 1e5) continue; var nd = d + Math.max(1, Math.round(w * 10 + (way[k] >= 0 && way[k] !== a ? 6 : 0))); if (nd - d > 126) nd = d + 126; if (nd < dist[j]) { dist[j] = nd; way[j] = a; B[nd & 127].push(j); left++; } } } }
+    for (var a = 0; a < 4; a++) { var X = x + D4[a][0], Y = y + D4[a][1]; if (Math.abs(X) > HALF || Math.abs(Y) > HALF) continue; var j = (Y + HALF) * n + X + HALF, w = c[j]; if (w > 1e5 || N.rail(c.W, c.q.x + X, c.q.y + Y, a) || N.rail(c.W, c.q.x + x, c.q.y + y, a)) continue; var nd = d + Math.max(1, Math.round(w * 10 + (way[k] >= 0 && way[k] !== a ? 6 : 0))); if (nd - d > 126) nd = d + 126; if (nd < dist[j]) { dist[j] = nd; way[j] = a; B[nd & 127].push(j); left++; } } } }
   return null;
 };
 N.key = function (q) { var s = q.b.length; for (var i = 0; i < q.b.length; i++) { var b = q.b[i]; if (b[2] !== 'field') s = (s * 31 + b[0] * 7 + b[1] * 13 + b[2].length) | 0; } return s; };
@@ -40,6 +41,7 @@ N.net = function (W, q) {
   hide(q, '_root', rt); if (m[ro] && m[ro].d < 4 || !m[ro]) { m = {}; m[ro] = { x: rt[0], y: rt[1], d: 4, u: 0, m: 0 }; } for (k in m) if (k !== ro && m[k].d > 3) m[k].bad = 1;
   B.forEach(function (b) { var big = b[2] === 'castle' ? 2 : 0; for (i = -big; i <= big; i++) for (k = big ? -1 : 0; k <= 0; k++) hit[(b[0] - q.x + i) + ',' + (b[1] - q.y + k)] = 1; });
   hit['0,0'] = 1; for (k in m) if ((hit[k] || H[(q.y + m[k].y) * W.w + q.x + m[k].x]) && k !== ro) m[k].bad = 1; // something has been put up across the road
+  for (k in m) { t = m[k]; if (t.d < 4 && (N.rail(W, q.x + t.x, q.y + t.y, t.d) || N.rail(W, q.x + t.x + D4[t.d][0], q.y + t.y + D4[t.d][1], t.d))) t.bad = 1; }
   for (k in m) { t = m[k]; for (i = 0; i < 400 && t && t.d < 4 && !t.bad; i++) t = m[(t.x + D4[t.d][0]) + ',' + (t.y + D4[t.d][1])]; if (!t || t.bad || t.d < 4) m[k].cut = 1; } for (k in m) if (m[k].cut || m[k].bad) delete m[k];
   B.forEach(function (b) {
     var L = N.doors(W, q, b), at = L.filter(function (p) { return m[p[0] + ',' + p[1]]; })[0]; if (!at) for (i = 0; i < L.length && !at; i++) { c = c || N.cost(W, q); var r = N.route(c, m, L[i]); if (!r) continue; r.forEach(function (p) { m[p[0] + ',' + p[1]] = { x: p[0], y: p[1], d: p[2], u: 0, m: 0 }; var g = (q.y + p[1]) * W.w + q.x + p[0], o = W.obj[g]; if (o && !/^(lm_|rich_|ruin|bush_|tree_fruit|grain)/.test(o.k)) W.obj[g] = null; }); at = L[i]; }
@@ -54,7 +56,7 @@ N.way = function (W, a, b) {
   var x0 = Math.max(1, Math.min(a.x, b.x) - 12), x1 = Math.min(W.w - 2, Math.max(a.x, b.x) + 12), y0 = Math.max(1, Math.min(a.y, b.y) - 12), y1 = Math.min(W.h - 2, Math.max(a.y, b.y) + 12), n = x1 - x0 + 1, h = y1 - y0 + 1, dist = new Float32Array(n * h).fill(1e9), way = new Int8Array(n * h).fill(-1), B = [], S = K.solids ? K.solids(W) : null, G = N.map(W).c, hard = F.blocks(W), i; for (i = 0; i < 128; i++) B.push([]);
   N.net(W, a); N.net(W, b); var s = (b.y + b._root[1] - y0) * n + b.x + b._root[0] - x0, e = (a.y + a._root[1] - y0) * n + a.x + a._root[0] - x0, left = 1; dist[s] = 0; B[0].push(s);
   for (var d = 0; left > 0 && d < 9000; d++) { var L = B[d & 127]; while (L.length) { var k = L.pop(); left--; if (dist[k] !== d) continue; if (k === e) { var out = '', c = e; while (c !== s) { var w = way[c]; out += (w + 2) % 4; c -= D4[w][0] + D4[w][1] * n; } return out; }
-    var x = k % n, y = (k / n) | 0; for (var q = 0; q < 4; q++) { var X = x + D4[q][0], Y = y + D4[q][1]; if (X < 0 || Y < 0 || X >= n || Y >= h) continue; var g = (Y + y0) * W.w + X + x0, t = W.ter[g], j = Y * n + X, o = W.obj[g]; if (j !== e && (X + x0 === a.x && Y + y0 === a.y || X + x0 === b.x && Y + y0 === b.y || t < 2 || t === 18 || t === 20 || W.land[g] && W.land[g] !== a.l || hard[g] || S && S[g] && S[g] < 9 || o && /^(lm_|rich_|ruin)/.test(o.k))) continue;
+    var x = k % n, y = (k / n) | 0; for (var q = 0; q < 4; q++) { var X = x + D4[q][0], Y = y + D4[q][1]; if (X < 0 || Y < 0 || X >= n || Y >= h) continue; var g = (Y + y0) * W.w + X + x0, t = W.ter[g], j = Y * n + X, o = W.obj[g]; if (N.rail(W, X + x0, Y + y0, q) || N.rail(W, x + x0, y + y0, q)) continue; if (j !== e && (X + x0 === a.x && Y + y0 === a.y || X + x0 === b.x && Y + y0 === b.y || t < 2 || t === 18 || t === 20 || W.land[g] && W.land[g] !== a.l || hard[g] || S && S[g] && S[g] < 9 || o && /^(lm_|rich_|ruin)/.test(o.k))) continue;
       var v = Math.round((G[g] ? 5 : t === 8 || t === 13 ? 70 : t === 9 ? 28 : t === 6 ? 16 : 10) + (o && /^tree/.test(o.k) ? 5 : 0) + (way[k] >= 0 && way[k] !== q ? 4 : 0)), nd = d + v; if (nd < dist[j]) { dist[j] = nd; way[j] = q; B[nd & 127].push(j); left++; } } } }
   return null;
 };
