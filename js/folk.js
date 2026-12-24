@@ -161,8 +161,7 @@ F.drift = function (T) { var k = K.pick(F.WORDS); T.w[k] = F.shift(T.w[k], T); T
 // what each people still say about the first two. The further away, the less it looks like what happened
 F.tale = function (W, T) {
   var A = W.folk.p[0].n, E = W.folk.p[1].n, far = 0, t = T; while (t.par >= 0) { far++; t = F.tribe(W, t.par); } var d = Math.min(3, far + Math.floor(T.dr / 30)), a = d ? F.worn(A, T, d) : A, e = d ? F.worn(E, T, d) : E, h = K.hash2(T.id * 7, W.seed || 1);
-  if (T.id === 0 && W.folk.elders && W.t - W.folk.elders[0][2] > K.DAY * 120) return A + ' and ' + E + ' are two stones on a hill. Every family here says it comes from the eldest child.';
-  if (T.id === 0) return A + ' and ' + E + ' are not a story here. People still know which tree they planted.';
+  if (T.id === 0) return A + ' and ' + E + ' are not a story here. They are down by the fire, older than anybody can count, asking who your mother is.';
   if (d < 2) return 'They tell of ' + a + ' and ' + e + ', who came first and were stubborn and lived for hundreds of years.';
   if (d < 3) return h < 0.5 ? 'They say ' + a + ' was a giant who dug the sea, and ' + e + ' taught him fire so that he would sit still.' : 'They swear by ' + a + ' when they are angry, and by ' + e + ' when they mean it.';
   return h < 0.34 ? 'Two mountains are called ' + a + ' and ' + e + '. Nobody remembers why.' : h < 0.67 ? '"' + a + '-' + e + '" is what children shout before they jump into cold water. It does not mean anything.' : 'They believe they were always here, and that nobody came before them.';
@@ -220,7 +219,7 @@ F.live = function (W, pl) {
     var c = P.filter(function (q) { var a2 = (t - q.b) / K.DAY; return q !== p && !q.d && !q.sp && q.ag == null && a2 >= F.ADULT && Math.abs(a2 - ag) < Math.max(10, ag * 0.4) && (p.q ? q.f === p.f && q.q : q.f !== p.f && !q.q) && !F.kin(W, p, q); }).map(function (q) { return [q, F.close(W, p, q)]; }); var far = c.filter(function (q) { return !q[1]; }); c = (far.length ? far : ag > 27 ? c.filter(function (q) { return q[1] === 1; }) : []).map(function (q) { return q[0]; }); // the least related there is; cousins only when there is nobody else
     if (c.length) { c = K.pick(c); p.sp = c.id; c.sp = p.id; if (F.ours(W, p) || F.ours(W, c)) F.tell(W, p.n + ' and ' + c.n + ' put up a roof together.', O.born < 30 ? 'hope' : 'folk'); }
     else if (!p.q && ag > 21 && O.live < 160 && O.pl.length > 1 && F.court(W, p, pl, ag)) continue;
-    else if (!p.q && O.wash < 7 && home && t - (O.washT || 0) > K.DAY * 9 && ag > 19) F.strangers(W, pl, p);
+    else if (!p.q && (O.wash < 7 || O.live < 16) && home && t - (O.washT || 0) > K.DAY * 9 && ag > 19) F.strangers(W, pl, p);
   }
   for (i = 0; i < P.length; i++) { // children
     p = P[i]; if (p.d || p.ag != null) continue; if (p.pg) { if (t > p.pg) { p.pg = 0; var fa = F.by(W, p.pf); if (!fa || fa.f) continue; if (pl.nn < F.NAMED && (home || O.live < F.ALL)) { if (F.child(W, p, fa, pl)) pl.nn++; } else pl.more++; } continue; }
@@ -256,33 +255,29 @@ F.strangers = function (W, pl, p) { // the first two were not the only ones ever
 F.first = function (W) {
   var O = W.folk, A = W.agents[0], B = W.agents[1], pa = F.by(W, A.pid), pb = F.by(W, B.pid), t = W.t, home = O.pl[0]; if (!pa || !pb) return; if (pa.f && !pb.f) { var sw = pa; pa = pb; pb = sw; } var pair = pb.f && !pa.f;
   var hut = W.structs.find(function (s) { return K.STRUCTS[s.type].roof && s.type !== 'tent' && K.isHome(W, s); }), both = K.isHome(W, A) && K.isHome(W, B) && !A.down && !B.down, ok = K.bondLv(W) >= 3 || O.born > 0;
-  var ageB = F.age(W, pb), kids = O.p.filter(function (p) { return p.mo === pb.id || p.fa === pa.id && pa.id; }).length;
+  var few = F.few(W), kids = O.p.filter(function (p) { return p.mo === pb.id || p.fa === pa.id && pa.id; }).length;
   if (O.due) { if (t > O.due && both) { O.due = 0; if (!home) { var c = hut || A.home || W.spawn; home = F.found(W, c.x, c.y, 0, 'Home', pa); pa.pl = pb.pl = home.id; home.nn = 2; } var kid = F.child(W, pb, pa, home); if (kid) F.arrival(W, kid, kids); } }
-  else if (pair && both && ok && hut && t > (O.nextC || 0) && t > K.DAY * 7 && Math.min(A.needs.food, B.needs.food) > 0.3 && kids < 13 && ageB < Math.max(60, pb.life * 0.36) && (!home || F.pop(W, home) < F.cap(W, home)) && K.chance(dt * 1.6)) {
-    O.due = t + K.DAY * 0.75; O.nextC = t + K.DAY * (kids < 5 ? K.rf(7, 10) : K.rf(14, 30)); if (kids < 4) F.tell(W, pb.n + ' is going to have a child.', kids ? 'folk' : 'hope');
+  else if (pair && both && ok && hut && t > (O.nextC || 0) && t > K.DAY * 7 && Math.min(A.needs.food, B.needs.food) > 0.3 && (kids < 13 || few) && (!home || F.pop(W, home) < F.cap(W, home)) && K.chance(dt * 1.6)) {
+    O.due = t + K.DAY * 0.75; O.nextC = t + K.DAY * (few || kids < 5 ? K.rf(7, 10) : K.rf(14, 30)); if (kids < 4) F.tell(W, pb.n + ' is going to have a child.', kids ? 'folk' : 'hope'); else if (few && O.peak > 20 && !(t - (O.agT || 0) < K.DAY * 40) && (O.agT = t)) F.tell(W, 'There are not many left. ' + pa.n + ' and ' + pb.n + ' begin again.', 'hope');
   }
-  if (home && F.age(W, pa) > pa.life && F.age(W, pb) > 40) F.pass(W, pa, pb);
 };
 F.arrival = function (W, kid, n) {
   var A = W.agents[0]; F.tell(W, n || W.folk.born > 1 ? kid.n + ' is born.' + (n ? ' That makes ' + (n + 1) + '.' : '') : kid.n + ' is born, before dawn, after a long night. There are three of them now.', n < 5 ? 'wonder' : 'hope');
   W.agents.forEach(function (a) { K.feel(a, 'wonder', 0.5); K.feel(a, 'joy', 0.4); K.feel(a, 'fear', 0.2); a.needs.energy = Math.max(0.2, a.needs.energy - 0.12); K.remember(W, a, 'child', n ? kid.n + ' was born. Another mouth, another pair of hands.' : 'We have a child. I did not know I could be this tired, or this afraid of losing something.', 0.6, 1, { core: 1, subj: kid.n }); }); if (K.onBig) K.onBig('birth', A, kid.n);
 };
-F.heirs = function (W) {
-  var O = W.folk, P = F.at(W, O.pl[0]).filter(function (p) { var a = F.age(W, p); return p.ag == null && a >= 18 && a < p.life * 0.55; }), best = null, bs = 1e9;
-  P.forEach(function (p) { var s = p.sp && F.by(W, p.sp); if (!s || P.indexOf(s) < 0 || p.id > s.id || p.f === s.f) return; var v = Math.min(p.g, s.g) * 10 + F.age(W, p) * 0.2; if (v < bs) { bs = v; best = [p, s]; } }); return best;
+// the first two do not die. In worlds where they already had, they come back, and whoever kept their fire goes home to the village
+F.comeBack = function (W) {
+  var O = W.folk; if (!O || !O.elders || !O.elders.length) return false; var E = O.elders[0].slice(0, 2).map(function (i) { return F.by(W, i); }), home = O.pl[0]; if (!E[0] || !E[1]) return false; if (E[0].f && !E[1].f) E.reverse();
+  W.agents.forEach(function (a) { var p = F.by(W, a.pid); if (!p) return; p.look = Object.assign({}, a.look); delete p.ag; if (home) { p.pl = home.id; p.tr = home.tr; } });
+  E.forEach(function (p, i) {
+    var a = W.agents[i]; delete p.d; delete p.why; p.ag = i; p.f = i; p.n = i ? 'Eve' : 'Adam'; p.sp = E[1 - i].id; p.wid = 0; if (home) p.pl = home.id;
+    var L = a.look = Object.assign({}, p.look); L.fem = !!i; if (i && L.style !== 1 && L.style !== 4) L.style = 1; if (!i && (L.style === 1 || L.style === 4)) L.style = 0; p.look = L; a.pid = p.id; a.tempName = p.n; a.eps = a.eps.filter(function (e) { return e.subj !== 'the ones before us'; });
+    K.remember(W, a, 'wake', 'We were gone, and then we were not. The children of our children have grey hair.', 0.8, 1, { core: 1, subj: 'coming back' });
+  });
+  O.died = Math.max(0, O.died - 2); if (home) { home.dead = Math.max(0, (home.dead || 0) - 2); home.dirty = 1; } delete O.elders; O.due = 0; W.names = {}; W.convo = null; F._ix = null;
+  F.tell(W, 'Adam and Eve walk back into the firelight as if they had only been for water. Nobody asks. They are not going to leave again.', 'wonder'); return true;
 };
-F.pass = function (W, pa, pb) {
-  var O = W.folk, H = F.heirs(W); if (!H) return; var A = W.agents[0], B = W.agents[1], yrs = F.age(W, pa), n = F.total(W) - 2; if (H[0].f && !H[1].f) H.reverse();
-  [pa, pb].forEach(function (p) { delete p.ag; p.d = W.t; p.why = 'of old age'; O.died++; }); O.pl[0].dead = (O.pl[0].dead || 0) + 2;
-  O.elders = (O.elders || []).concat([[pa.id, pb.id, W.t]]); var one = O.elders.length === 1;
-  F.tell(W, pa.n + ' and ' + pb.n + ' died in the same night, ' + (one ? 'as nobody was surprised to hear. They were the first, and they had ' + yrs + ' years. ' + n + ' people are alive because of them.' : 'after ' + yrs + ' years.') + ' ' + H[0].n + ' and ' + H[1].n + ' keep the fire now.', 'wonder');
-  W.agents = [A, B].map(function (o, i) { return F.asMind(W, o, H[i], i); }); W.agents.forEach(function (a, i) { a.om.lastX = W.agents[1 - i].x; a.om.lastY = W.agents[1 - i].y; }); W.names = {}; W.convo = null; W.bond = { lv: 5, t: W.t, at: {} }; O.due = 0; O.nextC = W.t + K.DAY * 4; O.pl[0].dirty = 1; if (K.onPassing) K.onPassing(W, pa, pb, n, yrs, one);
-};
-F.asMind = function (W, o, p, i) { // a new mind, with everything the old one had time to teach
-  var a = K.newAgent(W, i, o.x, o.y, null), cp = function (v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }; a.look = Object.assign({}, p.look); a.tempName = p.n; a.pid = p.id; p.ag = i; a.seen = o.seen;
-  ['recipes', 'known', 'tried', 'hunch', 'facts', 'lex', 'lstyle', 'bm', 'bmS', 'bmG', 'beasts', 'made', 'wis', 'home', 'homes', 'inv', 'worn', 'landT'].forEach(function (k) { if (o[k] !== undefined) a[k] = cp(o[k]); }); a.sky.b = o.sky.b * 0.8; a.om.aff = 0.8; a.om.trust = 0.85; a.onIslet = o.onIslet;
-  K.remember(W, a, 'wake', K.nameOf(W, o) + ' is gone. The fire is ours to keep now.', -0.4, 1, { core: 1, subj: 'the ones before us' }); return a;
-};
+F.few = function (W) { var h = W.folk.pl[0]; return F.total(W) < 14 || !!h && F.pop(W, h) < 7; }; // so few that the first two start again
 
 K.folkTick = function (W) {
   var O = K.folkInit(W), i; O.live = 0; O.p.forEach(function (p) { if (!p.d) O.live++; }); F.first(W);
@@ -305,5 +300,5 @@ K.fixPair = function (W) { // the first two are a man and a woman, in worlds tha
   }
   delete W.steve;
 };
-var load0 = K.deserialize; K.deserialize = function (s) { var W = load0(s); F._ix = F._fb = null; if (!W.thinned) K.thin(W); K.fixPair(W); K.folkInit(W); W.agents.forEach(function (a) { var p = F.by(W, a.pid); if (p) p.f = a.look.fem ? 1 : 0; }); W.agents.forEach(function (a) { var p = F.by(W, a.pid); if (p) p.look = a.look; }); return W; };
+var load0 = K.deserialize; K.deserialize = function (s) { var W = load0(s); F._ix = F._fb = null; if (!W.thinned) K.thin(W); K.fixPair(W); K.folkInit(W); F.comeBack(W); W.agents.forEach(function (a) { var p = F.by(W, a.pid); if (p) p.f = a.look.fem ? 1 : 0; }); W.agents.forEach(function (a) { var p = F.by(W, a.pid); if (p) p.look = a.look; }); return W; };
 })();

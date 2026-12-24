@@ -111,7 +111,7 @@ R.pose = function (a, tms) {
 };
 
 // ---- the years: hair goes grey, backs bend. 0 is new, 1 is the end of a life
-R.ageOf = function (a) { if (a.ageF != null) return a.ageF; var W = K.W, p = a.pid && W && W.folk && K.Folk.by(W, a.pid); return p ? clamp((W.t - p.b) / K.DAY / p.life, 0, 1) : 0; };
+R.ageOf = function (a) { if (a.ageF != null) return a.ageF; var W = K.W, p = a.pid && W && W.folk && K.Folk.by(W, a.pid); return p ? clamp((W.t - p.b) / K.DAY / p.life, 0, 0.3) : 0; }; // the first two never grow old
 var mx = function (h, t, k) { var A = hx(h), B = hx(t); return '#' + A.map(function (v, i) { return ('0' + Math.round(lerp(v, B[i], k)).toString(16)).slice(-2); }).join(''); }, grey = function (h, ag) { var k = Math.round(clamp((ag - 0.62) / 0.28, 0, 1) * 8) / 8; return k ? mx(h, '#bdb8b0', k * 0.92) : h; }, wc = {}, worn = function (h) { return wc[h] || (wc[h] = mx(h, '#6e5c48', 0.42)); };
 var hat = function (x, F) { // what a people puts on its head tells you who they are from a long way off
   var c = F.band, d = sh(c, 0.6); if (F.hat === 1) { line(x, -3.1, -1.35, 3, -1.7, 1, d); line(x, -3.1, -1.5, 3, -1.85, 0.6, c); line(x, -3.1, -1.2, -4.2, 0.9, 0.6, c); }

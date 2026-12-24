@@ -2,7 +2,7 @@
 // Motes — boot, the loop, touch, saving, and the voice from the sky.
 
 var M = K.Main = { speed: 1, acc: 0, last: 0, hot: null, db: null, uid: null, lastSave: 0, dirty: false };
-var LS_KEY = 'kith.save.v1';
+var LS_KEY = 'kith.save.v2', EPOCH = 2; // Dec 24, 2026: everybody starts on a fresh world. Worlds from before (v1) are never read again, and never touched
 
 // ---------- saving
 M.saveLocal = function () {
@@ -40,7 +40,7 @@ M.save = async function () {
   M.saving = true;
   try {
     var p = await M.packStr(s);
-    await M.db.doc('data/users/' + M.uid + '/kith').set({ v: 1, savedAt: Date.now(), z: p.z, d: p.d, seed: K.W.seed || 0 });
+    await M.db.doc('data/users/' + M.uid + '/kith').set({ v: 1, savedAt: Date.now(), z: p.z, d: p.d, seed: K.W.seed || 0, ep: EPOCH });
   } catch (e) { console.warn('cloud save failed', e && e.message); }
   M.saving = false;
 };
@@ -49,7 +49,7 @@ M.loadCloud = async function () {
   try {
     var snap = await Promise.race([M.db.doc('data/users/' + M.uid + '/kith').get(), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 10000); })]);
     if (!snap.exists) return null;
-    var d = snap.data();
+    var d = snap.data(); if (d.ep !== EPOCH) return null;
     var s = await M.unpackStr(d);
     return s ? { s: s, at: d.savedAt || 0 } : null;
   } catch (e) { return null; }

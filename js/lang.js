@@ -18,6 +18,7 @@ K.glossOf = function (W, c) {
   if (K.ITEMS[c]) return K.ITEMS[c].name;
   if (c.indexOf('z_') === 0) return 'the ' + c.slice(2);
   if (c.indexOf('s_') === 0) return K.STRUCTS[c.slice(2)] ? K.STRUCTS[c.slice(2)].name : c.slice(2);
+  if (c.indexOf('a_') === 0) return K.BEASTS[c.slice(2)] || c.slice(2);
   if (c.indexOf('o_') === 0) return K.OBJ_NAMES[c.slice(2)] || c.slice(2);
   if (c === 'p0' || c === 'p1') { var a = W.agents[+c[1]]; return a ? K.nameOf(W, a) : c; }
   return c;
