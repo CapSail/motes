@@ -16,8 +16,15 @@ S.why = function (W) { // a reason not to, or nothing
 S.open = function () {
   var W = K.W, no = S.why(W), top = S.top(W), h = '<p>One of their days is one year of a life. It is year <b>' + S.nf(S.year(W)) + '</b>, and the best anybody knows is <b>' + F.LV[top] + '</b>.</p>';
   if (no) { U.overlay('Skip ahead', h + '<p>' + no + '</p>'); return; }
-  h += '<div class="menuList">' + [[100, '100 years', 'About four generations'], [500, '500 years', 'New villages, and peoples who no longer understand each other'], [1000, '1,000 years', 'A different world']].concat(top < F.LV.length - 1 ? [[0, 'Until the next age', 'Stops the moment somebody works out ' + F.LV[top + 1]]] : []).map(function (o) { return '<button class="btn" data-y="' + o[0] + '"><b>' + o[1] + '</b><small style="display:block;opacity:.75">' + o[2] + '</small></button>'; }).join('') + '</div><p class="muted">Adam and Eve live through all of it. You can stop at any moment.</p>';
-  U.overlay('Skip ahead', h); $('ovBody').querySelectorAll('[data-y]').forEach(function (b) { b.onclick = function () { S.start(+b.dataset.y); }; });
+  h += '<div class="menuList">' + [[100, '100 years', 'About four generations'], [500, '500 years', 'New villages, and peoples who no longer understand each other'], [1000, '1,000 years', 'A different world']].concat(top < F.LV.length - 1 ? [[0, 'Until the next age', 'Stops the moment somebody works out ' + F.LV[top + 1]]] : []).map(function (o) { return '<button class="btn hold" data-y="' + o[0] + '"><i></i><b>' + o[1] + '</b><small style="display:block;opacity:.75">' + o[2] + '</small></button>'; }).join('') + '</div><p class="muted" id="skipHint">Press and hold one to begin. A quick tap does nothing.</p><p class="muted">Adam and Eve live through all of it. You can stop at any moment.</p>';
+  U.overlay('Skip ahead', h); $('ovBody').querySelectorAll('[data-y]').forEach(function (b) { S.hold(b, function () { S.start(+b.dataset.y); }); });
+};
+S.HOLD = 1200; S.hold = function (b, go) { // centuries are not to be lost to a stray thumb
+  var tm = 0, x = 0, y = 0, off = function () { if (!tm) return; clearTimeout(tm); tm = 0; b.classList.remove('on'); var h = $('skipHint'); if (h) h.innerHTML = '<b>Keep holding until it fills up.</b>'; };
+  var on = function () { clearTimeout(tm); b.classList.add('on'); tm = setTimeout(function () { tm = 0; b.classList.remove('on'); if (b.isConnected && !$('overlay').hidden && !document.hidden) go(); }, S.HOLD); };
+  b.onpointerdown = function (e) { if (e.button || e.isPrimary === false) return; x = e.clientX; y = e.clientY; on(); }; b.onpointermove = function (e) { if (Math.hypot(e.clientX - x, e.clientY - y) > 14) off(); };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = b.onblur = off; b.oncontextmenu = function (e) { e.preventDefault(); };
+  b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) on(); } }; b.onkeyup = off;
 };
 S.start = function (years) {
   var W = K.W, M = K.Main; if (S.on || S.why(W)) return;

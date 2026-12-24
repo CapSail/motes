@@ -334,7 +334,6 @@ M.input = function () {
   $('skyBtn').onclick = function () { $('skyBtn').classList.remove('glow'); K.Sky.open(); };
   $('clock').onclick = function () { K.FolkView.open(); };
   $('worldBtn').onclick = function () { K.Atlas.open(); };
-  $('skipBtn').onclick = function () { K.Skip.open(); };
   $('findBtn').onclick = function () {
     var W = K.W, best = 0, bd = 1e9;
     W.agents.forEach(function (a) { var d = Math.hypot(R.wx(a.x) - R.cam.x, a.y - R.cam.y); if (d < bd) { bd = d; best = a.idn; } });
