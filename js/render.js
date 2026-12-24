@@ -777,7 +777,7 @@ R.draw = function (W, cv, alpha) {
     lights.forEach(function (L) {
       var p = R.toScreen(L[0], L[1]), rad = L[2] * TS * z * dpr * 0.8;
       var gr = c.createRadialGradient(p.x * dpr, p.y * dpr, 0, p.x * dpr, p.y * dpr, rad);
-      gr.addColorStop(0, 'rgba(255,150,60,' + (0.4 * dark + 0.05) + ')'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+      gr.addColorStop(0, (L[3] ? 'rgba(255,214,140,' : 'rgba(255,150,60,') + (0.4 * dark + 0.05) + ')'); gr.addColorStop(1, 'rgba(255,120,40,0)');
       c.fillStyle = gr; c.beginPath(); c.arc(p.x * dpr, p.y * dpr, rad, 0, 7); c.fill();
     });
     c.globalCompositeOperation = 'source-over'; R.nightSky(W, c, cv, dpr, tms, sun, wk);
