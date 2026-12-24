@@ -69,7 +69,7 @@ V.market = function (T) { return V.paint('fv_market' + T.id, 40, 32, function (x
   box(x, 17.4, 25.6, 4.4, 4.4, '#9a744a'); line(x, 17.4, 27.6, 21.8, 27.6, 0.4, '#5e4229'); oval(x, 19.6, 25.4, 1.8, 0.9, '#d9b860'); }); };
 var sprite0 = V.sprite; V.sprite = function (W, pl, b) {
   var T = F.tribe(W, pl.tr), st = F.styleOf(W, pl), k = b[2]; if (k === 'castle') return V.castle(st, T); if (k === 'keep') return V.keep(st, T); if (k === 'market') return V.market(T); if (T.lv < C.LV) return sprite0(W, pl, b);
-  if (k === 'house') { var v = h2(b[0], b[1] + 5) > 0.5 ? 1 : 0; if (h2(b[1], b[0]) < 0.22) return sprite0(W, pl, b); return V.paint('fv_town' + st + v + T.id, 38, 45, function (x) { x.translate(0, 2); TOWN[st](x, T, v); }); } // a few old houses are always left standing
+  if (k === 'house') { var v = h2(b[0], b[1] + 5) > 0.5 ? 1 : 0; return V.paint('fv_town' + st + v + T.id, 38, 45, function (x) { x.translate(0, 2); TOWN[st](x, T, v); }); }
   if (k === 'hall') return V.paint('fv_guild' + st + T.id, 60, 68, function (x) { x.save(); x.translate(1, 2); x.scale(1.52, 1.5); TOWN[st](x, T, 1); x.restore(); [4, 56].forEach(function (a) { flag(x, a, 65, T, 1.4); line(x, a, 65, a, 53, 0.8, '#4a3524'); }); });
   return sprite0(W, pl, b);
 };

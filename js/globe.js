@@ -33,7 +33,7 @@ K.landOf = function (W, id) { return W.lands[id]; };
 K.gdx = function (W, x1, x2) { var d = x2 - x1; if (d > W.w / 2) d -= W.w; if (d < -W.w / 2) d += W.w; return d; }; // the short way round
 K.gdist = function (W, x1, y1, x2, y2) { return Math.hypot(K.gdx(W, x1, x2), y2 - y1); };
 // the way by water: round the capes, never over the land. Points as x,y pairs; x runs on past the seam
-K.seaWay = function (W, fx, fy, tx, ty) {
+K.seaWay = function (W, fx, fy, tx, ty, wide) { // wide: a map of water too shallow for a big ship
   var w = W.w, h = W.h, N = w * h, L = W.land, dist = new Int32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), B = [], s = fy * w + fx, g = ty * w + tx, left = 1;
   var dry = function (x, y) { x = (x + w) % w; return y < 0 || y >= h || L[y * w + x] > 0 && !K.isSea(W, x, y); };
   for (var b = 0; b < 128; b++) B.push([]);
@@ -41,12 +41,12 @@ K.seaWay = function (W, fx, fy, tx, ty) {
   for (var d = 0; left > 0; d++) { var q = B[d & 127]; while (q.length) { var i = q.pop(); left--; if (dist[i] !== d) continue; if (i === g) { left = 0; break; }
     var x = i % w, y = (i / w) | 0;
     for (var a = -1; a < 2; a++) for (var c = -1; c < 2; c++) { if (!a && !c) continue; var ny = y + a; if (ny < 0 || ny >= h) continue; var nx = (x + c + w) % w, j = ny * w + nx;
-      var k = (a && c ? 7 : 5) + (j !== g && dry(nx, ny) ? 90 : dry(nx + 1, ny) || dry(nx - 1, ny) || dry(nx, ny + 1) || dry(nx, ny - 1) ? 4 : 0);
+      var k = (a && c ? 7 : 5) + (j !== g && dry(nx, ny) ? 90 : dry(nx + 1, ny) || dry(nx - 1, ny) || dry(nx, ny + 1) || dry(nx, ny - 1) ? 4 : 0) + (wide && wide[j] ? 14 * wide[j] : 0);
       if (d + k < dist[j]) { dist[j] = d + k; from[j] = i; B[(d + k) & 127].push(j); left++; } } } }
   if (from[g] < 0) return [fx, fy, fx + K.gdx(W, fx, tx), ty];
   var p = [], e = g; while (e >= 0) { p.push([e % w, (e / w) | 0]); e = from[e]; } p.reverse();
   for (var n = 1; n < p.length; n++) p[n][0] = p[n - 1][0] + K.gdx(W, p[n - 1][0], p[n][0]);
-  var clear = function (u, v) { var m = Math.ceil(Math.hypot(v[0] - u[0], v[1] - u[1]) * 2); for (var z = 1; z < m; z++) { var X = Math.round(u[0] + (v[0] - u[0]) * z / m), Y = Math.round(u[1] + (v[1] - u[1]) * z / m); if (dry((X + w * 2) % w, Y)) return false; } return true; };
+  var lim = 0, clear = function (u, v) { if (wide) lim = Math.max(wide[u[1] * w + (u[0] + w * 2) % w], wide[v[1] * w + (v[0] + w * 2) % w]); var m = Math.ceil(Math.hypot(v[0] - u[0], v[1] - u[1]) * 2); for (var z = 1; z < m; z++) { var X = Math.round(u[0] + (v[0] - u[0]) * z / m), Y = Math.round(u[1] + (v[1] - u[1]) * z / m); if (dry((X + w * 2) % w, Y) || wide && wide[Y * w + (X + w * 2) % w] > lim) return false; } return true; };
   var out = [p[0][0], p[0][1]], at = 0; while (at < p.length - 1) { var to = at + 1; for (var t = Math.min(p.length - 1, at + 60); t > to; t--) if (clear(p[at], p[t])) { to = t; break; } out.push(p[to][0], p[to][1]); at = to; }
   return out;
 };

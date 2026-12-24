@@ -152,14 +152,14 @@ U.tab_thoughts = function (W, a) {
   return h || '<p class="muted">Quiet so far.</p>';
 };
 U.tab_memory = function (W, a) {
-  var core = a.eps.filter(function (e) { return e.core; }).slice().reverse();
+  var core = a.eps.filter(function (e) { return e.core && !e.era; }).slice().reverse();
   var rest = a.eps.filter(function (e) { return !e.core; }).slice().reverse().slice(0, 30);
   var mem = function (e) { return '<div class="mem' + (e.core ? ' core' : '') + '">' + K.esc(e.txt) + '<small>Day ' + K.dayOf(e.t) + ' · ' + (e.v > 0.3 ? 'a good memory' : e.v < -0.3 ? 'a hard memory' : 'a memory') + ' · ' + (e.s > 0.6 ? 'vivid' : e.s > 0.3 ? 'clear' : 'fading') + '</small></div>'; };
-  var h = '<h3>Memories that will stay</h3>' + (core.map(mem).join('') || '<p class="muted">None yet.</p>');
+  var h = (K.Founders && W.folk ? K.Founders.page(W, a) : '') + '<h3>Memories that will stay</h3>' + (core.map(mem).join('') || '<p class="muted">None yet.</p>');
   var facts = Object.keys(a.facts).map(function (k) { return a.facts[k]; }).filter(function (f) { return f && f.text; });
   if (facts.length) h += '<h3>Things they believe</h3>' + facts.map(function (f) { return '<div class="mem">' + K.esc(f.text) + '</div>'; }).join('');
   h += '<h3>Recent, and fading</h3>' + (rest.map(mem).join('') || '<p class="muted">Nothing yet.</p>');
-  h += '<p class="muted">Each night, dreams keep the strong memories and let the small ones go.</p>';
+  h += '<p class="muted">Each night, dreams keep the strong memories and let the small ones go. The longer they watch the world change, the more this mind can hold and the slower it forgets.</p>';
   return h;
 };
 U.tab_knows = function (W, a) {

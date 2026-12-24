@@ -385,7 +385,7 @@ K.findPath = function (W, sx, sy, gx, gy, adj, maxLen) {
   var push = function (n) { heap.push(n); var c = heap.length - 1; while (c > 0) { var p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; var t = heap[p]; heap[p] = heap[c]; heap[c] = t; c = p; } };
   var pop = function () { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var c = 0; for (;;) { var l = c * 2 + 1, r = l + 1, m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; var t = heap[m]; heap[m] = heap[c]; heap[c] = t; c = m; } } return top; };
   var goalWalk = K.walkable(W, gx, gy);
-  var found = -1, nodes = 0, tr = W.worn; // a worn path is easier going
+  var found = -1, nodes = 0, tr = W.worn, rd = K.Road && W.folk ? K.Road.map(W).c : null; // a worn path is easier going
   while (heap.length && nodes < 9000) {
     var cur = pop()[1]; if (closed[cur]) continue; closed[cur] = 1; nodes++;
     var cx = cur % w, cy = (cur / w) | 0;
@@ -396,7 +396,7 @@ K.findPath = function (W, sx, sy, gx, gy, adj, maxLen) {
       if (nx < bx0 || nx > bx1 || ny < by0 || ny > by1) continue;
       var ni = ny * w + nx; if (closed[ni] || !K.canStep(W, cx, cy, nx, ny)) continue;
       var sp = K.TSPEED[W.ter[ni]] || 0.5;
-      var cost = g[cur] + (dx && dy ? 1.414 : 1) / sp * (tr && tr[ni] >= 4 ? 0.72 : 1) + (K.avoid && K.avoid.indexOf(ni) >= 0 ? 40 : 0);
+      var cost = g[cur] + (dx && dy ? 1.414 : 1) / sp * (tr && tr[ni] >= 4 || rd && rd[ni] ? 0.72 : 1) + (K.avoid && K.avoid.indexOf(ni) >= 0 ? 40 : 0);
       if (cost < g[ni]) { g[ni] = cost; came[ni] = cur; push([cost + K.dist(nx, ny, gx, gy), ni]); }
     }
   }

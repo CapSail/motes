@@ -408,7 +408,7 @@ M.tap = function (sx, sy) {
   var best = M.personAt(sx, sy);
   var fv = K.FolkView, fp = fv.at(sx, sy); if (best && fp && fv.atD + 0.15 < M.personD) best = null; // in a crowd, whoever is nearest the finger
   if (best) { K.UI.openSheet(best.idn); M.snap(best.idn); return; }
-  var hv = !fp && fv.houseAt(sx, sy); if (fp) { fv.sel = fp.id; fv.person(fp.id); return; } if (hv) { fv.village(hv.id); return; } fv.sel = 0;
+  if (!fp && fv.shipAt && fv.shipAt(sx, sy)) return; var hv = !fp && fv.houseAt(sx, sy); if (fp) { fv.sel = fp.id; fv.person(fp.id); return; } if (hv) { fv.village(hv.id); return; } fv.sel = 0;
   if (K.inb(W, tx, ty)) K.UI.peek(W, tx, ty, sx, sy);
 };
 

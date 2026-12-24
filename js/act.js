@@ -647,7 +647,7 @@ K.generalize = function (W, a, r) {
   if (spec && rec.ex.length) {
     var ex = rec.ex.find(function (id) { return K.matches(id, spec.t); }) || rec.ex[0];
     K.think(a, 'insight_general', { x: 'the ' + K.iname(ex) });
-    K.remember(W, a, 'insight', 'For ' + K.recipeName(r) + ', it\'s not just ' + K.iname(ex) + ' — anything ' + K.specName(spec.t) + ' will do.', 0.5, 0.5, { about: r.id });
+    K.remember(W, a, 'insight', 'For ' + K.recipeName(r) + ', it\'s not just ' + K.iname(ex) + ': anything ' + K.specName(spec.t) + ' will do.', 0.5, 0.5, { about: r.id });
   }
 };
 K.setHome = function (W, a, x, y) {
@@ -856,7 +856,7 @@ K.dream = function (W, a) {
   if (!text) text = 'I slept without dreams.';
   a.dream = { t: W.t, text: text };
   // consolidation: most memories fade, strong ones stay
-  a.eps.forEach(function (e) { e.s *= e.core ? 0.97 : 0.78; });
+  if (K.Founders) K.Founders.fade(a); else a.eps.forEach(function (e) { e.s *= e.core ? 0.97 : 0.78; });
   a.eps = a.eps.filter(function (e) { return e.core || e.s > 0.05; });
   for (var rid in a.recipes) { var rec = a.recipes[rid]; if (!rec.gen && rec.uses >= 1 && K.chance(0.2 * a.traits.iq)) K.generalize(W, a, K.RID[rid] || { in: [], id: rid }); }
   for (var d in a.desires) a.desires[d] *= 0.85;
@@ -876,7 +876,7 @@ K.huntTick = function (W, a) { // run it down, stop, aim, throw, and go and get 
   var prey = W.animals.find(function (an) { return an.id === act.prey; }), crab = act.pk === 'crab';
   if (!prey || act.t <= 0 && act.aim == null) { a.act = null; K.want(a, 'hunt', 0.05); return; }
   if (act.aim != null) {
-    prey.calm = W.t + 3; prey.tx = Math.round(prey.x); prey.ty = Math.round(prey.y); if (!(act.aim <= 6)) { act.px = prey.x; act.py = prey.y; if (Math.abs(K.dx ? K.dx(a.x, prey.x) : prey.x - a.x) > 0.1) a.dir = prey.x < a.x ? -1 : 1; }
+    prey.calm = W.t + 3; prey.tx = Math.round(prey.x); prey.ty = Math.round(prey.y); if (!(act.aim <= 6)) { act.px = prey.x; act.py = prey.y; if (Math.abs(K.gdx(W, a.x, prey.x)) > 0.1) a.dir = K.gdx(W, a.x, prey.x) < 0 ? -1 : 1; }
     if (--act.aim > 0) return;
     var pw = crab ? 1 : K.bestTool(a, 'hunt'), p = crab ? 0.45 : Math.min(0.75, 0.15 + 0.4 * pw); act.aim = null; act.fetch = 1; act.t = 90; a.path = null; prey.calm = 0;
     if (K.chance(p)) {

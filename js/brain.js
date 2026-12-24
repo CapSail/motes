@@ -66,7 +66,7 @@ B.build = function (W, a) {
     if (target && idx[target] != null) edge(wn.id, target, 0.5 + t[1], sh ? '#d8ff9a' : B.COL.word, a.say && W.t - a.say.t < 60 ? 1 : 0);
   });
   // memories
-  var core = a.eps.filter(function (e) { return e.core; }).slice(-14), rec = a.eps.filter(function (e) { return !e.core; }).slice(-10);
+  var core = a.eps.filter(function (e) { return e.core; }).slice(-(14 + Math.min(18, a.watched || 0))), rec = a.eps.filter(function (e) { return !e.core; }).slice(-10);
   core.concat(rec).forEach(function (e) {
     var id = 'm:' + e.t + ':' + e.txt.length;
     node(id, 'mem', e.txt, e.core ? 3.2 + e.s * 2 : 1.2 + e.s * 2, { core: e.core, val: e.v });
