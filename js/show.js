@@ -171,7 +171,8 @@ S.big = function (k, W, what) {
 };
 S.hush = function () { return performance.now() < S.hushT; };
 S.morning = function (W) { // what yesterday was, in one line
-  var l = (W.miles || []).filter(function (e) { return W.t - e.t < K.DAY && !/^Day |started dreaming of|^Good morning/.test(e.text); }), e = l[l.length - 1];
+  var l = (W.miles || []).filter(function (e) { return W.t - e.t < K.DAY && !/^Day |started dreaming of|^Good morning|^They have a name for the year/.test(e.text); }), e = l[l.length - 1];
+  if (e && e.text === S.lastMorn) e = null; if (e) S.lastMorn = e.text;
   if (e) K.UI.toast('Good morning. Yesterday: ' + e.text, 'hope', e.who);
 };
 S.welcome = function (W) {

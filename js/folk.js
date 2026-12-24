@@ -15,11 +15,11 @@ F.SOUND = [
   { c: ['m', 'n', 'l', 's', 'r', 'y'], v: ['a', 'e', 'i', 'o'], e: ['', '', 'n', 'l'] }, { c: ['k', 't', 'g', 'r', 'd', 'br'], v: ['a', 'o', 'u'], e: ['k', 'r', 'g', ''] },
   { c: ['sh', 'v', 'z', 'l', 'th', 's'], v: ['e', 'i', 'a'], e: ['', 'sh', 'n'] }, { c: ['p', 'k', 'l', 'h', 'm', 'n'], v: ['a', 'i', 'o', 'u'], e: ['', '', ''] },
   { c: ['h', 'f', 'st', 'n', 'v', 'gr'], v: ['o', 'e', 'i', 'a'], e: ['r', 'd', 'ld', 'n'] }, { c: ['t', 'x', 'ch', 'tl', 'q', 'n'], v: ['a', 'e', 'i', 'o'], e: ['', 'c', 'tl', 'n'] }];
-F.syl = function (T, n) { var S = F.SOUND[T.snd], o = ''; for (var i = 0; i < n; i++) o += K.pick(S.c) + K.pick(S.v); return o + K.pick(S.e); };
+F.syl = function (T, n) { return K.unreal(function () { return F.syl1(T, n); }); }; F.syl1 = function (T, n) { var S = F.SOUND[T.snd], o = ''; for (var i = 0; i < n; i++) o += K.pick(S.c) + K.pick(S.v); return o + K.pick(S.e); };
 F.nameFor = function (W, T, fem) {
   var used = {}, P = W.folk.p, i; for (i = 0; i < P.length; i++) if (!P[i].d) used[P[i].n] = 1;
   if (T.id === 0) { var L = (fem ? F.SHE : F.HE).filter(function (n) { return !used[n]; }); if (L.length > 6 || L.length && K.chance(0.5)) return W.folk.born < 12 ? L[0] : K.pick(L); }
-  for (i = 0; i < 12; i++) { var n = K.cap(F.syl(T, K.ri(1, 2)) + (fem ? K.pick(['a', 'i', 'e']) : '')); if (n.length > 2 && n.length < 10 && !used[n]) return n; } return n;
+  for (i = 0; i < 12; i++) { var n = K.cap(F.syl(T, K.ri(1, 2)) + (fem ? K.pick(['a', 'i', 'e']) : '')); if (n.length > 2 && n.length < 10 && !used[n] && !K.REAL.test(n)) return n; } return n;
 };
 F.WORDS = ['water', 'fire', 'mother', 'sea', 'sky', 'home', 'child', 'bread'];
 F.shift = function (w, T) { // how a word wears down in other mouths, one sound at a time
@@ -103,13 +103,14 @@ K.roomy = function (W, x, y) { return room0(W, x, y) && !(W.folk && F.blocks(W)[
 K.buildable = function (W, x, y, t) { if (!build0(W, x, y, t)) return false; if (!W.folk) return true; for (var i = 0; i < W.folk.pl.length; i++) { var q = W.folk.pl[i]; if (Math.abs(q.x - x) > 22 || Math.abs(q.y - y) > 22) continue; for (var j = 0; j < q.b.length; j++) { var b = q.b[j]; if (b[0] === x && b[1] === y || b[0] === x && b[1] + 1 === y) return false; } } return true; };
 F.flat = function (W, x, y) { if (!K.inb(W, x, y)) return false; var t = W.ter[y * W.w + x], T = K.T; return t === T.GRASS || t === T.MEADOW || t === T.SAND || t === T.PLAIN || t === T.SNOW || t === T.DUNE || t === T.FOREST || t === T.JUNGLE || t === T.PATH || t === T.SOIL || t === T.ASH || t === T.CLAY; };
 F.near = function (W, x, y) { for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) { var o = K.inb(W, x + dx, y + dy) && W.obj[(y + dy) * W.w + x + dx]; if (o && /^(lm_|rich_|ruin)/.test(o.k)) return true; } return false; }; // keep off the great stones and the strange things
+F.around = function (W, pl, r) { var a = []; W.folk.pl.forEach(function (q) { if (q === pl || Math.abs(q.x - pl.x) < r + 4 && Math.abs(q.y - pl.y) < r) q.b.forEach(function (b) { a.push(b); }); }); return a; }; // everything standing near here, the neighbours' too
 F.lot = function (W, pl, k) { // the next good spot, going outward from the fire
-  var fld = k === 'field', best = null, bs = 1e9, S = K.solids ? K.solids(W) : null;
-  for (var dy = -12; dy <= 12; dy++) for (var dx = -14; dx <= 14; dx++) {
-    var d = Math.hypot(dx, dy * 1.15), x = pl.x + dx, y = pl.y + dy; if (d < (fld ? 5.5 : 2.9) || fld && pl.out && d < 8 || d > (fld ? pl.out ? 14 : 12 : 10.5) || !F.flat(W, x, y) || !F.flat(W, x, y + 1) || W.land[y * W.w + x] !== pl.l) continue;
+  var fld = k === 'field', ml = k === 'mill', far = ml ? 17 : 12, best = null, bs = 1e9, S = K.solids ? K.solids(W) : null, all = F.around(W, pl, 34);
+  for (var dy = -far; dy <= far; dy++) for (var dx = -far - 2; dx <= far + 2; dx++) {
+    var d = Math.hypot(dx, dy * 1.15), x = pl.x + dx, y = pl.y + dy; if (d < (fld ? 5.5 : 2.9) || fld && pl.out && d < 8 || d > (fld ? pl.out ? 14 : 12 : ml ? 18 : 10.5) || !F.flat(W, x, y) || !F.flat(W, x, y + 1) || W.land[y * W.w + x] !== pl.l) continue;
     var s = d + K.hash2(x * 3, y * 7) * 3.4 + (K.Road ? K.Road.busy(W, x, y, fld) : 0); if (s >= bs) continue; if (F.near(W, x, y) || K.isWater(W, x - 1, y) || K.isWater(W, x + 1, y) || K.isWater(W, x, y - 1) || !fld && (K.isWater(W, x - 1, y - 1) || K.isWater(W, x + 1, y - 1))) continue; if (fld && !/3|4|10|17|5/.test(String(W.ter[y * W.w + x]))) continue;
-    if (k === 'mill' && (d < 6 || pl.b.some(function (b) { return b[2] !== 'field' && Math.abs(b[0] - x) < 4 && Math.abs(b[1] - y) < 5; }))) continue;
-    if (W.structs.some(function (q) { return Math.abs(q.x - x) < 3 && Math.abs(q.y - y) < 3; }) || pl.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 5 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 4 : b[2] === 'field' && fld ? 2 : 3); })) continue;
+    if (k === 'mill' && (d < 6 || all.some(function (b) { return b[2] !== 'field' && Math.abs(b[0] - x) < 4 && Math.abs(b[1] - y) < 5; }))) continue;
+    if (W.structs.some(function (q) { return Math.abs(q.x - x) < 3 && Math.abs(q.y - y) < 3; }) || all.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 5 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 4 : b[2] === 'field' && fld ? 2 : 3); })) continue;
     if (W.agents.some(function (a) { return Math.round(a.x) === x && Math.round(a.y) === y; }) || S && S[y * W.w + x] || !fld && K.sparesWay && !K.sparesWay(W, x, y, F.blocks(W), 0, 1)) continue; bs = s; best = [x, y];
   }
   return best;
@@ -156,7 +157,7 @@ F.landfall = function (W, s) {
 F.split = function (W, pl) { // long enough apart, and 'we' stops meaning the same thing
   var O = W.folk, P = F.tribe(W, pl.tr), used = O.tr.map(function (t) { return t.c[0]; }), free = F.COLS.filter(function (c) { return used.indexOf(c[0]) < 0; });
   var T = { id: O.tr.length, n: '', snd: (P.snd + K.ri(1, F.SOUND.length - 1)) % F.SOUND.length, c: free.length ? K.pick(free) : ['#' + F.mix(K.pick(F.COLS)[0], K.pick(F.COLS)[0]).slice(1), K.pick(F.COLS)[1]], gl: O.tr.length, val: K.pick(F.VALS), par: P.id, t: W.t, k: P.k * 0.92, lv: P.lv, rel: {}, w: Object.assign({}, P.w), dr: 0 };
-  for (var i = 0; i < 7; i++) F.drift(T); T.n = 'the ' + K.cap(F.syl(T, 1) + K.pick(['i', 'an', 'ari', 'en', 'u'])); while (O.tr.some(function (q) { return q.n === T.n; })) T.n = 'the ' + K.cap(F.syl(T, 2));
+  for (var i = 0; i < 7; i++) F.drift(T); for (i = 0; i < 20 && T.w.water === P.w.water; i++) T.w.water = F.shift(T.w.water, T); T.n = 'the ' + K.cap(F.syl(T, 1) + K.pick(['i', 'an', 'ari', 'en', 'u'])); while (O.tr.some(function (q) { return q.n === T.n; })) T.n = 'the ' + K.cap(F.syl(T, 2));
   O.tr.push(T); O.pl.forEach(function (q) { if (q === pl || q.tr === pl.tr && q.l === pl.l && pl.l !== W.homeLand) { q.tr = T.id; F.at(W, q).forEach(function (p) { if (p.ag == null) p.tr = T.id; }); } });
   F.tell(W, 'In ' + pl.n + ' the word for water is "' + T.w.water + '" now. Their grandparents said "' + P.w.water + '". They call themselves ' + T.n + '.', O.tr.length < 8 ? 'wonder' : 'folk'); if (K.onBig && O.tr.length < 8) K.onBig('people', null, T.n); return T;
 };
@@ -186,7 +187,7 @@ F.meet = function (W) {
   else if (r > 0.25 && x < 0.75) { var c = F.at(W, pa).filter(function (p) { return !p.sp && p.ag == null && F.age(W, p) >= 18 && F.age(W, p) < 40; })[0], e = c && F.at(W, pb).filter(function (p) { return !p.sp && p.ag == null && p.f !== c.f && F.age(W, p) >= 18 && F.age(W, p) < 40; })[0]; if (e) { c.sp = e.id; e.sp = c.id; c.pl = e.pl; R[key] = Math.min(1, r + 0.15); F.tell(W, c.n + ' of ' + A.n + ' marries ' + e.n + ' of ' + B.n + '. Neither family approves of the food.', big); } }
   else if (r < -0.1 && x < 0.6) { // a raid: it costs lives on both sides
     var n = 0; [pa, pb].forEach(function (q) { var lost = K.rf(0.02, 0.07); q.more *= 1 - lost; q.food = Math.max(0.05, q.food - 0.18); F.at(W, q).forEach(function (p) { var ag = F.age(W, p); if (p.ag == null && ag > 17 && ag < 60 && K.chance(lost * 1.2)) { F.die(W, p, 'in the fighting'); n++; } }); });
-    R[key] = Math.max(-1, r - 0.12); var war = R[key] < -0.7 && !(O.war && O.war[key]); if (war) { O.war = O.war || {}; O.war[key] = W.t; } F.tell(W, war ? K.cap(A.n) + ' and ' + B.n + ' are at war. It started over ' + K.pick(['a well', 'a stolen goat', 'an insult nobody can translate', 'fishing water', 'a boundary stone']) + '.' : 'Men and women from ' + pa.n + ' attack ' + pb.n + ' before dawn.' + (n ? ' ' + n + ' of the people you know by name are dead.' : ''), 'danger'); }
+    R[key] = Math.max(-1, r - 0.12); var war = R[key] < -0.7 && !(O.war && O.war[key]); if (war) { O.war = O.war || {}; O.war[key] = W.t; } F.tell(W, war ? K.cap(A.n) + ' and ' + B.n + ' are at war. It started over ' + K.pick(['a well', 'a stolen goat', 'an insult nobody can translate', 'fishing water', 'a boundary stone']) + '.' : 'Men from ' + pa.n + ' attack ' + pb.n + ' before dawn.' + (n ? n === 1 ? ' One of the people you know by name is dead.' : ' ' + n + ' of the people you know by name are dead.' : ''), 'danger'); }
   else if (r < 0 && x > 0.8) { R[key] = Math.min(0.2, r + 0.5); if (O.war) delete O.war[key]; F.tell(W, K.cap(A.n) + ' and ' + B.n + ' bury their dead on the same hill, and agree to stop.', big); }
 };
 
@@ -269,7 +270,7 @@ F.first = function (W) {
   }
 };
 F.arrival = function (W, kid, n) {
-  var A = W.agents[0]; F.tell(W, n || W.folk.born > 1 ? kid.n + ' is born.' + (n ? ' That makes ' + (n + 1) + '.' : '') : kid.n + ' is born, before dawn, after a long night. There are three of them now.', n < 5 ? 'wonder' : 'hope');
+  var A = W.agents[0]; F.tell(W, n || W.folk.born > 1 ? kid.n + ' is born.' + (n ? ' That makes ' + (n + 1) + ' children.' : '') : kid.n + ' is born, before dawn, after a long night. There are three of them now.', n < 5 ? 'wonder' : 'hope');
   W.agents.forEach(function (a) { K.feel(a, 'wonder', 0.5); K.feel(a, 'joy', 0.4); K.feel(a, 'fear', 0.2); a.needs.energy = Math.max(0.2, a.needs.energy - 0.12); K.remember(W, a, 'child', n ? kid.n + ' was born. Another mouth, another pair of hands.' : 'We have a child. I did not know I could be this tired, or this afraid of losing something.', 0.6, 1, { core: 1, subj: kid.n }); }); if (K.onBig) K.onBig('birth', A, kid.n);
 };
 // the first two do not die. In worlds where they already had, they come back, and whoever kept their fire goes home to the village

@@ -19,7 +19,7 @@ K.adjacent = function (a, x, y, r) { return K.dist(a.x, a.y, x, y) <= (r || 1.5)
 K.doingText = function (W, a, st) {
   switch (st.a) {
     case 'go': return st.who != null ? 'going to ' + K.nameOf(W, W.agents[st.who]) : st.explore ? 'exploring the ' + K.zoneName(W, st.x, st.y) : 'walking to the ' + K.zoneName(W, st.x, st.y);
-    case 'gather': return 'gathering ' + K.iname(st.i);
+    case 'gather': return 'gathering ' + K.many(K.iname(st.i));
     case 'take': return 'picking up ' + K.iname(st.i);
     case 'craft': return K.recipeName(st.rid);
     case 'try': return 'trying ' + (a.trying || 'trying things');
@@ -525,7 +525,7 @@ K.finishGather = function (W, a, act) {
   if (!a.known.src[st.k + '>' + st.i] && src.tool) { // so that is what this is for
     a.needs.novelty = Math.min(1, a.needs.novelty + 0.2); a.needs.fun = Math.min(1, a.needs.fun + 0.1); K.feel(a, 'wonder', 0.4); K.feel(a, 'pride', 0.2); a.emote = { k: 'spark', t: W.t };
     K.think(a, 'probe_yes', { x: K.iname(st.i), y: K.OBJ_NAMES[st.k] || st.k });
-    if (!W.agents.some(function (p) { return p.known.items[st.i]; })) { K.log(W, K.nameOf(W, a) + ' got ' + K.iname(st.i) + ' out of ' + K.aOrAn(K.OBJ_NAMES[st.k] || st.k) + ' for the first time.', 'discovery', a.idn); W.stats.discoveries++; K.remember(W, a, 'discover', 'With the right tool, ' + K.aOrAn(K.OBJ_NAMES[st.k] || st.k) + ' gives ' + K.iname(st.i) + '.', 0.7, 0.7, { subj: 'the first ' + K.iname(st.i) }); if (K.onBig) K.onBig('discovery', a); }
+    if (!W.agents.some(function (p) { return p.known.items[st.i]; })) { K.log(W, K.nameOf(W, a) + ' got ' + K.iname(st.i) + ' out of ' + K.aOrAn(K.OBJ_NAMES[st.k] || st.k) + ' for the first time.', K.Founders && K.Founders.cap(W) > 2 ? 'learn' : 'discovery', a.idn); W.stats.discoveries++; K.remember(W, a, 'discover', 'With the right tool, ' + K.aOrAn(K.OBJ_NAMES[st.k] || st.k) + ' gives ' + K.iname(st.i) + '.', 0.7, 0.7, { subj: 'the first ' + K.iname(st.i) }); if (K.onBig) K.onBig('discovery', a); }
     for (var sk in K.SOURCES) K.SOURCES[sk].forEach(function (q) { if (q.i === st.i && q.tool === src.tool && sk.slice(0, 4) === st.k.slice(0, 4) && a.known.kinds[sk]) a.known.src[sk + '>' + q.i] = 1; }); // all trees have wood in them
   }
   a.known.src[st.k + '>' + st.i] = 1;
@@ -616,7 +616,7 @@ K.finishCraft = function (W, a, act) {
   if (discovered) {
     a.stats.discovered = (a.stats.discovered || 0) + 1;
     W.stats.discoveries++;
-    if (!firstOfKind) K.log(W, K.nameOf(W, a) + ' worked out ' + K.howTo(r) + '!', 'discovery', a.idn);
+    if (!firstOfKind) K.log(W, K.nameOf(W, a) + (K.oldNews(W, r) ? ' tries ' + K.recipeName(r) + ', the way the children do.' : ' worked out ' + K.howTo(r) + '!'), K.oldNews(W, r) ? 'learn' : 'discovery', a.idn);
     K.remember(W, a, 'discover', 'I worked out ' + K.howTo(r) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: label });
   }
   K.showHow(W, a, r, ids, act.st.teach);
@@ -686,8 +686,8 @@ K.finishTry = function (W, a, act) {
     var outName = r.out && r.out.s ? K.STRUCTS[r.out.s].name : (typeof r.out === 'string' ? K.ITEMS[r.out].name : name);
     K.think(a, r.out && r.out.s ? 'discovery_struct' : 'discovery', { x: outName });
     K.remember(W, a, 'discover', 'I worked out ' + name + ', from ' + K.listText(ids.map(K.iname)) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: 'the day I worked out ' + name });
-    K.log(W, K.nameOf(W, a) + (firstEver ? ' discovered ' : ' worked out ') + name + '!', 'discovery', a.idn);
-    if (K.onBig) K.onBig('discovery', a, name);
+    var old = K.oldNews(W, r); K.log(W, K.nameOf(W, a) + (old ? ' tries ' + K.recipeName(r) + ', the way the children do.' : (firstEver ? ' discovered ' : ' worked out ') + name + '!'), old ? 'learn' : 'discovery', a.idn);
+    if (K.onBig && !old) K.onBig('discovery', a, name);
     // build it now if everything is at hand
     var plan = K.pickInputs(W, a, r, ids);
     var stOk = !r.st || near.indexOf(r.st) >= 0;
@@ -780,6 +780,7 @@ K.giveItem = function (W, a, b, it) {
 };
 
 // ---- sleep and dreams
+K.oldNews = function (W, r) { return !!(K.Founders && K.Founders.stale(W, r)); }; // everybody in town has known it for generations
 K.fallAsleep = function (W, a, st) {
   a.asleep = true; a.sleepStart = W.t;
   var s = st.sid ? W.structs.find(function (q) { return q.id === st.sid; }) : null;
@@ -807,7 +808,7 @@ K.sleepTick = function (W, a) {
 };
 K.wake = function (W, a) {
   if (!a.asleep) return;
-  a.asleep = false; if (a.emote && a.emote.k === 'z') a.emote = null;
+  a.asleep = false; a.doing = 'waking up'; if (a.emote && a.emote.k === 'z') a.emote = null;
   var longSleep = W.t - (a.sleepStart || 0) > K.DAY * 0.12;
   if (a.needs.energy > 0.85 && a.needs.warmth > 0.4) { if (longSleep && K.chance(0.25)) K.think(a, 'slept_well'); K.feel(a, 'joy', 0.1); }
   else { if (longSleep || a.needs.warmth < 0.4) K.think(a, 'slept_badly'); if (a.needs.warmth < 0.4) K.want(a, 'warmth', 0.12); if ((a.sleepQ || 1) <= 1) K.want(a, 'sleep', 0.05); }

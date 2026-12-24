@@ -22,7 +22,7 @@ var rank0 = V.rank; V.rank = function (W, p) { return p.ag != null && L.known(W)
 
 // ---- the memory page: how far this mind has come, and what it has watched change
 L.page = function (W, a, mem) {
-  var E = a.eps.filter(function (e) { return e.era; }).slice().reverse(), s = L.stage(a), y = Math.floor(L.years(W, a)), h = '<div class="mem core"><b>' + s[1] + '</b><br>' + s[2] + '<small>' + y.toLocaleString('en') + ' years old · ' + (E.length === 1 ? '1 change noticed' : E.length + ' changes noticed') + ' · holds up to ' + K.memCap(W, a) + ' memories</small></div>';
+  var E = a.eps.filter(function (e) { return e.era; }).slice().reverse(), s = L.stage(a, W), y = Math.floor(L.years(W, a)), h = '<div class="mem core"><b>' + s[1] + '</b><br>' + s[2] + '<small>' + y.toLocaleString('en') + ' years old · ' + (E.length === 1 ? '1 change noticed' : E.length + ' changes noticed') + ' · holds up to ' + K.memCap(W, a) + ' memories</small></div>';
   if (E.length) h += '<h3>How the world has changed</h3>' + E.map(function (e) { return '<div class="mem core"><b>' + K.esc(K.cap(e.subj)) + '</b><br>' + K.esc(e.txt) + '<small>' + ago(W, e.t) + '</small></div>'; }).join(''); return h;
 };
 var ago = function (W, t) { var y = Math.floor((W.t - t) / K.DAY); return 'Day ' + K.dayOf(t).toLocaleString('en') + (y > 0 ? ' · ' + y.toLocaleString('en') + (y === 1 ? ' year ago' : ' years ago') : ' · this year'); };

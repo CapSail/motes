@@ -30,7 +30,8 @@ K.langStyle = function () {
   var vows = K.shuffle(K.VOWS.slice()).slice(0, K.ri(3, 5));
   return { c: cons, v: vows, closed: K.rf(0.1, 0.45), redup: K.rf(0.05, 0.25) };
 };
-K.inventWord = function (a, concept) {
+K.inventWord = function (a, concept) { return K.unreal(function () { return invent(a, concept); }); };
+var invent = function (a, concept) {
   var st = a.lstyle, syl = K.ITEMS[concept] || concept.indexOf('z_') === 0 ? K.ri(2, 3) : K.ri(1, 2);
   if (concept === 'p0' || concept === 'p1') syl = 2;
   if (K.GLOSS[concept] && concept.length <= 4) syl = 1;

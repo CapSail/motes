@@ -262,7 +262,7 @@ AT.frame = function () {
   var A = W.agents, close = Math.abs(R.wx(A[0].x) - R.wx(A[1].x)) + Math.abs(A[0].y - A[1].y) < 40 / u * K.GH / 60;
   A.forEach(function (a) { mark(a.x + 0.5, a.y + 0.4, function (x, y) { var pu = 5 + Math.sin(now / 300 + a.idn) * 0.8, X = x + (close ? a.idn * 14 - 7 : 0); c.fillStyle = 'rgba(4,10,24,.85)'; c.beginPath(); c.arc(X, y, pu + 2, 0, 7); c.fill(); c.fillStyle = K.tint(W, a); c.beginPath(); c.arc(X, y, pu, 0, 7); c.fill(); var hw = label(K.nameOf(W, a), X + (close ? (a.idn ? 22 : -26) : 0), y - 17, K.tint(W, a, 1), 14); AT.hits.push({ i: a.idn, x: X, y: y - 8, w: hw || 16 }); }); });
   if (K.FolkView) K.FolkView.globe(W, mark, c, label, u);
-  mark(W.spawn.x, W.spawn.y, function (x, y) { label('home', x, y + 20, '#ffe9c0', 13); });
+  if (!(W.folk && W.folk.pl.length)) mark(W.spawn.x, W.spawn.y, function (x, y) { label('home', x, y + 20, '#ffe9c0', 13); });
   for (var id in W.been) if (W.been[id].n && W.lands[id]) { var L = W.lands[id]; mark(L.x, L.y, function (x, y) { label(W.been[id].n, x, y + 27, '#ffffff', 13); }); }
 };
 AT.plain = function (W, c, r, sunL) { // the simpler globe, painted dot by dot

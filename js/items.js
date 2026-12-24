@@ -400,6 +400,7 @@ K.recipeOutIds = function (r) {
 };
 // "a spear", but "rope" and "candles"
 K.MASS = /^(cordage|rope|leather|cloth|charcoal|copper|flour|salt|paint|stew|tea|dried meat|flatbread|glass|syrup|silk)$/;
+K.many = function (n) { return K.MASS.test(n) || /s$|^(clay|grass|dry grass|grain|wild grain|seaweed|honey|honeycomb|bark|bamboo|fish|ice|snow|sand|water|ash|moss|wool|cotton|wood|driftwood|meat|resin|pine resin|yarrow|sky iron|coffee|cocoa|flint|sharp flint|obsidian|green-veined rock|something.*)$/.test(n) ? n : n.replace(/([^aeiou])y$/, '$1ie').replace(/knife$/, 'knive') + (/(ch|sh|x)$/.test(n) ? 'es' : 's'); };
 K.withArt = function (n) { return K.MASS.test(n) || /[^s]s$/.test(n) || /^(a|an|the|some) /.test(n) ? n : K.aOrAn(n); };
 K.howTo = function (r) { return 'how to ' + K.toDo(r); };
 K.toDo = function (r) { var n = K.recipeName(r), V = { making: 'make', building: 'build', knapping: 'knap', feeding: 'feed', firing: 'fire', smelting: 'smelt', inventing: 'invent', drying: 'dry', salting: 'salt', shaping: 'shape', cooking: 'cook' }; return n.replace(/^\w+/, function (w) { return V[w] || w; }); };

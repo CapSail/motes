@@ -69,7 +69,7 @@ L.notice = function (W) { // one new thing at a time, so each gets its due
     S[d[0]] = W.t; O.sawT = W.t; W.agents.forEach(function (a) { var x = d[a.idn === 1 ? 5 : 4]; K.remember(W, a, 'change', x, d[3], 1, { core: 1, era: 1, subj: d[2] }); a.watched = (a.watched || 0) + 1; a.thoughts.push({ t: W.t, text: x, k: 'change' }); K.feel(a, d[3] < 0 ? 'sad' : 'wonder', 0.35); a.needs.novelty = Math.min(1, (a.needs.novelty || 0) + 0.2); }); return; }
 };
 L.STAGE = [[0, 'New to all of it', 'Everything is happening for the first time.'], [5, 'Starting to notice', 'They have begun to compare today with yesterday.'], [12, 'Knows how things go', 'They can see a change coming, and mostly keep quiet about it.'], [20, 'A long memory', 'They remember what used to stand where, and who built it.'], [30, 'Older than the hills will admit', 'Whole kingdoms fit between two of their memories.']];
-L.stage = function (a) { var s = L.STAGE[0]; L.STAGE.forEach(function (q) { if ((a.watched || 0) >= q[0]) s = q; }); return s; };
+L.stage = function (a, W) { var s = L.STAGE[0], n = Math.max(a.watched || 0, Math.min(20, (W || K.W).t / K.DAY / 6)); L.STAGE.forEach(function (q) { if (n >= q[0]) s = q; }); return s; };
 
 // a mind that has watched for longer holds more, and lets go of it more slowly
 var cap0 = K.memCap; K.memCap = function (W, a) { return cap0(W, a) + Math.min(240, (a.watched || 0) * 6); };
@@ -92,8 +92,15 @@ L.honour = function (W, dt) {
 };
 L.word = function (W, T, a) { var k = a.idn === 1 ? 'mo1' : 'fa1'; if (!T[k]) T[k] = K.cap(F.syl(T, 2)); return T[k]; };
 // ---- what the children know, the first two learn from them, so nobody invents the stone axe next to a railway
+L.cap = function (W) { var q = W.folk && W.folk.pl[0]; return !q || W.t < K.DAY * 60 || F.pop(W, q) < 6 ? -1 : Math.min(8, 2 + Math.floor(F.tribe(W, q.tr).lv * 0.8)); }; // how clever a thing has to be before it is news in Home
+L.stale = function (W, r) { return !r.needSky && !r.rich && r.tier <= L.cap(W); };
+L.catchUp = function (W) { // an old world whose first two never learned what the town has known for centuries
+  var q = W.folk && W.folk.pl[0]; if (!q || L.cap(W) < 0 || F.tribe(W, q.tr).lv < 2) return; var n0 = L.learned, i, lv = F.tribe(W, q.tr).lv;
+  L.rush = 1; try { for (i = 0; i < 400 && W.agents.some(function (a) { return K.RECIPES.some(function (r) { return !a.recipes[r.id] && r.tier <= Math.min(lv, L.cap(W)) && L.stale(W, r) && r.id !== 'needle' && r.id !== 'sky_boat'; }); }); i++) L.learn(W, 99); } finally { L.rush = 0; }
+  if (L.learned - n0 > 3) K.log(W, 'Their children sit Adam and Eve down and show them everything they have missed.', 'learn');
+};
 L.learned = 0; L.learn = function (W, dt) {
-  var q = W.folk.pl[0]; if (!q || W.t < K.DAY * 60) return; var lv = F.tribe(W, q.tr).lv, cap = Math.min(8, 2 + Math.floor(lv * 0.8)), away = !!(K.Skip && K.Skip.on); if (F.pop(W, q) < 6) return;
+  var q = W.folk.pl[0]; if (!q || W.t < K.DAY * 60) return; var lv = F.tribe(W, q.tr).lv, cap = L.cap(W), away = L.rush || !!(K.Skip && K.Skip.on); if (F.pop(W, q) < 6) return;
   W.agents.forEach(function (a) {
     if (!away && (a.asleep || a.down || !K.isHome(W, a))) return;
     var c = K.RECIPES.filter(function (r) { return !a.recipes[r.id] && !r.needSky && !r.rich && r.tier <= cap && r.id !== 'needle' && r.id !== 'sky_boat'; }); if (!c.length) return;
@@ -105,5 +112,10 @@ L.learned = 0; L.learn = function (W, dt) {
   });
 };
 L.words = function (W, ids) { var A = W.agents[0], B = W.agents[1], G = Object.keys(K.GLOSS).filter(function (c) { return !A.lex[c]; }).slice(0, 3); G.concat(ids).forEach(function (c) { if (!c || A.lex[c] && B.lex[c]) return; var w = K.wordFor(W, A.lex[c] ? A : B.lex[c] ? B : A, c); A.lex[c] = [[w, 0.9]]; B.lex[c] = [[w, 0.9]]; }); var n = K.sharedWords(W).length; if (n >= 5) W.lang5 = W.lang5 || 1; if (n >= 20) W.lang20 = W.lang20 || 1; if (n >= 50) W.lang50 = W.lang50 || 1; }; // a thing they were both shown gets one name
-var folk0 = K.folkTick; K.folkTick = function (W) { folk0(W); var dt = F.dt(); L.learn(W, dt); L.notice(W); L.honour(W, dt); W.agents.forEach(function (a) { L.recall(W, a); }); };
+L.mills = function (W) { // windmills put up against the houses, before mills knew better
+  W.folk.pl.forEach(function (q) { q.b.slice().forEach(function (b) {
+    if (b[2] !== 'mill' || !(Math.hypot(b[0] - q.x, (b[1] - q.y) * 1.15) < 6 || F.around(W, q, 34).some(function (o) { return o !== b && o[2] !== 'field' && Math.abs(o[0] - b[0]) < 4 && Math.abs(o[1] - b[1]) < 5; }))) return;
+    var i = q.b.indexOf(b), n = q.b.length; q.b.splice(i, 1); F._fb = null; if (F.raise(W, q, 'mill')) { q.b[q.b.length - 1][3] = b[3]; if (K.Road) K.Road.v++; } else q.b.splice(i, 0, b); F._fb = null; }); });
+};
+var folk0 = K.folkTick; K.folkTick = function (W) { folk0(W); if (!W.up48 && W.folk) { W.up48 = 1; if (W.folk.pl.length) { L.mills(W); L.catchUp(W); } } var dt = F.dt(); L.learn(W, dt); L.notice(W); L.honour(W, dt); W.agents.forEach(function (a) { L.recall(W, a); }); };
 })();
