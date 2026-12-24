@@ -3,7 +3,7 @@
 // paths worn into the grass, and thoughts that come from what has really happened to them.
 
 // ---- how close they are. It only ever goes up a step at a time, and each step means something.
-K.BONDS = ['Strangers', 'Companions', 'Friends', 'Close friends', 'Sweethearts', 'Promised to each other'];
+K.BONDS = ['Strangers', 'Companions', 'Friends', 'Close friends', 'A pair', 'Promised to each other'];
 K.bondLv = function (W) { return W.bond ? W.bond.lv : 0; };
 K.BOND_LINE = [null,
   'They have stopped being strangers. Wherever one goes, the other is not far behind.',
@@ -69,7 +69,7 @@ Object.assign(K.LIFE, {
       K.remember(W, p, 'promise', first ? 'By the water, as the light went, ' + q + ' and I promised to stay. Always.' : q + ' and I said it again, the same promise.', 1, 1, { core: 1, subj: 'the promise' });
       p.thoughts.push({ t: W.t, text: first ? 'I said it. ' + q + ' said it too. ' + b.w + '.' : 'I would say it every year. ' + b.w + '.', k: 'love' });
     });
-    K.log(W, first ? 'As the sun went down, ' + an + ' and ' + on + ' put flowers in each other\'s hair and promised to stay together. Their word for it is ' + b.w + '.' : an + ' and ' + on + ' went back and said their promise again. ' + (yrs === 1 ? 'One year' : yrs + ' years') + ' of ' + b.w + '.', 'love', a.idn);
+    K.log(W, first ? 'As the sun went down, ' + an + ' and ' + on + ' sat down by the fire and promised to stay, whatever came. Their word for it is ' + b.w + '.' : an + ' and ' + on + ' went back and said their promise again. ' + (yrs === 1 ? 'One year' : yrs + ' years') + ' of ' + b.w + '.', 'love', a.idn);
     K.fx(W, 'gift', a.x, a.y); if (K.onBig) K.onBig('gift', a, 'vow');
   } }
 });

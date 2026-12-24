@@ -52,6 +52,7 @@ R.brush = { limb: limb, oval: oval, poly: poly, line: line, knee: knee };
 
 // ---- what they are wearing, worked out from what they have made
 R.outfit = function (a) {
+  if (a.fit) return a.fit;
   var W = K.W, on = W && W.richOn && W.t ? function (k) { return W.richOn[k] > W.t; } : function () { return false; }, wears = function (id) { return !!(a.worn && a.worn.some(function (w) { return w.id === id; })); }, knows = function (r) { return !!(a.recipes && a.recipes[r]); }, holds = function (id) { return !!(a.inv && a.inv.some(function (i) { return i.id === id; })); };
   var cloth = W && K.has && a.recipes && W.agents && (K.has(W, 'cloth') || K.has(W, 'quilt')), T = W && a.y != null && W.temp != null ? K.tempAt(W, a.y) : 15;
   return { tier: cloth ? 2 : knows('leather') || knows('basket') && knows('hut') ? 1 : 0, cloak: wears('cloak'), crown: wears('crown'), neck: wears('necklace'), sandals: wears('sandals'), wool: on('wool'), down: on('feather'), staff: on('black'), frame: on('float'), paint: on('paint') || knows('paint'), pack: holds('basket') || holds('cart'), cold: T < 5, day: W && W.t ? W.t / K.DAY : 0 };
@@ -109,14 +110,22 @@ R.pose = function (a, tms) {
   return P;
 };
 
+// ---- the years: hair goes grey, backs bend. 0 is new, 1 is the end of a life
+R.ageOf = function (a) { if (a.ageF != null) return a.ageF; var W = K.W, p = a.pid && W && W.folk && K.Folk.by(W, a.pid); return p ? clamp((W.t - p.b) / K.DAY / p.life, 0, 1) : 0; };
+var mx = function (h, t, k) { var A = hx(h), B = hx(t); return '#' + A.map(function (v, i) { return ('0' + Math.round(lerp(v, B[i], k)).toString(16)).slice(-2); }).join(''); }, grey = function (h, ag) { var k = Math.round(clamp((ag - 0.62) / 0.28, 0, 1) * 8) / 8; return k ? mx(h, '#bdb8b0', k * 0.92) : h; }, wc = {}, worn = function (h) { return wc[h] || (wc[h] = mx(h, '#6e5c48', 0.42)); };
+var hat = function (x, F) { // what a people puts on its head tells you who they are from a long way off
+  var c = F.band, d = sh(c, 0.6); if (F.hat === 1) { line(x, -3.1, -1.35, 3, -1.7, 1, d); line(x, -3.1, -1.5, 3, -1.85, 0.6, c); line(x, -3.1, -1.2, -4.2, 0.9, 0.6, c); }
+  else if (F.hat === 2) { poly(x, [[-3.6, 1.8], [-4.2, -3.6, 0, -4.4], [3.9, -4, 3.4, -1.2], [1.6, -2.6, -0.8, -2.1], [-2.2, -1, -2.2, 2.4]], d); poly(x, [[-3.2, 1.4], [-3.8, -3.3, 0, -4], [3.4, -3.7, 3, -1.6], [1.4, -2.9, -1, -2.4], [-2.5, -1.2, -2.6, 1.8]], c); }
+  else { poly(x, [[-2.6, -1.9], [-2.2, -4.9, 0, -5.1], [2.2, -4.9, 2.6, -1.9]], c); line(x, -4.6, -1.7, 4.6, -1.9, 0.95, d); line(x, -2.4, -2.4, 2.4, -2.5, 0.5, F.trim || '#c9ac74'); }
+};
 // ---- painting one of them, facing right, feet at nought
 R.figure = function (x, a, P, F, tms) {
-  var L = a.look, H = L.h || 1, fem = L.fem, id = a.idn || 0, dn = a.down, g = function (h) { return dn ? sh(greyH(h), 1) : h; };
-  var skin = g(L.skin), skD = warm(skin), skL = sh(skin, 1.3), hair = g(L.hair), hrD = sh(hair, 0.55), hrL = sh(hair, 1.55), s0 = L.shirt, d0 = hx(s0), d1 = hx(L.skin);
+  var L = a.look, H = L.h || 1, fem = L.fem, id = a.idn || 0, dn = a.down, ag = R.ageOf(a),  g = function (h) { return dn ? sh(greyH(h), 1) : h; };
+  var skin = g(L.skin), skD = warm(skin), skL = sh(skin, 1.3), hair = g(grey(L.hair, ag)), hrD = sh(hair, 0.55), hrL = sh(hair, 1.55), s0 = L.shirt, d0 = hx(s0), d1 = hx(L.skin);
   if (abs(d0[0] - d1[0]) + abs(d0[1] - d1[1]) + abs(d0[2] - d1[2]) < 90) s0 = sh(s0, 0.45);
-  var top = g(s0), tpD = sh(top, 0.58), tpL = sh(top, 1.35), trim = g(F.tier > 1 ? '#f0d08a' : '#c9a66b'), hide = g(F.tier ? '#6d4a30' : '#7d5a3c'), hdD = sh(hide, 0.6), ink = '#241a2c', back = P.view === 2, front = P.view === 1;
-  var hipX = P.x || 0, hipY = P.hip, ls = P.lean, tl = fem ? 5.1 : 5.4, shX = hipX + sin(ls) * tl, shY = hipY - cos(ls) * tl, br = P.br * 0.12, wS = front || back ? (fem ? 1.95 : 2.35) : (fem ? 1.45 : 1.75);
-  var HX = shX + sin(ls * 0.7) * 3.4 + (P.look > 0 ? P.look * 0.4 : 0), HY = shY - 3.55 - br * 0.6 + (P.look > 0 ? P.look * 0.5 : 0), tilt = ls * 0.35 + P.tilt + P.look * 0.16, drag = P.sw || 0;
+  var top = g(worn(s0)), tpD = sh(top, 0.58), tpL = sh(top, 1.35), trim = g(F.trim || (F.tier > 1 ? '#c9ac74' : '#a98a5a')), hide = g(F.tier ? '#6d4a30' : '#7d5a3c'), hdD = sh(hide, 0.6), ink = '#241a2c', back = P.view === 2, front = P.view === 1;
+  var hipX = P.x || 0, hipY = P.hip < -5 ? P.hip - 1.1 : P.hip, kid = a.kid || 0, hs = lerp(0.85, 1.14, kid), ls = P.lean, tl = fem ? 5.3 : 5.7, shX = hipX + sin(ls) * tl, shY = hipY - cos(ls) * tl, br = P.br * 0.12, wS = front || back ? (fem ? 2.05 : 2.65) : (fem ? 1.5 : 1.95); if (kid) wS *= 1 - kid * 0.16; if (ag > 0.72) ls += (ag - 0.72) * 0.7;
+  var HX = shX + sin(ls * 0.7) * 3.4 + (P.look > 0 ? P.look * 0.4 : 0), HY = shY - 0.45 - 3.2 * hs - br * 0.6 + (P.look > 0 ? P.look * 0.5 : 0), tilt = ls * 0.35 + P.tilt + P.look * 0.16, drag = P.sw || 0;
   x.save(); x.scale(H, H);
   // --- behind everything: cape, hair down the back, pack
   var cape = F.cloak || F.down || F.wool && P.go, cc = g(F.down ? '#e9e6dc' : F.cloak ? '#8a5a33' : '#d8cdb8'), cd = sh(cc, 0.6);
@@ -127,7 +136,7 @@ R.figure = function (x, a, P, F, tms) {
     if (F.down) for (i = 0; i < 7; i++) oval(x, shX - 2.2 + fl * (i % 3) * 0.2 + (i % 2) * 1.6, shY + 1.4 + i * 0.9, 0.75, 0.4, sh(cc, i % 2 ? 0.8 : 1.2), 0.5);
   };
   var longHair = function () {
-    if (!(fem || L.style === 1)) return; var fl = drag * 1.25 + sin(tms / 420 + id * 2) * 0.3, ln = 6.4, bx = back ? 0 : -0.8;
+    if (!(fem || L.style === 1) || L.style === 4) return; var fl = drag * 1.25 + sin(tms / 420 + id * 2) * 0.3, ln = 5 * hs, bx = back ? 0 : -0.8;
     poly(x, [[HX - 3.4, HY - 1.6], [HX - 4 + fl * 0.3, HY + 2.6, HX - 3.5 + fl, HY + ln], [HX - 2 + fl + bx, HY + ln + 1.3, HX + (back ? 2.8 : 0.2) + fl * 0.8, HY + ln - 0.5], [HX + (back ? 3.9 : 1), HY + 2, HX + (back ? 3.4 : 1.6), HY - 1.6]], back ? hair : hrD);
     line(x, HX - 2.9, HY + 0.6, HX - 2.7 + fl * 0.8, HY + ln - 0.7, 0.7, hair); line(x, HX - 1.6, HY + 1.4, HX - 1.5 + fl * 0.9, HY + ln - 0.2, 0.55, hair); if (back) { line(x, HX + 0.6, HY + 1.5, HX + 0.4 + fl * 0.9, HY + ln, 0.35, hrD); line(x, HX + 2.2, HY + 1, HX + 1.8 + fl * 0.8, HY + ln - 0.8, 0.35, hrD); line(x, HX - 2.1, HY + 1, HX - 2.2 + fl * 0.8, HY + ln - 0.4, 0.35, hrD); line(x, HX - 0.8, HY - 1.6, HX - 0.8 + fl * 0.7, HY + ln - 1.6, 0.45, hrL); }
   };
@@ -136,7 +145,7 @@ R.figure = function (x, a, P, F, tms) {
   if (!back) pack();
   // --- legs
   var leg = function (f, far) {
-    var hx0 = hipX + (front || back ? (far ? 0.95 : -0.95) : (far ? 0.5 : -0.3)), hy0 = hipY + 0.2, fy = Math.min(-0.55, f[1] - 0.55), kn = P.kneel && !far ? [hipX + 0.7, -0.9] : knee(hx0, hy0, f[0], fy, P.sit ? 3 : 3.25, P.sit ? 1 : front || back ? 0.12 : 1);
+    var hx0 = hipX + (front || back ? (far ? 0.95 : -0.95) : (far ? 0.5 : -0.3)), hy0 = hipY + 0.2, fy = Math.min(-0.55, f[1] - 0.55), kn = P.kneel && !far ? [hipX + 0.7, -0.9] : knee(hx0, hy0, f[0], fy, P.sit ? 3 : 3.85, P.sit ? 1 : front || back ? 0.12 : 1);
     var bare = fem || F.tier < 1, c1 = bare ? (far ? skD : skin) : far ? hdD : hide, w = fem ? 1.6 : 1.95;
     limb(x, [[hx0, hy0], kn, [f[0], fy]], w, c1, sh(c1, 0.4)); if (bare) line(x, hx0 + 0.2, hy0 + 1, kn[0] + 0.3, kn[1], 0.4, far ? skin : skL);
     var ax = f[0], boot = F.sandals || F.tier > 0; if (F.cold && F.tier) limb(x, [[lerp(kn[0], ax, 0.45), lerp(kn[1], fy, 0.45)], [ax, fy]], w + 0.5, g('#b79a72'), hdD);
@@ -156,7 +165,7 @@ R.figure = function (x, a, P, F, tms) {
   };
   leg(P.far, 1); var hF = arm(P.hf, 1), armF = !front && !back && !P.go; leg(P.near, 0);
   // --- body
-  var hb = P.sit || P.kneel ? 1.2 : fem ? 3.1 : 2.1, wH = fem ? wS + 0.7 : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
+  var hb = P.sit || P.kneel ? 1.2 : fem ? 3.7 : 2.2, wH = fem ? wS + 0.7 : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
   poly(x, [[shX - wS, shY + 0.35], [shX, shY - 0.35, shX + wS, shY + 0.35], [shX + wS + (fem ? 0.15 : 0.35), shY + 2, hipX + (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [hipX + wH, hipY, hipX + wH + sway + 0.2, hem], [hipX, hem + 0.7, hipX - wH + sway - 0.2, hem], [hipX - wH, hipY, hipX - (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [shX - wS - (fem ? 0.15 : 0.35), shY + 2, shX - wS, shY + 0.35]], sh(top, 0.42));
   poly(x, [[shX - wS + 0.25, shY + 0.5], [shX, shY - 0.1, shX + wS - 0.25, shY + 0.5], [shX + wS, shY + 2, hipX + (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [hipX + wH - 0.25, hipY, hipX + wH + sway - 0.05, hem - 0.25], [hipX, hem + 0.4, hipX - wH + sway + 0.05, hem - 0.25], [hipX - wH + 0.25, hipY, hipX - (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [shX - wS, shY + 2, shX - wS + 0.25, shY + 0.5]], top);
   x.save(); x.beginPath(); x.moveTo(shX - wS + 0.2, shY + 0.4); x.lineTo(shX + wS - 0.2, shY + 0.4); x.lineTo(hipX + wH + sway, hem); x.lineTo(hipX - wH + sway, hem); x.clip();
@@ -164,7 +173,7 @@ R.figure = function (x, a, P, F, tms) {
   if (fem || F.tier < 1) for (var fo = 0; fo < 3; fo++) line(x, hipX - 0.9 + fo * 1.1, hipY - 0.6, hipX - 1.4 + fo * 1.5 + sway, hem + 0.4, 0.3, tpD);
   if (F.tier < 1) for (fo = 0; fo < 5; fo++) poly(x, [[hipX - wH + fo * 1.2 + sway, hem + 0.9], [hipX - wH + 0.5 + fo * 1.2 + sway, hem - 0.5], [hipX - wH + 1 + fo * 1.2 + sway, hem + 0.9]], sh(top, 0.42)); // a hem that was never finished
   if (F.tier > 0) line(x, hipX - wH + sway - 0.4, hem - 0.55, hipX + wH + sway + 0.4, hem - 0.55, 0.5, trim);
-  if (F.tier > 1) for (fo = 0; fo < 4; fo++) oval(x, hipX - wH + 0.8 + fo * 1.25 + sway, hem - 1.5, 0.32, 0.32, fo % 2 ? trim : g('#e8604a'));
+  if (F.tier > 1) for (fo = 0; fo < 4; fo++) oval(x, hipX - wH + 0.8 + fo * 1.25 + sway, hem - 1.5, 0.32, 0.32, fo % 2 ? trim : sh(trim, 0.6));
   x.restore();
   line(x, hipX - wS + 0.1, hipY - 1.5, hipX + wS - 0.1, hipY - 1.5, 0.95, F.tier ? hide : g('#b08a50')); if (!back) { oval(x, hipX + 0.7, hipY - 1.5, 0.45, 0.5, trim); if (F.tier) oval(x, hipX - wS + 0.5, hipY - 0.6, 0.85, 1, g('#8a5c38')); }
   if (F.wool && !back) { x.lineWidth = 1.1; for (fo = 0; fo < 5; fo++) oval(x, shX - wS + 0.3 + fo * wS * 0.42, shY + 0.35 + (fo % 2) * 0.25, 0.85, 0.75, g(fo % 2 ? '#f4eee0' : '#e0d6c2')); }
@@ -172,33 +181,34 @@ R.figure = function (x, a, P, F, tms) {
     limb(x, [[shX + 0.1, shY + 0.5], [HX * 0.6 + shX * 0.4, shY - 0.9]], fem ? 1.25 : 1.6, skD); if (!F.wool) poly(x, [[shX - 0.75, shY + 0.1], [shX + 1, shY + 0.1], [shX + 0.35, shY + (fem ? 1.25 : 1.8)]], skin);
     if (F.neck) for (fo = 0; fo < 4; fo++) oval(x, shX - 0.75 + fo * 0.55, shY + 0.75 + (fo === 1 || fo === 2 ? 0.45 : 0), 0.32, 0.32, g(fo % 2 ? '#8fe0d8' : '#fff4e0'));
     if (F.cloak || F.down) { line(x, shX - wS, shY + 0.5, shX + wS * 0.8, shY + 0.6, 0.95, cc); oval(x, shX + wS * 0.55, shY + 0.75, 0.5, 0.5, trim); }
-    if (F.cold && (F.tier > 0) && !F.wool) { line(x, shX - 1.4, shY - 0.35, shX + 1.4, shY - 0.35, 1.3, g(fem ? '#e8604a' : '#e0b040')); line(x, shX - 1.3, shY, shX - 2 + drag * 1.6, shY + 2.4 + sin(tms / 200) * 0.3, 0.9, g(fem ? '#c04838' : '#b88a28')); }
+    if (F.cold && (F.tier > 0) && !F.wool) { line(x, shX - 1.4, shY - 0.35, shX + 1.4, shY - 0.35, 1.3, g(F.band || (fem ? '#8c5a4a' : '#8a7a4a'))); line(x, shX - 1.3, shY, shX - 2 + drag * 1.6, shY + 2.4 + sin(tms / 200) * 0.3, 0.9, g(F.band ? sh(F.band, 0.7) : fem ? '#6f4438' : '#6d5f38')); }
   } else { if (cape) drawCape(); pack(); }
   // --- head
-  x.save(); x.translate(HX, HY); x.rotate(tilt); var bl = P.eyes && !((tms + id * 1711) % 3900 < 120 || (tms + id * 1711) % 9100 < 260 && (tms + id * 1711) % 9100 > 160), fx = front ? 0 : 1.05, em = a.em || {}, te = a.em && K.topEmotion ? K.topEmotion(a) : null, md = a.needs && a.em ? K.mood(a) : 0.3;
-  if (back) { oval(x, 0, 0, 3.3, 3.5, hrD); oval(x, 0.1, -0.5, 3.1, 3.1, hair); if (!fem) { line(x, -1.6, 2.9, 1.6, 2.9, 0.8, skD); } R.hairTop(x, L, hair, hrD, hrL, 1, drag, tms, id); x.restore(); longHair(); }
+  x.save(); x.translate(HX, HY); x.rotate(tilt); x.scale(hs, hs); var bl = P.eyes && !((tms + id * 1711) % 3900 < 120 || (tms + id * 1711) % 9100 < 260 && (tms + id * 1711) % 9100 > 160), fx = front ? 0 : 1.05, em = a.em || {}, te = a.em && K.topEmotion ? K.topEmotion(a) : null, md = a.needs && a.em ? K.mood(a) : 0.3;
+  if (back) { oval(x, 0, 0, 3.3, 3.5, hrD); oval(x, 0.1, -0.5, 3.1, 3.1, hair); if (!fem) { line(x, -1.6, 2.9, 1.6, 2.9, 0.8, skD); } R.hairTop(x, L, hair, hrD, hrL, 1, drag, tms, id); if (F.hat) hat(x, F); x.restore(); longHair(); }
   else {
     oval(x, 0, 0.1, 3.25, 3.35, sh(skin, 0.4)); oval(x, 0.05, 0.05, 3.05, 3.2, skin); poly(x, [[fx * 0.6 - 2.1, 1.4], [fx * 0.6, 4.6, fx * 0.6 + 2.1, 1.4]], skin); // jaw
     x.save(); x.beginPath(); x.ellipse(0, 0.1, 3.05, 3.3, 0, 0, 7); x.clip(); oval(x, -2.9, 1.2, 1.8, 3.2, skD); x.globalAlpha = 0.55; oval(x, fx + 1.3, -0.5, 1.2, 1.1, skL); x.globalAlpha = 1;
-    var age = F.day; if (!fem && id === 0 && L.style !== 2 && age > 2) { var bd = clamp((age - 2) / 10, 0.25, 1); x.globalAlpha = bd < 0.6 ? 0.55 : 1; poly(x, [[-2.6, 0.9], [-1.6, 1.8, fx - 0.9, 1.55], [fx + 0.4, 1.2, fx + 1.5, 1.6], [2.9, 1.3, 2.9, 0.9], [2.8, 4.6, 0.2, 4.6], [-2.8, 4, -2.6, 0.9]], hrD); x.globalAlpha = 1; }
+    var age = F.day, brd = !fem && !kid && (id === 0 && L.style !== 2 || a.vil || a.fit); if (brd && age > 2) { var bd = clamp((age - 2) / 10, 0.25, 1); x.globalAlpha = bd < 0.6 ? 0.55 : 1; poly(x, [[-2.6, 0.9], [-1.6, 1.8, fx - 0.9, 1.55], [fx + 0.4, 1.2, fx + 1.5, 1.6], [2.9, 1.3, 2.9, 0.9], [2.8, 4.6, 0.2, 4.6], [-2.8, 4, -2.6, 0.9]], hrD); x.globalAlpha = 1; }
     x.restore();
-    if (!fem && id === 0 && L.style !== 2 && age > 7) { poly(x, [[fx * 0.6 - 1.9, 2.2], [fx * 0.6 + 0.1, 5.2, fx * 0.6 + 2, 2.2]], hrD); line(x, fx * 0.6 - 0.8, 3, fx * 0.6 + 0.2, 3.7, 0.35, hair); }
+    if (brd && age > 7) { poly(x, [[fx * 0.6 - 1.9, 2.2], [fx * 0.6 + 0.1, 5.2, fx * 0.6 + 2, 2.2]], hrD); line(x, fx * 0.6 - 0.8, 3, fx * 0.6 + 0.2, 3.7, 0.35, hair); }
     if (!front) { oval(x, -1.35, 0.55, 0.7, 0.95, skD); oval(x, -1.25, 0.6, 0.38, 0.6, skin); } else if (!fem) { oval(x, -3.1, 0.6, 0.5, 0.8, skD); oval(x, 3.1, 0.6, 0.5, 0.8, skD); }
     // eyes
-    var iris = ['#5a3a20', '#2f6a4a', '#2f5f9a', '#7a5a24', '#4a4a6a'][Math.floor(K.hash2(hx(L.hair)[0] + id * 7, hx(L.shirt)[1]) * 5)], ey = 0.45 + (P.look > 0 ? P.look * 0.25 : P.look * 0.35), e1 = fx - 1.25, e2 = fx + 1.15, wide = te === 'wonder' || te === 'fear' ? 0.25 : 0, lkx = front ? sin(tms / 1700) * 0.12 : 0.14, brow = P.brow != null ? P.brow * 0.8 + 0.2 : te === 'anger' ? -1 : te === 'fear' || te === 'sad' ? 1 : 0.45;
+    var iris = ['#5a3a20', '#2f6a4a', '#2f5f9a', '#7a5a24', '#4a4a6a'][Math.floor(K.hash2(hx(L.hair)[0] + id * 7, hx(L.shirt)[1]) * 5)], ey = 0.45 + (P.look > 0 ? P.look * 0.25 : P.look * 0.35), e1 = fx - 1.25, e2 = fx + 1.15, wide = (te === 'wonder' || te === 'fear' ? 0.14 : 0) + kid * 0.2, lkx = front ? sin(tms / 1700) * 0.12 : 0.14, brow = P.brow != null ? P.brow * 0.8 + 0.2 : te === 'anger' ? -1 : te === 'fear' || te === 'sad' ? 0.9 : fem ? 0.1 : -0.15;
     [[e1, 1], [e2, front ? 1 : 0.86]].forEach(function (e, n) {
       if (!bl || dn) { line(x, e[0] - 0.55, ey + 0.2, e[0] + 0.55, ey + 0.2, 0.36, ink); if (fem) line(x, e[0] + 0.5, ey + 0.2, e[0] + 0.8, ey + 0.45, 0.24, ink); return; }
-      var hh = (P.tired ? 0.55 : 0.92) + wide + (fem ? 0.12 : 0); oval(x, e[0], ey, 0.78 * e[1], hh, '#fffaf2'); oval(x, e[0] + lkx, ey + 0.06, 0.56 * e[1], hh * 0.86, iris); oval(x, e[0] + lkx, ey + 0.1, 0.34 * e[1], hh * 0.6, ink); oval(x, e[0] + lkx - 0.2, ey - 0.32, 0.23, 0.26, '#ffffff');
-      line(x, e[0] - 0.72 * e[1], ey - hh * 0.8, e[0] + 0.72 * e[1], ey - hh * 0.8, fem ? 0.34 : 0.24, ink); if (fem) line(x, e[0] + (n ? 0.7 : -0.7), ey - hh * 0.85, e[0] + (n ? 1.05 : -1.05), ey - hh * 1.25, 0.26, ink);
-      var bi = brow * 0.34, by = ey - 1.72 - wide - (te === 'joy' || te === 'wonder' ? 0.15 : 0); line(x, e[0] - 0.62, by + (n ? -bi : bi * 0.6), e[0] + 0.62, by + (n ? bi * 0.6 : -bi), fem ? 0.28 : 0.44, hrD);
+      var hh = (P.tired || ag > 0.8 ? 0.45 : 0.62) + wide + (fem ? 0.06 : 0); oval(x, e[0], ey, 0.72 * e[1], hh, '#efe6d8'); oval(x, e[0] + lkx, ey, 0.46 * e[1], hh * 0.94, iris); oval(x, e[0] + lkx, ey + 0.02, 0.28 * e[1], hh * 0.62, ink);
+      line(x, e[0] - 0.72 * e[1], ey - hh * 0.8, e[0] + 0.72 * e[1], ey - hh * 0.8, fem ? 0.34 : 0.24, ink); 
+      var bi = brow * 0.34, by = ey - 1.36 - wide; line(x, e[0] - 0.62, by + (n ? -bi : bi * 0.6), e[0] + 0.62, by + (n ? bi * 0.6 : -bi), fem ? 0.34 : 0.56, hrD);
     });
-    line(x, fx + 0.25, 1.35, fx + 0.5, 1.6, 0.34, skD); x.globalAlpha = 0.42 + (em.love > 0.3 ? 0.3 : 0); oval(x, e1 - 0.45, 1.75, 0.75, 0.42, '#f0625c'); oval(x, front ? e2 + 0.45 : e2 - 0.2, 1.8, 0.55, 0.42, '#f0625c'); x.globalAlpha = 1;
-    var mx = fx * 0.75, my = 2.45, mo = P.mouth, lip = fem ? '#b8404a' : '#8a3a36'; if (dn) line(x, mx - 0.5, my, mx + 0.5, my, 0.3, lip);
+    line(x, fx + 0.25, 1.35, fx + 0.5, 1.6, 0.34, skD); line(x, fx + 0.42, 0.55, fx + 0.5, 1.4, 0.26, skD); if (ag > 0.5) { x.globalAlpha = clamp((ag - 0.5) * 2.4, 0, 0.9); line(x, e1 - 0.9, 1.35, e1 + 0.1, 1.5, 0.26, skD); line(x, e2 - 0.3, 1.45, e2 + 0.6, 1.3, 0.26, skD); line(x, fx - 1.2, 1.9, fx - 1.45, 2.8, 0.28, skD); line(x, fx - 1.1, -1.75, fx + 1.2, -1.8, 0.22, skD); x.globalAlpha = 1; }
+    var mx = fx * 0.75, my = 2.45, mo = P.mouth, lip = fem ? '#93504a' : '#7d463c'; if (dn) line(x, mx - 0.5, my, mx + 0.5, my, 0.3, lip);
     else if (mo === 2 || te === 'wonder' && !mo) { oval(x, mx, my, 0.62, 0.62, '#5a1c28'); oval(x, mx, my + 0.28, 0.4, 0.25, '#e8707a'); }
-    else { var sm = mo === 1 || te === 'joy' || te === 'love' || md > 0.1 ? 0.7 : md < -0.25 || te === 'sad' || te === 'fear' ? -0.55 : 0.3; x.lineWidth = 0.36; x.strokeStyle = lip; x.beginPath(); x.moveTo(mx - 0.85, my - sm * 0.35); x.quadraticCurveTo(mx, my + sm, mx + 0.85, my - sm * 0.35); x.stroke(); if (mo === 3) oval(x, mx + 1.1, my - 0.2, 0.5, 0.45, skin); }
+    else { var sm = te === 'joy' && md > 0.3 ? 0.42 : md < -0.15 || te === 'sad' || te === 'fear' || te === 'anger' ? -0.45 : 0.04; x.lineWidth = 0.36; x.strokeStyle = lip; x.beginPath(); x.moveTo(mx - 0.85, my - sm * 0.35); x.quadraticCurveTo(mx, my + sm, mx + 0.85, my - sm * 0.35); x.stroke(); if (mo === 3) oval(x, mx + 1.1, my - 0.2, 0.5, 0.45, skin); }
     if (F.paint && F.tier > 1) { line(x, e1 - 0.7, 1.95, e1 + 0.5, 1.8, 0.3, '#e8503a'); line(x, e1 - 0.6, 2.45, e1 + 0.4, 2.3, 0.3, '#f0c040'); }
     R.hairTop(x, L, hair, hrD, hrL, 0, drag, tms, id, front);
-    if (F.crown) for (var cr = 0; cr < 6; cr++) { var cxr = -2.9 + cr * 1.15, cyr = -1.9 - sin(cr / 5 * 3.14) * 0.9; oval(x, cxr, cyr + 0.35, 0.7, 0.45, '#4f8a3a'); oval(x, cxr, cyr, 0.62, 0.62, ['#ff7a98', '#ffd45c', '#ffffff'][cr % 3]); oval(x, cxr, cyr, 0.24, 0.24, '#e8902a'); }
+    if (F.hat) hat(x, F);
+    if (F.crown) for (var cr = 0; cr < 6; cr++) { var cxr = -2.9 + cr * 1.15, cyr = -1.9 - sin(cr / 5 * 3.14) * 0.9; oval(x, cxr, cyr + 0.35, 0.7, 0.45, '#4f8a3a'); oval(x, cxr, cyr, 0.62, 0.62, ['#8a9a5a', '#c9b070', '#6f8448'][cr % 3]); }
     x.restore();
   }
   // --- the near arm last, over everything
@@ -217,7 +227,7 @@ R.hairTop = function (x, L, c, d, l, back, drag, tms, id, front) {
     if (!back) { poly(x, [[-3.5, 1.8], [-4.1, -2.4, -1.6, -3.9], [1.2, -4.9, 3.1, -2.4], [3.7, -1.2, 3.35, 0.7], [2.9, -1.1, 1.5, -1.9], [0.2, -1.3, -1.3, -1.7], [-2.3, -0.6, -2.3, 2.6]], d); poly(x, [[-3.2, 1], [-3.7, -2.3, -1.5, -3.6], [1.1, -4.5, 2.8, -2.4], [2.2, -2.3, 1.3, -2.2], [0, -1.7, -1.4, -2], [-2.4, -1.3, -2.6, 1.4]], c); if (front) poly(x, [[3.4, 1.8], [3.9, -1.6, 2, -2.6], [2.4, 0, 2.6, 2.8]], c); }
     else { poly(x, [[-3.4, 2], [-4, -3.4, 0, -4.2], [4, -3.4, 3.4, 2]], c); }
     line(x, -1.9, -2.9, 0.6, -3.5, 0.45, l); line(x, -2.7, -1.6, -2.2, -2.5, 0.38, l);
-    if (!back) { for (i = 0; i < 5; i++) oval(x, 2.35 + cos(i * 1.257) * 0.75, -2.7 + sin(i * 1.257) * 0.75, 0.58, 0.58, '#ff8fb0'); oval(x, 2.35, -2.7, 0.45, 0.45, '#ffe07a'); }
+    if (s === 4) { oval(x, -3.5 + w * 0.4, -0.9, 1.55, 1.5, d); oval(x, -3.45 + w * 0.4, -1, 1.2, 1.15, c); }
   } else if (s === 2) { // shaved at the sides, tied up on top
     if (!back) poly(x, [[-3.2, 0.9], [-3.8, -2.4, -1.2, -3.6], [1.4, -4.2, 3, -1.9], [1.6, -2.5, -0.4, -2.1], [-2.3, -1.6, -2.3, 0.9]], d); poly(x, [[-2.9, -1.6], [-2.8, -3.7, 0, -4], [2.4, -3.9, 2.9, -2], [0.6, -3, -2.9, -1.6]], c);
     oval(x, -1.4 + w, -4.7, 1.5, 1.35, d); oval(x, -1.35 + w, -4.8, 1.2, 1.1, c); line(x, -2 + w, -5.2, -1 + w, -5.6, 0.38, l); line(x, -2, -3.8, -0.5, -4.1, 0.5, '#c9a66b'); line(x, -0.6, -3.3, 1.4, -3.3, 0.36, l);
@@ -248,10 +258,12 @@ R.lightOn = function (a) { // which side the light is on, and its colour: a fire
   if (best && sun < 0.75) return { lx: best.x < a.x ? -1 : 1, light: [255, 170, 80], la: 0.62 * (1 - bd / 6) * (1 - sun * 0.8) + 0.12, side: 1, sa: 0.3 };
   var h = K.hourOf(W.t); return sun > 0.12 ? { lx: h < 12.5 ? 1 : -1, light: h < 8 || h > 17 ? [255, 206, 140] : [255, 246, 220], la: 0.18 + 0.16 * sun, side: h < 8 || h > 17 ? 1 : 0 } : { lx: 1, light: [150, 180, 255], la: 0.3, side: 1, sa: 0.24 };
 };
+R.dropBuf = function (id) { delete buf[id]; };
+var P0 = function (a) { return a.act && a.act.k === 'move'; };
 R.drawPerson = function (c, a, wx, wy, tms) {
   var id = a.idn || 0, lk = a.act && a.act.k === 'lact' ? a.act.lk : null, D = R.FINE, b = buf[id]; if (!b) { b = buf[id] = document.createElement('canvas'); b.width = BW * D; b.height = BH * D; b.x = b.getContext('2d', { willReadFrequently: true }); }
   var x = b.x, lying = a.asleep || a.down || lk === 'stars', swim = lk === 'swim', P = R.pose(a, tms), F = R.outfit(a), flip = lk === 'dance' ? sin(tms / 900) < 0 : a.dir < 0, L = R.lightOn(a), gs = R._S || D;
-  var st = (a.act ? a.act.k + (lk || '') : '') + flip + lying, again = !R._still && b.st === st && tms - b.t < (R.lite ? 48 : 31) && tms >= b.t; if (again) P = b.P; else { b.st = st; b.t = tms; b.P = P;
+  var st = (a.act ? a.act.k + (lk || '') : '') + flip + lying, again = !R._still && b.st === st && tms - b.t < (a.vil ? (R.cam.z < 1.9 ? 170 : P0(a) ? 62 : 190) : R.lite ? 48 : 31) && tms >= b.t; if (again) P = b.P; else { b.st = st; b.t = tms; b.P = P;
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, b.width, b.height); x.setTransform(D * (flip ? -1 : 1), 0, 0, D, b.width / 2, (BH - 4) * D);
   if (lying) { x.translate(8.5, -1.7); x.rotate(-Math.PI / 2); }
   if (swim) { x.translate(0, 9.6 + sin(tms / 350) * 0.6); P.hn = [-3.4 + sin(tms / 300), 2]; P.hf = [3.6 + sin(tms / 300), 1.8]; }
@@ -267,8 +279,8 @@ R.drawPerson = function (c, a, wx, wy, tms) {
 // a face for the cards: close up, looking a little to the side
 R.portrait = function (a, cv) {
   var px = Math.max(cv.width, 104); if (cv.width !== px) { cv.width = px; cv.height = px; }
-  var c = cv.getContext('2d', { willReadFrequently: true }), now = Date.now() - R.t0, tmp = { look: Object.assign({}, a.look, { h: 1 }), idn: a.idn, walk: 0, act: a.act && a.act.k === 'eat' ? a.act : null, dir: 1, asleep: a.asleep, down: a.down, worn: a.worn, em: a.em, needs: a.needs, sick: a.sick, recipes: a.recipes, inv: a.inv, y: a.y, traits: a.traits, om: a.om };
-  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, px, px); var P = R.pose(tmp, now); P.view = 0; P.hip = -7.12; P.sw = sin(now / 1300) * 0.3; if (a.asleep) P.eyes = 0; var s = px / 11.6; c.setTransform(s, 0, 0, s, px * 0.47, px * 1.62); R.figure(c, tmp, P, R.outfit(a), now); c.setTransform(1, 0, 0, 1, 0, 0);
+  var c = cv.getContext('2d', { willReadFrequently: true }), now = Date.now() - R.t0, tmp = { look: Object.assign({}, a.look, { h: 1 }), idn: a.idn, walk: 0, act: a.act && a.act.k === 'eat' ? a.act : null, dir: 1, asleep: a.asleep, down: a.down, worn: a.worn, em: a.em, needs: a.needs, sick: a.sick, recipes: a.recipes, inv: a.inv, y: a.y, traits: a.traits, om: a.om, pid: a.pid, kid: a.kid, ageF: a.ageF, fit: a.fit };
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, px, px); var P = R.pose(tmp, now); P.view = 0; P.hip = -7.12; P.sw = sin(now / 1300) * 0.3; if (a.asleep) P.eyes = 0; var kd = a.kid || 0, s = px / (11.6 + kd * 2.4); c.setTransform(s, 0, 0, s, px * 0.47, px * (1.79 - kd * 0.2)); R.figure(c, tmp, P, R.outfit(a), now); c.setTransform(1, 0, 0, 1, 0, 0);
   R.finish(c, px, px, { lx: 1, la: 0.26, sa: 0.14 });
 };
 })();

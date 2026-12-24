@@ -68,7 +68,7 @@ M.start = function (W, away) {
   M.claim();
   R.follow = 0;
   R.chunks = {}; R.cache = {};
-  W.agents.forEach(function (a) { a.tempName = a.idn === 1 ? (W.steve ? 'Steve' : 'Eve') : 'Adam'; if (a.look.fem == null) { a.look.fem = a.idn === 1; if (a.look.fem) a.look.style = 1; else if (a.look.style === 1) a.look.style = 0; } });
+  W.agents.forEach(function (a) { if (!W.folk || !W.folk.elders) a.tempName = a.idn === 1 ? (W.steve ? 'Steve' : 'Eve') : 'Adam'; if (a.look.fem == null) { a.look.fem = a.idn === 1; if (a.look.fem) a.look.style = 1; else if (a.look.style === 1) a.look.style = 0; } });
   K.UI.init(W);
   M.setSpeed(M.speed || 1);
   if (away) M.awayReport(away);
@@ -194,7 +194,8 @@ M.frame = function (ts) {
     var wx = W.weather.k === 'clear' ? '' : ' · ' + W.weather.k;
     var narrow = window.innerWidth < 520, wy = W.agents[R.follow || 0].y, tmp = Math.round(K.tempAt(W, wy)), sea = K.cap(K.SEASONS[K.seasonAt(W, wy)]);
     $('tinfo').textContent = narrow ? K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + tmp + '°' : sea + ' · ' + K.fmtTime(W.t) + wx + ' · ' + tmp + '°';
-    $('day').textContent = narrow ? { Spring: '🌸', Summer: '☀️', Autumn: '🍂', Winter: '❄️' }[sea] + ' Day ' + K.dayOf(W.t) : 'Day ' + K.dayOf(W.t);
+    $('day').textContent = narrow ? { Spring: '🌱', Summer: '☀️', Autumn: '🍂', Winter: '❄️' }[sea] + ' Day ' + K.dayOf(W.t) : 'Day ' + K.dayOf(W.t);
+    var pp = W.folk ? K.Folk.total(W) : 2; if (pp > 2) { if (narrow) $('tinfo').textContent = K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + (pp > 9999 ? Math.round(pp / 1000) + 'k' : pp) + ' alive'; else $('day').textContent += ' · ' + pp.toLocaleString('en') + ' people'; }
     K.Show.watch(W); K.UI.renderCards(); K.Show.glow(W);
     if (K.UI.open != null) K.UI.renderSheet();
   }
@@ -207,7 +208,7 @@ M.frame = function (ts) {
   if (M.lastDay && dnow !== M.lastDay) {
     var y0 = (M.lastDay - 1) * K.DAY, big = W.log.filter(function (e) { return e.t >= y0 && (e.kind === 'discovery' || e.kind === 'make' || e.kind === 'love' || e.kind === 'name' || e.kind === 'word'); });
     M.lastDay = dnow;
-    if (M.speed <= 10) K.UI.toast('Day ' + dnow + ' begins.' + (big.length ? ' Yesterday: ' + big.length + ' big moment' + (big.length > 1 ? 's' : '') + '. Tap Motes, top left, for the story.' : ''), 'sky');
+    if (0) K.UI.toast('Day ' + dnow + ' begins.' + (big.length ? ' Yesterday: ' + big.length + ' big moment' + (big.length > 1 ? 's' : '') + '. Tap Motes, top left, for the story.' : ''), 'sky');
   }
 };
 
@@ -331,6 +332,7 @@ M.input = function () {
   document.querySelectorAll('#speed button').forEach(function (b) { b.onclick = function () { M.setSpeed(+b.dataset.s); }; });
   $('bannerX').onclick = function () { K.UI.mode = null; $('banner').hidden = true; };
   $('skyBtn').onclick = function () { $('skyBtn').classList.remove('glow'); K.Sky.open(); };
+  $('clock').onclick = function () { K.FolkView.open(); };
   $('worldBtn').onclick = function () { K.Atlas.open(); };
   $('findBtn').onclick = function () {
     var W = K.W, best = 0, bd = 1e9;
@@ -398,6 +400,7 @@ M.tap = function (sx, sy) {
   // people first, generous hit area
   var best = M.personAt(sx, sy);
   if (best) { K.UI.openSheet(best.idn); M.snap(best.idn); return; }
+  var fv = K.FolkView, fp = fv.at(sx, sy), hv = !fp && fv.houseAt(sx, sy); if (fp) { fv.sel = fp.id; fv.person(fp.id); return; } if (hv) { fv.village(hv.id); return; } fv.sel = 0;
   if (K.inb(W, tx, ty)) K.UI.peek(W, tx, ty, sx, sy);
 };
 
@@ -405,7 +408,7 @@ M.tap = function (sx, sy) {
 K.onLog = function (e) {
   if (!M.catching) K.Show.log(e);
   if (!K.UI.toast || M.catching) return;
-  var show = { discovery: 1, love: 1, sky: 1, name: 1, word: 1, danger: 1, make: 1, hope: 1, wonder: 1 };
+  var show = { discovery: 1, name: 1, danger: 1, wonder: 1, hope: 1 };
   if (show[e.kind]) K.UI.toast(e.text, e.kind === 'make' ? 'discovery' : e.kind, e.who);
 };
 R.autoCam = true;
@@ -486,7 +489,7 @@ K.Talk.ask = async function (W, a, text) {
   var knows = Object.keys(a.known.items).slice(0, 60);
   var emos = K.EMOS.filter(function (e) { return a.em[e] > 0.12; });
   var prompt = [
-    'You are voicing a small person in a life simulation called Motes. Two people live alone on a tiny island. They were born with no language; they made up their own words. They do not know English.',
+    'You are voicing a small person in a life simulation called Motes. ' + (W.folk && K.Folk.total(W) > 2 ? 'They and ' + (K.Folk.total(W) - 2) + ' others, all family or descended from it, live in a world with nobody else in it.' : 'Two people live alone on a tiny island.') + ' They were born with no language; they made up their own words. Life there is hard at times and they are plain-spoken about it. They do not know English.',
     'A voice from the sky (the player) just spoke to this person in English. They cannot understand the words, but they can sense tone and feeling, and they react from their own state, memories and personality.',
     '',
     'PERSON: ' + K.nameOf(W, a) + '. Traits: ' + U.TRAIT(a.traits).join(', ') + '. Loves ' + a.hobby + '. Afraid of ' + a.fear + '.',

@@ -289,6 +289,7 @@ U.talkBox = function (a) {
 U.menu = function () {
   U.overlay('Motes', '<div class="menuList">' +
     '<button data-m="sky">✦ The sky\'s powers<small>Gifts, helping hands, springs, northern lights</small></button>' +
+    '<button data-m="fam">🌾 The families<small>Who was born to whom, the peoples, and their history</small></button>' +
     '<button data-m="world">🌍 The world<small>Turn the globe. Go anywhere they have been</small></button>' +
     '<button data-m="photo">📷 Take a picture<small>Save this moment</small></button>' +
     '<button data-m="album">🖼 Photo album<small>Big moments, kept by themselves</small></button>' +
@@ -386,6 +387,7 @@ U.m_photo = function () {
     if ($('shareP')) $('shareP').onclick = function () { navigator.share({ files: [file], title: 'Motes' }).catch(function () { }); };
   });
 };
+U.m_fam = function () { K.FolkView.open(); };
 U.m_story = function () {
   var W = K.W;
   var big = U.storyAll !== true, list = big ? W.miles || [] : W.log, day = -1;
@@ -425,10 +427,11 @@ U.m_island = function () {
   U.overlay('Their life', h);
 };
 U.m_how = function () {
-  U.overlay('How to play', '<p>This is not a game you win. Two people live here, and they think for themselves. Each one has needs, moods, memories, dreams, plans and a personality. They learn by trying things, by watching each other, and by talking. They start with no words, so they make up words and slowly come to share them.</p>' +
+  U.overlay('How to play', '<p>This is not a game you win. It starts with two people, alone, who think for themselves. Each one has needs, moods, memories, dreams, plans and a personality. They learn by trying things, by watching each other, and by talking. They start with no words, so they make up words and slowly come to share them.</p>' +
     '<h3>Watching</h3><p>Drag to move around. Pinch or double-tap to zoom. Tap a person, or their card at the bottom, to go to them and open their mind. Tap a <b>name</b> anywhere in the writing and you go straight to that person. Press and hold a person to give them a pat. Press and hold the <b>ground</b> until the ring fills to guide whoever you tapped last (let go early to cancel): they walk over there, then carry on with their own life. Tap anything else to see what it is. ⌖ finds them again. Tap a message at the top to go to whoever it is about. A bar over someone shows how far along their work is: gold for building, green for everything else. Big moments are kept in the <b>Photo album</b>, in the menu.</p><p><b>If you are not sure what to do:</b> set it to 10×, open someone\'s <b>Mind</b>, and see what they are dreaming of. Then give them a gift that might help.</p>' +
     '<h3>The world</h3><p>The island is one small place on a whole round world. Tap 🌍, or keep pinching out, to see it from far away: drag to turn it, pinch to come closer, and tap anywhere they have been to go down there. Haze and cloud lie over what nobody has seen. They have to work out how to cross the water themselves, and that can take them a few seasons. After that, where they go is up to them. Every land has something that is found nowhere near home, like silk, coffee or wool, and each one changes life in the hut. Some of it runs out, and then they go back for more. Some lands are dangerous. A fire, a roof, a spear and each other all help, and they remember which places bit them. Tap a land under the globe to see what it is known for.</p><h3>Their minds</h3><p>At the top of <b>Mind</b> you can read what they just did, what they are doing now and what comes next. Under that, <b>Mind</b> shows what they want right now and the plan they have made, and what else they were weighing up. <b>Thoughts</b> is their inner voice. <b>Memory</b> is what they will keep. <b>Knows</b> is everything they can make. <b>Words</b> is their language. <b>Bond</b> is how they feel about each other. <b>Brain</b> is a picture of the whole mind at work.</p><p>Each of them usually has a dream: one far-off thing they work toward for days. You can see it under <b>Mind</b>. Whispering the right things to them can help.</p>' +
     '<h3>The two of them</h3><p>They think ahead: they pack before a journey, fill the store before winter, and stay off the cold sea without a cloak. They start as strangers. How close they become is up to them, and <b>Bond</b> shows how far they have come. In the first days of each season they may light a big fire and hold a feast, and give it a name of their own. Where they walk most, the grass wears into paths.</p>' +
+    '<h3>The families</h3><p>In time the two of them have children, and the children grow up, one year for every day. Some stay and some leave, on foot or by boat, and start places of their own. Left apart for long enough they build differently, dress differently and speak differently, until they are strangers to each other. The first two live far longer than anybody born after them, but not for ever. Tap anybody to see whose child they are, tap a house to see the village, and open <b>The families</b> in the menu, or tap the day at the top.</p>' +
     '<h3>The sky</h3><p>You are the sky. Tap ✦. <b>Gifts</b> are piles of food, building things, finished tools, even a fruit tree or a rabbit: tap the ground or a person to choose where they land. They run to see, and a gift often gives them an idea. <b>Helping hands</b> finishes what they are making. <b>Call together</b> brings them to each other. <b>Mend</b> heals, and a <b>lullaby</b> soothes. <b>Look after the house</b> mends the roof, lights the fire and fills the store. <b>Show them how</b> gives one of them a whole invention. A <b>following wind</b> halves the next crossings, and a <b>soft winter</b> holds back the frost. You can make a place <b>grow</b>, open a <b>spring</b>, change the weather, or show them a rainbow, a falling star or the <b>northern lights</b>. Each power needs time to come back. The top of that page suggests what might help right now, and ✦ glows when one of them is in trouble. If they come to believe in you, they may start to leave you gifts too.' + ' You can also speak to them: tap a person, then Speak.' + '</p>' +
     '<h3>Time</h3><p>A day lasts six minutes at 1×. Use 10× or 30× to let seasons pass. At night, while they sleep and you are not touching anything, time goes by quickly. Tap anywhere to slow it down. The first time something big happens while time is fast, it slows for a few seconds so you can see it. Their world only moves while the game is open. Close it and time stops until you come back.</p>');
 };
@@ -455,7 +458,7 @@ U.toast = function (text, kind, who) {
   el.textContent = text;
   el.onclick = function () { if (who != null && who >= 0 && K.W.agents[who]) K.Main.snap(who); el.remove(); };
   $('toasts').appendChild(el);
-  var maxT = (U.open != null && window.innerWidth < 900) ? 1 : 2;
+  var maxT = 1;
   while ($('toasts').children.length > maxT) $('toasts').removeChild($('toasts').firstChild);
   setTimeout(function () { el.style.transition = 'opacity .5s'; el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 600); }, 4500);
 };

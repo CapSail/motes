@@ -175,6 +175,7 @@ K.genChunk = function (W, c) {
       else if (t === T.JUNGLE) k = r < 0.27 ? 'tree_jungle' : r < 0.33 ? 'banana' : r < 0.4 ? 'bamboo' : r < 0.45 ? 'vines' : r < 0.49 ? 'orchid' : r < 0.5 ? 'glowcap' : r < 0.52 ? 'mushroom_spot' : r < 0.53 ? 'beehive' : null;
       else if (t === T.PLAIN) k = r < 0.24 ? 'tallgrass' : r < 0.3 ? 'grain' : r < 0.33 ? 'tree_thorn' : r < 0.345 ? 'melon' : r < 0.365 ? 'stones' : r < 0.375 ? 'old_bones' : r < 0.385 ? 'herb_yarrow' : null;
       else if (t === T.ASH) k = r < 0.05 ? 'obsidian' : r < 0.09 ? 'firestone' : r < 0.13 ? 'rock_big' : r < 0.16 ? 'stones' : r < 0.175 ? 'crystal' : null;
+      if (k && K.THIN[k] && K.rand() < K.THIN[k]) k = null;
       if (k) { K.setObj(W, x, y, k); if (W.obj[i].age != null && k !== 'stones') W.obj[i].age = K.rf(0, 3); }
     }
     W.lms.forEach(function (m) { if (m.x >= x0 && m.x < x0 + K.CH && m.y >= y0 && m.y < y0 + K.CH) W.obj[m.y * W.w + m.x] = { k: m.k, n: 1, f: 0, age: 0 }; });

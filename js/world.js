@@ -172,6 +172,13 @@ K.setObj = function (W, x, y, k, extra) {
   return o;
 };
 
+// how much of what could grow is left out, so there is room to see the ground and walk on it
+K.THIN = { tallgrass: 0.62, flowers: 0.72, shells: 0.5, driftwood: 0.6, seaweed: 0.7, stones: 0.35, vines: 0.35, reeds: 0.35, mushroom: 0.3, mushroom_spot: 0.3, tree_oak: 0.24, tree_pine: 0.24, tree_cherry: 0.5, tree_jungle: 0.25, bamboo: 0.35, banana: 0.25, orchid: 0.5, bush_red: 0.15, bush_blue: 0.15, bush_gold: 0.15, rock_big: 0.3, grain: 0.2, herb_yarrow: 0.2 };
+K.alone = function (W, x, y, k, n) { for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) { var o = K.objAt(W, x + dx, y + dy); if (o && o.k === k && --n < 0) return false; } return true; };
+K.thin = function (W, fresh) { // nothing anybody planted is touched, and there is always enough left to live on
+  var left = {}, i, o; for (i = 0; i < W.obj.length; i++) if (W.obj[i]) left[W.obj[i].k] = (left[W.obj[i].k] || 0) + 1;
+  for (i = 0; i < W.obj.length; i++) { o = W.obj[i]; if (!o || !K.THIN[o.k] || o.planted || o.by != null || left[o.k] < 14 || K.hash2(i % W.w * 3 + 1, ((i / W.w) | 0) * 5 + 2) > K.THIN[o.k]) continue; left[o.k]--; W.obj[i] = null; } W.thinned = 1;
+};
 K.genObjects = function (W) {
   var T = K.T, w = W.w, h = W.h, x, y, i, r;
   var berryKinds = ['bush_red', 'bush_blue', 'bush_gold'];
@@ -212,6 +219,7 @@ K.genObjects = function (W) {
     }
   }
   var self = this;
+  K.thin(W, 1);
   function ensure(k, terr, count, filter) {
     var have = 0; for (i = 0; i < w * h; i++) if (W.obj[i] && W.obj[i].k === k) have++;
     for (var tries = 0; have < count && tries < 3000; tries++) {
@@ -529,8 +537,8 @@ K.growTick = function (W) {
     var gs = K.anySpot(W, 22), x = gs.x, y = gs.y, j = y * W.w + x, tt = W.ter[j];
     if (W.obj[j] || K.structAt(W, x, y)) continue;
     if (tt === K.T.FOREST && wet && K.chance(0.5)) K.setObj(W, x, y, K.chance(0.7) ? 'mushroom' : 'mushroom_spot');
-    else if (tt === K.T.GRASS && !winter && K.chance(0.2)) K.setObj(W, x, y, 'tallgrass');
-    else if (tt === K.T.SAND && K.chance(0.15)) K.setObj(W, x, y, K.chance(0.5) ? 'shells' : 'driftwood');
+    else if (tt === K.T.GRASS && !winter && K.chance(0.2) && K.alone(W, x, y, 'tallgrass', 3)) K.setObj(W, x, y, 'tallgrass');
+    else if (tt === K.T.SAND && K.chance(0.1) && K.alone(W, x, y, 'shells', 1) && K.alone(W, x, y, 'driftwood', 1)) K.setObj(W, x, y, K.chance(0.5) ? 'shells' : 'driftwood');
     else if (tt === K.T.ROCK && K.chance(0.1)) K.setObj(W, x, y, 'stones');
   }
   // dropped seeds take
@@ -583,6 +591,9 @@ K.tidyTick = function (W) {
     f.outT = f.outT || (W.t - (f.t || 0) > 2 * K.DAY ? f.t || 1 : W.t);
     if ((f !== newest || W.agents.every(function (a) { return K.dist(a.x, a.y, f.x, f.y) > 50; })) && W.t - f.outT > K.DAY) W.structs.splice(W.structs.indexOf(f), 1);
   });
+  // a second kiln or a third drying rack nobody needs is taken apart
+  var most = { kiln: 1, rack: 1, bench: 1, quern: 1, snare: 2, bed: 2, shelter: 1 }, cnt = {};
+  for (var z = W.structs.length - 1; z >= 0; z--) { var st = W.structs[z], mx = most[st.type]; if (!mx) continue; var ck = st.type + K.landAt(W, st.x, st.y); cnt[ck] = (cnt[ck] || 0) + 1; if (cnt[ck] <= mx || W.t - (st.t || 0) < K.DAY || st.fuel > 0 || (st.inv || st.items || []).length || W.agents.some(function (a) { return a.sleepAt === st.id || a.act && a.act.sid === st.id || K.dist(a.x, a.y, st.x, st.y) < 1.5; })) continue; W.structs.splice(z, 1); }
   var decor = W.structs.filter(function (q) { return q.type === 'decor'; });
   decor.slice(0, Math.max(0, decor.length - 8)).forEach(function (d) { W.structs.splice(W.structs.indexOf(d), 1); });
 };

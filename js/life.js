@@ -34,7 +34,7 @@ K.DREAMS = [
   { rid: 'tent', d: 'a home that comes along', t: 5, need: 'horizon' }, { rid: 'cloth', d: 'grass that turns into something to wear', t: 6 }, { rid: 'quilt', d: 'a night that is warm right through', t: 7 }, { rid: 'cart', d: 'making the ground carry the weight', t: 7 },
   { rid: 'book', d: 'never forgetting any of it', t: 7 }, { rid: 'kite', d: 'holding the wind on a string', t: 7 }, { rid: 'spyglass', d: 'seeing the far shore up close', t: 8 }, { rid: 'needle', d: 'always knowing the way', t: 8, need: 'sky_iron' }, { rid: 'sky_boat', d: 'leaving the ground', t: 9, need: 'horizon' },
   { rid: 'glass', d: 'water that stays still forever', t: 5 }, { rid: 'lantern', d: 'a light to carry into the dark', t: 6 }, { rid: 'mirror', d: 'seeing what the other one sees', t: 7 },
-  { rid: 'crown', d: 'flowers that stay in your hair', t: 2 }, { rid: 'poultice', d: 'something that stops the hurting', t: 3 }, { rid: 'painted_stone', d: 'keeping a colour forever', t: 3 }, { rid: 'torch', d: 'fire that can walk', t: 3 }
+  { rid: 'crown', d: 'something on your head that says who you are', t: 2 }, { rid: 'poultice', d: 'something that stops the hurting', t: 3 }, { rid: 'painted_stone', d: 'keeping a colour forever', t: 3 }, { rid: 'torch', d: 'fire that can walk', t: 3 }
 ];
 K.dreamDef = function (rid) { return K.DREAMS.find(function (d) { return d.rid === rid; }); };
 K.STATION_RID = { fire: 'campfire', kiln: 'kiln', rack: 'rack', quern: 'quern' };

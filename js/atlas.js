@@ -21,7 +21,7 @@ AT.map = function () { // which bit of the world each pixel of the disc looks at
 };
 AT.project = function (x, y) { var D = AT.D, r = D / 2 - 5, lon = (x / K.GW) * 6.28319 - AT.spin, lat = (y / K.GH - 0.5) * Math.PI, X = Math.cos(lat) * Math.sin(lon), Y = Math.sin(lat), Z = Math.cos(lat) * Math.cos(lon), st = Math.sin(AT.tilt), ct = Math.cos(AT.tilt); var f = AT.flat(), dl = ((lon % 6.28319) + 9.42478) % 6.28319 - 3.14159; return { x: D / 2 + (X * (1 - f) + dl * f) * r, y: D / 2 + ((Y * ct + Z * st) * (1 - f) + (lat + AT.tilt) * f) * r, z: -Y * st + Z * ct }; };
 AT.face = function (x, y) { AT.spin = x / K.GW * 6.28319; AT.tilt = K.clamp(-(y / K.GH - 0.5) * Math.PI, -1.54, 1.54); AT.vs = AT.vt = 0; AT.goal = null; };
-K.tint = function (W, a, soft) { return !a.idn ? (soft ? '#ffe9a0' : '#ffd25c') : W.steve ? (soft ? '#c6e8ff' : '#6fc3ff') : (soft ? '#ffc0d2' : '#ff8fb0'); };
+K.tint = function (W, a, soft) { return !a.idn ? (soft ? '#ffe9a0' : '#ffd25c') : W.steve ? (soft ? '#c6e8ff' : '#6fc3ff') : (soft ? '#c4e2d6' : '#7fc0ab'); };
 AT.kinds = function (W, id) { var L = W.lands[id], n = 0, s = 0, a = W.agents[0].seen, b = W.agents[1].seen; for (var y = L.y0; y <= L.y1; y += 2) for (var x = L.x0; x <= L.x1; x += 2) { var i = y * W.w + x; if (W.land[i] === id && W.ter[i] > 1) { n++; if (a[i] || b[i]) s++; } } return n ? s / n : 0; };
 
 // ---- the shader globe
@@ -224,6 +224,7 @@ AT.wire = function (cv) {
 };
 AT.tap = function (sx, sy) {
   var h = (AT.hits || []).filter(function (q) { return Math.abs(q.x - sx) < Math.max(22, q.w) && Math.abs(q.y - sy) < 18; }).sort(function (p, q) { return Math.hypot(p.x - sx, p.y - sy) - Math.hypot(q.x - sx, q.y - sy); })[0];
+  if (h && h.v != null) { K.FolkView.village(h.v); return; }
   if (h) { AT.dive(K.W.agents[h.i], h.i); return; }
   var p = AT.pick(sx, sy); if (!p) return; if (AT.mask[p.y * K.GW + p.x]) AT.dive(p); else AT.say('Only haze. Nobody has been there yet.');
 };
@@ -260,6 +261,7 @@ AT.frame = function () {
   var used = [], label = function (txt, x, y, col, size) { c.font = '700 ' + size + 'px "Pixelify Sans", monospace'; var hw = c.measureText(txt).width / 2; if (used.some(function (q) { return Math.abs(q[0] - x) < q[2] + hw + 3 && Math.abs(q[1] - y) < 15; })) return 0; used.push([x, y, hw]); c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(4,10,24,.8)'; c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y); return hw; };
   var A = W.agents, close = Math.abs(R.wx(A[0].x) - R.wx(A[1].x)) + Math.abs(A[0].y - A[1].y) < 40 / u * K.GH / 60;
   A.forEach(function (a) { mark(a.x + 0.5, a.y + 0.4, function (x, y) { var pu = 5 + Math.sin(now / 300 + a.idn) * 0.8, X = x + (close ? a.idn * 14 - 7 : 0); c.fillStyle = 'rgba(4,10,24,.85)'; c.beginPath(); c.arc(X, y, pu + 2, 0, 7); c.fill(); c.fillStyle = K.tint(W, a); c.beginPath(); c.arc(X, y, pu, 0, 7); c.fill(); var hw = label(K.nameOf(W, a), X + (close ? (a.idn ? 22 : -26) : 0), y - 17, K.tint(W, a, 1), 14); AT.hits.push({ i: a.idn, x: X, y: y - 8, w: hw || 16 }); }); });
+  if (K.FolkView) K.FolkView.globe(W, mark, c, label, u);
   mark(W.spawn.x, W.spawn.y, function (x, y) { label('home', x, y + 20, '#ffe9c0', 13); });
   for (var id in W.been) if (W.been[id].n && W.lands[id]) { var L = W.lands[id]; mark(L.x, L.y, function (x, y) { label(W.been[id].n, x, y + 27, '#ffffff', 13); }); }
 };

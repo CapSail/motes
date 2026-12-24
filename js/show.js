@@ -3,8 +3,8 @@
 // a photo album that keeps itself, and time that slows when something big happens.
 (function () {
 var $ = function (id) { return document.getElementById(id); };
-var S = K.Show = { bars: true, slow: true, tracks: [], hushT: 0, lastHush: -1e9 };
-try { S.bars = localStorage.getItem('kith.bars') !== '0'; S.slow = localStorage.getItem('kith.slow') !== '0'; } catch (e) { }
+var S = K.Show = { bars: false, slow: true, tracks: [], hushT: 0, lastHush: -1e9 };
+try { S.bars = localStorage.getItem('kith.bars') === '1'; S.slow = localStorage.getItem('kith.slow') !== '0'; } catch (e) { }
 S.toggle = function (k) { S[k] = !S[k]; try { localStorage.setItem('kith.' + k, S[k] ? '1' : '0'); } catch (e) { } };
 
 // ---- how far along they are with what their hands are doing
@@ -106,16 +106,15 @@ S.over = function (W, c, tms, view) {
       if (wx) { q = (tms / 1500) % 1; c.strokeStyle = 'rgba(255,255,255,' + 0.55 * (1 - q) + ')'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(wx.x, wx.y, 1 + q * 5, 0.5 + q * 2.2, 0, 0, 7); c.stroke(); R.p(c, Math.round(wx.x), Math.round(wx.y - 1 + Math.sin(tms / 300)), 1, 1, '#e04a4a'); }
     }
   });
-  // the lights of a feast, and petals for a promise
+  // sparks over a feast fire
   W.agents.forEach(function (a) {
-    var lk = a.act && a.act.lk, fst = W.feastD === K.dayOf(W.t) && lk === 'dance'; if (a.idn && W.agents[0].act && W.agents[0].act.lk === lk) return; if (lk !== 'feast' && lk !== 'vow' && !fst) return;
-    var bx = R.wx(a.x) * TS + 8, by = a.y * TS + 8, i, q; if (lk === 'vow') { for (i = 0; i < 16; i++) { q = (tms / 4200 + K.hash2(i, 51)) % 1; c.globalAlpha = Math.sin(q * 3.14); c.fillStyle = i % 3 ? '#ffc2d4' : '#fff4f0'; c.fillRect(Math.round(bx + (K.hash2(i, 52) - 0.5) * 62 + Math.sin(tms / 600 + i) * 4), Math.round(by - 34 + q * 50), 2, 1); } c.globalAlpha = 1; return; }
-    for (i = 0; i < 14; i++) { var an = i / 14 * 6.283, lx = bx + Math.cos(an) * 34, ly = by + Math.sin(an) * 17 - 6; c.fillStyle = ['#ffd25c', '#ff8f6a', '#8fe0c0', '#ffb0cc'][i % 4]; c.globalAlpha = 0.65 + Math.sin(tms / 260 + i * 1.7) * 0.35; c.fillRect(Math.round(lx), Math.round(ly + Math.sin(tms / 500 + i) * 1.5), 2, 2); }
+    var lk = a.act && a.act.lk, fst = W.feastD === K.dayOf(W.t) && lk === 'dance'; if (a.idn && W.agents[0].act && W.agents[0].act.lk === lk) return; if (lk !== 'feast' && !fst) return;
+    var bx = R.wx(a.x) * TS + 8, by = a.y * TS + 8, i, q;
     for (i = 0; i < 9; i++) { q = (tms / 2100 + K.hash2(i, 61)) % 1; c.globalAlpha = 1 - q; c.fillStyle = '#ffb45c'; c.fillRect(Math.round(bx + (K.hash2(i, 62) - 0.5) * 36), Math.round(by - q * 40), 1, 1); } c.globalAlpha = 1;
   });
   // butterflies keep to the flowers on fine days
   if (K.sunOf(W.t) > 0.5 && W.weather.k === 'clear' && K.seasonAt(W, R.cam.y) < 2 && R.cam.z > 1.6) {
-    var n = 0; for (var y = Math.max(0, view.y0); y <= view.y1 && n < 7; y++) for (var x2 = view.x0; x2 <= view.x1 && n < 7; x2++) {
+    var n = 0; for (var y = Math.max(0, view.y0); y <= view.y1 && n < 2; y++) for (var x2 = view.x0; x2 <= view.x1 && n < 2; x2++) {
       var ob = W.obj[y * W.w + ((x2 % W.w) + W.w) % W.w]; if (!ob || ob.k !== 'flowers') continue; var h = K.hash2(((x2 % W.w) + W.w) % W.w, y + 40); if (h > 0.3) continue; n++;
       var bx = x2 * TS + 8 + Math.sin(tms / 900 + h * 40) * 11 + Math.sin(tms / 370 + h * 9) * 3, by = y * TS + 2 + Math.cos(tms / 700 + h * 70) * 7;
       c.fillStyle = ['#ffb84d', '#f4f4ff', '#8fb8ff'][Math.floor(h * 10) % 3]; var fw = 0.35 + Math.abs(Math.sin(tms / 75 + h * 50)) * 1.25; [-1, 1].forEach(function (e) { c.beginPath(); c.ellipse(bx + e * fw * 0.75, by - 0.5, fw * 0.8, 1.25, e * 0.5, 0, 7); c.ellipse(bx + e * fw * 0.55, by + 0.9, fw * 0.55, 0.8, -e * 0.4, 0, 7); c.fill(); }); c.fillStyle = '#2a2a30'; c.fillRect(bx - 0.2, by - 1.1, 0.4, 2.4);
@@ -166,7 +165,7 @@ S.first = function (W, k, what) {
 };
 S.big = function (k, W, what) {
   var M = K.Main, now = performance.now();
-  if (!/^(build|name|gift|offer|voyage|words)$/.test(k) || !S.first(W, k, what)) return;
+  if (!/^(build|name|gift|offer|voyage|words|birth|people)$/.test(k) || !S.first(W, k, what)) return;
   if (!S.slow || M.speed <= 1 || now - S.lastHush < 45000 || !$('overlay').hidden) return;
   S.lastHush = now; S.hushT = now + 5000;
 };

@@ -84,8 +84,8 @@ R.windOf = function (W) { return W.weather.k === 'storm' ? 2 : W.weather.k === '
 R.grass = function (W, c, x0, y0, x1, y1, tms, WX, sAt) {
   if (R.cam.z < 1.7) return; var wd = R.windOf(W), T = W.worn || {};
   for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
-    var X = WX(x), i = y * W.w + X, t = W.ter[i], h = h2(X * 5 + 3, y * 7 + 1); if (LIT[t]) { if (h < 0.4) c.drawImage(litter(t, (h * 25 | 0) % 6), x * TS, y * TS, 16, 16); continue; }
-    if (!GR[t] || h > (t === 5 ? 0.5 : R.lite ? 0.45 : 0.78) || T[i] >= 7) continue; var s = sAt(X, y); if (s === 3) { if (h < 0.3) c.drawImage(litter(14, (h * 30 | 0) % 6), x * TS, y * TS, 16, 16); continue; }
+    var X = WX(x), i = y * W.w + X, t = W.ter[i], h = h2(X * 5 + 3, y * 7 + 1); if (LIT[t]) { if (h < 0.14) c.drawImage(litter(t, (h * 25 | 0) % 6), x * TS, y * TS, 16, 16); continue; }
+    if (!GR[t] || h > (t === 5 ? 0.2 : R.lite ? 0.2 : 0.3) || T[i] >= 7) continue; var s = sAt(X, y); if (s === 3) { if (h < 0.12) c.drawImage(litter(14, (h * 30 | 0) % 6), x * TS, y * TS, 16, 16); continue; }
     var g = sin(tms / (900 / (0.6 + wd * 0.5)) - x * 0.55 - y * 0.32) * 0.75 + sin(tms / 370 + h * 20) * 0.25; c.drawImage(tuft(t, (h * 60 | 0) % 7, clamp(Math.round(2 + g * wd * 1.15 + (wd > 1.5 ? 0.6 : 0)), 0, 4), s === 2 ? 2 : 0), x * TS, y * TS, 16, 16);
   }
 };

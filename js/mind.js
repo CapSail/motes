@@ -3,7 +3,7 @@
 
 K.SKINS = ['#f1c7a5', '#e0ac7e', '#c68a5c', '#9a6342', '#6e452c', '#f5d5bd'];
 K.HAIRS = [{ n: 'copper', c: '#c2582b' }, { n: 'raven', c: '#231b1b' }, { n: 'gold', c: '#e8c35a' }, { n: 'bark', c: '#6b4024' },
-  { n: 'frost', c: '#e8e4dc' }, { n: 'plum', c: '#6c3a6e' }, { n: 'moss', c: '#5f7a3a' }];
+  { n: 'frost', c: '#e8e4dc' }, { n: 'chestnut', c: '#4a2c22' }, { n: 'ash', c: '#8a7358' }];
 K.SHIRTS = ['#e07a5f', '#3d8eb9', '#81b29a', '#f2cc8f', '#b56576', '#6d597a', '#eaac8b', '#4f9d8f'];
 K.HOBBIES = ['singing', 'carving', 'collecting shells', 'stargazing', 'flowers', 'cooking', 'building'];
 K.FEARS = ['the dark', 'deep water', 'bees', 'storms', 'being alone'];
