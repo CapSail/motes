@@ -164,7 +164,7 @@ U.tab_memory = function (W, a) {
 };
 U.tab_knows = function (W, a) {
   var h = '<h3>Things they can make (' + Object.keys(a.recipes).length + ')</h3>';
-  var how = { self: 'worked it out', watch: 'learned by watching', taught: 'was taught', dream: 'dreamt it', sky: 'an urge from the sky' };
+  var how = { self: 'worked it out', watch: 'learned by watching', taught: 'was taught', dream: 'dreamt it', sky: 'an urge from the sky', find: 'learned from something old they found' };
   var recs = Object.keys(a.recipes).map(function (rid) { return [rid, a.recipes[rid]]; }).sort(function (p, q) { return q[1].t - p[1].t; });
   h += recs.map(function (e) {
     var r = K.RID[e[0]], out = r ? K.recipeOutIds(r)[0] : null;
@@ -172,7 +172,7 @@ U.tab_knows = function (W, a) {
     var ins = r ? r.in.map(function (x) { return (x.n > 1 ? x.n + '× ' : '') + K.specName(x.t); }).concat(r.tool.map(function (t) { return 'using ' + K.specName(t); })).join(', ') + (r.st ? ' at a ' + r.st : '') : '';
     var sp = !out && r && r.out && r.out.s ? R.structSprite({ type: r.out.s, got: {} }) : null;
     var img = out ? '<img alt="" src="' + R.iconURL(out) + '">' : sp ? '<img alt="" style="object-fit:contain" src="' + sp.toDataURL() + '">' : e[0] === 'plant' ? '<img alt="" src="' + R.iconURL('seeds') + '">' : '<span></span>';
-    return '<div class="rec">' + img + '<div>' + K.esc(K.cap(nm)) + '<small>' + K.esc(ins) + ' · ' + how[e[1].by] + (e[1].gen ? '' : ' · knows just one way so far') + '</small></div></div>';
+    return '<div class="rec">' + img + '<div>' + K.esc(K.cap(nm)) + '<small>' + K.esc(ins) + ' · ' + (how[e[1].by] || 'picked it up somewhere') + (e[1].gen ? '' : ' · knows just one way so far') + '</small></div></div>';
   }).join('') || '<p class="muted">Nothing yet. Their hands are still learning.</p>';
   var items = Object.keys(a.known.items);
   h += '<h3>Things they have held (' + items.length + ')</h3><div class="chips">' + items.map(function (id) {

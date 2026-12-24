@@ -86,6 +86,7 @@ R.pose = function (a, tms) {
     else { q = act.aim != null ? clamp((16 - act.aim) / 6, 0, 1) : 0.55 + br * 0.1; P.hn = [lerp(0.4, -2.9, q), lerp(3.6, 0.5, q)]; P.hf = [lerp(2, 3.8, q), lerp(3.4, 0.4, q)]; P.lean = lerp(0.12, -0.14, q); P.hip = -6.8; P.near = [-2.2, 0]; P.far = [2.1, 0]; P.tool = { spec: 'hunt', ang: lerp(-0.12, 0.06, q), hand: 0 }; }
     P.brow = -1; P.look = 0.5; return P;
   }
+  if (k === 'guard') { P.hn = [2.5, 2.2 + br * 0.06]; P.hf = [-0.3, 4.6]; P.tool = { spec: 'hunt', ang: -1.53, hand: 0 }; P.near = [-1.3, 0]; P.far = [1.3, 0]; return P; } // spear upright, going nowhere
   if (k === 'hunt' && act.fetch && !act.kneel) return P;
   if (k === 'gather' || k === 'hunt') {
     var src = act.src || {}, sk = act.st && act.st.k || '', tall = /^tree|bamboo|banana|vines|beehive/.test(sk);
@@ -120,7 +121,12 @@ R.pose = function (a, tms) {
 // ---- the years: hair goes grey, backs bend. 0 is new, 1 is the end of a life
 R.ageOf = function (a) { if (a.ageF != null) return a.ageF; var W = K.W, p = a.pid && W && W.folk && K.Folk.by(W, a.pid); return p ? clamp((W.t - p.b) / K.DAY / p.life, 0, 0.3) : 0; }; // the first two never grow old
 var mx = function (h, t, k) { var A = hx(h), B = hx(t); return '#' + A.map(function (v, i) { return ('0' + Math.round(lerp(v, B[i], k)).toString(16)).slice(-2); }).join(''); }, grey = function (h, ag) { var k = Math.round(clamp((ag - 0.62) / 0.28, 0, 1) * 8) / 8; return k ? mx(h, '#bdb8b0', k * 0.92) : h; }, wc = {}, worn = function (h) { return wc[h] || (wc[h] = mx(h, '#6e5c48', 0.42)); };
-var hat = function (x, F) { // what a people puts on its head tells you who they are from a long way off
+var hat = function (x, F, back) {
+  if (F.hat > 3) { var q; // the age of crowns: veil, felt cap, helmet, crown, circlet
+    if (F.hat === 4) { var vc = F.band; if (back) poly(x, [[-3.6, -1], [-3.8, -4.4, 0, -4.7], [3.8, -4.4, 3.6, -1], [4, 3, 3.4, 5], [-3.4, 5], [-4, 3, -3.6, -1]], vc); else { poly(x, [[-1.2, -3.2], [-4.6, -3.8, -4.2, 0.6], [-4.4, 3.4, -3.9, 4.8], [-1.9, 4.2], [-2.4, 1, -1.7, -1.2], [0.6, -2.6, 3.3, -1.5], [3, -4.7, -1.2, -4.5]], vc); line(x, -3.4, -0.6, -3.2, 4, 0.35, sh(vc, 0.7)); } line(x, -3.4, -2.2, 3.2, -2.1, 0.7, F.trim); return; }
+    if (F.hat === 5) { poly(x, [[-3.5, -1.5], [-4.4, -4.6, -0.6, -5.2], [3.4, -5, 3.4, -1.7]], F.band); poly(x, [[-3.4, -2.6], [-6, -3.4, -5.4, -0.6], [-4.4, -1.2, -3.4, -1.2]], sh(F.band, 0.7)); line(x, -3.6, -1.6, 3.6, -1.8, 1.05, sh(F.band, 0.55)); line(x, 1.6, -2.2, -0.6, -6.4, 0.45, F.trim); return; }
+    if (F.hat === 6) { poly(x, [[-3.6, 0.2], [-3.9, -4, 0, -5.2], [3.9, -4, 3.6, 0.2], [2.6, -0.9], [-2.4, -0.9]], '#9aa0a8'); line(x, -2, -3.4, 0.4, -4.4, 0.7, '#d5dae0'); line(x, -3.7, -1.2, 3.7, -1.2, 0.9, '#6a7078'); if (!back) line(x, 1.7, -1.1, 1.8, 1.1, 0.7, '#7d838b'); return; }
+    var big = F.hat === 7, y1 = -1.9; poly(x, [[-3.4, y1 + 0.5], [-3.7, y1 - (big ? 3.6 : 1)], [-1.9, y1 - (big ? 1.6 : 0.8)], [0, y1 - (big ? 4.5 : 2)], [1.9, y1 - (big ? 1.6 : 0.8)], [3.7, y1 - (big ? 3.6 : 1)], [3.4, y1 + 0.5]], '#e8b93c'); line(x, -3.3, y1 + 0.2, 3.3, y1 + 0.2, 0.9, '#b07f1e'); line(x, -3.2, y1 - 0.4, 3.2, y1 - 0.4, 0.35, '#ffe9a0'); if (big) for (q = -1; q < 2; q++) oval(x, q * 2, y1 + 0.1, 0.5, 0.5, q ? '#3f8fc8' : '#c8384a'); return; } // what a people puts on its head tells you who they are from a long way off
   var c = F.band, d = sh(c, 0.6); if (F.hat === 1) { line(x, -3.1, -1.35, 3, -1.7, 1, d); line(x, -3.1, -1.5, 3, -1.85, 0.6, c); line(x, -3.1, -1.2, -4.2, 0.9, 0.6, c); }
   else if (F.hat === 2) { poly(x, [[-3.6, 1.8], [-4.2, -3.6, 0, -4.4], [3.9, -4, 3.4, -1.2], [1.6, -2.6, -0.8, -2.1], [-2.2, -1, -2.2, 2.4]], d); poly(x, [[-3.2, 1.4], [-3.8, -3.3, 0, -4], [3.4, -3.7, 3, -1.6], [1.4, -2.9, -1, -2.4], [-2.5, -1.2, -2.6, 1.8]], c); }
   else { poly(x, [[-2.6, -1.9], [-2.2, -4.9, 0, -5.1], [2.2, -4.9, 2.6, -1.9]], c); line(x, -4.6, -1.7, 4.6, -1.9, 0.95, d); line(x, -2.4, -2.4, 2.4, -2.5, 0.5, F.trim || '#c9ac74'); }
@@ -135,7 +141,7 @@ R.figure = function (x, a, P, F, tms) {
   var HX = shX + sin(ls * 0.7) * 3.4 + (P.look > 0 ? P.look * 0.4 : 0), HY = shY - 0.45 - 3.2 * hs - br * 0.6 + (P.look > 0 ? P.look * 0.5 : 0), tilt = ls * 0.35 + P.tilt + P.look * 0.16, drag = P.sw || 0;
   x.save(); x.scale(H, H);
   // --- behind everything: cape, hair down the back, pack
-  var cape = F.cloak || F.down || F.wool && P.go, cc = g(F.down ? '#e9e6dc' : F.cloak ? '#8a5a33' : '#d8cdb8'), cd = sh(cc, 0.6);
+  var cape = F.cloak || F.down || F.wool && P.go, cc = g(F.down ? '#e9e6dc' : F.cape && F.cloak ? F.cape : F.cloak ? '#8a5a33' : '#d8cdb8'), cd = sh(cc, 0.6);
   var drawCape = function () {
     var fl = drag * 1.5 + sin(tms / 260 + id) * (P.go ? 0.7 : 0.25), bot = Math.min(-0.9, hipY + (P.sit || P.kneel ? 1.6 : 4.6)), bx = back ? 0 : -1.4;
     poly(x, [[shX - wS - 0.5, shY + 0.1], [shX + (back ? wS + 0.5 : 0.8), shY + 0.1], [shX + (back ? 3.1 : 0.9), hipY, hipX + (back ? 3.2 : 0.7), bot], [hipX + bx + fl * 0.6, bot + 0.9, hipX - 3 + fl, bot - 0.1], [shX - 2.9 + fl * 0.3, hipY - 1, shX - wS - 0.5, shY + 0.1]], cc);
@@ -153,7 +159,7 @@ R.figure = function (x, a, P, F, tms) {
   // --- legs
   var leg = function (f, far) {
     var hx0 = hipX + (front || back ? (far ? 0.95 : -0.95) : (far ? 0.5 : -0.3)), hy0 = hipY + 0.2, fy = Math.min(-0.55, f[1] - 0.55), kn = P.kneel && !far ? [hipX + 0.7, -0.9] : knee(hx0, hy0, f[0], fy, P.sit ? 3 : 3.85, P.sit ? 1 : front || back ? 0.12 : 1);
-    var bare = fem || F.tier < 1, c1 = bare ? (far ? skD : skin) : far ? hdD : hide, w = fem ? 1.6 : 1.95;
+    var hs1 = F.hose && g(F.hose), bare = (fem || F.tier < 1) && !hs1, c1 = bare ? (far ? skD : skin) : hs1 ? (far ? sh(hs1, 0.62) : hs1) : far ? hdD : hide, w = fem ? 1.6 : 1.95;
     limb(x, [[hx0, hy0], kn, [f[0], fy]], w, c1, sh(c1, 0.4)); if (bare) line(x, hx0 + 0.2, hy0 + 1, kn[0] + 0.3, kn[1], 0.4, far ? skin : skL);
     var ax = f[0], boot = F.sandals || F.tier > 0; if (F.cold && F.tier) limb(x, [[lerp(kn[0], ax, 0.45), lerp(kn[1], fy, 0.45)], [ax, fy]], w + 0.5, g('#b79a72'), hdD);
     var toe = P.kneel && !far ? -0.9 : front || back ? 0 : 0.75; oval(x, ax + toe * 0.7, fy + 0.05, front || back ? 1 : 1.45, 0.72, boot ? g(far ? '#4a3020' : '#5e3d28') : far ? skD : skin); if (F.sandals) line(x, ax - 0.4, fy - 1.1, ax + 0.7, fy - 0.3, 0.35, g('#c9a66b')); if (boot && !F.sandals) line(x, ax - 0.7, fy - 1, ax + 0.7, fy - 1, 0.5, trim);
@@ -172,7 +178,7 @@ R.figure = function (x, a, P, F, tms) {
   };
   leg(P.far, 1); var hF = arm(P.hf, 1), armF = !front && !back && !P.go; leg(P.near, 0);
   // --- body
-  var hb = P.sit || P.kneel ? 1.2 : fem ? 3.7 : 2.2, wH = fem ? wS + 0.7 : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
+  var hb = P.sit || P.kneel ? 1.2 : fem ? (F.tier > 2 && !kid ? 5.6 : 3.7) : 2.2, wH = fem ? wS + (F.tier > 2 ? 1 : 0.7) : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
   poly(x, [[shX - wS, shY + 0.35], [shX, shY - 0.35, shX + wS, shY + 0.35], [shX + wS + (fem ? 0.15 : 0.35), shY + 2, hipX + (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [hipX + wH, hipY, hipX + wH + sway + 0.2, hem], [hipX, hem + 0.7, hipX - wH + sway - 0.2, hem], [hipX - wH, hipY, hipX - (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [shX - wS - (fem ? 0.15 : 0.35), shY + 2, shX - wS, shY + 0.35]], sh(top, 0.42));
   poly(x, [[shX - wS + 0.25, shY + 0.5], [shX, shY - 0.1, shX + wS - 0.25, shY + 0.5], [shX + wS, shY + 2, hipX + (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [hipX + wH - 0.25, hipY, hipX + wH + sway - 0.05, hem - 0.25], [hipX, hem + 0.4, hipX - wH + sway + 0.05, hem - 0.25], [hipX - wH + 0.25, hipY, hipX - (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [shX - wS, shY + 2, shX - wS + 0.25, shY + 0.5]], top);
   x.save(); x.beginPath(); x.moveTo(shX - wS + 0.2, shY + 0.4); x.lineTo(shX + wS - 0.2, shY + 0.4); x.lineTo(hipX + wH + sway, hem); x.lineTo(hipX - wH + sway, hem); x.clip();
@@ -183,6 +189,9 @@ R.figure = function (x, a, P, F, tms) {
   if (F.tier > 1) for (fo = 0; fo < 4; fo++) oval(x, hipX - wH + 0.8 + fo * 1.25 + sway, hem - 1.5, 0.32, 0.32, fo % 2 ? trim : sh(trim, 0.6));
   x.restore();
   line(x, hipX - wS + 0.1, hipY - 1.5, hipX + wS - 0.1, hipY - 1.5, 0.95, F.tier ? hide : g('#b08a50')); if (!back) { oval(x, hipX + 0.7, hipY - 1.5, 0.45, 0.5, trim); if (F.tier) oval(x, hipX - wS + 0.5, hipY - 0.6, 0.85, 1, g('#8a5c38')); }
+  if (F.tier > 2 && fem && !kid && !F.royal && !back && !P.sit) { poly(x, [[hipX - 0.9, hipY - 1.1], [hipX + wS - 0.2, hipY - 1.1], [hipX + wH - 0.3 + sway, hem - 1.6], [hipX - 0.9 + sway, hem - 1.6]], g('#ded3ba')); line(x, hipX - 0.8 + sway * 0.6, hipY + 0.4, hipX - 0.7 + sway, hem - 1.8, 0.28, g('#b5a98c')); } // an apron
+  if (F.tab) { var tb = F.tab, tw = front || back ? 1.7 : 1.35, tx = shX + (front || back ? 0 : 0.35); poly(x, [[tx - tw, shY + 0.6], [tx + tw, shY + 0.6], [hipX + tw + 0.2, hem - 0.2], [hipX - tw + 0.2, hem - 0.2]], g(tb[0])); line(x, hipX - tw, hipY - 1.5, hipX + tw + 0.2, hipY - 1.5, 0.8, hide); oval(x, tx + 0.1, shY + 2.4, 0.85, 0.95, g(tb[1])); }
+  if (F.royal && !back) for (fo = 0; fo < 5; fo++) { oval(x, shX - wS - 0.1 + fo * (wS * 0.52), shY + 0.55 + (fo === 2 ? 0.5 : fo % 2 ? 0.3 : 0), 0.95, 0.8, g('#f4efe4')); if (fo % 2) oval(x, shX - wS + fo * (wS * 0.52), shY + 0.75, 0.2, 0.3, '#2a2230'); }
   if (F.wool && !back) { x.lineWidth = 1.1; for (fo = 0; fo < 5; fo++) oval(x, shX - wS + 0.3 + fo * wS * 0.42, shY + 0.35 + (fo % 2) * 0.25, 0.85, 0.75, g(fo % 2 ? '#f4eee0' : '#e0d6c2')); }
   if (!back) { // neck and collar
     limb(x, [[shX + 0.1, shY + 0.5], [HX * 0.6 + shX * 0.4, shY - 0.9]], fem ? 1.25 : 1.6, skD); if (!F.wool) poly(x, [[shX - 0.75, shY + 0.1], [shX + 1, shY + 0.1], [shX + 0.35, shY + (fem ? 1.25 : 1.8)]], skin);
@@ -192,7 +201,7 @@ R.figure = function (x, a, P, F, tms) {
   } else { if (cape) drawCape(); pack(); }
   // --- head
   x.save(); x.translate(HX, HY); x.rotate(tilt); x.scale(hs, hs); var bl = P.eyes && !((tms + id * 1711) % 3900 < 120 || (tms + id * 1711) % 9100 < 260 && (tms + id * 1711) % 9100 > 160), fx = front ? 0 : 1.05, em = a.em || {}, te = a.em && K.topEmotion ? K.topEmotion(a) : null, md = a.needs && a.em ? K.mood(a) : 0.3;
-  if (back) { oval(x, 0, 0, 3.3, 3.5, hrD); oval(x, 0.1, -0.5, 3.1, 3.1, hair); if (!fem) { line(x, -1.6, 2.9, 1.6, 2.9, 0.8, skD); } R.hairTop(x, L, hair, hrD, hrL, 1, drag, tms, id); if (F.hat) hat(x, F); x.restore(); longHair(); }
+  if (back) { oval(x, 0, 0, 3.3, 3.5, hrD); oval(x, 0.1, -0.5, 3.1, 3.1, hair); if (!fem) { line(x, -1.6, 2.9, 1.6, 2.9, 0.8, skD); } R.hairTop(x, L, hair, hrD, hrL, 1, drag, tms, id); if (F.hat && F.hat !== 4) hat(x, F, 1); x.restore(); longHair(); if (F.hat === 4) { x.save(); x.translate(HX, HY); x.scale(hs, hs); hat(x, F, 1); x.restore(); } }
   else {
     oval(x, 0, 0.1, 3.25, 3.35, sh(skin, 0.4)); oval(x, 0.05, 0.05, 3.05, 3.2, skin); poly(x, [[fx * 0.6 - 2.1, 1.4], [fx * 0.6, 4.6, fx * 0.6 + 2.1, 1.4]], skin); // jaw
     x.save(); x.beginPath(); x.ellipse(0, 0.1, 3.05, 3.3, 0, 0, 7); x.clip(); oval(x, -2.9, 1.2, 1.8, 3.2, skD); x.globalAlpha = 0.55; oval(x, fx + 1.3, -0.5, 1.2, 1.1, skL); x.globalAlpha = 1;

@@ -16,7 +16,7 @@ S.why = function (W) { // a reason not to, or nothing
 S.open = function () {
   var W = K.W, no = S.why(W), top = S.top(W), h = '<p>One of their days is one year of a life. It is year <b>' + S.nf(S.year(W)) + '</b>, and the best anybody knows is <b>' + F.LV[top] + '</b>.</p>';
   if (no) { U.overlay('Skip ahead', h + '<p>' + no + '</p>'); return; }
-  h += '<div class="menuList">' + [[100, '100 years', 'About four generations'], [500, '500 years', 'New villages, and peoples who no longer understand each other'], [1000, '1,000 years', 'A different world']].concat(top < 6 ? [[0, 'Until the next age', 'Stops the moment somebody works out ' + F.LV[top + 1]]] : []).map(function (o) { return '<button class="btn" data-y="' + o[0] + '"><b>' + o[1] + '</b><small style="display:block;opacity:.75">' + o[2] + '</small></button>'; }).join('') + '</div><p class="muted">Adam and Eve live through all of it. You can stop at any moment.</p>';
+  h += '<div class="menuList">' + [[100, '100 years', 'About four generations'], [500, '500 years', 'New villages, and peoples who no longer understand each other'], [1000, '1,000 years', 'A different world']].concat(top < F.LV.length - 1 ? [[0, 'Until the next age', 'Stops the moment somebody works out ' + F.LV[top + 1]]] : []).map(function (o) { return '<button class="btn" data-y="' + o[0] + '"><b>' + o[1] + '</b><small style="display:block;opacity:.75">' + o[2] + '</small></button>'; }).join('') + '</div><p class="muted">Adam and Eve live through all of it. You can stop at any moment.</p>';
   U.overlay('Skip ahead', h); $('ovBody').querySelectorAll('[data-y]').forEach(function (b) { b.onclick = function () { S.start(+b.dataset.y); }; });
 };
 S.start = function (years) {

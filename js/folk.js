@@ -6,7 +6,7 @@
 var K = (typeof window !== 'undefined' ? window : globalThis).K;
 var F = K.Folk = { STEP: 120, ADULT: 18, NAMED: 24, ALL: 320 };
 var dt = F.STEP / K.DAY, V = 'aeiou';
-var stride = F.STEP; F.coarse = function (n) { stride = n || F.STEP; dt = stride / K.DAY; }; // bigger strides, for when centuries are skipped
+var stride = F.STEP; F.coarse = function (n) { stride = n || F.STEP; dt = stride / K.DAY; }; F.dt = function () { return dt; }; // bigger strides, for when centuries are skipped
 
 // ---- names and sounds
 F.HE = ['Cain', 'Abel', 'Seth', 'Enosh', 'Kenan', 'Jared', 'Enoch', 'Lamech', 'Noah', 'Jabal', 'Jubal', 'Tubal', 'Shem', 'Asher', 'Boaz', 'Eber', 'Peleg', 'Reu', 'Serug', 'Nahor', 'Haran', 'Omar', 'Zerah', 'Uri'];
@@ -47,10 +47,10 @@ F.at = function (W, pl) { return W.folk.p.filter(function (p) { return !p.d && p
 F.pop = function (W, pl) { return (pl.nn || 0) + Math.floor(pl.more); };
 F.total = function (W) { var O = W.folk; if (!O) return 2; var n = 0; O.p.forEach(function (p) { if (!p.d) n++; }); O.pl.forEach(function (q) { n += Math.floor(q.more); }); O.sail.forEach(function (s) { n += s.more; }); return n; };
 F.tribePop = function (W, T) { var n = 0; W.folk.pl.forEach(function (q) { if (q.tr === T.id) n += F.pop(W, q); }); return n; };
-F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star'];
-F.SPREAD = [5, 10, 16, 23, 31, 38, 44]; // how many places the world holds, by the best anybody knows: the earth fills slowly
-F.NEED = [0, 530, 5000, 14500, 31000, 52000, 84000];
-F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round([13, 22, 40, 74, 130, 240, 480][T.lv] * K.clamp((L ? L.n : 600) / 900, 0.55, 1.5)); };
+F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star', 'crowns and castles'];
+F.SPREAD = [5, 10, 16, 23, 31, 38, 44, 50]; // how many places the world holds, by the best anybody knows: the earth fills slowly
+F.NEED = [0, 530, 5000, 14500, 31000, 52000, 84000, 122000];
+F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round([13, 22, 40, 74, 130, 240, 480, 760][T.lv] * K.clamp((L ? L.n : 600) / 900, 0.55, 1.5)); };
 F.hist = function (W, text, kind) { var H = W.folk.hist; H.push({ t: W.t, x: text, k: kind || 'folk' }); if (H.length > 260) { var i = H.findIndex(function (h) { return h.k === 'folk'; }); H.splice(i < 0 || i > 200 ? 12 : i, 1); } }; // small news is forgotten first
 F.tell = function (W, text, kind) { F.hist(W, text, kind); if (kind && kind !== 'folk') K.log(W, text, kind); };
 F.kin = function (W, a, b) { return a.id === b.mo || a.id === b.fa || b.id === a.mo || b.id === a.fa || a.mo && a.mo === b.mo || a.fa && a.fa === b.fa; };
@@ -108,7 +108,7 @@ F.lot = function (W, pl, k) { // the next good spot, going outward from the fire
   for (var dy = -11; dy <= 11; dy++) for (var dx = -12; dx <= 12; dx++) {
     var d = Math.hypot(dx, dy * 1.15), x = pl.x + dx, y = pl.y + dy; if (d < (fld ? 5.5 : 2.9) || d > (fld ? 12 : 10.5) || !F.flat(W, x, y) || !F.flat(W, x, y + 1) || W.land[y * W.w + x] !== pl.l) continue;
     var s = d + K.hash2(x * 3, y * 7) * 3.4; if (s >= bs) continue; if (F.near(W, x, y) || K.isWater(W, x - 1, y) || K.isWater(W, x + 1, y) || K.isWater(W, x, y - 1) || !fld && (K.isWater(W, x - 1, y - 1) || K.isWater(W, x + 1, y - 1))) continue; if (fld && !/3|4|10|17|5/.test(String(W.ter[y * W.w + x]))) continue;
-    if (W.structs.some(function (q) { return Math.abs(q.x - x) < 3 && Math.abs(q.y - y) < 3; }) || pl.b.some(function (b) { return Math.abs(b[0] - x) < 3 && Math.abs(b[1] - y) < (b[2] === 'field' && fld ? 2 : 3); })) continue;
+    if (W.structs.some(function (q) { return Math.abs(q.x - x) < 3 && Math.abs(q.y - y) < 3; }) || pl.b.some(function (b) { return Math.abs(b[0] - x) < (b[2] === 'castle' ? 5 : 3) && Math.abs(b[1] - y) < (b[2] === 'castle' ? 4 : b[2] === 'field' && fld ? 2 : 3); })) continue;
     if (W.agents.some(function (a) { return Math.round(a.x) === x && Math.round(a.y) === y; }) || S && S[y * W.w + x] || !fld && K.sparesWay && !K.sparesWay(W, x, y, F.blocks(W), 0, 1)) continue; bs = s; best = [x, y];
   }
   return best;
@@ -289,13 +289,13 @@ K.folkTick = function (W) {
   var O = K.folkInit(W), i; O.live = 0; O.p.forEach(function (p) { if (!p.d) O.live++; }); F.first(W);
   for (i = O.sail.length - 1; i >= 0; i--) if (W.t - O.sail[i].t > O.sail[i].dur) { var s = O.sail.splice(i, 1)[0]; F.landfall(W, s); }
   O.pl.slice().forEach(function (q) { F.live(W, q); }); if (O.pl.some(function (q) { return q.gone; })) { O.pl = O.pl.filter(function (q) { return !q.gone; }); F._fb = null; }
-  O.tr.forEach(function (T) { var n = F.tribePop(W, T); T.n0 = n; if (!n) return; T.k += dt * Math.sqrt(n) * (T.val === 'curious' ? 1.25 : 1); var lv = T.lv; while (T.lv < 6 && T.k > F.NEED[T.lv + 1]) T.lv++; if (T.lv > lv) F.tell(W, F.LEARN[T.lv].replace('{t}', K.cap(T.n)), O.tr.length < 4 ? 'hope' : 'folk'); if (T.id && K.chance(dt * 0.11)) F.drift(T); });
+  O.tr.forEach(function (T) { var n = F.tribePop(W, T); T.n0 = n; if (!n) return; T.k += dt * Math.sqrt(n) * (T.val === 'curious' ? 1.25 : 1); var lv = T.lv; while (T.lv < F.LV.length - 1 && T.k > F.NEED[T.lv + 1]) T.lv++; if (T.lv > lv) F.tell(W, F.LEARN[T.lv].replace('{t}', K.cap(T.n)), O.tr.length < 4 ? 'hope' : 'folk'); if (T.id && K.chance(dt * 0.11)) F.drift(T); });
   O.top = O.tr.reduce(function (m, T) { return Math.max(m, T.n0 ? T.lv : 0); }, 0);
   if (O.tr.length > 1 && K.chance(dt * Math.min(0.5, 0.09 * O.tr.length))) F.meet(W);
   if (W.t % (F.STEP * 60) < stride) { F.prune(W); O.pl.forEach(function (q) { F.see(W, q.x, q.y, Math.min(20, 8 + F.tribe(W, q.tr).lv * 2)); }); }
   var n = F.total(W); O.peak = Math.max(O.peak, n); [10, 50, 100, 500, 1000, 5000, 10000].forEach(function (m) { if (n >= m && !(O.m >= m)) { O.m = m; F.tell(W, 'There are ' + m.toLocaleString('en') + ' people alive in the world.', 'hope'); } });
 };
-F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.'];
+F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.', '{t} cut stone square, and stack it higher than any tree.'];
 var step0 = K.step;
 K.step = function (W) { step0(W); if (W.t % F.STEP === 60) K.folkTick(W); };
 K.fixPair = function (W) { // the first two are a man and a woman, in worlds that began differently too

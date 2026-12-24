@@ -106,13 +106,13 @@ AT.bake = function (W, colour, all) {
   AT.paint(W); var N = K.GW * K.GH, i, w = K.GW, x, y, m = new Float32Array(N);
   var P = W.patch, A = W.agents, ex = P.x + P.w / 2, ey = P.y + P.h / 2;
   for (i = 0; i < N; i++) { x = (i % w - ex) / (P.w * 0.56); y = ((i / w | 0) - ey) / (P.h * 0.56); m[i] = A[0].seen[i] || A[1].seen[i] ? 255 : 255 * K.clamp((1.15 - x * x - y * y) * 2.5, 0, 1); } if (all) m.fill(255); AT.soft(m, 3); /* home sits in a round clearing, with a ragged edge */ AT.gm = AT.gm || new Uint8Array(N); for (i = 0; i < N; i++) AT.gm[i] = m[i]; AT.verM = (AT.verM || 0) + 1;
-  if (!colour && AT.gc) return;
+  if (!colour && AT.gc) { if (K.Crown) K.Crown.tint(W, AT.tex); return; }
   var L = new Float32Array(N), wd = new Float32Array(N), c = [0, 1, 2].map(function () { return new Float32Array(N); }), t = AT.tex;
   for (i = 0; i < N; i++) { var dry = W.ter[i] > 1; L[i] = wd[i] = dry ? 1 : 0; if (dry) for (y = 0; y < 3; y++) c[y][i] = t[i * 3 + y]; }
   var wide = AT.soft(L.slice(), 2); AT.soft(L, 1); AT.soft(wd, 1); c.forEach(function (q) { AT.soft(q, 1); }); // blurred colour over blurred land gives clean colour right up to the edge
   AT.gc = AT.gc || new Uint8Array(N * 4);
   for (i = 0; i < N; i++) { x = wd[i] > 0.01 ? 1 / wd[i] : 0; for (y = 0; y < 3; y++) AT.gc[i * 4 + y] = x ? Math.min(255, c[y][i] * x) : [200, 184, 130][y]; AT.gc[i * 4 + 3] = K.clamp((L[i] * 0.6 + wide[i] * 0.4) * 255 + (W.ter[i] === 1 ? 14 : 0), 0, 255); }
-  AT.verC = (AT.verC || 0) + 1;
+  if (K.Crown) { K.Crown.tint(W, AT.gc, 4); K.Crown.tint(W, AT.tex); } AT.verC = (AT.verC || 0) + 1;
 };
 
 // ---- the page
@@ -186,7 +186,7 @@ AT.list = function () {
   $('globeLands').innerHTML = ids.map(function (id) {
     var L = W.lands[id], here = A.filter(function (a) { return K.landAt(W, a.x, a.y) === id; }).map(function (a) { return K.nameOf(W, a); }), wn = L.lm.filter(function (m) { return W.lmSeen[m.y * W.w + m.x]; }).map(function (m) { return K.LM[m.k][0]; }); big = L.n > 260;
     return '<button data-l="' + id + '"><b>' + (id === W.homeLand ? '🏠 Home' : K.esc(K.cap(K.landName(W, id)))) + '</b>' + (here.length ? '<i>' + K.esc(K.listText(here)) + (here.length > 1 ? ' are here' : ' is here') + '</i>' : '') + '<small>' + (id === W.homeLand ? 'Where they woke' : K.cap(id === W.isletLand ? 'the first land they ever reached' : K.LAND_DESC[L.kind]) + ', day ' + K.dayOf(W.been[id].t)) + (big ? ' · ' + Math.round(AT.kinds(W, id) * 100) + '% walked' : '') + K.farCard(W, id) + (wn.length ? ' · ' + K.esc(K.listText(wn)) : '') + '</small></button>';
-  }).join('') + (ids.length === 1 ? '<p class="muted">Under the haze are lands nobody has seen. One day they may build something that floats.</p>' : '');
+  }).join('') + (ids.length === 1 && !(W.folk && W.folk.pl.length > 2) ? '<p class="muted">Under the haze are lands nobody has seen. One day they may build something that floats.</p>' : '');
   $('globeLands').querySelectorAll('button').forEach(function (b) { b.onclick = function () {
     var id = +b.dataset.l, L = W.lands[id], p = A.find(function (a) { return K.landAt(W, a.x, a.y) === id; }) || (id === W.homeLand && A[0].homes && A[0].homes[id]) || (id === W.homeLand ? W.spawn : (A[0].homes || {})[id]);
     if (!p) for (var y = L.y0; y <= L.y1 && !p; y++) for (var x = L.x0; x <= L.x1; x++) if (W.land[y * W.w + x] === id && AT.mask[y * W.w + x] && W.ter[y * W.w + x] > 1) { p = { x: x, y: y }; break; }
@@ -244,7 +244,7 @@ AT.frame = function () {
   var mz = AT.zoom / AT.unit(); AT.mix = AT.ease(Z0 - mz, 0, Z0 - AT.ZB); $('globe').style.opacity = AT.mix; if (AT.mix === 1 && AT.zoom < AT.zOf(AT.ZB) * 0.5) AT.free = 0;
   if (AT.mix < 1) { var mc = AT.mid(); R.cam.x = mc.x; R.cam.y = mc.y; R.cam.z = Math.max(AT.ZB, mz); } // the map underneath keeps step
   var ch = 1 - AT.ease(AT.far(), 0.46, 0.75); if (ch !== AT.chrome) { AT.chrome = ch; var gl = $('globe'); gl.firstElementChild.nextElementSibling.nextElementSibling.style.opacity = $('globeFoot').style.opacity = ch; gl.classList.toggle('near', ch < 0.5); }
-  if (!busy && !AT.goal && AT.mix === 1 && Date.now() - AT.painted > 5000) AT.bake(W, 0);
+  if (!busy && !AT.goal && AT.mix === 1 && Date.now() - AT.painted > 5000) { var cv0 = K.Crown && K.Crown.ver; if (K.Crown) K.Crown.owners(W); AT.bake(W, K.Crown && K.Crown.ver !== cv0 ? 1 : 0); }
   var r = AT.R0() * AT.zoom, dpr = Math.min(2, window.devicePixelRatio || 1), hr = K.Skip && K.Skip.on ? 12 : K.hourOf(W.t), sl = W.spawn.x / K.GW * 6.28319 + (12 - hr) / 24 * 6.28319;
   AT.slow = (AT.slow || 0) * 0.95 + dt * 50; if (AT.slow > 33 && now - AT.t0 > 1500 && (AT.q || 1) > 0.45) { AT.q = (AT.q || 1) * 0.8; AT.slow = 0; AT.t0 = now; } // a slower phone draws fewer dots
   if (AT.g) {
