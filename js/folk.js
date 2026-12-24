@@ -6,6 +6,7 @@
 var K = (typeof window !== 'undefined' ? window : globalThis).K;
 var F = K.Folk = { STEP: 120, ADULT: 18, NAMED: 24, ALL: 320 };
 var dt = F.STEP / K.DAY, V = 'aeiou';
+var stride = F.STEP; F.coarse = function (n) { stride = n || F.STEP; dt = stride / K.DAY; }; // bigger strides, for when centuries are skipped
 
 // ---- names and sounds
 F.HE = ['Cain', 'Abel', 'Seth', 'Enosh', 'Kenan', 'Jared', 'Enoch', 'Lamech', 'Noah', 'Jabal', 'Jubal', 'Tubal', 'Shem', 'Asher', 'Boaz', 'Eber', 'Peleg', 'Reu', 'Serug', 'Nahor', 'Haran', 'Omar', 'Zerah', 'Uri'];
@@ -47,7 +48,8 @@ F.pop = function (W, pl) { return (pl.nn || 0) + Math.floor(pl.more); };
 F.total = function (W) { var O = W.folk; if (!O) return 2; var n = 0; O.p.forEach(function (p) { if (!p.d) n++; }); O.pl.forEach(function (q) { n += Math.floor(q.more); }); O.sail.forEach(function (s) { n += s.more; }); return n; };
 F.tribePop = function (W, T) { var n = 0; W.folk.pl.forEach(function (q) { if (q.tr === T.id) n += F.pop(W, q); }); return n; };
 F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star'];
-F.NEED = [0, 110, 560, 1600, 3800, 7800, 14000];
+F.SPREAD = [5, 10, 16, 23, 31, 38, 44]; // how many places the world holds, by the best anybody knows: the earth fills slowly
+F.NEED = [0, 530, 5000, 14500, 31000, 52000, 84000];
 F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round([13, 22, 40, 74, 130, 240, 480][T.lv] * K.clamp((L ? L.n : 600) / 900, 0.55, 1.5)); };
 F.hist = function (W, text, kind) { var H = W.folk.hist; H.push({ t: W.t, x: text, k: kind || 'folk' }); if (H.length > 260) { var i = H.findIndex(function (h) { return h.k === 'folk'; }); H.splice(i < 0 || i > 200 ? 12 : i, 1); } }; // small news is forgotten first
 F.tell = function (W, text, kind) { F.hist(W, text, kind); if (kind && kind !== 'folk') K.log(W, text, kind); };
@@ -204,6 +206,10 @@ F.court = function (W, p, pl, ag) { // nobody here to marry: ask at the other fi
 F.live = function (W, pl) {
   var O = W.folk, T = F.tribe(W, pl.tr), P = F.at(W, pl), s = K.seasonAt(W, pl.y), t = W.t, i, p, cap = F.cap(W, pl); pl.nn = P.length; var pop = F.pop(W, pl), home = pl.l === W.homeLand && O.pl[0] === pl;
   if (!pop) { pl.gone = 1; F.tell(W, 'Nobody lives in ' + pl.n + ' any more. The roofs will last a few winters.', 'danger'); return; }
+  if (!home && pop < 5 && t - pl.t > K.DAY * 30 && K.chance(dt * 0.12)) { // too few to keep a place going: they walk or row to their kin
+    var kin = O.pl.filter(function (q) { return q !== pl && !q.gone && F.pop(W, q) > 4 && F.pop(W, q) < F.cap(W, q) * 1.1; }).sort(function (a, b) { return (a.tr === pl.tr ? 0 : 60) + K.gdist(W, pl.x, pl.y, a.x, a.y) - (b.tr === pl.tr ? 0 : 60) - K.gdist(W, pl.x, pl.y, b.x, b.y); })[0];
+    if (kin) { P.forEach(function (q) { if (q.ag == null) { q.pl = kin.id; q.tr = kin.tr; } }); kin.more += Math.floor(pl.more); pl.more = 0; pl.gone = 1; F.hist(W, 'The last few in ' + pl.n + ' bank their fire and go to live in ' + kin.n + '.'); return; }
+  }
   if (pl.sy !== Math.floor(t / (K.DAY * 24))) { pl.sy = Math.floor(t / (K.DAY * 24)); pl.yr = K.rf(0.62, 1.3); }
   pl.food = K.clamp(pl.food + dt * (F.PROD[s] * pl.yr * (1 + T.lv * 0.05) - 0.105 * (0.35 + 0.65 * pop / cap)), 0, 1.4);
   pl.b.forEach(function (b) { var bi = b[1] * W.w + b[0]; if (W.obj[bi] && b[2] !== 'field') W.obj[bi] = null; });
@@ -218,13 +224,13 @@ F.live = function (W, pl) {
     if (p.sp || ag < F.ADULT || ag > p.life * 0.7 || !K.chance(dt * 0.3)) continue; // looking for somebody
     var c = P.filter(function (q) { var a2 = (t - q.b) / K.DAY; return q !== p && !q.d && !q.sp && q.ag == null && a2 >= F.ADULT && Math.abs(a2 - ag) < Math.max(10, ag * 0.4) && (p.q ? q.f === p.f && q.q : q.f !== p.f && !q.q) && !F.kin(W, p, q); }).map(function (q) { return [q, F.close(W, p, q)]; }); var far = c.filter(function (q) { return !q[1]; }); c = (far.length ? far : ag > 27 ? c.filter(function (q) { return q[1] === 1; }) : []).map(function (q) { return q[0]; }); // the least related there is; cousins only when there is nobody else
     if (c.length) { c = K.pick(c); p.sp = c.id; c.sp = p.id; if (F.ours(W, p) || F.ours(W, c)) F.tell(W, p.n + ' and ' + c.n + ' put up a roof together.', O.born < 30 ? 'hope' : 'folk'); }
-    else if (!p.q && ag > 21 && O.live < 160 && O.pl.length > 1 && F.court(W, p, pl, ag)) continue;
-    else if (!p.q && (O.wash < 7 || O.live < 16) && home && t - (O.washT || 0) > K.DAY * 9 && ag > 19) F.strangers(W, pl, p);
+    else if (!p.q && ag > 21 && (O.live < 160 || pop < 18) && O.pl.length > 1 && F.court(W, p, pl, ag)) continue;
+    else if (!p.q && (O.wash < 7 || O.live < 40) && home && t - (O.washT || 0) > K.DAY * 9 && ag > 19) F.strangers(W, pl, p);
   }
   for (i = 0; i < P.length; i++) { // children
     p = P[i]; if (p.d || p.ag != null) continue; if (p.pg) { if (t > p.pg) { p.pg = 0; var fa = F.by(W, p.pf); if (!fa || fa.f) continue; if (pl.nn < F.NAMED && (home || O.live < F.ALL)) { if (F.child(W, p, fa, pl)) pl.nn++; } else pl.more++; } continue; }
     var a3 = (t - p.b) / K.DAY; if (!p.f || !p.sp || a3 < F.ADULT || a3 > Math.min(p.life * 0.5, 44 + p.life * 0.08) || p.nx > t || pl.food < 0.2 || pop > cap * 1.08) continue; var h = F.by(W, p.sp); if (!h || h.d || h.pl !== pl.id || h.f) continue;
-    p.pg = t + K.DAY * 0.75; p.pf = h.id; p.nx = t + K.DAY * K.rf(5, 9);
+    p.pg = t + K.DAY * 0.75; p.pf = h.id; p.nx = t + K.DAY * K.rf(5, 9) * (pop < cap * 0.75 ? 0.6 : 1); // where there is room, families are large
   }
   if (pl.more > 0) { var gr = 0.03 * (1 - pop / cap) * (pl.food > 0.2 ? 1 : 0) - (hungry ? 0.03 : 0) - (pl.sick > t ? 0.014 : 0); pl.more = Math.max(0, pl.more * (1 + gr * dt)); }
   if (pl.more >= 1 && (pl.nn < 7 || pl.nn < F.NAMED && (home || O.live < F.ALL)) && K.chance(dt * 2)) { // another face to know
@@ -241,7 +247,7 @@ F.live = function (W, pl) {
   }
   if (pl.b.length > 3 && K.chance(dt * 0.0022)) { var bi = pl.b.findIndex(function (b) { return b[2] === 'house'; }); if (bi >= 0) { var fb = pl.b.splice(bi, 1)[0]; F.blocks(W)[fb[1] * W.w + fb[0]] = 0; F.tell(W, 'A house burns down in ' + pl.n + '.' , home ? 'danger' : 'folk'); } }
   // too many mouths: somebody goes
-  if (pop > cap * 0.78 && O.pl.length + O.sail.length < 44 && pop > 11 && t - (pl.lv || pl.t) > K.DAY * 14 && K.chance(dt * 0.22)) { pl.lv = t; F.leave(W, pl); }
+  if (pop > cap * 0.78 && O.pl.length + O.sail.length < F.SPREAD[O.top || 0] && pop > 11 && t - (pl.lv || pl.t) > K.DAY * 14 && K.chance(dt * 0.22)) { pl.lv = t; F.leave(W, pl); }
   // apart for long enough
   if (pl.sea && !pl.own && t - pl.t > K.DAY * 32 && pop > 6 && K.chance(dt * 0.07 / (1 + Math.pow(O.tr.filter(function (q) { return q.n0; }).length / 7, 3)))) { pl.own = 1; if (W.folk.pl.some(function (q) { return q.tr === pl.tr && q !== pl && q.l !== pl.l; })) F.split(W, pl); }
 };
@@ -284,8 +290,9 @@ K.folkTick = function (W) {
   for (i = O.sail.length - 1; i >= 0; i--) if (W.t - O.sail[i].t > O.sail[i].dur) { var s = O.sail.splice(i, 1)[0]; F.landfall(W, s); }
   O.pl.slice().forEach(function (q) { F.live(W, q); }); if (O.pl.some(function (q) { return q.gone; })) { O.pl = O.pl.filter(function (q) { return !q.gone; }); F._fb = null; }
   O.tr.forEach(function (T) { var n = F.tribePop(W, T); T.n0 = n; if (!n) return; T.k += dt * Math.sqrt(n) * (T.val === 'curious' ? 1.25 : 1); var lv = T.lv; while (T.lv < 6 && T.k > F.NEED[T.lv + 1]) T.lv++; if (T.lv > lv) F.tell(W, F.LEARN[T.lv].replace('{t}', K.cap(T.n)), O.tr.length < 4 ? 'hope' : 'folk'); if (T.id && K.chance(dt * 0.11)) F.drift(T); });
+  O.top = O.tr.reduce(function (m, T) { return Math.max(m, T.n0 ? T.lv : 0); }, 0);
   if (O.tr.length > 1 && K.chance(dt * Math.min(0.5, 0.09 * O.tr.length))) F.meet(W);
-  if (W.t % (F.STEP * 60) < F.STEP) { F.prune(W); O.pl.forEach(function (q) { F.see(W, q.x, q.y, Math.min(20, 8 + F.tribe(W, q.tr).lv * 2)); }); }
+  if (W.t % (F.STEP * 60) < stride) { F.prune(W); O.pl.forEach(function (q) { F.see(W, q.x, q.y, Math.min(20, 8 + F.tribe(W, q.tr).lv * 2)); }); }
   var n = F.total(W); O.peak = Math.max(O.peak, n); [10, 50, 100, 500, 1000, 5000, 10000].forEach(function (m) { if (n >= m && !(O.m >= m)) { O.m = m; F.tell(W, 'There are ' + m.toLocaleString('en') + ' people alive in the world.', 'hope'); } });
 };
 F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.'];

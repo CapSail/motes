@@ -245,7 +245,7 @@ AT.frame = function () {
   if (AT.mix < 1) { var mc = AT.mid(); R.cam.x = mc.x; R.cam.y = mc.y; R.cam.z = Math.max(AT.ZB, mz); } // the map underneath keeps step
   var ch = 1 - AT.ease(AT.far(), 0.46, 0.75); if (ch !== AT.chrome) { AT.chrome = ch; var gl = $('globe'); gl.firstElementChild.nextElementSibling.nextElementSibling.style.opacity = $('globeFoot').style.opacity = ch; gl.classList.toggle('near', ch < 0.5); }
   if (!busy && !AT.goal && AT.mix === 1 && Date.now() - AT.painted > 5000) AT.bake(W, 0);
-  var r = AT.R0() * AT.zoom, dpr = Math.min(2, window.devicePixelRatio || 1), hr = K.hourOf(W.t), sl = W.spawn.x / K.GW * 6.28319 + (12 - hr) / 24 * 6.28319;
+  var r = AT.R0() * AT.zoom, dpr = Math.min(2, window.devicePixelRatio || 1), hr = K.Skip && K.Skip.on ? 12 : K.hourOf(W.t), sl = W.spawn.x / K.GW * 6.28319 + (12 - hr) / 24 * 6.28319;
   AT.slow = (AT.slow || 0) * 0.95 + dt * 50; if (AT.slow > 33 && now - AT.t0 > 1500 && (AT.q || 1) > 0.45) { AT.q = (AT.q || 1) * 0.8; AT.slow = 0; AT.t0 = now; } // a slower phone draws fewer dots
   if (AT.g) {
     var gc = $('globeGl'), px = dpr * (AT.q || 1), gw = Math.round(AT.w * px), gh = Math.round(AT.h * px); if (gc.width !== gw || gc.height !== gh) { gc.width = gw; gc.height = gh; }

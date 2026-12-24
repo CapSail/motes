@@ -166,7 +166,7 @@ M.frame = function (ts) {
   requestAnimationFrame(M.frame);
   var W = K.W; if (!W) return;
   var dt = Math.min(0.25, (ts - (M.last || ts)) / 1000); M.last = ts;
-  if (M.speed > 0 && !document.hidden) {
+  if (K.Skip.on) K.Skip.frame(W, dt); else if (M.speed > 0 && !document.hidden) {
     var goal = M.nightSpeed(W), fast = goal > M.speed; M.rush = fast ? Math.min(goal, Math.max(M.rush, M.speed) + dt * 40) : 0;
     var hush = K.Show.hush() && !fast; M.acc += dt * 10 * (hush ? Math.min(1, M.speed) : fast ? M.rush : M.speed);
     var n = Math.floor(M.acc); M.acc -= n;
@@ -334,6 +334,7 @@ M.input = function () {
   $('skyBtn').onclick = function () { $('skyBtn').classList.remove('glow'); K.Sky.open(); };
   $('clock').onclick = function () { K.FolkView.open(); };
   $('worldBtn').onclick = function () { K.Atlas.open(); };
+  $('skipBtn').onclick = function () { K.Skip.open(); };
   $('findBtn').onclick = function () {
     var W = K.W, best = 0, bd = 1e9;
     W.agents.forEach(function (a) { var d = Math.hypot(R.wx(a.x) - R.cam.x, a.y - R.cam.y); if (d < bd) { bd = d; best = a.idn; } });
@@ -349,6 +350,7 @@ M.input = function () {
   $('grab').onclick = function () { };
   document.addEventListener('keydown', function (e) {
     if (!K.W || !M.started || /textarea|input/i.test(document.activeElement.tagName)) { if (e.key === 'Escape' && M.started) K.UI.closeOverlay(); return; }
+    if (K.Skip.on) { if (e.key === 'Escape') { e.preventDefault(); K.Skip.stop(); } return; }
     var onBtn = /button|^a$/i.test(document.activeElement.tagName);
     if (e.key === ' ' && !onBtn) { e.preventDefault(); M.setSpeed(M.speed ? 0 : 1); }
     var sp = { '1': 1, '2': 3, '3': 10, '4': 30 }[e.key]; if (sp) M.setSpeed(sp);
