@@ -75,7 +75,7 @@ K.chainFor = function (a, rid, seen) {
 K.dreamDone = function (W, a, d) {
   if (d.sail) return !!a.known.isletVisited;
   var r = K.RID[d.rid];
-  if (r.out && r.out.s) return W.structs.some(function (s) { return s.type === r.out.s; }) || !!(W.built && W.built[r.out.s]);
+  if (r.out && r.out.s) return W.structs.some(function (s) { return s.type === r.out.s; }) || !!(W.built && W.built[r.out.s]) || !!K.already(W, a, r.out.s);
   return !!(a.made && a.made[d.rid]);
 };
 K.pickDream = function (W, a) {

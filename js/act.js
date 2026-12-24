@@ -278,7 +278,7 @@ K.addInv = function (W, a, it) {
   var d = K.ITEMS[it.id];
   if (d.tags.indexOf('wear') >= 0 && !a.worn.some(function (w) { return w.id === it.id; }) && a.worn.length < 4) { a.worn.push(it); K.firstHandle(W, a, it.id); return; }
   if (a.inv.length >= K.invCap(a)) K.dropJunk(W, a, it);
-  if (a.inv.length < K.invCap(a) || K.planNeeds(a, it.id) && a.inv.length < 18) a.inv.push(it); // an armful, for something big
+  if (a.inv.length < K.invCap(a) || (K.planNeeds(a, it.id) || !a.inv.some(function (q) { return q.id === it.id; }) && ['chop', 'cut', 'firestarter'].some(function (t) { return K.isTool(it.id, t) && !K.hasTool(a, t); })) && a.inv.length < 18) a.inv.push(it); // an armful, for something big
   else K.dropItem(W, a.x, a.y, it);
   K.firstHandle(W, a, it.id);
 };
@@ -288,6 +288,8 @@ K.planNeeds = function (a, id) {
     var r = s.rid && K.RID[s.rid]; return !!r && (r.in.some(function (x) { return K.matches(id, x.t); }) || r.tool.some(function (t) { return K.isTool(id, t); }));
   });
 };
+// the only axe, the only blade, the only way to make fire: these are never put down to make room for a log
+K.vital = function (a, id) { return ['chop', 'cut', 'firestarter'].some(function (t) { return K.isTool(id, t) && a.inv.filter(function (it) { return K.isTool(it.id, t); }).length < 2; }); };
 K.dropJunk = function (W, a, incoming) {
   var need = {};
   (a.plan || []).forEach(function (s) {
@@ -298,7 +300,7 @@ K.dropJunk = function (W, a, incoming) {
   var dr = a.amb && K.RID[a.amb.rid], keep = function (id) { return !!dr && (K.ITEMS[id].val || 0) >= 2 && dr.in.some(function (x) { return K.matches(id, x.t) && K.invCount(a, x.t) <= x.n; }); }; // pieces of the dream are kept
   var worst = null, wv = 1e9;
   a.inv.forEach(function (it) {
-    if (need[it.id] || K.ITEMS[it.id].carry || it.mail || keep(it.id)) return;
+    if (need[it.id] || K.vital(a, it.id) || K.ITEMS[it.id].carry || it.mail || keep(it.id)) return;
     var v = (K.ITEMS[it.id].val || 1) + (K.ITEMS[it.id].tool || K.hasTag(it.id, 'music') || K.hasTag(it.id, 'firestarter') || K.hasTag(it.id, 'container') ? 6 : 0) + (K.isFood(it.id) ? 2 : 0) + (it.d ? 8 : 0) + K.invCount(a, it.id) * -0.8;
     if (v < wv) { wv = v; worst = it; }
   });
@@ -534,7 +536,7 @@ K.finishGather = function (W, a, act) {
   if (src.tool) a.needs.energy -= 0.004;
 };
 
-K.builtNear = function (W, a, type) { return ['hut', 'cistern'].indexOf(type) >= 0 && K.structsOf(W, type).some(function (q) { return K.here(W, a, q, 40); }); };
+K.builtNear = function (W, a, type) { return !!K.already(W, a, type); };
 K.roomFor = function (W, a, type) {
   var x = Math.round(a.x), y = Math.round(a.y);
   return K.buildable(W, x, y, type) ? [x, y] : K.freeTileNear(W, x, y, 3, function (nx, ny) { return !K.buildable(W, nx, ny, type); });
@@ -616,25 +618,27 @@ K.finishCraft = function (W, a, act) {
     K.log(W, K.nameOf(W, a) + ' worked out ' + K.recipeName(r) + '!', 'discovery', a.idn);
     K.remember(W, a, 'discover', 'I worked out ' + K.recipeName(r) + '.', 0.9, 0.85, { core: 1, about: r.id, subj: label });
   }
-  // anyone watching learns
+  K.showHow(W, a, r, ids, act.st.teach);
+  if (act.st.teach) { a.teaching = null; a.cool.teach = W.t + K.DAY * 0.25; }
+};
+K.showHow = function (W, a, r, ids, teach) { // anyone watching learns
   var other = K.findOther(W, a);
   if (other && !other.asleep && !other.down && K.dist(other.x, other.y, a.x, a.y) < 6.5 && K.sameLand(W, a.x, a.y, other.x, other.y)) {
     a.om.knowsR[r.id] = a.om.knowsR[r.id] || 0.3;
     var watching = other.act && other.act.k === 'watch';
-    var p = (watching ? 0.75 : 0.18) + other.traits.iq * 0.15 + (act.st.teach ? 0.15 : 0);
+    var p = (watching ? 0.75 : 0.18) + other.traits.iq * 0.15 + (teach ? 0.15 : 0);
     if (!other.recipes[r.id] && K.chance(p)) {
-      other.recipes[r.id] = { conf: 0.5, gen: false, ex: ids, by: act.st.teach ? 'taught' : 'watch', t: W.t, uses: 0 };
+      other.recipes[r.id] = { conf: 0.5, gen: false, ex: ids, by: teach ? 'taught' : 'watch', t: W.t, uses: 0 };
       other.om.knowsR[r.id] = 1; a.om.knowsR[r.id] = 1;
-      var vk = act.st.teach ? 'learned_taught' : 'learned_watch';
+      var vk = teach ? 'learned_taught' : 'learned_watch';
       K.think(other, vk, { x: K.nameOf(W, a), y: K.recipeName(r).replace(/^making /, 'make ').replace(/^building /, 'build ') });
       K.remember(W, other, 'learn', K.nameOf(W, a) + ' showed me how: ' + K.recipeName(r) + '.', 0.5, 0.55, { about: r.id });
       other.om.respect = (other.om.respect || 0) + 0.1; other.om.aff += 0.06; a.om.aff += 0.03;
       K.feel(other, 'joy', 0.2); K.feel(other, 'wonder', 0.2);
-      if (act.st.teach) { K.log(W, K.nameOf(W, a) + ' taught ' + K.nameOf(W, other) + ': ' + K.recipeName(r) + '.', 'learn', a.idn); K.feel(a, 'pride', 0.3); }
+      if (teach) { K.log(W, K.nameOf(W, a) + ' taught ' + K.nameOf(W, other) + ': ' + K.recipeName(r) + '.', 'learn', a.idn); K.feel(a, 'pride', 0.3); }
       if (K.chance(0.3)) K.think(other, 'admire', { x: K.nameOf(W, a) });
     }
   }
-  if (act.st.teach) { a.teaching = null; a.cool.teach = W.t + K.DAY * 0.25; }
 };
 K.generalize = function (W, a, r) {
   var rec = a.recipes[r.id]; if (!rec || rec.gen) return;
@@ -686,7 +690,8 @@ K.finishTry = function (W, a, act) {
     // build it now if everything is at hand
     var plan = K.pickInputs(W, a, r, ids);
     var stOk = !r.st || near.indexOf(r.st) >= 0;
-    if (plan && stOk) {
+    if (r.out && r.out.s && K.already(W, a, r.out.s)) { /* worth knowing, but there is one here already */ }
+    else if (plan && stOk) {
       if (r.out && r.out.s) { var site = K.siteFor(W, a, r.out.s, K.simOf(a)); if (site && K.dist(site.x, site.y, a.x, a.y) < 9) a.plan.unshift({ a: 'go', x: site.x, y: site.y }, { a: 'craft', rid: r.id, ids: ids }); else a.plan.unshift({ a: 'craft', rid: r.id, ids: ids }); }
       else a.plan.unshift({ a: 'craft', rid: r.id, ids: ids });
     } else {

@@ -204,9 +204,18 @@ K.projectReady = function (W, rid) {
   return true;
 };
 // Plan a whole recipe. Leaves the product in sim (sim.last).
+K.planOldFire = function (W, a, f, sim, depth) { // the old hearth is still there: feed it and light it again
+  if (!a.bmS[f.id]) a.bmS[f.id] = { type: f.type, x: f.x, y: f.y, fuel: f.fuel || 0, t: W.t };
+  var go = { a: 'go', x: f.x, y: f.y, adj: true }, steps; if (f.fuel > 0.12) { sim.x = f.x; sim.y = f.y; sim.last = null; return [go, { a: 'nearfire' }]; }
+  var tin = K.obtain(W, a, 'tinder', sim, depth + 1); if (!tin) return null;
+  var wood = K.obtain(W, a, 'fuel', sim, depth + 1, { filter: function (id) { return id === 'stick' || id === 'log' || id === 'charcoal'; } }); if (!wood) return null;
+  var lit = sim.inv.ember > 0 || sim.inv.torch > 0 ? [] : K.obtainTool(W, a, 'firestarter', sim, depth + 1); if (!lit) return null;
+  sim.x = f.x; sim.y = f.y; sim.last = null; return tin.concat(wood, lit, [go, { a: 'relight', sid: f.id, feed: 1 }]);
+};
 K.planRecipe = function (W, a, r, sim, depth, opts) {
   opts = opts || {};
   if (depth > 4 || sim.budget < 0 || !K.projectReady(W, r.id)) return null;
+  if (r.out && r.out.s) { var old = K.already(W, a, r.out.s, sim.x, sim.y); if (old) return r.out.s === 'fire' ? K.planOldFire(W, a, old, sim, depth) : null; }
   var steps = [];
   var forced = opts.ids ? opts.ids.slice() : null;
   for (var i = 0; i < r.in.length; i++) {
@@ -314,7 +323,7 @@ K.planIndustry = function (W, a) {
 };
 K.planHomestead = function (W, a) {
   var hut = K.structsOf(W, 'hut').find(function (q) { return K.isHome(W, q); });
-  var stages = hut ? ['bed', 'cache', 'rack', 'bench', 'chime'] : ['lean_to', 'hut', 'bed'];
+  var stages = hut ? ['cache', 'rack'].concat(K.secure(W, a) ? ['bench', 'chime'] : []) : ['lean_to', 'hut', 'bed'];
   if (hut && K.projectReady(W, 'cistern') && !K.structsOf(W, 'cistern').length) {
     stages.push('cistern');
     if (!K.invFind(a, 'pot')) stages.push(K.invFind(a, 'pot_raw') ? 'fire_pot' : 'pot_raw');
@@ -327,9 +336,7 @@ K.planHomestead = function (W, a) {
   }
   for (var i = 0; i < stages.length; i++) {
     var r = K.RID[stages[i]];
-    // Keep a spare bed nearby after building the hut.
-    if (r.id === 'bed' ? K.structsOf(W, 'bed').length >= 2 :
-      r.id === 'hut' ? K.invCap(a) < 10 : K.ownsOutput(W, a, r)) continue;
+    if (r.id === 'hut' && !K.already(W, a, 'hut') ? K.invCap(a) < 10 : K.ownsOutput(W, a, r)) continue;
     var steps = K.planRecipe(W, a, r, K.simOf(a), 0, { industry: r.id === 'fire_pot' });
     if (steps) return steps;
   }
@@ -404,6 +411,9 @@ K.makePlan = function (W, a, g) {
     case 'watch': return [{ a: 'go', who: other.idn, near: 2.2 }, { a: 'watch', dur: 140 }];
     case 'teach':
       var r = K.RID[g.data]; if (!r) return null;
+      var model = r.out && r.out.s ? K.already(W, a, r.out.s) : null, held = !model && !(r.out && r.out.s) && !r.art && a.inv.find(function (it) { var D = K.ITEMS[it.id]; return (D.tool || D.carry || K.hasTag(it.id, 'music') || K.hasTag(it.id, 'firestarter')) && K.recipeOutIds(r).indexOf(it.id) >= 0; });
+      if (model && model.type !== r.out.s) return null;
+      if (model || held) return (model ? [{ a: 'go', x: model.x, y: model.y, adj: true }] : []).concat([{ a: 'teachsay', rid: r.id }, { a: 'lact', k: 'show', dur: 90, rid: r.id }]); // show the one that is there; no need to make another
       steps = K.planRecipe(W, a, r, sim, 0, { teach: true });
       if (!steps) return null;
       var ci = steps.length - 1;
@@ -599,7 +609,7 @@ K.planSleep = function (W, a) {
   var spots = W.structs.filter(function (s) { return K.STRUCTS[s.type].sleep && (a.bmS[s.id] || K.dist(s.x, s.y, a.x, a.y) < 5) && K.here(W, a, s, 34); });
   spots.sort(function (p, q) { return K.STRUCTS[q.type].sleep - K.STRUCTS[p.type].sleep; });
   var other = K.findOther(W, a);
-  var spot = spots.find(function (s) { return !other || !other.asleep || other.sleepAt !== s.id || s.type === 'hut'; });
+  var spot = spots.find(function (s) { return !other || !other.asleep || other.sleepAt !== s.id || s.type === 'hut' || s.type !== 'hammock' && a.om.aff > -0.1; }); // one bed is enough for two who get along
   if (spot) return [{ a: 'go', x: spot.x, y: spot.y }, { a: 'sleep', sid: spot.id }];
   var fire = W.structs.find(function (s) { return K.isLit(s) && a.bmS[s.id] && K.dist(s.x, s.y, hx, hy) < 8 && K.sameLand(W, s.x, s.y, a.x, a.y); });
   if (fire) {

@@ -26,6 +26,9 @@ K.LIFE.pitch = { name: 'Pitch the tent', doing: 'pitching the tent', done: funct
   a.inv.splice(a.inv.indexOf(it), 1); var s = K.addStruct(W, 'tent', t.x, t.y, a.idn); W.agents.forEach(function (p) { if (K.sameLand(W, p.x, p.y, t.x, t.y)) p.bmS[s.id] = { type: 'tent', x: t.x, y: t.y, fuel: 0, t: W.t }; });
   K.fx(W, 'build', t.x, t.y); K.feel(a, 'pride', 0.2); if (K.once(W, 'tent1')) { K.log(W, K.nameOf(W, a) + ' shakes out the tent, and there is a room where there was only grass.', 'hope', a.idn); }
 } };
+K.LIFE.show = { name: 'Show how it is made', doing: 'showing how it is made', done: function (W, a, act) {
+  var r = K.RID[act.st.rid]; if (!r) return; var rec = a.recipes[r.id]; K.showHow(W, a, r, rec && rec.ex || [], true); a.teaching = null; a.cool.teach = W.t + K.DAY * 0.25;
+} };
 K.LIFE.fold = { name: 'Fold the tent', doing: 'folding the tent', done: function (W, a, act) {
   var s = W.structs.find(function (q) { return q.id === act.st.sid && q.type === 'tent'; }); if (!s || W.agents.some(function (p) { return p.asleep && p.sleepAt === s.id; })) return;
   W.structs.splice(W.structs.indexOf(s), 1); W.agents.forEach(function (p) { delete p.bmS[s.id]; }); K.addInv(W, a, K.newItem(W, 'tent'));
@@ -46,6 +49,7 @@ var plan0 = K.makePlan;
 K.makePlan = function (W, a, g) {
   if (g.g === 'camp') {
     if (K.invFind(a, 'tent')) return [{ a: 'lact', k: 'pitch', dur: 60 }];
+    var worn = K.already(W, a, 'shelter'); if (worn) return K.makePlan(W, a, { g: 'repair', data: worn.id }); // mend the old one
     var sim = K.simOf(a); return K.planRecipe(W, a, K.RID.lean_to, sim, 0);
   }
   var p = plan0(W, a, g);

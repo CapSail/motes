@@ -640,7 +640,10 @@ R.draw = function (W, cv, alpha) {
   }
   W.structs.forEach(function (st) { var sx = R.wx(st.sx != null ? st.sx : st.x), sy = st.sy != null ? st.sy : st.y; if (sx >= x0 - 1 && sx <= x1 + 1 && sy >= y0 - 1 && sy <= y1 + 1) list.push({ y: sy + (st.type === 'work' && st.w === 'ring' ? -0.6 : st.type === 'bed' || st.type === 'snare' ? 0.3 : 0.85), k: 's', s: st, x: sx, ty: sy + (st.type === 'work' && st.w === 'ring' ? 1 : 0) }); });
   W.animals.forEach(function (an) { an.vx = R.wx(an.x); if (an.vx >= x0 && an.vx <= x1 && an.y >= y0 && an.y <= y1) list.push({ y: an.y + (an.k === 'fish' ? -1 : 0.8), k: 'a', a: an }); });
-  W.agents.forEach(function (a) { var inn = a.asleep && K.shareRoof(W, a.x, a.y) && K.structAt(W, Math.round(a.x), Math.round(a.y)); if (!inn || inn.type !== 'hut') list.push({ y: a.y + 0.95, k: 'p', p: a }); }); // asleep in a hut: inside it, out of sight
+  W.agents.forEach(function (a) { var inn = a.asleep && K.shareRoof(W, a.x, a.y) && K.structAt(W, Math.round(a.x), Math.round(a.y)); if (!inn || inn.type !== 'hut') {
+    var o = W.agents[1 - a.idn], bd = a.asleep && o && o.asleep && a.sleepAt != null && a.sleepAt === o.sleepAt && W.structs.find(function (q) { return q.id === a.sleepAt; }), e = { y: a.y + 0.95, k: 'p', p: a };
+    if (bd && K.dist(a.x, a.y, bd.x, bd.y) < 1.8) { e.p = Object.assign({}, a, { x: bd.x + (a.idn ? 0.12 : 0), y: bd.y + (a.idn ? 0.42 : 0.02), dir: 1 }); e.y = bd.y + 0.96 + a.idn * 0.1; } // two in one bed lie side by side
+    list.push(e); } }); // asleep in a hut: inside it, out of sight
   if (K.Show) W.agents.forEach(function (a) { var b = K.Show.rising(a); if (b && b.sp) list.push({ y: b.y + 0.84, k: 'b', b: b, x: R.wx(b.x) }); });
   if (K.FolkView) K.FolkView.collect(W, list, { x0: x0, y0: y0, x1: x1, y1: y1 }, tms);
   list.sort(function (p, q) { return p.y - q.y; });
@@ -837,7 +840,7 @@ R.draw = function (W, cv, alpha) {
     if (z >= 1.8) {
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.font = '600 11px "Pixelify Sans", monospace'; c.textAlign = 'center'; c.textBaseline = 'top';
-      var nm = K.nameOf(W, a), ny = p.y + 15 * z + 3 + (a.asleep || a.down ? 4 * z : 0);
+      var nm = K.nameOf(W, a), ny = p.y + 15 * z + 3 + (a.asleep || a.down ? (a.asleep && a.sleepAt != null && W.agents[1 - a.idn].asleep && W.agents[1 - a.idn].sleepAt === a.sleepAt ? 10 : 4) * z : 0);
       var ob = W.agents[1 - a.idn]; if (a.idn === 1 && Math.abs(ob.x - a.x) < 2.2 && Math.abs(ob.y - a.y) < 0.8) ny += 12;
       c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillText(nm, p.x + 1, ny + 1);
       c.fillStyle = R.sel === a.idn ? '#ffd25c' : 'rgba(255,248,230,0.85)'; c.fillText(nm, p.x, ny);

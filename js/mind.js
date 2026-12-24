@@ -439,7 +439,7 @@ K.goals = function (W, a) {
     if (repair && !(other && other.goal && other.goal.g === 'repair' && other.goal.data === repair.id)) {
       add('repair', 1.15 + (1 - repair.roofHealth), 'the roof is wearing through', repair.id);
     }
-    var unfinished = !hut || ['bench', 'cache', 'rack', 'chime', 'cistern'].some(function (type) { return !K.structsOf(W, type).length; });
+    var unfinished = !hut || ['cache', 'rack', 'cistern'].concat(K.secure(W, a) ? ['bench', 'chime'] : []).some(function (type) { return !K.structsOf(W, type).length; });
     if (!night && unfinished && a.home && !(other && other.goal && other.goal.g === 'homestead')) {
       add('homestead', (hut ? 0.8 : 1.15) + tr.consc * 0.18, hut ? 'wants to make home more comfortable' : 'wants a dry home for both of them');
     }
@@ -538,15 +538,26 @@ K.here = function (W, a, s, r) { return K.dist(s.x, s.y, a.x, a.y) < (r || 46) &
 K.canVoyage = function (W, a) {
   return W.structs.some(function (s) { return s.type === 'raft' && !K.onIslet(W, s.x, s.y) && a.bmS[s.id] && K.sameLand(W, s.x, s.y, a.x, a.y); }) && (K.invFind(a, 'paddle') || W.structs.some(function (s) { return s.type === 'raft' && s.pad && K.sameLand(W, s.x, s.y, a.x, a.y); }) || (a.recipes.paddle && K.bestTool(a, 'chop') > 0));
 };
+// What is already standing and would do just as well. Nobody sane lays a second hearth beside the first, or a bed when there is one.
+K.REACH = { fire: 14, raft: 400, bed: 34, hammock: 34, shelter: 34, tent: 34 };
+K.already = function (W, a, type, x, y) {
+  if (x == null) { x = a.x; y = a.y; } var R = K.REACH[type] || 40, T = K.STRUCTS[type] || {}, best = null, bd = 1e9, n = 0;
+  if (type === 'decor' || type === 'work' || type === 'snowman' || type === 'sandcastle') return null;
+  var hx = a.home && K.sameLand(W, a.home.x, a.home.y, x, y) && K.dist(a.home.x, a.home.y, x, y) < 46 ? a.home : null;
+  W.structs.forEach(function (s) {
+    var S = K.STRUCTS[s.type], like = s.type === type;
+    if (type === 'bed' || type === 'hammock') like = !!S.sleep; else if (type === 'shelter') like = !!S.roof; // any roof is a roof, any bed is a bed
+    if (!like || !K.sameLand(W, s.x, s.y, x, y)) return;
+    var d = Math.min(K.dist(s.x, s.y, x, y), type === 'fire' && hx ? K.dist(s.x, s.y, hx.x, hx.y) : 1e9); if (d >= R) return;
+    n++; if (d < bd) { bd = d; best = s; }
+  });
+  return type === 'snare' && n < 2 ? null : best;
+};
+K.secure = function (W, a) { var n = a.needs; return n.food > 0.5 && n.water > 0.5 && n.warmth > 0.5 && !a.down && W.agents.every(function (p) { return p.needs.food > 0.35; }) && !!K.already(W, a, 'shelter'); }; // fed, warm and under a roof: only then is there time for pretty things
+K.IDLE = { beauty: 1, music: 1, rest: 1, sky: 1 };
 K.ownsOutput = function (W, a, r) {
   if (r.out && r.out.s) {
-    var type = r.out.s;
-    if (type === 'fire') return W.structs.some(function (s) { return s.type === 'fire' && a.home && K.dist(s.x, s.y, a.home.x, a.home.y) < 6; });
-    var count = W.structs.filter(function (s) { return s.type === type && K.here(W, a, s, type === 'raft' ? 400 : 40); }).length, hutHere = W.structs.some(function (s) { return s.type === 'hut' && K.here(W, a, s, 40); });
-    var limit = { bed: 2, shelter: 1, hut: 1, snare: 2, decor: 99, shrine: 1, rack: 1, quern: 1, kiln: 1, cache: 1, raft: 1, bench: 1, chime: 1 }[type] || 1;
-    if (type === 'hut' || type === 'bed') return count >= limit || (type === 'bed' && hutHere);
-    if (type === 'shelter') return count >= 1 || hutHere;
-    return count >= limit;
+    return !!K.already(W, a, r.out.s);
   }
   var outs = K.recipeOutIds(r);
   return a.inv.concat(a.worn).some(function (it) { return outs.indexOf(it.id) >= 0; });
@@ -561,7 +572,7 @@ K.bestMake = function (W, a) {
     if (!K.isHome(W, a) && /^(hut|kiln|quern|cache|bench|chime|shrine)$/.test(rid) && W.t - (a.landT || 0) < K.DAY * 5) continue; // a camp stays simple
     var want = 0, why = '';
     r.serves.forEach(function (d) { var v = a.desires[d] || 0; if (v > want) { want = v; why = d; } });
-    if (rid === 'campfire' || rid === 'campfire_ember') { if (K.knownFire(W, a) && K.dist(K.knownFire(W, a).x, K.knownFire(W, a).y, a.home ? a.home.x : a.x, a.home ? a.home.y : a.y) < 6) continue; want = Math.max(want, 0.6 + (a.desires.warmth || 0)); why = 'warmth'; }
+    if (rid === 'campfire' || rid === 'campfire_ember') { if (K.already(W, a, 'fire')) continue; want = Math.max(want, 0.6 + (a.desires.warmth || 0)); why = 'warmth'; }
     if (r.out && r.out.s === 'raft') want += 0.2;
     if (K.ownsOutput(W, a, r)) continue;
     // pieces for bigger plans
@@ -574,9 +585,10 @@ K.bestMake = function (W, a) {
     if (rid === 'paddle' && W.structs.some(function (s) { return s.type === 'raft' && !s.pad && K.sameLand(W, s.x, s.y, a.x, a.y); }) && !W.agents.some(function (q) { return K.invFind(q, 'paddle'); })) { want = Math.max(want, 0.5 + (a.desires.travel || 0)); why = 'a paddle for the raft'; }
     if (rid === 'flute' || rid === 'drum' || rid === 'bell') { if (a.inv.some(function (it) { return K.hasTag(it.id, 'music'); })) continue; want = Math.max(want, (1 - a.needs.fun) * 0.6); why = 'music'; }
     if (rid === 'mirror' || rid === 'lantern' || rid === 'chime' || rid === 'bench') want = Math.max(want, 0.35);
+    if (r.serves.length && r.serves.every(function (d) { return K.IDLE[d]; }) && !K.secure(W, a)) want *= 0.35;
     if (want < 0.22) continue;
     var u = want * (0.55 + a.traits.consc * 0.6) + (a.goal && a.goal.g === 'make' && a.goal.data === rid ? 0.2 : 0);
-    if (!best || u > best.u) best = { rid: rid, u: u, why: 'wants ' + why };
+    if (!best || u > best.u) best = { rid: rid, u: u, why: 'wants ' + ({ water_carry: 'a way to carry water', cut: 'something sharp', chop: 'something to chop with', dig: 'something to dig with', hunt: 'a way to hunt', fish: 'a way to fish', carry: 'to carry more', bind: 'something to tie with', store: 'a place to keep food', cook: 'a way to cook', heat: 'a hotter fire', travel: 'to travel', sky: 'to thank the sky' }[why] || why) };
   }
   return best;
 };
