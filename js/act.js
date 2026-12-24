@@ -12,7 +12,7 @@ K.planFail = function (W, a, why, quiet) {
 };
 K.endAct = function (W, a) {
   if (a.act && a.act.k === 'sleep') K.wake(W, a);
-  if (a.act && a.act.k === 'lact') K.unswim(a, a.act);
+  if (a.act && a.act.k === 'lact') K.unswim(a, a.act); if (a.act && a.act.loot) K.huntLoot(W, a, a.act);
   a.act = null; a.path = null;
 };
 K.adjacent = function (a, x, y, r) { return K.dist(a.x, a.y, x, y) <= (r || 1.5); };
@@ -419,7 +419,7 @@ K.finishAct = function (W, a, act) {
     }
     case 'fish': {
       var near = W.animals.filter(function (an) { return an.k === 'fish' && K.dist(an.x, an.y, act.st.x, act.st.y) < 3; });
-      var p = near.length ? Math.min(0.85, 0.15 + 0.38 * (act.pw || 0.1)) : 0.04;
+      var p = near.length ? Math.min(0.85, 0.25 + 0.38 * (act.pw || 0.1)) : 0.12;
       if (K.chance(p)) {
         if (near.length) W.animals.splice(W.animals.indexOf(near[0]), 1);
         K.addInv(W, a, K.newItem(W, 'fish_raw'));
@@ -864,29 +864,32 @@ K.dream = function (W, a) {
 };
 
 // ---- hunting and fishing
-K.huntTick = function (W, a) {
+K.huntLoot = function (W, a, act) { var L = act.loot; act.loot = null; if (L) L.forEach(function (id) { K.addInv(W, a, K.newItem(W, id)); }); };
+K.huntTick = function (W, a) { // run it down, stop, aim, throw, and go and get what was hit (or only the spear)
   var act = a.act; act.t--;
-  var prey = W.animals.find(function (an) { return an.id === act.prey; });
-  if (!prey || act.t <= 0) { a.act = null; K.want(a, 'hunt', 0.05); return; }
-  var d = K.dist(prey.x, prey.y, a.x, a.y), reach = act.pk === 'crab' ? 1.5 : 2.3;
-  if (d <= reach) {
-    var pw = act.pk === 'crab' ? 1 : K.bestTool(a, 'hunt');
-    var p = act.pk === 'crab' ? 0.45 : Math.min(0.75, 0.15 + 0.4 * pw);
-    a.act = null;
+  if (act.fetch) {
+    if (act.kneel) { if (--act.kneel <= 0) { a.act = null; K.huntLoot(W, a, act); } return; }
+    if (act.t <= 0 || K.dist(act.px, act.py, a.x, a.y) < 1.1) { act.kneel = 12; a.path = null; return; }
+    if (!a.path || !a.path.length) a.path = K.findPath(W, a.x, a.y, act.px, act.py, true) || []; if (!a.path.length) { act.kneel = 12; return; }
+    a.act = { k: 'move', st: {} }; K.moveTick(W, a); a.act = act; return;
+  }
+  var prey = W.animals.find(function (an) { return an.id === act.prey; }), crab = act.pk === 'crab';
+  if (!prey || act.t <= 0 && act.aim == null) { a.act = null; K.want(a, 'hunt', 0.05); return; }
+  if (act.aim != null) {
+    prey.calm = W.t + 3; prey.tx = Math.round(prey.x); prey.ty = Math.round(prey.y); if (!(act.aim <= 6)) { act.px = prey.x; act.py = prey.y; if (Math.abs(K.dx ? K.dx(a.x, prey.x) : prey.x - a.x) > 0.1) a.dir = prey.x < a.x ? -1 : 1; }
+    if (--act.aim > 0) return;
+    var pw = crab ? 1 : K.bestTool(a, 'hunt'), p = crab ? 0.45 : Math.min(0.75, 0.15 + 0.4 * pw); act.aim = null; act.fetch = 1; act.t = 90; a.path = null; prey.calm = 0;
     if (K.chance(p)) {
-      W.animals.splice(W.animals.indexOf(prey), 1);
-      if (act.pk === 'crab') K.addInv(W, a, K.newItem(W, 'crab'));
-      else { K.addInv(W, a, K.newItem(W, 'meat_raw')); K.addInv(W, a, K.newItem(W, 'hide')); if (K.chance(0.6)) K.addInv(W, a, K.newItem(W, 'bone')); }
-      K.feel(a, 'pride', 0.3); K.feel(a, 'joy', 0.2);
+      W.animals.splice(W.animals.indexOf(prey), 1); act.loot = crab ? ['crab'] : ['meat_raw', 'hide'].concat(K.chance(0.6) ? ['bone'] : []); if (!crab) K.fx(W, 'poof', Math.round(prey.x), Math.round(prey.y));
+      K.feel(a, 'pride', 0.3); K.feel(a, 'joy', 0.2); a.emote = { k: 'spark', t: W.t };
       if (!a['hunted_' + act.pk]) { a['hunted_' + act.pk] = 1; K.log(W, K.nameOf(W, a) + ' caught a ' + act.pk + '.', 'make', a.idn); }
     } else { prey.tx = Math.round(prey.x + (prey.x - a.x) * 2); prey.ty = Math.round(prey.y + (prey.y - a.y) * 2); K.want(a, 'hunt', 0.05); if (K.chance(0.4)) K.think(a, 'experiment_fail', { x: 'Missed' }); }
     return;
   }
+  if (K.dist(prey.x, prey.y, a.x, a.y) <= (crab ? 1.5 : 2.8)) { act.aim = 16; a.path = null; return; }
   if (!a.path || !a.path.length || W.t % 25 === 0) a.path = K.findPath(W, a.x, a.y, prey.x, prey.y, true) || [];
   if (!a.path.length) { delete a.beasts[act.pk]; return K.planFail(W, a, 'far', true); }
-  var save = a.act; a.act = { k: 'move', st: {} };
-  K.moveTick(W, a);
-  a.act = save;
+  a.act = { k: 'move', st: {} }; K.moveTick(W, a); a.act = act;
 };
 
 // ---- the raft

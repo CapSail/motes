@@ -71,7 +71,8 @@ R.pose = function (a, tms) {
     P.near = [c0 * A * (P.view ? 0.25 : 1) + (P.view ? -1.1 : 0), -Math.max(0, -s0) * (run ? 2.4 : 1.7)]; P.far = [-c0 * A * (P.view ? 0.25 : 1) + (P.view ? 1.1 : 0), -Math.max(0, s0) * (run ? 2.4 : 1.7)];
     P.hip += -0.1 + (1 - abs(c0)) * 0.1 + abs(c0) * 0.55; P.lean = run ? 0.3 : 0.1; if (P.view) P.lean = 0; P.bob = abs(c0);
     var arm = c0 * (run ? 3 : 2.1); P.hn = P.view ? [-2.4, 3.8 - c0 * 0.8] : [-arm - 0.2, 4 - abs(c0) * 0.6]; P.hf = P.view ? [2.4, 3.8 + c0 * 0.8] : [arm + 0.4, 4 - abs(c0) * 0.6]; P.sw = -0.9 - s0 * 0.3; P.go = 1;
-    if (run) { P.hn = [-1.8, -0.6]; P.tool = { spec: 'hunt', ang: 0.15, hand: 0 }; P.hf = [2.6, 1.4]; P.brow = -1; } return P;
+    if (run && !act.fetch && act.pk !== 'crab') { if (P.view) { P.hn = [-2.3, 3.1]; P.tool = { spec: 'hunt', ang: -1.35, hand: 0 }; } else { P.hn = [0.5 - c0 * 0.5, 3.9]; P.tool = { spec: 'hunt', ang: -0.12, hand: 0 }; } P.brow = -1; } // the spear hangs low in a long arm
+    return P;
   }
   P.hn = [-0.75, 4.7 + br * 0.12]; P.hf = [0.95, 4.75 + br * 0.12];
   var crouch = function (d, l) { P.hip = -7.1 + d; P.lean = l; P.near = [-1.7, 0]; P.far = [1.9, 0]; }, seat = function () { P.sit = 1; P.hip = -1.9; P.near = [3.9, -0.1]; P.far = [4.6, -0.3]; P.lean = -0.05; }, kneel = function (l) { P.kneel = 1; P.hip = -3.6; P.near = [-3.1, 0]; P.far = [1.9, 0]; P.lean = l == null ? 0.22 : l; };
@@ -80,6 +81,12 @@ R.pose = function (a, tms) {
     P.hf = [cos(an) * rr, sin(an) * rr + 0.5]; P.hn = [cos(an - 0.22) * (rr - 1), sin(an - 0.22) * (rr - 1) + 0.7]; P.tool = { spec: spec, ang: an - 0.25, hand: 1 }; P.hit = q > 0.66 && q < 0.8 ? 1 : 0; P.brow = -0.6; P.look = 0.4;
   };
   var hands = function (f, y, sp) { P.hn = [2.5 + sin(t / sp) * 0.55, y + cos(t / sp) * 0.45]; P.hf = [f - sin(t / sp) * 0.5, y - cos(t / sp) * 0.55]; P.look = 0.6; };
+  if (k === 'hunt' && !act.fetch && act.pk !== 'crab') { // aim, then the whole body goes after it
+    if (act.aim != null && act.aim <= 6) { P.hn = [4.3, 0.4]; P.hf = [-2.2, 3.6]; P.lean = 0.32; P.hip = -6.6; P.near = [-2.6, 0]; P.far = [2.6, 0]; }
+    else { q = act.aim != null ? clamp((16 - act.aim) / 6, 0, 1) : 0.55 + br * 0.1; P.hn = [lerp(0.4, -2.9, q), lerp(3.6, 0.5, q)]; P.hf = [lerp(2, 3.8, q), lerp(3.4, 0.4, q)]; P.lean = lerp(0.12, -0.14, q); P.hip = -6.8; P.near = [-2.2, 0]; P.far = [2.1, 0]; P.tool = { spec: 'hunt', ang: lerp(-0.12, 0.06, q), hand: 0 }; }
+    P.brow = -1; P.look = 0.5; return P;
+  }
+  if (k === 'hunt' && act.fetch && !act.kneel) return P;
   if (k === 'gather' || k === 'hunt') {
     var src = act.src || {}, sk = act.st && act.st.k || '', tall = /^tree|bamboo|banana|vines|beehive/.test(sk);
     if (src.tool && K.hasTool && a.inv && K.hasTool(a, src.tool)) swing(src.tool, 760, !tall);
@@ -274,6 +281,10 @@ R.drawPerson = function (c, a, wx, wy, tms) {
   if (!R._still) { c.fillStyle = 'rgba(8,14,30,.26)'; c.beginPath(); c.ellipse(wx, wy - 0.2, lying ? 9 : P.sit ? 5.4 : 4.6, lying ? 2.4 : 1.7, 0, 0, 7); c.fill(); }
   if (swim) { var rp = (tms / 1100) % 1; c.lineWidth = 0.6; [rp, (rp + 0.5) % 1].forEach(function (r) { c.strokeStyle = 'rgba(255,255,255,' + 0.6 * (1 - r) + ')'; c.beginPath(); c.ellipse(wx, wy - 1.6, 4 + r * 7, 1.6 + r * 2.8, 0, 0, 7); c.stroke(); }); }
   var sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = gs < D * 1.05; c.drawImage(b, Math.round((wx - BW / 2) * gs) / gs, Math.round((wy - BH + 4) * gs) / gs, BW, BH); c.imageSmoothingEnabled = sm;
+  if (a.act && a.act.k === 'hunt' && a.act.px != null && !a.act.kneel && a.act.pk !== 'crab' && (a.act.fetch || a.act.aim <= 6)) { // the spear in the air, and then standing in the grass
+    var ac = a.act, sp = a.inv && a.inv.filter(function (i) { return K.toolPower(i.id, 'hunt') > 0; }).sort(function (p, q) { return K.toolPower(q.id, 'hunt') - K.toolPower(p.id, 'hunt'); })[0]; if (!ac.thr) ac.thr = tms;
+    if (sp) { var f = ac.fetch ? 1 : clamp((tms - ac.thr) / 380, 0, 1), x1 = (R.wx(ac.px) - R.wx(a.x)) * 16, y1 = (ac.py - a.y) * 16, d = x1 < 0 ? -1 : 1; if (ac.sx == null) { ac.sx = a.x; ac.sy = a.y; } var ox = (R.wx(ac.sx) - R.wx(a.x)) * 16, oy = (ac.sy - a.y) * 16; c.save(); c.translate(wx + lerp(ox + 5 * d, x1, f), wy + lerp(oy - 13, y1 - 4, f) - Math.sin(f * Math.PI) * 5); var up = Math.atan2(y1 - oy + 9, x1 - ox - 5 * d); c.rotate(f >= 1 ? (d > 0 ? 1.05 : Math.PI - 1.05) : up + lerp(-0.2, 0.2, f) * d); R.toolArt(c, sp.id, 'hunt'); c.restore(); }
+  }
   R.own(a); a._hit = P.hit; a._bw = BW; a._cv = b;
 };
 // a face for the cards: close up, looking a little to the side

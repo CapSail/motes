@@ -254,7 +254,7 @@ K.goals = function (W, a) {
     }
   }
   if (!a.look.fem && !o.asleep) {
-    var q = o.asks && W.t - o.asks.t < K.DAY * 3 && a.inv.find(function (it) { return it.id === o.asks.id; }), m = o.needs.food < 0.72 && n.food > 0.35 && a.inv.find(function (it) { return (it.id === 'meat_cooked' || it.id === 'fish_cooked') && !it.given; });
+    var q = o.asks && W.t - o.asks.t < K.DAY * 3 && a.inv.find(function (it) { return it.id === o.asks.id; }), catches = a.inv.filter(function (it) { return /^(meat|fish)_(raw|cooked)$/.test(it.id) && !it.given; }), m = catches.length && n.food > 0.3 && K.invFree(o) > 0 && (catches.length > 1 || o.needs.food < 0.8) && (catches.find(function (it) { return /cooked/.test(it.id); }) || catches[0]);
     if ((q || m) && !(a.cool.bring > W.t)) G.push({ g: 'gift', u: 1.3, why: q ? K.nameOf(W, o) + ' asked for it' : 'bringing home what was caught', data: q || m });
   }
   G.sort(function (x, y) { return y.u - x.u; }); return G;
