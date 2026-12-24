@@ -131,6 +131,7 @@ K.obtain = function (W, a, spec, sim, depth, opts) {
       steps = steps.concat([{ a: 'go', x: cd.x, y: cd.y, adj: true }, { a: 'fill', x: cd.x, y: cd.y }]);
       s2.x = cd.x; s2.y = cd.y; s2.last = cd.id;
     } else if (cd.kind === 'catch') {
+      if (!K.hunts(W, a)) { K.askHunt(W, a, cd.id); continue; }
       if (cd.fish) { steps = K.planFish(W, a); if (!steps) continue; } else steps = [{ a: 'hunt', k: 'rabbit' }];
       s2.last = cd.id;
     } else if (cd.kind === 'recipe') {
@@ -567,7 +568,8 @@ K.planEat = function (W, a) {
     return [{ a: 'go', x: fire.x, y: fire.y, adj: true }, { a: 'craft', rid: 'cook', ids: [best.id] }, { a: 'eat', i: cooked }];
   }
   if (best && (bs > 0.35 || a.needs.food < 0.3)) { K.think(a, 'goal_eat', { x: K.cap(K.iname(best)) }); return [{ a: 'eat', i: best.id }]; }
-  // go and get food
+  // go and get food: he looks for meat and fish first, she knows where everything grows
+  if (!a.look.fem && a.needs.food > 0.5) { var hp = K.huntPlan(W, a); if (hp) return hp; }
   var sim = K.simOf(a);
   var steps = K.obtain(W, a, 'food', sim, 1, {
     quiet: true, filter: function (id) {
@@ -584,6 +586,7 @@ K.planEat = function (W, a) {
     if (got) { K.think(a, 'goal_eat', { x: K.cap(K.iname(got)) }); return steps.concat([{ a: 'eat', i: got }]); }
   }
   if (best) return [{ a: 'eat', i: best.id }];
+  if (!K.hunts(W, a)) { K.think(a, 'goal_eat_unknown'); return K.planExplore(W, a, true); }
   // fish or hunt
   var fishP = K.bestTool(a, 'fish');
   if (a.beasts.fish && fishP > 0) { var fp = K.planFish(W, a); if (fp) return fp; }

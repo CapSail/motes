@@ -560,6 +560,7 @@ K.ownsOutput = function (W, a, r) {
     return !!K.already(W, a, r.out.s);
   }
   var outs = K.recipeOutIds(r);
+  if (outs.length === 1 && K.outdone(a.inv, { id: outs[0] })) return true; // nobody makes a stone axe with a copper one in hand
   return a.inv.concat(a.worn).some(function (it) { return outs.indexOf(it.id) >= 0; });
 };
 // Which known recipe would help most right now?
@@ -574,6 +575,8 @@ K.bestMake = function (W, a) {
     r.serves.forEach(function (d) { var v = a.desires[d] || 0; if (v > want) { want = v; why = d; } });
     if (rid === 'campfire' || rid === 'campfire_ember') { if (K.already(W, a, 'fire')) continue; want = Math.max(want, 0.6 + (a.desires.warmth || 0)); why = 'warmth'; }
     if (r.out && r.out.s === 'raft') want += 0.2;
+    if (rid === 'spear' || rid === 'fishing_rod') { if (!K.hunts(W, a)) continue; want = Math.max(want, 0.75); why = rid === 'spear' ? 'hunt' : 'fish'; }
+    if ((rid === 'basket' || rid === 'cloak' || rid === 'sandals') && a.look.fem) want += 0.15;
     if (K.ownsOutput(W, a, r)) continue;
     // pieces for bigger plans
     if (rid === 'rope' && (a.recipes.raft || a.recipes.hut)) { want = Math.max(want, 0.5); why = 'rope for building'; }

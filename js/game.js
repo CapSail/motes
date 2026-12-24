@@ -17,9 +17,6 @@ K.newGame = function (seed) {
     K.perceive(W, p);
     K.remember(W, p, 'wake', 'I woke up on warm grass. There was someone else here.', 0.2, 0.9, { core: 1, subj: 'the first morning' });
   });
-  if (K.hash2((seed || 1) % 99991, 4711) < 0.1) { // one world in ten: Adam and Steve
-    W.steve = 1; b.tempName = 'Steve'; b.look.fem = false; b.look.style = [0, 2, 3].filter(function (q) { return q !== a.look.style; })[seed % 2];
-  }
   K.think(a, 'found_new', { x: 'Someone else' });
   K.log(W, 'Two people wake on a small island. They have no words, no tools, no names.', 'start');
   return W;

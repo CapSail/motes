@@ -21,7 +21,7 @@ AT.map = function () { // which bit of the world each pixel of the disc looks at
 };
 AT.project = function (x, y) { var D = AT.D, r = D / 2 - 5, lon = (x / K.GW) * 6.28319 - AT.spin, lat = (y / K.GH - 0.5) * Math.PI, X = Math.cos(lat) * Math.sin(lon), Y = Math.sin(lat), Z = Math.cos(lat) * Math.cos(lon), st = Math.sin(AT.tilt), ct = Math.cos(AT.tilt); var f = AT.flat(), dl = ((lon % 6.28319) + 9.42478) % 6.28319 - 3.14159; return { x: D / 2 + (X * (1 - f) + dl * f) * r, y: D / 2 + ((Y * ct + Z * st) * (1 - f) + (lat + AT.tilt) * f) * r, z: -Y * st + Z * ct }; };
 AT.face = function (x, y) { AT.spin = x / K.GW * 6.28319; AT.tilt = K.clamp(-(y / K.GH - 0.5) * Math.PI, -1.54, 1.54); AT.vs = AT.vt = 0; AT.goal = null; };
-K.tint = function (W, a, soft) { return !a.idn ? (soft ? '#ffe9a0' : '#ffd25c') : W.steve ? (soft ? '#c6e8ff' : '#6fc3ff') : (soft ? '#c4e2d6' : '#7fc0ab'); };
+K.tint = function (W, a, soft) { return !a.idn ? (soft ? '#ffe9a0' : '#ffd25c')  : (soft ? '#c4e2d6' : '#7fc0ab'); };
 AT.kinds = function (W, id) { var L = W.lands[id], n = 0, s = 0, a = W.agents[0].seen, b = W.agents[1].seen; for (var y = L.y0; y <= L.y1; y += 2) for (var x = L.x0; x <= L.x1; x += 2) { var i = y * W.w + x; if (W.land[i] === id && W.ter[i] > 1) { n++; if (a[i] || b[i]) s++; } } return n ? s / n : 0; };
 
 // ---- the shader globe

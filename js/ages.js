@@ -168,4 +168,107 @@ K.worldTick = function (W) {
   if (K.has(W, 'quilt')) W.agents.forEach(function (a) { if (a.asleep && a.needs.warmth < 0.75 && K.isHome(W, a)) a.needs.warmth += 0.0009; });
   return r;
 };
+
+// ---- clearing out: what a better thing has replaced is taken apart, handed on or burned
+var SPARE = { kiln: 1, rack: 1, bench: 1, quern: 1, snare: 2, bed: 1, shelter: 1, hammock: 1, chime: 1, raft: 1, cache: 1, cistern: 1, tent: 1 }, SCRAP = { bed: 'grass', hammock: 'cordage', shelter: 'stick', kiln: 'stone', rack: 'stick', bench: 'log', raft: 'log', quern: 'stone', cistern: 'stone', cache: 'reed', chime: 'shell' };
+K.inUse = function (W, s) { return s.fuel > 0 || (s.inv || s.items || []).length > 0 || W.agents.some(function (a) { return a.sleepAt === s.id || a.act && (a.act.sid === s.id || a.act.st && a.act.st.sid === s.id && a.act.lk !== 'clear') || (a.plan || []).some(function (p) { return p.sid === s.id && p.k !== 'clear'; }); }); };
+K.markOld = function (W) {
+  var cnt = {}, huts = W.structs.filter(function (q) { return q.type === 'hut' && W.t - (q.t || 0) > K.DAY; });
+  W.structs.filter(function (s) { return SPARE[s.type]; }).sort(function (p, q) { return (q.pad ? 1 : 0) - (p.pad ? 1 : 0) || ((q.inv || []).length > 0) - ((p.inv || []).length > 0) || (q.t || 0) - (p.t || 0); }).forEach(function (s) { // the newest is kept
+    var ck = s.type + K.landAt(W, s.x, s.y); cnt[ck] = (cnt[ck] || 0) + 1;
+    var past = (s.type === 'bed' || s.type === 'shelter' || s.type === 'hammock' || s.type === 'tent') && huts.some(function (q) { return K.dist(q.x, q.y, s.x, s.y) < 30 && K.sameLand(W, q.x, q.y, s.x, s.y); });
+    if (cnt[ck] <= SPARE[s.type] && !past || W.t - (s.t || 0) < K.DAY) { delete s.old; return; }
+    s.old = s.old || W.t;
+    if (W.t - s.old > 5 * K.DAY && !K.inUse(W, s) && W.agents.every(function (a) { return K.dist(a.x, a.y, s.x, s.y) > 1.5; })) W.structs.splice(W.structs.indexOf(s), 1);
+  });
+  for (var i = W.structs.length - 1; i >= 0; i--) if (W.structs[i].type === 'sandcastle' && W.t - (W.structs[i].t || 0) > 2 * K.DAY) W.structs.splice(i, 1); // the tide
+};
+var GEAR = { paddle: 1, sail: 1, lantern: 1, spyglass: 1, needle: 1, tent: 1, quilt: 1, cloak: 1, sandals: 1, kite: 1, map: 1, book: 1, hook: 1, mirror: 1, torch: 1 };
+K.outdone = function (inv, it) { // something else here does all that this does
+  var D = K.ITEMS[it.id]; if (!D || D.carry || D.food > 0 || it.d || it.mail || it.sky || it.id.indexOf('r_') === 0) return false;
+  var i = inv.indexOf(it), rest = inv.filter(function (q) { return q !== it; }), kinds = Object.keys(D.tool || {}), beats = function (q, p, mine) { return p > mine || p === mine && (q.id !== it.id || i < 0 || inv.indexOf(q) < i); };
+  if (kinds.length) return kinds.every(function (k) { return rest.some(function (q) { return beats(q, K.toolPower(q.id, k), D.tool[k]) && (K.toolPower(q.id, k) > D.tool[k] || q.id === it.id); }); });
+  if (K.hasTag(it.id, 'firestarter')) return rest.some(function (q) { return K.hasTag(q.id, 'firestarter') && beats(q, 1, 1); });
+  if (it.id === 'pot' || it.id === 'bowl') return rest.filter(function (q) { return q.id === it.id && beats(q, 1, 1); }).length >= 2;
+  return !!(GEAR[it.id] || K.hasTag(it.id, 'music')) && rest.some(function (q) { return q.id === it.id && beats(q, 1, 1); });
+};
+K.spareOf = function (W, a) { // what is in their hands and no longer earns its place there
+  var r = a.amb && K.RID[a.amb.rid]; return a.inv.filter(function (it) { return W.t - (it.b || 0) > K.DAY * 0.5 && !(r && r.in.some(function (x) { return K.matches(it.id, x.t); })) && K.outdone(a.inv, it); });
+};
+K.litter = function (W, a) { // old tools left lying around the house
+  if (!a.home) return null; var best = null, bd = 17; for (var k in W.gi) { var x = k % W.w, y = (k / W.w) | 0, d = K.dist(x, y, a.home.x, a.home.y); if (d < bd && W.gi[k].some(function (it) { return W.t - (it.gt || it.b || 0) > K.DAY * 0.3 && K.outdone(a.inv, it); })) { bd = d; best = { x: x, y: y }; } } return best;
+};
+K.clearSpot = function (W, a) {
+  var s = null, sd = 46; W.structs.forEach(function (q) { var d = q.old ? K.dist(q.x, q.y, a.x, a.y) : 99; if (d < sd && K.sameLand(W, q.x, q.y, a.x, a.y) && !K.inUse(W, q)) { sd = d; s = q; } });
+  if (s) return { x: s.x, y: s.y, sid: s.id }; var l = K.litter(W, a); if (l) return l; return K.spareOf(W, a).length ? { x: Math.round(a.x), y: Math.round(a.y), here: 1 } : null;
+};
+K.LIFE.clear = { name: 'Clear out old things', doing: 'clearing out what they have outgrown', done: function (W, a, act) {
+  var st = act.st, o = K.findOther(W, a), s = st.sid && W.structs.find(function (q) { return q.id === st.sid; }), said = '', fire = W.structs.find(function (q) { return q.type === 'fire' && q.fuel > 0 && K.dist(q.x, q.y, a.x, a.y) < 24; });
+  var use = function (id) { if (!id) return; if (fire && fire.fuel < 0.8 && (id === 'stick' || id === 'log')) fire.fuel = Math.min(1, fire.fuel + 0.25); else if (K.invFree(a) > 2) K.addInv(W, a, K.newItem(W, id)); }; // the good wood is used again
+  if (s && s.old && !K.inUse(W, s)) {
+    W.structs.splice(W.structs.indexOf(s), 1); W.agents.forEach(function (p) { delete p.bmS[s.id]; }); K.fx(W, 'poof', s.x, s.y); use(SCRAP[s.type]); said = 'the old ' + K.STRUCTS[s.type].name;
+    if (K.once(W, 'cleared')) K.log(W, K.nameOf(W, a) + ' looks at ' + said + ', which nobody needs any more, and takes it apart. What is good in it gets used again.', 'hope', a.idn);
+  } else {
+    var key = K.idx(W, st.x, st.y), arr = W.gi[key] || []; if (!st.here) { arr.slice().forEach(function (it) { if (K.outdone(a.inv, it)) { arr.splice(arr.indexOf(it), 1); said = 'the old ' + K.iname(it); if (K.hasTag(it.id, 'tool')) use('stick'); } }); if (!arr.length) delete W.gi[key]; }
+    K.spareOf(W, a).forEach(function (it) {
+      if (a.inv.indexOf(it) < 0 || !K.outdone(a.inv, it)) return; a.inv.splice(a.inv.indexOf(it), 1); said = 'the old ' + K.iname(it);
+      if (o && !o.down && K.dist(o.x, o.y, a.x, a.y) < 14 && K.invFree(o) > 0 && !K.outdone(o.inv, it) && !o.inv.concat(o.worn).some(function (q) { return q.id === it.id; })) { o.inv.push(it); if (K.once(W, 'handed')) K.log(W, K.nameOf(W, a) + ' has a better one now, and gives ' + said + ' to ' + K.nameOf(W, o) + '.', 'hope', a.idn); }
+      else if (K.hasTag(it.id, 'tool')) use('stick');
+    });
+  }
+  if (said) { W.cleared = (W.cleared || 0) + 1; K.feel(a, 'pride', 0.12); a.thoughts.push({ t: W.t, text: K.pick(['We do not need ' + said + ' any more.', 'Good. More room without ' + said + '.', said.charAt(0).toUpperCase() + said.slice(1) + ' did its work. Time to let it go.']), k: 'clear' }); }
+} };
+var goalsClear = K.goals;
+K.goals = function (W, a) {
+  var G = goalsClear(W, a), h = K.hourOf(W.t), n = a.needs, o = K.findOther(W, a);
+  if (h > 7 && h < 19 && !(a.cool.clear > W.t) && !a.onIslet && K.isHome(W, a) && Math.min(n.food, n.water, n.warmth, n.energy) > 0.35 && !(o && o.goal && o.goal.g === 'l_clear')) {
+    if (K.clearSpot(W, a)) { G.push({ g: 'l_clear', u: 1.25, why: 'this is only in the way now' }); G.sort(function (x, y) { return y.u - x.u; }); } else a.cool.clear = W.t + K.DAY * 0.1;
+  }
+  return G;
+};
+var lifeClear = K.lifePlan; K.lifePlan = function (W, a, g) {
+  if (g.g !== 'l_clear') return lifeClear(W, a, g); a.cool.clear = W.t + K.DAY * 0.12; var c = K.clearSpot(W, a); if (!c) return null;
+  return (c.here ? [] : [{ a: 'go', x: c.x, y: c.y, adj: true }]).concat([{ a: 'lact', k: 'clear', dur: c.sid ? 110 : 50, sid: c.sid, x: c.x, y: c.y, here: c.here }]);
+};
+
+// ---- who does what: he hunts, fishes, builds and brings it home; she gathers, plants, stores and cooks
+K.alone = function (W, a) { var o = K.findOther(W, a); return !o || o.down || !K.sameLand(W, o.x, o.y, a.x, a.y); };
+K.hunts = function (W, a) { return !a.look.fem || a.needs.food < 0.22 || K.alone(W, a); }; // nobody starves for the sake of a custom
+K.askHunt = function (W, a, id) { var o = K.findOther(W, a); if (!o) return; a.asks = { id: id, t: W.t }; o.desires.hunt = Math.max(o.desires.hunt || 0, 0.8); };
+K.huntPlan = function (W, a) {
+  var r = a.beasts.rabbit; if (K.bestTool(a, 'hunt') > 0 && r && W.t - r.t < K.DAY && W.animals.some(function (an) { return an.k === 'rabbit' && an.tame == null && !(an.trust > 0.5) && K.sameLand(W, an.x, an.y, a.x, a.y) && K.dist(an.x, an.y, a.x, a.y) < 13; })) return [{ a: 'hunt', k: 'rabbit' }];
+  return K.bestTool(a, 'fish') >= 0.8 && a.beasts.fish ? K.planFish(W, a) : null; // not with a pointed stick, all day, for nothing
+};
+var HIS = { industry: 1.25, homestead: 1.2, repair: 1.3, work: 1.15, snare: 1.4, stock: 0.6, collect: 0.6, garden: 0.35, cookdish: 0.5 }, HERS = { stock: 1.35, collect: 1.5, garden: 1.6, cookdish: 1.5, industry: 0.55, homestead: 0.8, repair: 0.6, work: 0.85, snare: 0.4, hunt: 0, fish: 0 };
+var goalsRole = K.goals;
+K.goals = function (W, a) {
+  var G = goalsRole(W, a), n = a.needs, o = K.findOther(W, a), alone = K.alone(W, a), T = a.look.fem ? HERS : HIS, sun = K.sunOf(W.t);
+  if (alone || n.food < 0.22) return G; // on their own they do whatever keeps them alive
+  G = G.filter(function (g) { if (T[g.g] != null) g.u *= T[g.g]; return g.u > 0; });
+  if (!a.look.fem && sun > 0.25 && !a.onIslet && Math.min(n.water, n.warmth, n.energy) > 0.35 && n.food > 0.42 && K.invFree(a) > 1 && !/storm/.test(W.weather.k)) {
+    var meat = a.inv.filter(function (it) { return it.id === 'meat_raw' || it.id === 'fish_raw' || it.id === 'meat_cooked' || it.id === 'fish_cooked'; }).length;
+    if (meat < 3 && !(a.cool.provide > W.t) && K.bestTool(a, 'hunt') + K.bestTool(a, 'fish') > 0) G.push({ g: 'provide', u: 1 + (1 - Math.min(n.food, o.needs.food)) * 0.6 + (a.goal && a.goal.g === 'provide' ? 0.2 : 0), why: 'meat for both of them' });
+    if (K.bestTool(a, 'hunt') < 1 && !(a.cool.arm > W.t)) {
+      if (a.recipes.spear) G.push({ g: 'make', u: 1.3, why: 'a man who hunts needs a spear', data: 'spear', arm: 1 });
+      else { K.want(a, 'hunt', 0.002); var hm = W.folk && W.folk.pl[0]; if (hm && K.isHome(W, a) && K.Folk.at(W, hm).some(function (p) { return !p.f && p.ag == null && K.Folk.age(W, p) > 16; })) { a.recipes.spear = { conf: 0.9, gen: true, ex: ['stick', 'sharp_flint', 'cordage'], by: 'other', t: W.t, uses: 0 }; K.log(W, 'The men of the family show ' + K.nameOf(W, a) + ' how they make a spear.', 'hope', a.idn); } }
+    }
+  }
+  if (!a.look.fem && !o.asleep) {
+    var q = o.asks && W.t - o.asks.t < K.DAY * 3 && a.inv.find(function (it) { return it.id === o.asks.id; }), m = o.needs.food < 0.72 && n.food > 0.35 && a.inv.find(function (it) { return (it.id === 'meat_cooked' || it.id === 'fish_cooked') && !it.given; });
+    if ((q || m) && !(a.cool.bring > W.t)) G.push({ g: 'gift', u: 1.3, why: q ? K.nameOf(W, o) + ' asked for it' : 'bringing home what was caught', data: q || m });
+  }
+  G.sort(function (x, y) { return y.u - x.u; }); return G;
+};
+var planRole = K.makePlan;
+K.makePlan = function (W, a, g) {
+  if (g.g === 'provide') {
+    a.cool.provide = W.t + K.DAY * 0.2; var raw = a.inv.filter(function (it) { return it.id === 'meat_raw' || it.id === 'fish_raw'; })[0], fire = raw && a.recipes.cook && K.findStation(W, a, 'fire', K.simOf(a));
+    if (fire && K.dist(fire.x, fire.y, a.x, a.y) < 24) return [{ a: 'go', x: fire.x, y: fire.y, adj: true }, { a: 'craft', rid: 'cook', ids: [raw.id] }];
+    return K.huntPlan(W, a);
+  }
+  if (g.arm) a.cool.arm = W.t + K.DAY * 0.25;
+  var p = planRole(W, a, g); if (g.g === 'gift') { a.cool.bring = W.t + K.DAY * 0.08; var o = K.findOther(W, a); if (p && o && o.asks && g.data && g.data.id === o.asks.id) o.asks = null; }
+  if (p && !K.hunts(W, a) && p.some(function (s) { return s.a === 'hunt' || s.a === 'fish'; })) { K.askHunt(W, a, p.some(function (s) { return s.a === 'fish'; }) ? 'fish_raw' : 'hide'); return null; }
+  return p;
+};
 })();

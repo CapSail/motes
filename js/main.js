@@ -68,7 +68,7 @@ M.start = function (W, away) {
   M.claim();
   R.follow = 0;
   R.chunks = {}; R.cache = {};
-  W.agents.forEach(function (a) { if (!W.folk || !W.folk.elders) a.tempName = a.idn === 1 ? (W.steve ? 'Steve' : 'Eve') : 'Adam'; if (a.look.fem == null) { a.look.fem = a.idn === 1; if (a.look.fem) a.look.style = 1; else if (a.look.style === 1) a.look.style = 0; } });
+  W.agents.forEach(function (a) { if (!W.folk || !W.folk.elders) a.tempName = a.idn === 1 ? 'Eve' : 'Adam'; if (a.look.fem == null) { a.look.fem = a.idn === 1; if (a.look.fem) a.look.style = 1; else if (a.look.style === 1) a.look.style = 0; } });
   K.UI.init(W);
   M.setSpeed(M.speed || 1);
   if (away) M.awayReport(away);

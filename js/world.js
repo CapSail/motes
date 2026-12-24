@@ -593,9 +593,7 @@ K.tidyTick = function (W) {
     if ((W.agents.some(function (a) { return near(a.home); }) || W.structs.some(function (q) { return q.type === 'hut' && near(q); }) || W.folk && W.folk.pl.some(near)) && fires.every(function (q) { return q === f || !(q.fuel > 0) || K.dist(q.x, q.y, f.x, f.y) >= 14; })) return; // the hearth at home waits to be lit again
     if ((f !== newest || W.agents.every(function (a) { return K.dist(a.x, a.y, f.x, f.y) > 50; })) && W.t - f.outT > K.DAY) W.structs.splice(W.structs.indexOf(f), 1);
   });
-  // a second kiln or a third drying rack nobody needs is taken apart
-  var most = { kiln: 1, rack: 1, bench: 1, quern: 1, snare: 2, bed: 1, shelter: 1 }, cnt = {}, huts = W.structs.filter(function (q) { return q.type === 'hut' && W.t - (q.t || 0) > K.DAY; });
-  for (var z = W.structs.length - 1; z >= 0; z--) { var st = W.structs[z], mx = most[st.type]; if (!mx) continue; var ck = st.type + K.landAt(W, st.x, st.y); cnt[ck] = (cnt[ck] || 0) + 1; var past = (st.type === 'bed' || st.type === 'shelter') && huts.some(function (q) { return K.dist(q.x, q.y, st.x, st.y) < 30 && K.sameLand(W, q.x, q.y, st.x, st.y); }); if (cnt[ck] <= mx && !past || W.t - (st.t || 0) < K.DAY || st.fuel > 0 || (st.inv || st.items || []).length || W.agents.some(function (a) { return a.sleepAt === st.id || a.act && a.act.sid === st.id || K.dist(a.x, a.y, st.x, st.y) < 1.5; })) continue; W.structs.splice(z, 1); }
+  K.markOld(W); // they take these apart themselves; what they never get to falls down in the end
   var decor = W.structs.filter(function (q) { return q.type === 'decor'; });
   decor.slice(0, Math.max(0, decor.length - 8)).forEach(function (d) { W.structs.splice(W.structs.indexOf(d), 1); });
 };

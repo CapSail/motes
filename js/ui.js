@@ -5,7 +5,7 @@ var U = K.UI = { open: null, tab: 'mind', lastBody: '' };
 var $ = function (id) { return document.getElementById(id); };
 U.GOALS = {
   drink: 'Get a drink', eat: 'Find food', sleep: 'Sleep', warm: 'Get warm', heal: 'Get well', talk: 'Be with the other', share: 'Share food', teach: 'Teach something',
-  camp: 'Make a camp', reap: 'Gather something rare', watchfire: 'Light a watch fire', l_kite: 'Fly the kite', comfort: 'Comfort the other', pack: 'Pack for a journey', odyssey: 'Sail somewhere new', reunite: 'Find the other again', homeward: 'Sail for home', trek: 'Walk on, further in', watch: 'Watch and learn', gift: 'Give a gift', explore: 'Explore', experiment: 'Experiment', collect: 'Pick things up', make: 'Make something',
+  provide: 'Hunt and fish for both of them', camp: 'Make a camp', reap: 'Gather something rare', watchfire: 'Light a watch fire', l_kite: 'Fly the kite', comfort: 'Comfort the other', pack: 'Pack for a journey', odyssey: 'Sail somewhere new', reunite: 'Find the other again', homeward: 'Sail for home', trek: 'Walk on, further in', watch: 'Watch and learn', gift: 'Give a gift', explore: 'Explore', experiment: 'Experiment', collect: 'Pick things up', make: 'Make something',
   industry: 'Make stronger tools', homestead: 'Improve the home', repair: 'Mend the roof',
   fuel: 'Feed the fire', relight: 'Relight the fire', stock: 'Store food', art: 'Make art', music: 'Play music', cookdish: 'Invent a dish', garden: 'Plant', pray: 'Speak to the sky',
   dream: 'Work on the dream', work: 'Build together', probe: 'Try the tool on something', fetch: 'See what fell', hunt: 'Hunt', fish: 'Go fishing', makeup: 'Make up', beacon: 'Light the tower', rescue: 'Fetch the other home',
