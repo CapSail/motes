@@ -30,7 +30,7 @@ D.harbour = function (W, pl) {
   pl.b.push([s[0], s[1], 'harbour', W.t, s[2]]); F.clear(W, s[0], s[1], 1); F._fb = null; pl.hb = { x: (s[0] + v[0] * 5 + v[1] * 1.5 + W.w) % W.w | 0, y: Math.round(s[1] + v[1] * 5 + Math.abs(v[0]) * 1.5) }; for (var i = 5; i > 1 && !K.isSea(W, pl.hb.x, pl.hb.y); i--) pl.hb = { x: (s[0] + v[0] * i + W.w) % W.w, y: s[1] + v[1] * i }; return pl.hb;
 };
 D.shoal = function (W) { // how badly a tall ship would sit here: 3 is touching the shore, 0 is open water
-  if (D._sW === W) return D._s; var w = W.w, h = W.h, S = new Uint8Array(w * h); for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { if (K.isSea(W, x, y)) continue; for (var b = -3; b <= 4; b++) for (var a = -5; a <= 5; a++) { var Y = y + b; if (Y < 0 || Y >= h) continue; var j = Y * w + (x + a + w) % w, d = Math.max(Math.abs(a) / 5, Math.abs(b) / (b < 0 ? 3 : 4)), v = d < 0.4 ? 3 : d < 0.7 ? 2 : 1; if (v > S[j]) S[j] = v; } }
+  if (D._sW === W) return D._s; var w = W.w, h = W.h, S = new Uint8Array(w * h); for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { if (K.isSea(W, x, y) && !(K.City && K.City.strip(W, x, y))) continue; for (var b = -3; b <= 4; b++) for (var a = -5; a <= 5; a++) { var Y = y + b; if (Y < 0 || Y >= h) continue; var j = Y * w + (x + a + w) % w, d = Math.max(Math.abs(a) / 5, Math.abs(b) / (b < 0 ? 3 : 4)), v = d < 0.4 ? 3 : d < 0.7 ? 2 : 1; if (v > S[j]) S[j] = v; } }
   D._sW = W; return D._s = S;
 };
 D.berths = function (W, q) { // one at the quay, the rest at anchor with room to swing

@@ -195,7 +195,7 @@ M.frame = function (ts) {
     var narrow = window.innerWidth < 520, wy = W.agents[R.follow || 0].y, tmp = Math.round(K.tempAt(W, wy)), sea = K.cap(K.SEASONS[K.seasonAt(W, wy)]);
     $('tinfo').textContent = narrow ? K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + tmp + '°' : sea + ' · ' + K.fmtTime(W.t) + wx + ' · ' + tmp + '°';
     $('day').textContent = narrow ? { Spring: '🌱', Summer: '☀️', Autumn: '🍂', Winter: '❄️' }[sea] + ' Day ' + K.dayOf(W.t) : 'Day ' + K.dayOf(W.t);
-    var pp = W.folk ? K.Folk.total(W) : 2; if (pp > 2) { if (narrow) $('tinfo').textContent = K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + (pp > 9999 ? Math.round(pp / 1000) + 'k' : pp) + (pp > 99499 ? '' : ' alive'); else $('day').textContent += ' · ' + pp.toLocaleString('en') + ' people'; }
+    var pp = W.folk ? K.Folk.total(W) : 2; if (pp > 2) { if (narrow) $('tinfo').textContent = K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + (pp > 999499 ? (pp / 1e6).toFixed(1) + 'm' : pp > 9999 ? Math.round(pp / 1000) + 'k' : pp) + (pp > 99499 ? '' : ' alive'); else $('day').textContent += ' · ' + pp.toLocaleString('en') + ' people'; }
     K.Show.watch(W); K.UI.renderCards(); K.Show.glow(W);
     if (K.UI.open != null) K.UI.renderSheet();
   }

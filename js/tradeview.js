@@ -54,7 +54,7 @@ var collect0 = V.collect; V.collect = function (W, list, b, tms) {
     var px = R.wx(pl.x); if (px < b.x0 - 24 || px > b.x1 + 24 || pl.y < b.y0 - 24 || pl.y > b.y1 + 24) return; var T = F.tribe(W, pl.tr);
     pl.b.forEach(function (h) { var x = R.wx(h[0]);
       if (h[2] === 'harbour') { var k = h[4], v = D.DIR[k], sp = V.pier(k); list.push({ y: v[1] > 0 ? h[1] + 0.9 : h[1] - 1, k: 'v', f: function (c) { var X = x * TS + 8, Y = h[1] * TS + 8; if (v[0]) R.dw(c, sp, v[0] > 0 ? X + 6 : X - 6 - sp.width, Y - 6); else R.dw(c, sp, X - 10, v[1] > 0 ? Y + 4 : Y - 6 - sp.height); } }); }
-      if (h[2] === 'mill') list.push({ y: h[1] + 0.9, k: 'v', f: function (c) { var jx = (h2(h[0], h[1]) - 0.5) * 0.75, jy = (h2(h[1], h[0] + 3) - 0.5) * 0.5; c.save(); c.translate((x + jx) * TS + 8, (h[1] + 1 + jy) * TS - 38); c.rotate(tms / 2600 + h[0]); R.dw(c, V.arms4(T), -24, -24); c.restore(); } });
+      if (h[2] === 'mill' && !(h[4] >= 11)) list.push({ y: h[1] + 0.9, k: 'v', f: function (c) { var jx = (h2(h[0], h[1]) - 0.5) * 0.75, jy = (h2(h[1], h[0] + 3) - 0.5) * 0.5; c.save(); c.translate((x + jx) * TS + 8, (h[1] + 1 + jy) * TS - 38); c.rotate(tms / 2600 + h[0]); R.dw(c, V.arms4(T), -24, -24); c.restore(); } });
     });
   });
   if (K.Skip && K.Skip.on) return; var fr = K.Main && K.Main.speed ? K.clamp(K.Main.acc, 0, 1) : 0; V.fleet = [];

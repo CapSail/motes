@@ -83,8 +83,8 @@ N.drive = function (c, W, s, tms) {
   c.restore();
 };
 var collect0 = V.collect; V.collect = function (W, list, b, tms) {
-  collect0(W, list, b, tms); if (!W.folk || K.Skip && K.Skip.on) return; var h = K.hourOf(W.t); N.seen = []; if (h > 20.8 || h < 5.6) return; var fr = K.Main && K.Main.speed ? K.clamp(K.Main.acc, 0, 1) : 0, all = [];
-  W.folk.pl.forEach(function (q) { var px = R.wx(q.x); if (px < b.x0 - 24 || px > b.x1 + 24 || q.y < b.y0 - 24 || q.y > b.y1 + 24) return; all = all.concat(N.trips(W, q)); }); N.long(W).forEach(function (r) { if (F.tribe(W, r.q.tr).lv >= 5) all.push(r); });
+  collect0(W, list, b, tms); if (!W.folk || K.Skip && K.Skip.on) return; var h = K.hourOf(W.t); N.seen = []; var late = h > 20.8 || h < 5.6, fr = K.Main && K.Main.speed ? K.clamp(K.Main.acc, 0, 1) : 0, all = [];
+  W.folk.pl.forEach(function (q) { var px = R.wx(q.x); if (px < b.x0 - 24 || px > b.x1 + 24 || q.y < b.y0 - 24 || q.y > b.y1 + 24) return; if (late && F.tribe(W, q.tr).lv < 11) return; all = all.concat(N.trips(W, q)); }); N.long(W).forEach(function (r) { var l = F.tribe(W, r.q.tr).lv; if (l >= 5 && !(late && l < 11)) all.push(r); });
   all.forEach(function (r) { var s = N.cart(W, r, fr), x = R.wx(s.x); if (x < b.x0 - 3 || x > b.x1 + 3 || s.y < b.y0 - 3 || s.y > b.y1 + 3) return; N.seen.push(s); list.push({ y: s.y + 0.9, k: 'v', f: function (c) { N.drive(c, W, s, tms); } }); });
 };
 var lights0 = V.lights; V.lights = function (W, L) { lights0(W, L); if (!W.folk) return; W.folk.pl.forEach(function (q) { if (Math.abs(R.wx(q.x) - R.cam.x) > 40 || Math.abs(q.y - R.cam.y) > 40) return; q.b.forEach(function (b) { if (b[2] === 'kiln' && b[4] >= 7) L.push([b[0] + 0.3, b[1] + 0.5, 2.2]); }); }); };

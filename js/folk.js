@@ -105,7 +105,7 @@ F.flat = function (W, x, y) { if (!K.inb(W, x, y)) return false; var t = W.ter[y
 F.near = function (W, x, y) { for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) { var o = K.inb(W, x + dx, y + dy) && W.obj[(y + dy) * W.w + x + dx]; if (o && /^(lm_|rich_|ruin)/.test(o.k)) return true; } return false; }; // keep off the great stones and the strange things
 F.around = function (W, pl, r) { var a = []; W.folk.pl.forEach(function (q) { if (q === pl || Math.abs(q.x - pl.x) < r + 4 && Math.abs(q.y - pl.y) < r) q.b.forEach(function (b) { a.push(b); }); }); return a; }; // everything standing near here, the neighbours' too
 F.lot = function (W, pl, k) { // the next good spot, going outward from the fire
-  var fld = k === 'field', ml = k === 'mill' || k === 'power' || k === 'cinema' || k === 'mast', far = ml ? 17 : 12, best = null, bs = 1e9, S = K.solids ? K.solids(W) : null, all = F.around(W, pl, 34);
+  var fld = k === 'field', ml = k === 'mill' || k === 'power' || k === 'cinema' || k === 'mast' || k === 'hospital' || k === 'park' || k === 'pad', far = ml ? 17 : 12, best = null, bs = 1e9, S = K.solids ? K.solids(W) : null, all = F.around(W, pl, 34);
   for (var dy = -far; dy <= far; dy++) for (var dx = -far - 2; dx <= far + 2; dx++) {
     var d = Math.hypot(dx, dy * 1.15), x = pl.x + dx, y = pl.y + dy; if (d < (fld ? 5.5 : 2.9) || fld && pl.out && d < 8 || d > (fld ? pl.out ? 14 : 12 : ml ? 18 : 10.5) || !F.flat(W, x, y) || !F.flat(W, x, y + 1) || W.land[y * W.w + x] !== pl.l) continue;
     var s = d + K.hash2(x * 3, y * 7) * 3.4 + (K.Road ? K.Road.busy(W, x, y, fld) : 0); if (s >= bs) continue; if (F.near(W, x, y) || K.isWater(W, x - 1, y) || K.isWater(W, x + 1, y) || K.isWater(W, x, y - 1) || !fld && (K.isWater(W, x - 1, y - 1) || K.isWater(W, x + 1, y - 1))) continue; if (fld && !/3|4|10|17|5/.test(String(W.ter[y * W.w + x]))) continue;
@@ -295,7 +295,7 @@ K.folkTick = function (W) {
   O.top = O.tr.reduce(function (m, T) { return Math.max(m, T.n0 ? T.lv : 0); }, 0);
   if (O.tr.length > 1 && K.chance(dt * Math.min(0.5, 0.09 * O.tr.length))) F.meet(W);
   if (W.t % (F.STEP * 60) < stride) { F.prune(W); O.pl.forEach(function (q) { F.see(W, q.x, q.y, Math.min(20, 8 + F.tribe(W, q.tr).lv * 2)); }); }
-  var n = F.total(W); O.peak = Math.max(O.peak, n); [10, 50, 100, 500, 1000, 5000, 10000].forEach(function (m) { if (n >= m && !(O.m >= m)) { O.m = m; F.tell(W, 'There are ' + m.toLocaleString('en') + ' people alive in the world.', 'hope'); } });
+  var n = F.total(W); O.peak = Math.max(O.peak, n); [10, 50, 100, 500, 1000, 5000, 10000, 100000, 1000000].forEach(function (m) { if (n >= m && !(O.m >= m)) { O.m = m; F.tell(W, 'There are ' + m.toLocaleString('en') + ' people alive in the world.', 'hope'); } });
 };
 F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.', '{t} cut stone square, and stack it higher than any tree.', '{t} build ships with three masts, and stop being afraid of the horizon.', '{t} boil water in an iron belly. It pulls like forty horses, and never once asks for hay.'];
 var step0 = K.step;

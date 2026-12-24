@@ -639,7 +639,7 @@ R.draw = function (W, cv, alpha) {
     var g = W.gi[i]; if (g) list.push({ y: ty + 0.5, k: 'g', g: g, x: tx, ty: ty });
   }
   W.structs.forEach(function (st) { var sx = R.wx(st.sx != null ? st.sx : st.x), sy = st.sy != null ? st.sy : st.y; if (sx >= x0 - 1 && sx <= x1 + 1 && sy >= y0 - 1 && sy <= y1 + 1) list.push({ y: sy + (st.type === 'work' && st.w === 'ring' ? -0.6 : st.type === 'bed' || st.type === 'snare' ? 0.3 : 0.85), k: 's', s: st, x: sx, ty: sy + (st.type === 'work' && st.w === 'ring' ? 1 : 0) }); });
-  W.animals.forEach(function (an) { an.vx = R.wx(an.x); if (an.vx >= x0 && an.vx <= x1 && an.y >= y0 && an.y <= y1) list.push({ y: an.y + (an.k === 'fish' ? -1 : 0.8), k: 'a', a: an }); });
+  W.animals.forEach(function (an) { an.vx = R.wx(an.x); if (an.vx >= x0 && an.vx <= x1 && an.y >= y0 && an.y <= y1 && !(K.City && (K.City.strip(W, Math.round(an.x), Math.round(an.y)) || K.City.strip(W, Math.round(an.x), Math.round(an.y - 0.6))))) list.push({ y: an.y + (an.k === 'fish' ? -1 : 0.8), k: 'a', a: an }); });
   W.agents.forEach(function (a) { var inn = a.asleep && K.shareRoof(W, a.x, a.y) && K.structAt(W, Math.round(a.x), Math.round(a.y)); if (!inn || inn.type !== 'hut') {
     var o = W.agents[1 - a.idn], bd = a.asleep && o && o.asleep && a.sleepAt != null && a.sleepAt === o.sleepAt && W.structs.find(function (q) { return q.id === a.sleepAt; }), e = { y: a.y + 0.95, k: 'p', p: a };
     if (bd && K.dist(a.x, a.y, bd.x, bd.y) < 1.8) { e.p = Object.assign({}, a, { x: bd.x + (a.idn ? 0.12 : 0), y: bd.y + (a.idn ? 0.42 : 0.02), dir: 1 }); e.y = bd.y + 0.96 + a.idn * 0.1; } // two in one bed lie side by side

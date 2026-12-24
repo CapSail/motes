@@ -102,6 +102,7 @@ R.pose = function (a, tms) {
   else if (k === 'fish') { P.hf = [3.2, 1.2 + br * 0.2]; P.hn = [1.8, 2.2 + br * 0.2]; P.tool = { spec: 'fish', ang: -0.75 + br * 0.03, hand: 1 }; P.near = [-1.7, 0]; P.far = [1.6, 0]; P.lean = -0.04; P.look = 0.4; }
   else if (k === 'warm' || k === 'relight' || k === 'fuel') { if (k === 'warm') { seat(); P.hf = [3.7, 1 + br * 0.3]; P.hn = [3.2, 1.6 - br * 0.3]; } else { kneel(0.35); hands(3.5, 3.6, 110); } }
   else if (k === 'play') { if (/drum/.test(act.i || act.st && act.st.i || '')) { seat(); hands(3.2, 2.6, 95); } else { P.hf = [2.9, -1.1]; P.hn = [2.2, -0.9]; P.mouth = 2; P.flute = 1; } P.tilt = sin(t / 420) * 0.14; P.sw = sin(t / 420) * 0.7; }
+  else if (k === 'phone') { P.hf = [2.7, 0.5 + br * 0.15]; P.hn = [0.3, 3.7]; P.look = 0.75; P.tilt = 0.1; P.phone = 1; }
   else if (k === 'watch') { P.hf = [1.9, -1]; P.hn = [1.4, 2.9]; P.brow = 0.7; P.tilt = 0.1; P.look = 0.2; }
   else if (k === 'offer') { kneel(-0.05); P.hf = [2.6, -3.6 + br * 0.3]; P.hn = [1.9, -3.2 + br * 0.3]; P.look = -1; }
   else if (k === 'tend' || k === 'snare') { kneel(0.36); hands(3.6, 3.6, 300); }
@@ -134,6 +135,9 @@ var hat = function (x, F, back) {
     if (F.hat === 13) { poly(x, [[-3.7, -1.7], [-4.6, -4.2, -0.8, -4.6], [3.4, -4.6, 3.8, -2.2], [0, -2.5, -3.7, -1.7]], F.band); if (!back) line(x, 1.2, -2, 5, -1.7, 0.95, sh(F.band, 0.6)); line(x, -2.6, -3.5, 1.6, -4, 0.35, sh(F.band, 1.35)); return; } // a flat cap
     if (F.hat === 14) { poly(x, [[-2.9, -2], [-3, -5.2, -1.4, -5.4], [0.2, -4.6, 1.6, -5.5], [3, -5, 2.9, -2]], F.band); line(x, -2.9, -2.5, 2.9, -2.6, 0.9, sh(F.band, 0.5)); poly(x, [[-4.6, -1.5], [-2.6, -2.5], [2.8, -2.6], [4.9, -1.3], [2.6, -1.6], [-2.6, -1.4]], sh(F.band, 0.8)); return; } // a soft hat with a dent in it
     if (F.hat === 15) { if (back) poly(x, [[-3.5, 1.6], [-4.2, -4.2, 0, -4.8], [4.2, -4.2, 3.5, 1.6], [0, 2.4, -3.5, 1.6]], F.band); else { poly(x, [[-3.6, 1.2], [-4.4, -4.2, 0, -4.9], [3.8, -4.6, 3.9, -1.1], [1.4, -1.9, -0.8, -1.3], [-1.9, -0.4, -2, 1.4]], F.band); line(x, -3.7, -1.6, 3.7, -2.2, 0.9, F.trim); oval(x, -2.6, -1.9, 1, 1, F.trim); } return; } // a bell of felt, down to the ears
+    if (F.hat === 16) { poly(x, [[-3.4, -1.7], [-3.5, -4.9, 0, -5], [3.2, -4.8, 3.3, -1.9]], F.band); if (!back) poly(x, [[1.6, -2.7], [6, -2], [5.8, -1.2], [1.4, -1.6]], sh(F.band, 0.7)); else line(x, -1, -2, 1, -2, 0.5, sh(F.band, 0.6)); line(x, -3.3, -1.8, 3.2, -2, 0.4, sh(F.band, 0.7)); oval(x, 0, -4.9, 0.4, 0.3, sh(F.band, 1.4)); return; } // a cap with a peak
+    if (F.hat === 17) { poly(x, [[-3.5, -1], [-4, -5.2, 0, -5.5], [3.8, -5.2, 3.5, -1.5]], F.band); line(x, -3.5, -1.3, 3.5, -1.8, 1.4, sh(F.band, 0.75)); oval(x, 0, -5.7, 1.1, 1, sh(F.band, 1.4)); return; } // knitted, by somebody who loves them
+    if (F.hat === 18) { x.strokeStyle = '#2c3038'; x.lineWidth = 0.7; x.beginPath(); x.arc(-0.3, -0.4, 3.9, 3.5, 6); x.stroke(); oval(x, back ? -3.4 : -1.3, 0.6, 1.1, 1.4, '#2c3038'); oval(x, back ? 3.4 : -1.2, 0.6, 0.6, 0.8, F.band); return; } // music, for one
     var big = F.hat === 7, y1 = -1.9; poly(x, [[-3.4, y1 + 0.5], [-3.7, y1 - (big ? 3.6 : 1)], [-1.9, y1 - (big ? 1.6 : 0.8)], [0, y1 - (big ? 4.5 : 2)], [1.9, y1 - (big ? 1.6 : 0.8)], [3.7, y1 - (big ? 3.6 : 1)], [3.4, y1 + 0.5]], '#e8b93c'); line(x, -3.3, y1 + 0.2, 3.3, y1 + 0.2, 0.9, '#b07f1e'); line(x, -3.2, y1 - 0.4, 3.2, y1 - 0.4, 0.35, '#ffe9a0'); if (big) for (q = -1; q < 2; q++) oval(x, q * 2, y1 + 0.1, 0.5, 0.5, q ? '#3f8fc8' : '#c8384a'); return; } // what a people puts on its head tells you who they are from a long way off
   var c = F.band, d = sh(c, 0.6); if (F.hat === 1) { line(x, -3.1, -1.35, 3, -1.7, 1, d); line(x, -3.1, -1.5, 3, -1.85, 0.6, c); line(x, -3.1, -1.2, -4.2, 0.9, 0.6, c); }
   else if (F.hat === 2) { poly(x, [[-3.6, 1.8], [-4.2, -3.6, 0, -4.4], [3.9, -4, 3.4, -1.2], [1.6, -2.6, -0.8, -2.1], [-2.2, -1, -2.2, 2.4]], d); poly(x, [[-3.2, 1.4], [-3.8, -3.3, 0, -4], [3.4, -3.7, 3, -1.6], [1.4, -2.9, -1, -2.4], [-2.5, -1.2, -2.6, 1.8]], c); }
@@ -172,8 +176,8 @@ R.figure = function (x, a, P, F, tms) {
     var hx0 = hipX + (front || back ? (far ? 0.95 : -0.95) : (far ? 0.5 : -0.3)), hy0 = hipY + 0.2, fy = Math.min(-0.55, f[1] - 0.55), kn = P.kneel && !far ? [hipX + 0.7, -0.9] : knee(hx0, hy0, f[0], fy, P.sit ? 3 : 3.85, P.sit ? 1 : front || back ? 0.12 : 1);
     var hs1 = F.hose && g(F.hose), bare = (fem || F.tier < 1) && !hs1, c1 = bare ? (far ? skD : skin) : hs1 ? (far ? sh(hs1, 0.62) : hs1) : far ? hdD : hide, w = fem ? 1.6 : 1.95;
     limb(x, [[hx0, hy0], kn, [f[0], fy]], w, c1, sh(c1, 0.4)); if (bare) line(x, hx0 + 0.2, hy0 + 1, kn[0] + 0.3, kn[1], 0.4, far ? skin : skL);
-    var ax = f[0], boot = F.sandals || F.tier > 0; if (F.cold && F.tier) limb(x, [[lerp(kn[0], ax, 0.45), lerp(kn[1], fy, 0.45)], [ax, fy]], w + 0.5, g('#b79a72'), hdD);
-    var toe = P.kneel && !far ? -0.9 : front || back ? 0 : 0.75; oval(x, ax + toe * 0.7, fy + 0.05, front || back ? 1 : 1.45, 0.72, boot ? g(far ? '#4a3020' : '#5e3d28') : far ? skD : skin); if (F.sandals) line(x, ax - 0.4, fy - 1.1, ax + 0.7, fy - 0.3, 0.35, g('#c9a66b')); if (boot && !F.sandals) line(x, ax - 0.7, fy - 1, ax + 0.7, fy - 1, 0.5, trim);
+    var ax = f[0], boot = F.sandals || F.tier > 0; if (F.cold && F.tier && !F.mod) limb(x, [[lerp(kn[0], ax, 0.45), lerp(kn[1], fy, 0.45)], [ax, fy]], w + 0.5, g('#b79a72'), hdD);
+    var toe = P.kneel && !far ? -0.9 : front || back ? 0 : 0.75; oval(x, ax + toe * 0.7, fy + 0.05, front || back ? 1 : 1.45, 0.72, boot ? g(F.shoe ? sh(F.shoe, far ? 0.75 : 1) : far ? '#4a3020' : '#5e3d28') : far ? skD : skin); if (F.sandals) line(x, ax - 0.4, fy - 1.1, ax + 0.7, fy - 0.3, 0.35, g('#c9a66b')); if (boot && !F.sandals && !F.mod) line(x, ax - 0.7, fy - 1, ax + 0.7, fy - 1, 0.5, trim);
   };
   // --- arms: the hand target is measured from the shoulder
   var TL = P.tool && a.inv && (K.hasTool && K.hasTool(a, P.tool.spec) || P.tool.spec === 'hunt' && a.inv.find(function (i) { return K.ITEMS[i.id].tool && K.ITEMS[i.id].tool.hunt; }));
@@ -183,28 +187,29 @@ R.figure = function (x, a, P, F, tms) {
     var el = knee(sx, sy, hX, hY, len, front || back ? (far ? -1 : 1) : -1), c1 = far ? skD : skin, w = fem ? 1.35 : 1.7;
     if (TL && P.tool.hand === (far ? 1 : 0)) drawTool(hX, hY);
     limb(x, [[sx, sy], el, [hX, hY]], w, c1, sh(skin, 0.36)); if (!far) line(x, sx + 0.25, sy + 0.2, el[0] + 0.25, el[1], 0.4, skL);
-    var sl = F.wool ? '#e4dac4' : F.tier > 1 ? top : null; if (sl) { sl = F.wool ? g(sl) : sl; limb(x, [[sx, sy], el, [lerp(el[0], hX, 0.55), lerp(el[1], hY, 0.55)]], w + 0.35, far ? sh(sl, 0.62) : sl, sh(sl, 0.42)); oval(x, lerp(el[0], hX, 0.62), lerp(el[1], hY, 0.62), 0.9, 0.9, trim); }
-    else { if (!bareM) limb(x, [[sx, sy], [lerp(sx, el[0], 0.36), lerp(sy, el[1], 0.36)]], w + 0.2, far ? tpD : top, sh(top, 0.42)); if (F.tier > 0) { limb(x, [[lerp(el[0], hX, 0.45), lerp(el[1], hY, 0.45)], [lerp(el[0], hX, 0.75), lerp(el[1], hY, 0.75)]], w + 0.2, hide); } }
+    var sl = F.wool ? '#e4dac4' : F.tier > 1 && !F.short ? top : null; if (sl) { sl = F.wool ? g(sl) : sl; limb(x, [[sx, sy], el, [lerp(el[0], hX, 0.55), lerp(el[1], hY, 0.55)]], w + 0.35, far ? sh(sl, 0.62) : sl, sh(sl, 0.42)); if (!F.mod) oval(x, lerp(el[0], hX, 0.62), lerp(el[1], hY, 0.62), 0.9, 0.9, trim); }
+    else { if (!bareM) limb(x, [[sx, sy], [lerp(sx, el[0], 0.36), lerp(sy, el[1], 0.36)]], w + 0.2, far ? tpD : top, sh(top, 0.42)); if (F.tier > 0 && !F.mod) { limb(x, [[lerp(el[0], hX, 0.45), lerp(el[1], hY, 0.45)], [lerp(el[0], hX, 0.75), lerp(el[1], hY, 0.75)]], w + 0.2, hide); } }
     oval(x, hX, hY, 0.98, 0.95, far ? sh(skD, 1.18) : skin); return [hX, hY];
   };
   leg(P.far, 1); var hF = arm(P.hf, 1), armF = !front && !back && !P.go; leg(P.near, 0);
   // --- body
-  var hb = P.sit || P.kneel ? 1.2 : fem ? (F.tier > 2 && !kid ? 5.6 : 3.7) : F.coat ? 3.5 : 2.2, wH = fem ? wS + (F.tier > 2 ? 1 : 0.7) : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
+  var hb = P.sit || P.kneel ? 1.2 : F.mod && !F.dress ? (F.coat ? 2.4 : 1.3) : fem ? (F.tier > 2 && !kid ? 5.6 : 3.7) : F.coat ? 3.5 : 2.2, wH = fem ? wS + (F.tier > 2 ? 1 : 0.7) : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
   poly(x, [[shX - wS, shY + 0.35], [shX, shY - 0.35, shX + wS, shY + 0.35], [shX + wS + (fem ? 0.15 : 0.35), shY + 2, hipX + (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [hipX + wH, hipY, hipX + wH + sway + 0.2, hem], [hipX, hem + 0.7, hipX - wH + sway - 0.2, hem], [hipX - wH, hipY, hipX - (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [shX - wS - (fem ? 0.15 : 0.35), shY + 2, shX - wS, shY + 0.35]], sh(top, 0.42));
   poly(x, [[shX - wS + 0.25, shY + 0.5], [shX, shY - 0.1, shX + wS - 0.25, shY + 0.5], [shX + wS, shY + 2, hipX + (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [hipX + wH - 0.25, hipY, hipX + wH + sway - 0.05, hem - 0.25], [hipX, hem + 0.4, hipX - wH + sway + 0.05, hem - 0.25], [hipX - wH + 0.25, hipY, hipX - (fem ? wS - 0.7 : wS - 0.35), hipY - 1.7], [shX - wS, shY + 2, shX - wS + 0.25, shY + 0.5]], top);
   x.save(); x.beginPath(); x.moveTo(shX - wS + 0.2, shY + 0.4); x.lineTo(shX + wS - 0.2, shY + 0.4); x.lineTo(hipX + wH + sway, hem); x.lineTo(hipX - wH + sway, hem); x.clip();
   poly(x, [[shX - wS - 0.4, shY], [shX - wS + 0.8, shY], [hipX - wH * 0.35 + sway, hem + 1], [hipX - wH - 1 + sway, hem + 1]], tpD); line(x, shX + wS * 0.55, shY + 1, hipX + wS * 0.5, hipY - 2, 0.5, tpL);
-  if (fem) for (var fo = 0; fo < 3; fo++) line(x, hipX - 0.9 + fo * 1.1, hipY - 0.6, hipX - 1.4 + fo * 1.5 + sway, hem + 0.4, 0.3, tpD);
+  if (fem && !(F.mod && !F.dress)) for (var fo = 0; fo < 3; fo++) line(x, hipX - 0.9 + fo * 1.1, hipY - 0.6, hipX - 1.4 + fo * 1.5 + sway, hem + 0.4, 0.3, tpD);
   if (F.tier < 1) for (var fo = 0; fo < 5; fo++) poly(x, [[hipX - wH + fo * 1.2 + sway, hem + 0.9], [hipX - wH + 0.5 + fo * 1.2 + sway, hem - 0.5], [hipX - wH + 1 + fo * 1.2 + sway, hem + 0.9]], sh(top, 0.42)); // a hem that was never finished
-  if (F.tier > 0) line(x, hipX - wH + sway - 0.4, hem - 0.55, hipX + wH + sway + 0.4, hem - 0.55, 0.5, trim);
-  if (F.tier > 1) for (fo = 0; fo < 4; fo++) oval(x, hipX - wH + 0.8 + fo * 1.25 + sway, hem - 1.5, 0.32, 0.32, fo % 2 ? trim : sh(trim, 0.6));
+  if (F.tier > 0 && !F.mod) line(x, hipX - wH + sway - 0.4, hem - 0.55, hipX + wH + sway + 0.4, hem - 0.55, 0.5, trim);
+  if (F.mod && id % 3 === 0 && !back) { poly(x, [[shX - 0.2, shY + 2.2], [shX + 1.3, shY + 2.2], [shX + 1.2, shY + 3.5], [shX - 0.2, shY + 3.5]], g('#f2efe8')); } else if (F.mod && id % 3 === 1) { line(x, shX - 3, shY + 2.4, shX + 3, shY + 2.4, 0.6, g('#f2efe8')); line(x, shX - 3, shY + 3.8, shX + 3, shY + 3.8, 0.6, g('#f2efe8')); }
+  if (F.tier > 1 && !F.mod) for (fo = 0; fo < 4; fo++) oval(x, hipX - wH + 0.8 + fo * 1.25 + sway, hem - 1.5, 0.32, 0.32, fo % 2 ? trim : sh(trim, 0.6));
   if (bareM) { // one hide over one shoulder, hair side out
     poly(x, back ? [[shX - wS - 0.6, shY - 0.6], [shX + 0.3, shY - 0.6], [shX - wS - 0.6, shY + 3.4]] : [[shX + (front ? -0.5 : 0.5), shY - 0.6], [shX + wS + 0.6, shY - 0.6], [shX + wS + 0.6, shY + (front ? 3.4 : 2.3)]], skin); line(x, back ? shX + 0.3 : shX + (front ? -0.4 : 0.6), shY + 0.1, back ? shX - wS : shX + wS, shY + (front || back ? 3.2 : 2.1), 0.6, trim);
     if (front) line(x, shX + 0.9, shY + 1.9, shX + wS - 0.2, shY + 1.8, 0.3, skD);
     for (fo = 0; fo < 6; fo++) line(x, hipX - wH + 0.5 + fo * 0.85, hipY - 0.2 + fo % 2 * 0.8, hipX - wH + 0.3 + fo * 0.85 + sway, hipY + 0.6 + fo % 2 * 0.8, 0.28, fo % 3 ? tpD : tpL);
   }
   x.restore();
-  line(x, hipX - wS + 0.1, hipY - 1.5, hipX + wS - 0.1, hipY - 1.5, 0.95, F.tier ? hide : g('#b08a50')); if (!back) { oval(x, hipX + 0.7, hipY - 1.5, 0.45, 0.5, trim); if (F.tier) oval(x, hipX - wS + 0.5, hipY - 0.6, 0.85, 1, g('#8a5c38')); }
+  if (!F.mod) line(x, hipX - wS + 0.1, hipY - 1.5, hipX + wS - 0.1, hipY - 1.5, 0.95, F.tier ? hide : g('#b08a50')); if (!back && !F.mod) { oval(x, hipX + 0.7, hipY - 1.5, 0.45, 0.5, trim); if (F.tier) oval(x, hipX - wS + 0.5, hipY - 0.6, 0.85, 1, g('#8a5c38')); }
   if (F.tier > 2 && fem && !kid && !F.royal && !back && !P.sit) { poly(x, [[hipX - 0.9, hipY - 1.1], [hipX + wS - 0.2, hipY - 1.1], [hipX + wH - 0.3 + sway, hem - 1.6], [hipX - 0.9 + sway, hem - 1.6]], g('#ded3ba')); line(x, hipX - 0.8 + sway * 0.6, hipY + 0.4, hipX - 0.7 + sway, hem - 1.8, 0.28, g('#b5a98c')); } // an apron
   if (F.coat && !back) { poly(x, [[shX - 0.3, shY + 0.4], [shX + 1.2, shY + 0.4], [hipX + 1.1, hem - 0.2], [hipX + 0.3, hem - 0.2]], g(F.coat)); for (fo = 0; fo < 4; fo++) oval(x, shX - 0.75, shY + 1.6 + fo * 1.35, 0.26, 0.26, trim); oval(x, shX + 0.35, shY + 0.75, 0.8, 0.75, g('#f1ece0')); } // a long coat, brass buttons, a clean neckcloth
   if (F.tab) { var tb = F.tab, tw = front || back ? 1.7 : 1.35, tx = shX + (front || back ? 0 : 0.35); poly(x, [[tx - tw, shY + 0.6], [tx + tw, shY + 0.6], [hipX + tw + 0.2, hem - 0.2], [hipX - tw + 0.2, hem - 0.2]], g(tb[0])); line(x, hipX - tw, hipY - 1.5, hipX + tw + 0.2, hipY - 1.5, 0.8, hide); oval(x, tx + 0.1, shY + 2.4, 0.85, 0.95, g(tb[1])); }
@@ -245,6 +250,7 @@ R.figure = function (x, a, P, F, tms) {
     x.restore();
   }
   // --- the near arm last, over everything
+  if (P.phone && !back) { x.fillStyle = '#1c2028'; x.fillRect(hF[0] + 0.1, hF[1] - 2.3, 1.1, 2.3); x.fillStyle = '#bfe8ff'; x.fillRect(hF[0] + 0.1, hF[1] - 2.1, 0.4, 1.8); }
   if (armF) hF = arm(P.hf, 1); var hN = arm(P.hn, 0);
   if (P.eat && K.ITEMS[P.eat]) { x.imageSmoothingEnabled = true; x.drawImage(R.icon(P.eat, 32), hF[0] - 1.6, hF[1] - 2.2, 3.4, 3.4); }
   if (P.hold != null) { var rc = K.RID && K.RID[P.hold], out = rc && typeof rc.out === 'string' ? rc.out : null; if (out && K.ITEMS[out]) x.drawImage(R.icon(out, 32), hN[0] - 1.2, hN[1] - 1.9, 4.2, 4.2); }
