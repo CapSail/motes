@@ -91,7 +91,7 @@ U.renderSheet = function () {
   }
   if (U.tab === 'brain') K.Brain.attach();
   if ($('mindBar')) { var mp = K.Show.progress(a); $('mindBar').style.width = (mp ? Math.round(mp.f * 100) : 0) + '%'; }
-  var acts = [['follow', R.follow === a.idn ? 'Following' : 'Follow', R.follow === a.idn], ['whisper', 'Whisper', false], ['gift', 'Gift (' + W.gifts + ')', false]];
+  var acts = [['follow', R.follow === a.idn ? 'Following' : 'Follow', R.follow === a.idn], ['whisper', 'Whisper', false], ['gift', 'Gift', false]];
   acts.splice(1, 0, ['talk', 'Speak', false]);
   var ah = acts.map(function (x) { return '<button data-a="' + x[0] + '"' + (x[2] ? ' class="hot"' : '') + '>' + x[1] + '</button>'; }).join('');
   if ($('acts').dataset.h !== ah) {
@@ -226,20 +226,23 @@ U.tab_bond = function (W, a) {
 U.action = function (k, a) {
   var W = K.W;
   if (k === 'follow') { if (R.follow === a.idn) R.follow = null; else K.Main.snap(a.idn); U.renderSheet(); }
-  else if (k === 'gift') U.giftPicker();
+  else if (k === 'gift') U.giftPicker(a);
   else if (k === 'whisper') U.whisperPicker(a);
   else if (k === 'talk') U.talkBox(a);
 };
 U.overlay = function (title, html) { $('ovTitle').textContent = title; $('ovBody').innerHTML = html; $('overlay').hidden = false; };
 U.closeOverlay = function () { $('overlay').hidden = true; };
-U.giftPicker = function () {
-  var W = K.W, h = '<p class="muted">You have <b>' + W.gifts + '</b>. Pick one, then tap where it should land, or tap one of them. They come running, keep what they can use, and get ideas from it.</p>', g0 = '';
+U.giftPicker = function (a) { // for somebody, or for a place on the map
+  var W = K.W, h = '<p class="muted">' + (a ? 'Pick one. It lands beside ' + K.esc(K.nameOf(W, a)) + '.' : 'Pick one, then tap the map where it should land.') + '</p>', g0 = '';
   K.GIFTS.forEach(function (g) {
     if (g.g !== g0) { h += (g0 ? '</div>' : '') + '<h3>' + g.g + '</h3><div class="grid sky">'; g0 = g.g; }
-    h += '<button class="pick" data-id="' + g.id + '"' + (W.gifts < g.c ? ' disabled' : '') + '>' + (g.em ? '<span class="em">' + g.em + '</span>' : '<img alt="" src="' + R.iconURL(g.pic) + '">') + '<b>' + g.name + '</b><small>' + g.note + '</small><small class="cost">' + '🎁'.repeat(g.c) + '</small></button>';
+    h += '<button class="pick" data-id="' + g.id + '">' + (g.em ? '<span class="em">' + g.em + '</span>' : '<img alt="" src="' + R.iconURL(g.pic) + '">') + '<b>' + g.name + '</b><small>' + g.note + '</small></button>';
   });
-  U.overlay('Gifts', h + '</div><p class="muted">Two more gather every morning, up to nine. If they leave an offering for the sky, one more comes back.</p>');
-  $('ovBody').querySelectorAll('.pick').forEach(function (b) { b.onclick = function () { var g = K.GIFT[b.dataset.id]; U.closeOverlay(); U.closeSheet(); U.mode = { k: 'gift', id: g.id }; $('bannerText').textContent = g.name + ': tap where ' + (g.items && g.items.length > 1 || /s$/.test(g.name) ? 'they' : 'it') + ' should land'; $('banner').hidden = false; }; });
+  U.overlay(a ? 'A gift for ' + K.nameOf(W, a) : 'Gifts', h + '</div>');
+  $('ovBody').querySelectorAll('.pick').forEach(function (b) { b.onclick = function () {
+    U.closeOverlay(); U.closeSheet(); if (!a) { K.Power.gift(b.dataset.id); return; }
+    var no = K.giveGift(W, b.dataset.id, Math.round(a.x), Math.round(a.y)); if (no) U.toast(no, 'sky'); else { K.Snd.cue('gift'); K.Main.snap(a.idn); K.Main.dirty = true; }
+  }; });
 };
 U.whisperPicker = function (a) {
   var W = K.W;
@@ -426,7 +429,6 @@ U.m_island = function () {
   var fe = Object.keys(W.feasts || {}); if (fe.length) h += '<h3>Their feasts</h3>' + fe.map(function (k) { var f = W.feasts[k]; return '<p><b>' + K.esc(f.w) + '</b>, the ' + K.FEAST[k] + ' feast. Held ' + (f.n === 1 ? 'once' : f.n === 2 ? 'twice' : f.n + ' times') + '.</p>'; }).join('');
   if (W.bond && W.bond.at[5]) h += '<h3>Their promise</h3><p><b>' + K.esc(W.bond.w) + '</b>, made on day ' + K.dayOf(W.bond.at[5]) + '.</p>';
   if (W.skim) h += '<h3>Best stone skip</h3><p>' + W.skim.n + ' skips, by ' + K.esc(K.nameOf(W, W.agents[W.skim.by])) + ' on day ' + K.dayOf(W.skim.t) + '.</p>';
-  h += '<h3>Gifts the sky can give</h3><p>' + W.gifts + ' now. Two more gather each morning, up to nine.</p>';
   U.overlay('Their life', h);
 };
 U.m_how = function () {
@@ -435,7 +437,7 @@ U.m_how = function () {
     '<h3>The world</h3><p>The island is one small place on a whole round world. Tap 🌍, or keep pinching out, to see it from far away: drag to turn it, pinch to come closer, and tap anywhere they have been to go down there. Haze and cloud lie over what nobody has seen. They have to work out how to cross the water themselves, and that can take them a few seasons. After that, where they go is up to them. Every land has something that is found nowhere near home, like silk, coffee or wool, and each one changes life in the hut. Some of it runs out, and then they go back for more. Some lands are dangerous. A fire, a roof, a spear and each other all help, and they remember which places bit them. Tap a land under the globe to see what it is known for.</p><h3>Their minds</h3><p>At the top of <b>Mind</b> you can read what they just did, what they are doing now and what comes next. Under that, <b>Mind</b> shows what they want right now and the plan they have made, and what else they were weighing up. <b>Thoughts</b> is their inner voice. <b>Memory</b> is what they will keep. <b>Knows</b> is everything they can make. <b>Words</b> is their language. <b>Bond</b> is how they feel about each other. <b>Brain</b> is a picture of the whole mind at work.</p><p>Each of them usually has a dream: one far-off thing they work toward for days. You can see it under <b>Mind</b>. Whispering the right things to them can help.</p>' +
     '<h3>The two of them</h3><p>They think ahead: they pack before a journey, fill the store before winter, and stay off the cold sea without a cloak. They start as strangers. How close they become is up to them, and <b>Bond</b> shows how far they have come. In the first days of each season they may light a big fire and hold a feast, and give it a name of their own. Where they walk most, the grass wears into paths.</p>' +
     '<h3>The families</h3><p>In time the two of them have children, and the children grow up, one year for every day. Some stay and some leave, on foot or by boat, and start places of their own. Left apart for long enough they build differently, dress differently and speak differently, until they are strangers to each other. The first two live far longer than anybody born after them, but not for ever. Tap anybody to see whose child they are, tap a house to see the village, and open <b>The families</b> in the menu, or tap the day at the top.</p>' +
-    '<h3>The sky</h3><p>You are the sky. Tap ✦. <b>Gifts</b> are piles of food, building things, finished tools, even a fruit tree or a rabbit: tap the ground or a person to choose where they land. They run to see, and a gift often gives them an idea. <b>Helping hands</b> finishes what they are making. <b>Call together</b> brings them to each other. <b>Mend</b> heals, and a <b>lullaby</b> soothes. <b>Look after the house</b> mends the roof, lights the fire and fills the store. <b>Show them how</b> gives one of them a whole invention. A <b>following wind</b> halves the next crossings, and a <b>soft winter</b> holds back the frost. You can make a place <b>grow</b>, open a <b>spring</b>, change the weather, or show them a rainbow, a falling star or the <b>northern lights</b>. Each power needs time to come back. The top of that page suggests what might help right now, and ✦ glows when one of them is in trouble. If they come to believe in you, they may start to leave you gifts too.' + ' You can also speak to them: tap a person, then Speak.' + '</p>' +
+    '<h3>The sky</h3><p>You are the sky. Tap ✦ and a tray opens at the bottom with four shelves. <b>Help</b> looks after them. <b>Create</b> puts something on the land. <b>Weather</b> changes the sky at once. <b>Destroy</b> breaks things. Pick one, then tap the map, as many times as you like. The line at the top of the tray says what to do, and suggests something when it would help. ✦ glows when one of them is in trouble. If they come to believe in you, they may start to leave you gifts.</p><p>Nothing in <b>Destroy</b> goes off by accident: you have to <b>press and hold</b> on the map until the red ring fills. For a little while afterwards you can <b>Take it back</b>, and it never happened. Adam and Eve can be knocked flat, but they always survive. Everybody else is mortal. Towns clear the rubble and build again.</p><p>You can also speak to them: tap a person, then Speak.' + '</p>' +
     '<h3>Time</h3><p>A day lasts six minutes at 1×. Use 10× or 30× to let seasons pass. To jump much further, tap Motes at the top, choose ⏩ Skip ahead, then press and hold 100 years, 500, 1,000 or the next age: villages and peoples grow while you watch the globe, and you can stop whenever you like. At night, while they sleep and you are not touching anything, time goes by quickly. Tap anywhere to slow it down. The first time something big happens while time is fast, it slows for a few seconds so you can see it. Their world only moves while the game is open. Close it and time stops until you come back.</p>');
 };
 U.m_settings = function () {

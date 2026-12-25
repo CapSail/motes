@@ -21,7 +21,7 @@ S.open = function () {
 };
 S.HOLD = 1200; S.hold = function (b, go) { // centuries are not to be lost to a stray thumb
   var tm = 0, x = 0, y = 0, off = function () { if (!tm) return; clearTimeout(tm); tm = 0; b.classList.remove('on'); var h = $('skipHint'); if (h) h.innerHTML = '<b>Keep holding until it fills up.</b>'; };
-  var on = function () { clearTimeout(tm); b.classList.add('on'); tm = setTimeout(function () { tm = 0; b.classList.remove('on'); if (b.isConnected && !$('overlay').hidden && !document.hidden) go(); }, S.HOLD); };
+  var on = function () { clearTimeout(tm); b.classList.add('on'); tm = setTimeout(function () { tm = 0; b.classList.remove('on'); if (b.isConnected && (b.id === 'powFlood' ? K.Power.on : !$('overlay').hidden) && !document.hidden) go(); }, S.HOLD); };
   b.onpointerdown = function (e) { if (e.button || e.isPrimary === false) return; x = e.clientX; y = e.clientY; on(); }; b.onpointermove = function (e) { if (Math.hypot(e.clientX - x, e.clientY - y) > 14) off(); };
   b.onpointerup = b.onpointercancel = b.onpointerleave = b.onblur = off; b.oncontextmenu = function (e) { e.preventDefault(); };
   b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) on(); } }; b.onkeyup = off;

@@ -61,7 +61,7 @@ M.localSave = function () {
 // ---------- start
 M.start = function (W, away) {
   K.W = W;
-  K.UI.mode = null; $('banner').hidden = true; R.seen = {};
+  K.UI.mode = null; $('banner').hidden = true; R.seen = {}; K.Power.close();
   $('intro').hidden = true;
   R.cam.x = W.agents[0].x + 0.5; R.cam.y = W.agents[0].y; R.cam.z = Math.max(2.5, Math.min(4, window.innerWidth / 130));
   M.started = true;
@@ -147,7 +147,7 @@ try { M.nights = localStorage.getItem('kith.nights') !== '0'; } catch (e) { }
 M.WORTH = /^(l_|pray|rescue|reunite|comfort|heal|makeup|music|down)/; // things to see even at night
 M.nightSpeed = function (W) { // 0 when time should be left alone
   if (!M.nights || !M.started || !(M.speed > 0) || K.UI.mode || !$('overlay').hidden || W.agents.some(function (a) { return a.down; })) return 0;
-  if (performance.now() - M.touchT < (K.UI.open == null ? 2500 : 8000)) return 0; // an open panel gets longer, for reading
+  if (performance.now() - M.touchT < (K.UI.open == null ? K.Power.on ? 20000 : 2500 : 8000)) return 0; // an open panel gets longer, for reading
   var up = W.agents.filter(function (a) { return !a.asleep; }), h = K.hourOf(W.t); if (!up.length) return M.NIGHT;
   if (h < 20.5 && h >= 6 || up.some(function (a) { return a.act && a.act.k === 'sail' || a.goal && M.WORTH.test(a.goal.g); })) return 0;
   return up.length === 1 || up.every(function (a) { return a.goal && a.goal.g === 'sleep'; }) ? 10 : 0;
@@ -275,7 +275,11 @@ M.input = function () {
       start = { x: e.clientX, y: e.clientY, t: Date.now() }; moved = false;
       still(); M.held = false;
       var who = M.personAt(e.clientX, e.clientY);
-      if (who) M.holdT = setTimeout(function () {
+      if (K.UI.mode) { if (K.UI.mode.hold) M.holdT = setTimeout(function () { // breaking something takes a full ring, and says so in red
+        if (moved || !start) return; M.ring(start.x, start.y, 1); K.Snd.cue('tap');
+        M.holdT = setTimeout(function () { M.ring(); if (!moved && K.UI.mode && K.UI.mode.hold && start) { M.held = true; K.Power.fire(start.x, start.y); } }, 900);
+      }, 180); }
+      else if (who) M.holdT = setTimeout(function () {
         if (moved) return; M.held = true; M.aim(who.idn); K.Sky.pat(K.W, who);
         M.holdT = setInterval(function () { if (!moved && M.held) K.Sky.pat(K.W, who); }, 550);
       }, 420);
@@ -331,7 +335,7 @@ M.input = function () {
   }, { passive: false });
   document.querySelectorAll('#speed button').forEach(function (b) { b.onclick = function () { M.setSpeed(+b.dataset.s); }; });
   $('bannerX').onclick = function () { K.UI.mode = null; $('banner').hidden = true; };
-  $('skyBtn').onclick = function () { $('skyBtn').classList.remove('glow'); K.Sky.open(); };
+  $('skyBtn').onclick = function () { $('skyBtn').classList.remove('glow'); K.Sky.open(); }; K.Power.init();
   $('clock').onclick = function () { K.FolkView.open(); };
   $('worldBtn').onclick = function () { K.Atlas.open(); };
   $('findBtn').onclick = function () {
@@ -353,7 +357,7 @@ M.input = function () {
     var onBtn = /button|^a$/i.test(document.activeElement.tagName);
     if (e.key === ' ' && !onBtn) { e.preventDefault(); M.setSpeed(M.speed ? 0 : 1); }
     var sp = { '1': 1, '2': 3, '3': 10, '4': 30 }[e.key]; if (sp) M.setSpeed(sp);
-    if (e.key === 'Escape') { if (K.Atlas.on) K.Atlas.back(); else if (!$('overlay').hidden) K.UI.closeOverlay(); else if (K.UI.mode) $('bannerX').click(); else K.UI.closeSheet(); }
+    if (e.key === 'Escape') { if (K.Atlas.on) K.Atlas.back(); else if (!$('overlay').hidden) K.UI.closeOverlay(); else if (K.UI.mode && K.Power.on) K.Power.pick(K.UI.mode.id); else if (K.Power.on) K.Power.close(); else K.UI.closeSheet(); }
     if (e.key === 'Tab' && !onBtn && !e.shiftKey && $('overlay').hidden) { e.preventDefault(); var n = K.UI.open == null ? 0 : (K.UI.open + 1) % 2; K.UI.openSheet(n); M.snap(n); }
     var pk = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (pk && !K.Atlas.on && $('overlay').hidden && K.UI.open == null) { e.preventDefault(); R.follow = null; M.cam.vx = K.clamp(M.cam.vx + pk[0] * 9, -16, 16); M.cam.vy = K.clamp(M.cam.vy + pk[1] * 9, -16, 16); }
@@ -373,7 +377,7 @@ M.personAt = function (sx, sy) {
 // whoever was tapped, opened or patted last is the one a hold on the ground will guide
 M.target = 0; try { M.target = +localStorage.getItem('kith.target') === 1 ? 1 : 0; } catch (e) { }
 M.aim = function (i) { M.target = i; try { localStorage.setItem('kith.target', i); } catch (e) { } };
-M.ring = function (x, y) { var e = $('holdRing'); e.classList.remove('go'); if (x == null) return; e.style.left = x + 'px'; e.style.top = y + 'px'; void e.offsetWidth; e.classList.add('go'); };
+M.ring = function (x, y, red) { var e = $('holdRing'); e.classList.remove('go'); e.classList.toggle('red', !!red); if (x == null) return; e.style.left = x + 'px'; e.style.top = y + 'px'; void e.offsetWidth; e.classList.add('go'); };
 M.guide = function (sx, sy) {
   var W = K.W, a = W.agents[M.target] || W.agents[0], p = R.toWorld(sx, sy), n = K.nameOf(W, a);
   (R.ripples = R.ripples || []).push({ x: sx, y: sy, rt: Date.now() }); K.Snd.cue('tap');
@@ -382,16 +386,13 @@ M.guide = function (sx, sy) {
 };
 M.tap = function (sx, sy) {
   var ts = $('toasts').children; // messages let drags and pinches through to the land under them; a clean tap still counts
-  for (var ti = ts.length - 1; ti >= 0; ti--) { var tr = ts[ti].getBoundingClientRect(); if (sx >= tr.left && sx <= tr.right && sy >= tr.top && sy <= tr.bottom) { ts[ti].click(); return; } }
+  for (var ti = K.UI.mode ? -1 : ts.length - 1; ti >= 0; ti--) { var tr = ts[ti].getBoundingClientRect(); if (sx >= tr.left && sx <= tr.right && sy >= tr.top && sy <= tr.bottom) { ts[ti].click(); return; } }
   var W = K.W, p = R.toWorld(sx, sy);
   var tx = Math.floor(p.x), ty = Math.floor(p.y);
   (R.ripples = R.ripples || []).push({ x: sx, y: sy, rt: Date.now() });
   K.Snd.cue('tap');
   if (K.UI.mode) { // choosing a spot for something: a gift may land right on somebody, beside their feet
-    var md = K.UI.mode, pa = M.personAt(sx, sy), no; if (pa) { tx = Math.round(pa.x); ty = Math.round(pa.y); }
-    if (md.k === 'bolt') no = K.Sky.strike(W, tx, ty) ? '' : null; else no = md.k === 'gift' ? K.giveGift(W, md.id, tx, ty) : K.DO[md.k](W, tx, ty);
-    if (no) K.UI.toast(no, 'sky');
-    if (no === '') { if (md.k !== 'bolt') { K.Sky.spent(md.k); K.Snd.cue(md.k); } K.UI.mode = null; $('banner').hidden = true; M.dirty = true; }
+    K.Power.tap(((tx % W.w) + W.w) % W.w, ty, M.personAt(sx, sy), K.FolkView.at(sx, sy), sx, sy);
     return;
   }
   // double tap to zoom in
@@ -414,7 +415,7 @@ M.tap = function (sx, sy) {
 // ---------- toasts from the story
 K.onLog = function (e) {
   if (!M.catching) K.Show.log(e);
-  if (!K.UI.toast || M.catching) return;
+  if (!K.UI.toast || M.catching || K.Power.mute) return;
   var show = { discovery: 1, name: 1, danger: 1, wonder: 1, hope: 1 };
   if (show[e.kind]) K.UI.toast(e.text, e.kind === 'make' ? 'discovery' : e.kind, e.who);
 };
@@ -428,7 +429,7 @@ K.onBig = function (k, a, label) {
   K.Snd.cue(k === 'offer' ? 'sky' : k);
   if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive && (k === 'discovery' || k === 'name' || k === 'love')) try { navigator.vibrate(25); } catch (e) { }
   // the camera drifts to where something just happened, unless you are looking around yourself
-  if (R.autoCam && a && a.idn != null && R.follow != null && K.UI.open == null && !M.cam.down && performance.now() - M.touchT > 6000) R.follow = a.idn;
+  if (R.autoCam && a && a.idn != null && R.follow != null && K.UI.open == null && !K.Power.on && !M.cam.down && performance.now() - M.touchT > 6000) R.follow = a.idn;
 };
 
 // ---------- the voice from the sky (Claude)

@@ -36,7 +36,6 @@ K.freeNear = function (W, x, y, r, ok) {
 // returns '' when it worked, or the reason it could not
 K.giveGift = function (W, id, x, y) {
   var g = K.GIFT[id], land = K.landAt(W, x, y), got = [];
-  if (W.gifts < g.c) return 'That takes ' + g.c + ' gifts. More gather in the morning.';
   if (!K.inb(W, x, y) || K.isWater(W, x, y)) return 'It needs to land on solid ground.';
   if (g.grow) {
     var sp = K.freeNear(W, x, y, g.n > 1 ? 3 : 2, function (X, Y) { return K.walkable(W, X, Y) && !K.objAt(W, X, Y) && !K.structAt(W, X, Y) && K.buildable(W, X, Y) && !W.agents.some(function (a) { return Math.round(a.x) === X && Math.round(a.y) === Y; }); });
@@ -51,7 +50,7 @@ K.giveGift = function (W, id, x, y) {
     if (!spots.length) return 'There is no room for it there.';
     g.items.forEach(function (it, i) { var s = spots[Math.floor(i / 2) % spots.length], n = K.newItem(W, it); n.sky = 1; K.dropItem(W, s[0], s[1], n); got.push({ x: s[0], y: s[1], id: it }); });
   }
-  W.gifts -= g.c; K.fx(W, 'gift', x, y); W.gaveN = (W.gaveN || 0) + 1;
+  K.fx(W, 'gift', x, y); W.gaveN = (W.gaveN || 0) + 1;
   K.event(W, 'gift', x, y, { id: g.items ? g.items[0] : g.pic, name: g.name.toLowerCase(), pile: 1 });
   K.log(W, g.say + '.', 'sky');
   // everyone on this land who is up sees it come down, and goes to look; sleepers find it in the morning

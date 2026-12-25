@@ -4,25 +4,25 @@
 // ================= the sky's powers =================
 var SKY = K.Sky = {};
 SKY.POWERS = [
-  { g: 'For them', id: 'gift', name: 'Gifts', icon: '🎁', note: 'Food, tools, trees, a rabbit', cd: 0 },
-  { id: 'whisper', name: 'Whisper', icon: '💭', note: 'Put an idea in a head', cd: 0 },
-  { id: 'hands', name: 'Helping hands', icon: '🤲', note: 'Finish what they are making', cd: 0.5 },
-  { id: 'meet', name: 'Call together', icon: '👣', note: 'They go and find each other', cd: 0.3 },
-  { id: 'mend', name: 'Mend', icon: '💗', note: 'Heal one of them', cd: 1 },
-  { id: 'lullaby', name: 'Lullaby', icon: '🎶', note: 'Soothe fear, sadness, quarrels', cd: 0.6 },
-  { id: 'idea', name: 'Show them how', icon: '💡', note: 'One of them learns something new, whole', cd: 2 },
-  { id: 'house', name: 'Look after the house', icon: '🏡', note: 'Roof mended, fire lit, store filled', cd: 3 },
-  { id: 'wind', name: 'Following wind', icon: '⛵', note: 'Crossings take half as long, 3 days', cd: 4 },
-  { g: 'Land and weather', id: 'grow', name: 'Grow', icon: '🌱', note: 'Ripen and regrow a place', cd: 0.6, tap: 'Tap the place that should grow' },
-  { id: 'spring', name: 'A spring', icon: '💧', note: 'Fresh water where you tap', cd: 3, tap: 'Tap open grass for the spring' },
-  { id: 'rain', name: 'Rain', icon: '🌧', note: 'Water the plants', cd: 0.4 },
-  { id: 'sun', name: 'Sunshine', icon: '☀️', note: 'Clear the sky', cd: 0.4 },
-  { id: 'warm', name: 'Warm wind', icon: '🍃', note: 'Warm them through', cd: 0.5 },
-  { id: 'mild', name: 'Soft winter', icon: '❄️', note: 'Hold back the frost for 4 days', cd: 8 },
-  { g: 'Wonders', id: 'rainbow', name: 'Rainbow', icon: '🌈', note: 'Something beautiful (day)', cd: 1 },
-  { id: 'star', name: 'Falling star', icon: '🌠', note: 'Something to wish on (night)', cd: 1 },
-  { id: 'aurora', name: 'Northern lights', icon: '🌌', note: 'The whole sky dances (night)', cd: 2 },
-  { id: 'bolt', name: 'Lightning', icon: '⚡', note: 'Tap a tree to strike it', cd: 1.5 }
+  { g: 'For them', id: 'gift', name: 'Gifts', cd: 0 },
+  { id: 'whisper', name: 'Whisper', cd: 0 },
+  { id: 'hands', name: 'Helping hands', cd: 0.5 },
+  { id: 'meet', name: 'Call together', cd: 0.3 },
+  { id: 'mend', name: 'Mend', cd: 1 },
+  { id: 'lullaby', name: 'Lullaby', cd: 0.6 },
+  { id: 'idea', name: 'Show them how', cd: 2 },
+  { id: 'house', name: 'Look after the house', cd: 3 },
+  { id: 'wind', name: 'Following wind', cd: 4 },
+  { g: 'Land and weather', id: 'grow', name: 'Grow', cd: 0.6, tap: 'Tap the place that should grow' },
+  { id: 'spring', name: 'A spring', cd: 3, tap: 'Tap open grass for the spring' },
+  { id: 'rain', name: 'Rain', cd: 0.4 },
+  { id: 'sun', name: 'Sunshine', cd: 0.4 },
+  { id: 'warm', name: 'Warm wind', cd: 0.5 },
+  { id: 'mild', name: 'Soft winter', cd: 8 },
+  { g: 'Wonders', id: 'rainbow', name: 'Rainbow', cd: 1 },
+  { id: 'star', name: 'Falling star', cd: 1 },
+  { id: 'aurora', name: 'Northern lights', cd: 2 },
+  { id: 'storm', name: 'Storm', cd: 1 }
 ];
 SKY.ready = function (W, p) { W.cd = W.cd || {}; return !p.cd || !W.cd[p.id] || W.t >= W.cd[p.id]; };
 SKY.left = function (W, p) { var s = (W.cd[p.id] - W.t) / K.DAY * 24; return s >= 1 ? Math.ceil(s) + 'h' : Math.ceil(s * 60) + 'm'; };
@@ -35,18 +35,8 @@ SKY.react = function (W, a, emo, amt, thought, emote) {
 SKY.spent = function (id) { var p = SKY.POWERS.filter(function (q) { return q.id === id; })[0]; if (p && p.cd) { K.W.cd = K.W.cd || {}; K.W.cd[id] = K.W.t + p.cd * K.DAY; } };
 SKY.use = function (id) {
   var W = K.W, p = SKY.POWERS.filter(function (q) { return q.id === id; })[0];
-  if (!SKY.ready(W, p)) return;
-  var night = K.sunOf(W.t) < 0.25;
-  var aw = SKY.awake(W);
-  var done = true;
-  if (id === 'gift') { K.UI.giftPicker(); return; }
-  if (id === 'whisper') { SKY.pickPerson('Whisper to whom?', function (a) { K.UI.whisperPicker(a); }); return; }
-  var doIt = function (a) { var no = K.DO[id](W, a); if (no) { K.UI.toast(no, 'sky'); return; } K.UI.closeOverlay(); SKY.spent(id); if (K.Snd) K.Snd.cue(id); K.Main.dirty = true; };
-  if (id === 'mend') { var hurt = W.agents.filter(function (a) { return a.down; }); if (hurt.length === 1) doIt(hurt[0]); else SKY.pickPerson('Mend whom?', doIt); return; }
-  if (id === 'idea') { SKY.pickPerson('Show whom?', doIt); return; }
-  if (p.tap) { K.UI.closeOverlay(); K.UI.closeSheet(); K.UI.mode = { k: id }; $('bannerText').textContent = p.tap; $('banner').hidden = false; return; }
-  if (K.DO[id]) { doIt(); return; }
-  K.UI.closeOverlay();
+  var night = K.sunOf(W.t) < 0.25, aw = SKY.awake(W), done = function () { SKY.spent(id); if (K.Snd) K.Snd.cue(id); K.Main.dirty = true; return ''; };
+  if (K.DO[id]) return K.DO[id](W) || done();
   if (id === 'rain') {
     K.setWeather(W, 'rain', 700);
     K.log(W, 'The sky sends rain.', 'sky');
@@ -56,11 +46,12 @@ SKY.use = function (id) {
     K.log(W, 'The clouds part. Sunshine.', 'sky');
     aw.forEach(function (a) { SKY.react(W, a, 'joy', 0.2, K.pick(['The sun came out! It feels like someone smiled.', 'Warm light. Good.', 'The clouds just... went away.']), 'up'); });
   } else if (id === 'warm') {
+    if (K.seasonOf(W.t) > 1) K.DO.mild(W);
     W.agents.forEach(function (a) { a.needs.warmth = Math.min(1, a.needs.warmth + 0.4); });
     K.log(W, 'A warm wind wraps around them.', 'sky');
     aw.forEach(function (a) { SKY.react(W, a, 'love', 0.1, K.pick(['A warm wind, like a breath.', 'Something held me. Warm.', 'The air is so soft.']), 'heart'); });
   } else if (id === 'rainbow') {
-    if (night) { K.UI.toast('Rainbows need daylight.', 'sky'); return; }
+    if (night) return 'Rainbows need daylight.';
     W.rainbow = W.t;
     K.log(W, 'A rainbow arches over them.', 'sky');
     aw.forEach(function (a) {
@@ -70,7 +61,7 @@ SKY.use = function (id) {
     });
     SKY.together(W, aw, 'We stood and watched the colours together.');
   } else if (id === 'star') {
-    if (!night) { K.UI.toast('Falling stars only show at night.', 'sky'); return; }
+    if (!night) return 'Falling stars only show at night.';
     W.star = { rt: Date.now(), x: Math.random(), y: Math.random() * 0.25 };
     K.log(W, 'A star falls across the sky.', 'sky');
     aw.forEach(function (a) {
@@ -83,33 +74,15 @@ SKY.use = function (id) {
     });
     if (!aw.length) K.UI.toast('They are both asleep. No one saw it.', 'sky');
     SKY.together(W, aw, 'We saw a star fall, together, in the dark.');
-  } else if (id === 'bolt') {
-    K.UI.mode = { k: 'bolt' }; $('bannerText').textContent = 'Tap a tree to strike'; $('banner').hidden = false;
-    done = false;
+  } else if (id === 'storm') {
+    K.setWeather(W, 'storm', 700); K.log(W, 'The sky goes black, and then it goes loud.', 'sky');
+    aw.forEach(function (a) { SKY.react(W, a, 'fear', 0.25, K.pick(['The sky is shouting.', 'Inside. Now.', 'Did we do something?']), '!'); });
   }
-  if (done) { W.cd[id] = W.t + p.cd * K.DAY; if (K.Snd) K.Snd.cue(id); }
-  K.Main.dirty = true;
+  return done();
 };
 SKY.together = function (W, aw, text) {
   if (aw.length < 2 || K.dist(aw[0].x, aw[0].y, aw[1].x, aw[1].y) > 8) return;
   aw.forEach(function (a) { a.om.aff = K.clamp(a.om.aff + 0.04, -1, 1); K.remember(W, a, 'together', text, 0.8, 0.8, { subj: 'that moment together' }); });
-};
-SKY.strike = function (W, x, y) {
-  var best = null, bd = 3;
-  for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
-    var o = K.objAt(W, x + dx, y + dy);
-    if (o && (o.k === 'tree_oak' || o.k === 'tree_pine' || o.k === 'tree_fruit')) { var d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [x + dx, y + dy]; } }
-  }
-  if (!best) { K.UI.toast('Lightning needs a tree to strike.', 'sky'); return false; }
-  var i = best[1] * W.w + best[0], old = W.obj[i].k;
-  W.obj[i] = { k: 'burning', n: 4, f: 0, v: old, life: 700, age: 0 };
-  K.fx(W, 'flash', best[0], best[1]);
-  K.event(W, 'lightning', best[0], best[1], {});
-  K.log(W, 'Lightning from the sky strikes a tree. It burns.', 'sky');
-  W.cd.bolt = W.t + 1.5 * K.DAY;
-  if (K.Snd) K.Snd.cue('bolt');
-  if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) try { navigator.vibrate([40, 30, 80]); } catch (e) { }
-  return true;
 };
 SKY.pat = function (W, a) {
   if (a.down) return;
@@ -126,21 +99,7 @@ SKY.pickPerson = function (title, cb) {
   K.UI.overlay(title, '<div class="grid">' + W.agents.map(function (a) { return '<button class="pick" data-i="' + a.idn + '"><canvas width="32" height="32" style="width:40px;height:40px;image-rendering:pixelated"></canvas>' + K.esc(K.nameOf(W, a)) + '</button>'; }).join('') + '</div>');
   $('ovBody').querySelectorAll('.pick').forEach(function (b) { R.portrait(W.agents[+b.dataset.i], b.querySelector('canvas')); b.onclick = function () { cb(W.agents[+b.dataset.i]); }; });
 };
-SKY.open = function () {
-  var W = K.W;
-  var h = '<p class="muted">You are the sky. They can\'t see you, but they notice what you do. If they start to believe in you, they may leave you offerings.</p>', tip = K.Show.hint(W); K.Show.sawSky = performance.now();
-  if (tip) h += '<button class="tip" id="skyTip"><b>Right now</b>' + K.esc(tip.text) + '</button>';
-  h += '<div class="grid sky">';
-  h += SKY.POWERS.map(function (p) {
-    var ok = SKY.ready(W, p), extra = p.id === 'gift' ? ' (' + W.gifts + ')' : '';
-    return (p.g ? '</div><h3>' + p.g + '</h3><div class="grid sky">' : '') + '<button class="pick" data-p="' + p.id + '"' + (ok && !(p.id === 'gift' && W.gifts <= 0) ? '' : ' disabled') + '><span class="em">' + p.icon + '</span><b>' + p.name + extra + '</b><small>' + (ok ? p.note : 'ready in ' + SKY.left(W, p)) + '</small></button>';
-  }).join('') + '</div>';
-  h += '<p style="margin-top:12px"><button class="btn" id="skySpeak" style="width:100%">🗣 Speak to them</button></p>';
-  K.UI.overlay('The sky', h);
-  $('ovBody').querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { SKY.use(b.dataset.p); }; });
-  if (tip) $('skyTip').onclick = function () { SKY.use(tip.id); };
-  if ($('skySpeak')) $('skySpeak').onclick = function () { SKY.pickPerson('Speak to whom?', function (a) { K.UI.talkBox(a); }); };
-};
+// the tray itself is in powers.js
 
 // ================= sound (all made in code, no files) =================
 var SND = K.Snd = { on: true, ctx: null, vol: 0.5 };
@@ -252,7 +211,7 @@ K.Hints = {
   steps: [
     ['Drag to look around. Pinch to zoom.', 'center'],
     ['Tap a person, or a card, to look inside their mind.', 'cards'],
-    ['Tap ✦ to be the sky: gifts, rain, falling stars, and more.', 'sky'],
+    ['Tap ✦ to be the sky: help them, make things, change the weather, or break it all.', 'sky'],
     ['Press and hold a person to give them a pat.', 'center'],
     ['Hold the ground until the ring fills to guide whoever you tapped last over there.', 'center'],
     ['Tap 🌍 to see the whole round world. Cloud hides what nobody has seen yet.', 'sky'],

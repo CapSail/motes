@@ -111,10 +111,10 @@ h3:first-child{margin-top:4px}
 .pick{display:flex;flex-direction:column;align-items:center;gap:4px;background:#0d2d35;border:1px solid var(--line);border-radius:12px;padding:8px 4px;font-size:12px;min-height:76px}
 .pick img{width:32px;height:32px;image-rendering:pixelated}
 .menuList button{display:block;width:100%;text-align:left;background:#0d2d35;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px;font-weight:700}
-.menuList .hold{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.menuList .hold>*{position:relative}
-.menuList .hold i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#2f7f78;transform:scaleX(0);transform-origin:left;transition:transform .2s}
-.menuList .hold.on i{transform:scaleX(1);transition:transform 1.2s linear}
+.hold{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hold>:not(i){position:relative}
+.hold i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#2f7f78;transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.hold.on i{transform:scaleX(1);transition:transform 1.2s linear}
 .menuList button small{display:block;font-weight:400;color:var(--dim);font-size:13px}
 textarea,input[type=text]{width:100%;font:16px Nunito;background:#0a2228;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
 .quote{font:21px/1.3 'Patrick Hand',cursive;color:#cfeaff;background:#0d2d35;border-left:3px solid var(--sky);padding:10px 12px;border-radius:10px;margin:10px 0}
@@ -194,6 +194,17 @@ body.skipping #globe header,body.skipping #globeFoot{visibility:hidden}
 @media(max-width:480px){#top{gap:5px;padding-left:8px;padding-right:8px}#speed button{min-width:30px;height:38px;font-size:13px;padding:0 4px}.tb{width:32px;height:38px}#menuBtn{font-size:17px;padding-right:2px}}@media(max-width:350px){#speed button{min-width:24px;padding:0 2px;font-size:12px}.tb{width:28px}#menuBtn{font-size:14px;padding-left:0}#clock{font-size:12px}#clock b{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}#sheet{transition:none}}
 @media(min-width:900px){#sheet{left:auto;width:440px;right:12px;bottom:12px;border-radius:18px;height:calc(100vh - 100px)}#cards{right:auto;width:440px}}
+#pow{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0 auto;box-sizing:border-box;width:min(100%,760px);background:rgba(10,36,43,.97);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:8px 10px max(10px,env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.35)}#pow[hidden]{display:none}
+#pow header{display:flex;gap:6px;align-items:center}#powTabs{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#powTabs button{min-height:42px;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim);font:800 15px Nunito,system-ui,sans-serif;padding:0}#powTabs .on{color:var(--ink);border-color:var(--gold)}#powTabs .end.on{border-color:var(--coral);color:var(--coral)}
+#powSay{margin:6px 4px 8px;min-height:2.7em;display:flex;align-items:center;font-size:14px;line-height:1.35;color:var(--ink)}#powSay.hintl{color:var(--gold)}#powSay.bad{color:#ffb39f}#powSay.good{color:#c4ec9c}#powSay.go{animation:saygo .3s}@keyframes saygo{0%{transform:translateX(-5px);opacity:.3}to{transform:none}}
+#powGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#powGrid button{min-height:68px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:700 12.5px/1.15 Nunito,system-ui,sans-serif;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}#powGrid i{font-style:normal;font-size:24px;line-height:1}#powGrid .on{background:#3a3413;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}#pow.end #powGrid .on{background:#4a2018;border-color:var(--coral);box-shadow:0 0 0 1px var(--coral) inset}#powGrid .no{color:var(--dim)}#powGrid .no i{opacity:.4}#powGrid .tipd{border-color:var(--gold)}
+#powFlood{width:100%;margin-top:8px;min-height:44px;border-radius:14px;border:1px solid #7a3a2c;background:#2a1712;color:#ffb39f;font:700 13.5px Nunito,system-ui,sans-serif}#powFlood[hidden]{display:none}
+body.pow #cards,body.pow #worldBtn,body.pow #skyBtn{visibility:hidden}body.pow #fabs{pointer-events:none}body.pow #findBtn{order:3;pointer-events:auto}body.pow #worldBtn,body.pow #skyBtn{display:none}body.pow #fabs{bottom:calc(var(--pow) + 10px)}body.pow #nightPill{bottom:calc(var(--pow) + 10px)}
+#undo{position:fixed;left:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:7}#undo[hidden]{display:none}body.pow #undo{bottom:calc(var(--pow) + 10px)}#undo button{min-height:46px;padding:0 18px;border-radius:999px;border:0;background:var(--gold);color:#2a1a05;font:800 15px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#holdRing.red .f{stroke:#ff6a45}
+#deluge{position:fixed;inset:0;z-index:11;pointer-events:none;visibility:hidden;transform:translateY(100%);background:linear-gradient(rgba(214,238,240,.95),rgba(58,132,156,.96) 14px,#1c5670 40%,#0b2c3c)}#deluge.up{visibility:visible;transform:none;transition:transform 4.1s cubic-bezier(.5,.1,.7,1);pointer-events:auto}#deluge.down{visibility:visible;transform:translateY(100%);transition:transform 3s cubic-bezier(.4,0,.5,1)}
+#deluge:before{content:'';position:absolute;left:0;right:0;top:-11px;height:13px;background:radial-gradient(circle at 22px 20px,rgba(228,246,247,.96) 18px,transparent 19px) 0 0/44px 13px repeat-x;animation:swell 1.6s linear infinite}@keyframes swell{to{background-position:44px 0}}
+@media(min-width:640px){#powGrid{grid-template-columns:repeat(8,1fr)}#powSay{min-height:1.5em}}@media(max-height:480px){#powTabs button{min-height:34px}#powGrid button{min-height:52px;font-size:11.5px;padding:3px 1px;gap:2px}#powGrid i{font-size:20px}#powSay{margin:2px 4px 4px;font-size:13px}#powFlood{margin-top:5px;min-height:34px}}
 </style>
 </head>
 <body>
@@ -210,6 +221,8 @@ body.skipping #globe header,body.skipping #globeFoot{visibility:hidden}
 <div id="banner" hidden><span id="bannerText">Tap where it should fall</span><button id="bannerX">Cancel</button></div>
 <div id="peek" hidden></div>
 <div id="fabs"><button id="findBtn" class="fab" aria-label="Find them" hidden>⌖</button><button id="worldBtn" class="fab" aria-label="The world">🌍</button><button id="skyBtn" class="fab sky" aria-label="The sky's powers">✦</button></div>
+<section id="pow" hidden aria-label="The sky's powers"><header><div id="powTabs" role="tablist"></div><button class="x" id="powX" aria-label="Close">×</button></header><p id="powSay" aria-live="polite"></p><div id="powGrid"></div><button id="powFlood" class="hold" hidden><i></i><span>🌧️ The great flood: hold to start the world over</span></button></section>
+<div id="undo" hidden><button id="undoB">↶ Take it back</button></div><div id="deluge" aria-hidden="true"></div>
 <div id="hint" class="hint" hidden><span></span><button class="btn main">OK</button></div>
 <svg id="holdRing" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="f" cx="50" cy="50" r="44" pathLength="100"/></svg>
 <section id="skip" hidden aria-label="Time is passing"><div class="skipBox"><b id="skipYear">Year 1</b><p id="skipStat"></p><div class="skipBar"><i id="skipFill"></i></div><p id="skipNews"></p><button class="btn main" id="skipStop">Stop here</button></div></section>
@@ -254,7 +267,7 @@ body.skipping #globe header,body.skipping #globeFoot{visibility:hidden}
 <script src="js/trade.js"></script>
 <script src="js/roads.js"></script>
 <script src="js/founders.js"></script>
-<script src="js/steam.js"></script><script src="js/electric.js"></script><script src="js/city.js"></script>
+<script src="js/steam.js"></script><script src="js/electric.js"></script><script src="js/city.js"></script><script src="js/wrath.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/atlas.js"></script>
@@ -269,6 +282,7 @@ body.skipping #globe header,body.skipping #globeFoot{visibility:hidden}
 <script src="js/steamview.js"></script>
 <script src="js/electricview.js"></script>
 <script src="js/cityview.js"></script>
+<script src="js/powers.js"></script>
 <script src="js/skip.js"></script><script src="js/main.js"></script>
 </body>
 </html>

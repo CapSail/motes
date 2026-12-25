@@ -186,13 +186,13 @@ S.hint = function (W) {
   var A = W.agents, day = K.sunOf(W.t) > 0.4, aw = K.Sky.awake(W), near = aw.length === 2 && K.dist(A[0].x, A[0].y, A[1].x, A[1].y) < 8, f = function (fn) { return A.filter(fn)[0]; }, n = function (a) { return K.nameOf(W, a); }, a;
   if (P.warm && (a = f(function (q) { return q.needs.warmth < 0.3; }))) return { id: 'warm', now: 1, text: n(a) + ' is very cold. A warm wind would help.' };
   if (P.mend && (a = f(function (q) { return q.down || q.sick > 0.4 || q.needs.health < 0.35; }))) return { id: 'mend', now: 1, text: n(a) + (a.down ? ' has collapsed.' : ' is not well.') + ' You could mend ' + (a.look.fem ? 'her' : 'him') + '.' };
-  if (W.gifts > 0 && (a = f(function (q) { return q.needs.food < 0.22; }))) return { id: 'gift', now: 1, text: n(a) + ' is very hungry. You could drop some food.' };
+  if (a = f(function (q) { return q.needs.food < 0.22; })) return { id: 'gift', now: 1, text: n(a) + ' is very hungry. You could drop some food.' };
   if (P.lullaby && A.some(function (q) { return (q.om.grudge || 0) > 0.25; })) return { id: 'lullaby', text: 'There is a quarrel between them. A lullaby would soften it.' };
   if (P.hands && (a = f(function (q) { var g = S.progress(q); return g && g.build && g.f < 0.6; }))) return { id: 'hands', text: n(a) + ' is building. Helping hands could finish it right now.' };
   if (P.rainbow && day && near && A.some(function (q) { return q.om.aff < 0; })) return { id: 'rainbow', text: 'Things are cold between them. A rainbow could bring them together.' };
   if (P.sun && (W.weather.k === 'rain' || W.weather.k === 'storm') && aw.some(function (q) { return q.wet > 0.5; })) return { id: 'sun', text: 'They are soaked through. Sunshine would dry them out.' };
   if (P.star && K.sunOf(W.t) < 0.25 && near) return { id: 'star', text: 'They are both awake, side by side, in the dark. A good time for a falling star.' };
-  if (aw.length && (a = f(function (q) { return !q.asleep && q.amb && q.amb.rid && !q.recipes[q.amb.rid]; }))) return { id: 'whisper', text: n(a) + ' is dreaming of ' + K.ambText(W, a) + '. A whisper might start the right idea.' };
+  if (P.idea && aw.length && (a = f(function (q) { return !q.asleep && q.amb && q.amb.rid && !q.recipes[q.amb.rid]; }))) return { id: 'idea', text: n(a) + ' is dreaming of ' + K.ambText(W, a) + '. You could teach ' + (a.look.fem ? 'her' : 'him') + ' something new.' };
   if (P.rainbow && day && near) return { id: 'rainbow', text: 'They are close together. A rainbow would be a lovely thing to share.' };
   return null;
 };

@@ -89,7 +89,7 @@ V.tick = function (W, tms) {
   if (!run) return;
   for (var j in V.act) {
     var a = V.act[j]; if (!F.place(W, a.p.pl)) continue; if (a.path && a.path.length) {
-      var q = a.path[0], dx = q[0] - a.x, dy = q[1] - a.y, d = Math.hypot(dx, dy), st = run * (a.age > 60 ? 0.045 : a.kid > 0.5 ? 0.08 : 0.066); if (Math.abs(dx) > 40) { a.path = null; a.wait = 5; continue; } if (Math.abs(dx) > 0.05) a.dir = dx > 0 ? 1 : -1; a.walk = (a.walk + st * 3.4) % 6.28319;
+      var q = a.path[0], dx = q[0] - a.x, dy = q[1] - a.y, d = Math.hypot(dx, dy), st = run * (a.age > 60 ? 0.045 : a.kid > 0.5 ? 0.08 : 0.066) * (a.hur > performance.now() ? 1.9 : 1); if (Math.abs(dx) > 40) { a.path = null; a.wait = 5; continue; } if (Math.abs(dx) > 0.05) a.dir = dx > 0 ? 1 : -1; a.walk = (a.walk + st * 3.4) % 6.28319;
       if (d <= st) { a.x = q[0]; a.y = q[1]; a.path.shift(); if (!a.path.length) V.arrive(W, a); } else { a.x += dx / d * st; a.y += dy / d * st; }
     } else { a.wait -= run; if (a.wait <= 0) V.plan(W, a); }
   }
@@ -98,7 +98,7 @@ V.collect = function (W, list, b, tms) {
   V.tick(W, tms); if (!W.folk) return;
   W.folk.pl.forEach(function (pl) {
     var px = R.wx(pl.x); if (px < b.x0 - 14 || px > b.x1 + 14 || pl.y < b.y0 - 14 || pl.y > b.y1 + 14) return; var T = F.tribe(W, pl.tr), s = K.seasonAt(W, pl.y);
-    if (pl !== W.folk.pl[0] || pl.l !== W.homeLand) list.push({ y: pl.y + 0.85, k: 'v', f: function (c) { if (K.City && K.City.on(W, pl) && pl.rl > 5) { R.dw(c, K.City.fount(), px * TS - 9, pl.y * TS - 10); K.City.jets(c, px * TS + 8, pl.y * TS + 13, tms); return; } R.dw(c, R.structSprite({ type: 'fire' }), px * TS, pl.y * TS); if (K.hourOf(W.t) > 17 || K.hourOf(W.t) < 8 || s === 3) R.flames(c, px * TS + 8, pl.y * TS + 10, 0.9, tms); } });
+    if ((pl !== W.folk.pl[0] || pl.l !== W.homeLand) && !(W.scar && W.scar.some(function (s) { return s.k === 'crater' && Math.abs(s.x - pl.x) < 4 && Math.abs(s.y - pl.y) < 3; }))) list.push({ y: pl.y + 0.85, k: 'v', f: function (c) { if (K.City && K.City.on(W, pl) && pl.rl > 5) { R.dw(c, K.City.fount(), px * TS - 9, pl.y * TS - 10); K.City.jets(c, px * TS + 8, pl.y * TS + 13, tms); return; } R.dw(c, R.structSprite({ type: 'fire' }), px * TS, pl.y * TS); if (K.hourOf(W.t) > 17 || K.hourOf(W.t) < 8 || s === 3) R.flames(c, px * TS + 8, pl.y * TS + 10, 0.9, tms); } });
     pl.b.forEach(function (h) {
       var x = R.wx(h[0]); if (h[2] === 'field') { list.push({ y: h[1] - 1.2, k: 'v', f: function (c) { var q = V.field(T, s, h[0] % 2); c.drawImage(q._hi, x * TS + 8 - 21, h[1] * TS - 6, 42, 26); } }); return; }
       var sp = V.sprite(W, pl, h); if (!sp) return; var big = h[2] === 'castle'; x += big ? 0 : K.isWater(W, h[0] + 1, h[1]) ? -0.4 : K.isWater(W, h[0] - 1, h[1]) ? 0.4 : (h2(h[0], h[1]) - 0.5) * 0.75; var jy = big ? 0 : (h2(h[1], h[0] + 3) - 0.5) * 0.5; var use = s === 3 && W.ter[h[1] * W.w + h[0]] !== 2 ? R.snowy(sp) : sp; list.push({ y: h[1] + 0.86, k: 'v', sp: sp, x: x, ty: h[1] + jy, f: function (c) { R.dw(c, use, x * TS + 8 - sp.width / 2, (h[1] + 1 + jy) * TS - sp.height + 1); } });
