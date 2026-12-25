@@ -137,9 +137,10 @@ R.drawGround = function (W, c, x0, y0, x1, y1) {
 };
 // cloud lies over every place neither of them has ever seen
 R.drawMist = function (W, c, x0, y0, x1, y1, tms) {
-  var w = x1 - x0 + 1, h = y1 - y0 + 1, cv = R.mist || (R.mist = document.createElement('canvas')), a = W.agents[0].seen, b = W.agents[1].seen, P = W.patch, any = 0;
+  var w = x1 - x0 + 1, h = y1 - y0 + 1, cv = R.mist || (R.mist = document.createElement('canvas')), a = W.agents[0].seen, b = W.agents[1].seen, P = W.patch, any = 0, all = 0;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; R.mistI = null; } var x2 = cv.getContext('2d'), img = R.mistI || (R.mistI = x2.createImageData(w, h)), d = img.data, U8 = R.mistU && R.mistU.length === w * h ? R.mistU : (R.mistU = new Uint8Array(w * h)), x, y;
-  for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var ty = y + y0, tx = ((x + x0) % W.w + W.w) % W.w, i = ty * W.w + tx, un = ty < 0 || ty >= W.h || !(a[i] || b[i] || tx >= P.x && ty >= P.y && tx < P.x + P.w && ty < P.y + P.h); U8[y * w + x] = un ? 1 : 0; if (un) any = 1; }
+  for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var ty = y + y0, tx = ((x + x0) % W.w + W.w) % W.w, i = ty * W.w + tx, un = ty < 0 || ty >= W.h || !(a[i] || b[i] || tx >= P.x && ty >= P.y && tx < P.x + P.w && ty < P.y + P.h); U8[y * w + x] = un ? 1 : 0; if (un) { any = 1; all++; } }
+  R.allMist = all >= w * h * 0.985;
   if (!any) return; var dr = tms / 9000;
   for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
     var n = 0, m = 0; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var qx = x + dx, qy = y + dy; if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue; m++; n += U8[qy * w + qx]; }
@@ -612,6 +613,12 @@ R.followTick = function (W, dt) {
   var k = d > (R.snapT ? 24 : 40) ? 1 : 1 - Math.exp(-dt * (R.snapT ? 14 : 4.8 + d * 1.2)); // further away, quicker; a very long way, straight there
   R.cam.x += dx * k; R.cam.y += dy * k;
 };
+// Standing right behind one another they looked like one tall person: they are drawn a step to either side, facing each other when they hold on
+R.part = function (W, a) {
+  var A = W.agents[0], B = W.agents[1], n = performance.now(), q = R._pt || (R._pt = { f: 0, t: 0, s: 1 });
+  if (n - q.t > 6) { var still = function (o) { return !o.asleep && !o.down && !(o.act && /^(move|sail|hunt)$/.test(o.act.k)); }, dx = R.wx(B.x) - R.wx(A.x), dy = Math.abs(B.y - A.y), hug = [A, B].every(function (o) { return o.act && /^(hug|vow)$/.test(o.act.lk); }), any = [A, B].some(function (o) { return o.act && /^(hug|vow)$/.test(o.act.lk); }), on = (any ? !A.asleep && !B.asleep && !A.down && !B.down : still(A) && still(B)) && Math.abs(dx) < 0.7 && dy < 1.3; if (q.f < 0.03) q.s = dx < 0 ? -1 : 1; q.f += ((on ? 1 : 0) - q.f) * Math.min(1, (n - q.t) / 160); q.t = n; q.hug = hug && on; q.dy = B.y - A.y; }
+  if (q.f < 0.02) return [0, 0, 0]; var i = a.idn ? 1 : -1; return [i * q.s * 5.5 * q.f, q.hug ? -i * q.dy * 6 * q.f : 0, q.hug ? -i * q.s : 0];
+};
 R.draw = function (W, cv, alpha) {
   R.resize(cv);
   var c = cv.getContext('2d'), dpr = R.dpr, z = R.cam.z, TS = R.TS, tms = Date.now() - R.t0;
@@ -717,7 +724,7 @@ R.draw = function (W, cv, alpha) {
     } else if (d.k === 'p') {
       var a = d.p;
       if (R.sel === a.idn) { c.strokeStyle = 'rgba(255,240,200,0.9)'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(R.wx(a.x) * TS + 8, a.y * TS + 15, 6, 2.4, 0, 0, 7); c.stroke(); }
-      R.drawPerson(c, a, R.wx(a.x) * TS + 8, a.y * TS + 15, tms);
+      var pt = R.part(W, a); R.drawPerson(c, pt[2] ? Object.assign({}, a, { dir: pt[2] }) : a, R.wx(a.x) * TS + 8 + pt[0], a.y * TS + 15 + pt[1], tms);
     }
   });
   if (K.Show) K.Show.over(W, c, tms, { x0: x0, y0: y0, x1: x1, y1: y1 });
@@ -841,7 +848,7 @@ R.draw = function (W, cv, alpha) {
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.font = '600 11px "Pixelify Sans", monospace'; c.textAlign = 'center'; c.textBaseline = 'top';
       var nm = K.nameOf(W, a), ny = p.y + 15 * z + 3 + (a.asleep || a.down ? (a.asleep && a.sleepAt != null && W.agents[1 - a.idn].asleep && W.agents[1 - a.idn].sleepAt === a.sleepAt ? 10 : 4) * z : 0);
-      var ob = W.agents[1 - a.idn]; if (a.idn === 1 && Math.abs(ob.x - a.x) < 2.2 && Math.abs(ob.y - a.y) < 0.8) ny += 12;
+      if (a.idn === 0) R._nm = { x: p.x + R.part(W, a)[0] * z, y: ny }; else if (R._nm && Math.abs(R._nm.x - p.x - R.part(W, a)[0] * z) < 44 && Math.abs(R._nm.y - ny) < 12) ny = R._nm.y + 12; p.x += R.part(W, a)[0] * z; // never one name on top of the other
       c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillText(nm, p.x + 1, ny + 1);
       c.fillStyle = R.sel === a.idn ? '#ffd25c' : 'rgba(255,248,230,0.85)'; c.fillText(nm, p.x, ny);
       c.textAlign = 'left'; c.setTransform(1, 0, 0, 1, 0, 0);

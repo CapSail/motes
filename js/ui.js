@@ -231,7 +231,7 @@ U.action = function (k, a) {
   else if (k === 'talk') U.talkBox(a);
 };
 U.overlay = function (title, html) { $('ovTitle').textContent = title; $('ovBody').innerHTML = html; $('overlay').hidden = false; };
-U.closeOverlay = function () { $('overlay').hidden = true; };
+U.closeOverlay = function () { $('overlay').hidden = true; U.fromMenu = false; var f = document.activeElement; if (f && /textarea|input/i.test(f.tagName)) f.blur(); };
 U.giftPicker = function (a) { // for somebody, or for a place on the map
   var W = K.W, h = '<p class="muted">' + (a ? 'Pick one. It lands beside ' + K.esc(K.nameOf(W, a)) + '.' : 'Pick one, then tap the map where it should land.') + '</p>', g0 = '';
   K.GIFTS.forEach(function (g) {
@@ -274,8 +274,9 @@ U.whisperPicker = function (a) {
 };
 U.talkBox = function (a) {
   var W = K.W;
-  U.overlay('Speak to ' + K.nameOf(W, a), '<p class="muted">They don\'t know your words, but they feel your tone, and they may catch a word for something they know. What they answer comes from everything they remember and feel right now.' + (K.Talk.ok ? '' : ' <i>(Inside the Claude app, Claude gives them a richer voice.)</i>') + '</p><div class="chips say">' + ['I love you', 'Don\'t be afraid', 'You\'re doing so well', 'Try making fire', 'Look after each other', 'Who are you?'].map(function (q) { return '<button data-q="' + q + '">' + q + '</button>'; }).join('') + '</div><textarea id="talkIn" rows="2" placeholder="Or say anything..."></textarea><p style="display:flex;gap:8px;margin-top:10px"><button class="btn main" id="talkGo">Speak</button></p><div id="talkOut"></div>');
+  U.overlay('Speak to ' + K.nameOf(W, a), '<p class="muted">They don\'t know your words, but they feel your tone, and they may catch a word for something they know. What they answer comes from everything they remember and feel right now.</p><div class="chips say">' + ['I love you', 'Don\'t be afraid', 'You\'re doing so well', 'Try making fire', 'Look after each other', 'Who are you?'].map(function (q) { return '<button data-q="' + q + '">' + q + '</button>'; }).join('') + '</div><textarea id="talkIn" rows="2" maxlength="400" enterkeyhint="send" placeholder="Or say anything..."></textarea><p style="display:flex;gap:8px;margin-top:10px"><button class="btn main" id="talkGo">Speak</button></p><div id="talkOut"></div>');
   $('ovBody').querySelectorAll('[data-q]').forEach(function (b) { b.onclick = function () { $('talkIn').value = b.dataset.q; $('talkGo').click(); }; });
+  $('talkIn').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('talkGo').click(); } };
   $('talkGo').onclick = function () {
     var text = $('talkIn').value.trim(); if (!text) return;
     var go = $('talkGo'), out = $('talkOut'), box = $('talkIn'); // kept, in case the panel is closed before they answer
@@ -291,13 +292,14 @@ U.talkBox = function (a) {
 
 // ---- menu
 U.menu = function () {
+  U.fromMenu = false;
   U.overlay('Motes', '<div class="menuList">' +
-    '<button data-m="sky">✦ The sky\'s powers<small>Gifts, helping hands, springs, northern lights</small></button>' +
+    '<button data-m="sky">✦ The sky\'s powers<small>Help, create, change the weather, or destroy</small></button>' +
     '<button data-m="fam">🌾 The families<small>Who was born to whom, the peoples, and their history</small></button>' +
     '<button data-m="world">🌍 The world<small>Turn the globe. Go anywhere they have been</small></button>' +
     '<button data-m="skip">⏩ Skip ahead<small>Let a hundred years or more go by</small></button>' +
     '<button data-m="photo">📷 Take a picture<small>Save this moment</small></button>' +
-    '<button data-m="album">🖼 Photo album<small>Big moments, kept by themselves</small></button>' +
+    '<button data-m="album">🖼️ Photo album<small>Big moments, kept by themselves</small></button>' +
     '<button data-m="guide">📖 Field guide<small>Creatures, food, things built, places. Fills in as they find them</small></button>' +
     '<button data-m="story">📜 The story so far<small>Everything that has happened to them</small></button>' +
     '<button data-m="book">💡 Discoveries<small>What they have worked out, and who knows it</small></button>' +
@@ -305,7 +307,7 @@ U.menu = function () {
     K.GetApp.menuEntry() +
     '<button data-m="how">❔ How to play<small>What you can do here</small></button>' +
     '<button data-m="settings">⚙️ Settings<small>Subtitles, camera, a new world</small></button></div>');
-  $('ovBody').querySelectorAll('button').forEach(function (b) { b.onclick = function () { U['m_' + b.dataset.m](); }; });
+  $('ovBody').querySelectorAll('button').forEach(function (b) { b.onclick = function () { U['m_' + b.dataset.m](); U.fromMenu = !$('overlay').hidden && $('ovTitle').textContent !== 'Motes'; }; });
 };
 U.m_skip = function () { K.Skip.open(); };
 U.m_guide = function () {

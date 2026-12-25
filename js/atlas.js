@@ -153,6 +153,7 @@ AT.enter = function () { // rise from the land
   AT.from = { x: R.cam.x, y: R.cam.y, z: R.cam.z }; AT.face(R.cam.x, R.cam.y); AT.zoom = AT.zOf(Math.max(M.Z0, R.cam.z)); AT.centre();
 };
 AT.land = function () { // the land takes over again, exactly where the globe was
+  AT.landT = performance.now();
   var M = K.Main, G = AT.goal, c = AT.mid(), f; AT.on = AT.mix = 0; AT.goal = null; R.cam.x = c.x; R.cam.y = c.y; R.cam.z = M.Z0; M.zoomAt(R.vw / 2, R.vh / 2, AT.zoom / AT.unit()); AT.hide();
   if (R.follow != null) { f = K.W.agents[R.follow]; if (Math.hypot(R.wx(f.x) - c.x, f.y - c.y) > 14) R.follow = null; }
   if (!G) return; M.touchT = performance.now();
@@ -205,7 +206,7 @@ AT.pick = function (sx, sy) { // the bit of the world under a point on the scree
 AT.wire = function (cv) {
   var P = {}, st = null, pin = null, moved = 0, tr = [], count = function () { return (AT.fingers = Object.keys(P).length); };
   var two = function () { var i = Object.keys(P), a = P[i[0]], b = P[i[1]]; return { d: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
-  cv.addEventListener('pointerdown', function (e) { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId); } catch (x) { } P[e.pointerId] = { x: e.clientX, y: e.clientY }; AT.goal = null; AT.vs = AT.vt = 0; tr = []; if (count() === 1) { st = { x: e.clientX, y: e.clientY }; moved = 0; } else { moved = 1; pin = two(); } });
+  cv.addEventListener('pointerdown', function (e) { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId); } catch (x) { } P[e.pointerId] = { x: e.clientX, y: e.clientY }; var fly = Math.hypot(AT.vs, AT.vt) > 0.35; AT.goal = null; AT.vs = AT.vt = 0; tr = []; if (count() === 1) { st = { x: e.clientX, y: e.clientY, fly: fly }; moved = 0; } else { moved = 1; pin = two(); } });
   cv.addEventListener('pointermove', function (e) {
     var p = P[e.pointerId]; if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (pin) { var q = two(); K.Main.pinchBy(q.d / pin.d, pin.x, pin.y, q.x - pin.x, q.y - pin.y, e.timeStamp); pin = q; return; }
@@ -216,7 +217,7 @@ AT.wire = function (cv) {
   var up = function (e) {
     if (!P[e.pointerId]) return; delete P[e.pointerId]; var n = count(), was = pin; if (n >= 2) { pin = two(); return; } pin = null; if (n) { tr = []; return; }
     if (was || !AT.on || AT.mix > 0) { K.Main.letGo(e.timeStamp); if (was || !AT.on) return; }
-    if (e.type === 'pointerup' && !moved) AT.tap(e.clientX, e.clientY);
+    if (e.type === 'pointerup' && !moved) { if (!st || !st.fly) AT.tap(e.clientX, e.clientY); }
     else if (!was && tr.length > 1 && e.timeStamp - tr[tr.length - 1].t < 60) { var a = tr[0], b = tr[tr.length - 1], s = Math.max(8, b.t - a.t) / 1000, r = AT.R0() * AT.zoom; AT.vs = K.clamp(-(b.x - a.x) / s / r / Math.max(0.45, Math.cos(AT.tilt)), -7, 7); AT.vt = K.clamp((b.y - a.y) / s / r, -5, 5); }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);

@@ -133,7 +133,7 @@ textarea,input[type=text]{width:100%;font:16px Nunito;background:#0a2228;color:v
 #fabs{position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:4}
 .fab{width:46px;height:46px;border-radius:50%;background:rgba(18,54,63,.95);border:1px solid var(--line);font-size:20px;color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .fab.sky{color:#cfeaff;border-color:#4a7f96}
-.fab.sky.glow{animation:glow 1.6s ease-in-out infinite}
+.fab.glow{animation:glow 1.6s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 0 6px rgba(143,211,255,.25),0 6px 18px rgba(0,0,0,.35)}}
 .fab[hidden]{display:none}
 .grid.sky{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
@@ -144,7 +144,9 @@ textarea,input[type=text]{width:100%;font:16px Nunito;background:#0a2228;color:v
 .pick:disabled{opacity:.4}.pick .cost{letter-spacing:1px;font-size:10px!important}#ovBody h3{margin:14px 0 8px}
 .pick:active:not(:disabled),.btn:active,.fab:active,#acts button:active{transform:scale(.96)}
 .hint{position:fixed;z-index:12;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1a05;font-weight:800;border-radius:16px;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center;width:min(92vw,420px);box-shadow:0 10px 30px rgba(0,0,0,.4);animation:tin .35s ease-out}
-.hint[hidden]{display:none}
+.hint span{flex:1;text-wrap:balance}.hint[hidden],body:has(#overlay:not([hidden]),#globe:not([hidden]),#pow:not([hidden]),#sheet:not([hidden]),#skip:not([hidden])) .hint{display:none}
+#sheetHead,.panel header,#pow header,#powSay,#powGrid{touch-action:none}.carry{position:fixed;left:0;top:0;z-index:20;width:44px;height:44px;font-size:32px;line-height:44px;text-align:center;border-radius:50%;pointer-events:none;background:rgba(10,36,43,.75);border:2px solid var(--line)}.carry.ok{border-color:var(--gold)}
+.panel header::before,#pow::before{content:"";position:absolute;left:50%;top:5px;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--line)}.panel{position:relative}@media(max-width:340px){#powGrid button,#acts button{font-size:12px;letter-spacing:-.2px}}
 .hint .btn{min-height:38px;flex:none;background:#2a1a05;color:var(--gold);border-color:#2a1a05}
 .hint.at-center{top:calc(136px + env(safe-area-inset-top))}.hint.at-cards{bottom:calc(96px + env(safe-area-inset-bottom))}.hint.at-sky{bottom:calc(160px + env(safe-area-inset-bottom))}
 #grab{display:flex;justify-content:center;padding:8px 0 0;touch-action:none;cursor:grab}
@@ -283,6 +285,6 @@ body.pow #cards,body.pow #worldBtn,body.pow #skyBtn{visibility:hidden}body.pow #
 <script src="js/electricview.js"></script>
 <script src="js/cityview.js"></script>
 <script src="js/powers.js"></script>
-<script src="js/skip.js"></script><script src="js/main.js"></script>
+<script src="js/skip.js"></script><script src="js/main.js"></script><script src="js/hands.js"></script>
 </body>
 </html>

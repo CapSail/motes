@@ -30,7 +30,7 @@ S.start = function (years) {
   var W = K.W, M = K.Main; if (S.on || S.why(W)) return;
   U.closeOverlay(); if (U.open != null) U.closeSheet(); U.mode = null; $('banner').hidden = true; $('peek').hidden = true;
   W.agents.forEach(function (a) { if (!a.asleep) { K.endAct(W, a); a.goal = null; a.plan = []; } }); W.convo = null;
-  S.on = true; S.t0 = W.t; S.age = years ? 0 : S.top(W) + 1; S.end = W.t + (years || 4000) * K.DAY; S.acc = 0; S.ui = 0; S.ending = 0; S.shown = ''; S.newsT = 0;
+  K.Power.fresh(); S.on = true; S.t0 = W.t; S.age = years ? 0 : S.top(W) + 1; S.end = W.t + (years || 4000) * K.DAY; S.acc = 0; S.ui = 0; S.ending = 0; S.shown = ''; S.newsT = 0;
   if (K.Founders) K.Founders.learned = 0; S.was = { n: F.total(W), v: W.folk.pl.length, p: S.peoples(W), lv: S.top(W) }; S.hist0 = W.t;
   M.catching = true; M.acc = 0; M.rush = 0; F.coarse(S.STRIDE); document.body.classList.add('skipping'); $('skip').hidden = false; K.Atlas.open(); S.paint(W);
 };

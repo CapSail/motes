@@ -220,7 +220,7 @@ K.Hints = {
   show: function () {
     try { if (localStorage.getItem('kith.hints') === 'done') return; } catch (e) { }
     var i = 0, el = $('hint');
-    var next = function () {
+    var next = function () { clearTimeout(K.Hints.tm); if (i < K.Hints.steps.length) K.Hints.tm = setTimeout(next, 14000); // unread tips move on by themselves
       if (i >= K.Hints.steps.length) { el.hidden = true; try { localStorage.setItem('kith.hints', 'done'); } catch (e) { } return; }
       var s = K.Hints.steps[i++];
       el.querySelector('span').textContent = s[0];

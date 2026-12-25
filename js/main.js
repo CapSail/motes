@@ -68,6 +68,7 @@ M.start = function (W, away) {
   M.claim();
   R.follow = 0;
   R.chunks = {}; R.cache = {};
+  K.Power.fresh();
   W.agents.forEach(function (a) { if (!W.folk || !W.folk.elders) a.tempName = a.idn === 1 ? 'Eve' : 'Adam'; if (a.look.fem == null) { a.look.fem = a.idn === 1; if (a.look.fem) a.look.style = 1; else if (a.look.style === 1) a.look.style = 0; } });
   K.UI.init(W);
   M.setSpeed(M.speed || 1);
@@ -185,7 +186,7 @@ M.frame = function (ts) {
     V.t += 40; // room for their speech above the head
     R.view = V;
   }
-  var np = $('nightPill'), slowed = M.speed > 1 && K.Show.hush(), show = (M.rush > 0 || slowed) && M.speed > 0; if (np && show) { var nt = slowed && !M.rush ? '✨ A big moment. Time has slowed' : '💤 The night is passing'; if (np.textContent !== nt) np.textContent = nt; } if (np && np.hidden === show) np.hidden = !show;
+  var np = $('nightPill'), slowed = M.speed > 1 && K.Show.hush(), busy = (M.rush > 0 || slowed) && M.speed > 0, show = busy || M.lost && !K.Atlas.on; if (np && show) { var nt = !busy ? '☁️ Nobody has been here yet' : slowed && !M.rush ? '✨ A big moment. Time has slowed' : '💤 The night is passing'; if (np.textContent !== nt) np.textContent = nt; } if (np && np.hidden === show) np.hidden = !show;
   M.camTick2(W, dt);
   M.uiT = (M.uiT || 0) + dt;
   if (M.uiT > 0.35) {
@@ -202,7 +203,7 @@ M.frame = function (ts) {
   if (Date.now() - M.lastSave > 20000 && M.dirty) { M.dirty = false; M.save(); }
   M.sndT = (M.sndT || 0) + dt;
   if (M.sndT > 0.25) { M.sndT = 0; try { K.Snd.ambient(W); } catch (e) { } }
-  $('findBtn').hidden = R.follow != null;
+  $('findBtn').hidden = R.follow != null; M.lost = !K.Atlas.on && !!R.allMist; $('findBtn').classList.toggle('glow', M.lost);
   // a new morning: a little recap of yesterday
   var dnow = K.dayOf(W.t);
   if (M.lastDay && dnow !== M.lastDay) {
@@ -270,9 +271,9 @@ M.input = function () {
     if (e.button > 0) return;
     try { cv.setPointerCapture(e.pointerId); } catch (e2) { }
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var ids = Object.keys(ptrs), c = M.cam; c.down = ids.length; c.vx = c.vy = 0; c.tz = c.to = null; c.slow = 0; trail = [];
+    var ids = Object.keys(ptrs), c = M.cam, fly = Math.hypot(c.vx || 0, c.vy || 0) * R.TS * R.cam.z > 90; c.down = ids.length; c.vx = c.vy = 0; c.tz = c.to = null; c.slow = 0; trail = [];
     if (ids.length === 1) {
-      start = { x: e.clientX, y: e.clientY, t: Date.now() }; moved = false;
+      start = { x: e.clientX, y: e.clientY, t: Date.now(), fly: fly }; moved = false;
       still(); M.held = false;
       var who = M.personAt(e.clientX, e.clientY);
       if (K.UI.mode) { if (K.UI.mode.hold) M.holdT = setTimeout(function () { // breaking something takes a full ring, and says so in red
@@ -317,7 +318,8 @@ M.input = function () {
     var was = pinch || K.Atlas.on; pinch = null; if (was || M.cam.pt > e.timeStamp - 70) M.letGo(e.timeStamp);
     if (M.held) { M.held = false; start = null; return; }
     if (e.type === 'pointercancel') { start = null; return; }
-    if (start && !moved && Date.now() - start.t < 600) M.tap(e.clientX, e.clientY);
+    if (start && start.fly && !moved) { } // a touch that catches a gliding map only stops it
+    else if (start && !was && Date.now() - start.t < (moved ? 260 : 600) && (!moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) < 16)) M.tap(start.x, start.y); // a quick tap with a wobble in it is still a tap
     else if (moved && !was && trail.length > 1 && e.timeStamp - trail[trail.length - 1].t < 60) { // let go while moving: it coasts
       var a = trail[0], b = trail[trail.length - 1], s = Math.max(8, b.t - a.t) / 1000, k = -1 / (R.TS * R.cam.z), v = [(b.x - a.x) / s, (b.y - a.y) / s], m = Math.hypot(v[0], v[1]), cap = Math.min(1, 2600 / (m || 1));
       if (m > 60) { M.cam.vx = v[0] * k * cap; M.cam.vy = v[1] * k * cap; }
@@ -345,12 +347,6 @@ M.input = function () {
     M.snap(best);
   };
   $('sndBtn').onclick = function () { K.Snd.set(!K.Snd.on); };
-  // drag the mind panel down to close it
-  var g0 = null;
-  $('grab').addEventListener('pointerdown', function (e) { g0 = e.clientY; $('grab').setPointerCapture(e.pointerId); });
-  $('grab').addEventListener('pointermove', function (e) { if (g0 == null) return; var dy = Math.max(0, e.clientY - g0); $('sheet').style.transform = 'translateY(' + dy + 'px)'; });
-  $('grab').addEventListener('pointerup', function (e) { if (g0 == null) return; var dy = e.clientY - g0; g0 = null; $('sheet').style.transform = ''; if (dy > 70) K.UI.closeSheet(); });
-  $('grab').onclick = function () { };
   document.addEventListener('keydown', function (e) {
     if (!K.W || !M.started || /textarea|input/i.test(document.activeElement.tagName)) { if (e.key === 'Escape' && M.started) K.UI.closeOverlay(); return; }
     if (K.Skip.on) { if (e.key === 'Escape') { e.preventDefault(); K.Skip.stop(); } return; }
