@@ -418,7 +418,7 @@ K.WEATHER = [
 ];
 K.calcTemp = function (W) {
   var s = K.seasonOf(W.t), h = K.hourOf(W.t);
-  var base = [13, 23, 12, -1][s];
+  var base = K.SBASE[s];
   var swing = Math.cos((h - 15) / 24 * Math.PI * 2) * 5;
   var wx = { clear: 0, cloudy: -1, rain: -3, storm: -6, snow: -3, fog: -1 }[W.weather.k] || 0;
   return base + swing + wx;
@@ -535,7 +535,7 @@ K.growTick = function (W) {
   var tries = 6;
   while (tries-- > 0) {
     var gs = K.anySpot(W, 22), x = gs.x, y = gs.y, j = y * W.w + x, tt = W.ter[j];
-    if (W.obj[j] || K.structAt(W, x, y)) continue;
+    if (W.obj[j] || K.structAt(W, x, y)) continue; winter = K.seasonAt(W, y) === 3;
     if (tt === K.T.FOREST && wet && K.chance(0.5)) K.setObj(W, x, y, K.chance(0.7) ? 'mushroom' : 'mushroom_spot');
     else if (tt === K.T.GRASS && !winter && K.chance(0.2) && K.alone(W, x, y, 'tallgrass', 3)) K.setObj(W, x, y, 'tallgrass');
     else if (tt === K.T.SAND && K.chance(0.1) && K.alone(W, x, y, 'shells', 1) && K.alone(W, x, y, 'driftwood', 1)) K.setObj(W, x, y, K.chance(0.5) ? 'shells' : 'driftwood');

@@ -82,6 +82,7 @@ K.deserialize = function (str) {
     // older islands: many copies of the same strong memory become one
     var seen = {}; a.eps = a.eps.filter(function (e) { if (!e.core || !e.subj) return true; var p = seen[e.subj]; if (p) { p.n = (p.n || 1) + (e.n || 1); return false; } seen[e.subj] = e; return true; });
   });
+  o.animals = o.animals.filter(function (a) { return a.k !== 'penguin' || a.tame != null || K.south(o, a.y); }); // penguins belong to the south
   if (!o.miles) o.miles = o.log.filter(function (e) { return K.BIGKIND[e.kind]; });
   return o;
 };

@@ -56,8 +56,12 @@ K.terChanged = function (W, i) { var c = (((i / W.w) | 0) >> 4) * (W.w >> 4) + (
 
 // ---- climate: warm middle, frozen ends. Home is the zero point.
 K.latTemp = function (W, y) { var l = Math.abs(y - W.h / 2), h = 39; return l < h ? 9 * (1 - l / h) : -32 * Math.pow((l - h) / (W.h / 2 - h), 1.5); };
-K.tempAt = function (W, y) { return W.temp + K.latTemp(W, y); };
-K.seasonAt = function (W, y) { var s = K.seasonOf(W.t), l = K.latTemp(W, y); return l > 5.5 ? 1 : l < -9 ? 3 : l < -4 && s === 0 ? 0 : s; };
+K.SBASE = [13, 23, 12, -1]; K.SMEAN = 11.75; // what each season is like at home, and the whole year on average
+K.south = function (W, y) { return y > W.h / 2; };
+K.seasonHere = function (W, y) { var s = K.seasonOf(W.t); return K.south(W, y) ? (s + 2) % 4 : s; }; // summer in one half of the world is winter in the other
+K.swing = function (W, y) { var l = Math.abs(y - W.h / 2), k = K.clamp((l - 6) / 25, 0, 1); return k * k * (3 - 2 * k) + 0.3 * K.clamp((l - 56) / 60, 0, 1); }; // how much the seasons matter: hardly at all in the middle, as at home at home, more toward the ends
+K.tempAt = function (W, y) { var f = K.swing(W, y); return W.temp + K.latTemp(W, y) + (K.SBASE[K.seasonHere(W, y)] - K.SMEAN) * f - (K.SBASE[K.seasonOf(W.t)] - K.SMEAN) + 5 * Math.max(0, 1 - f); };
+K.seasonAt = function (W, y) { var s = K.seasonHere(W, y), l = K.latTemp(W, y); return l > 5.5 ? 1 : l < -9 ? 3 : l < -4 && s === 0 ? 0 : s; };
 
 K.withSeed = function (seed, fn) { var keep = K.rs; K.rs = seed | 0; try { return fn(); } finally { K.rs = keep; } };
 
@@ -181,7 +185,7 @@ K.genChunk = function (W, c) {
     W.lms.forEach(function (m) { if (m.x >= x0 && m.x < x0 + K.CH && m.y >= y0 && m.y < y0 + K.CH) W.obj[m.y * W.w + m.x] = { k: m.k, n: 1, f: 0, age: 0 }; });
     // who lives here
     var mx = x0 + K.ri(2, 13), my = y0 + K.ri(2, 13), tt = K.ter(W, mx, my), lt2 = K.latTemp(W, my); if (K.inPatch(W, mx, my)) return;
-    var who = tt === T.SNOW ? (K.chance(0.6) ? ['penguin', 4] : ['fox', 1]) : tt === T.PLAIN ? ['deer', 4] : tt === T.JUNGLE ? ['parrot', 3] : tt === T.FOREST ? (K.chance(0.5) ? ['deer', 2] : ['fox', 1]) : tt === T.GRASS || tt === T.MEADOW ? (K.chance(0.6) ? ['rabbit', 3] : ['deer', 3]) : tt === T.SAND ? (lt2 > 2 && K.chance(0.6) ? ['turtle', 2] : ['crab', 2]) : tt === T.SEA ? ['fish', 4] : tt === T.ROCK || tt === T.PEAK ? ['goat', 2] : tt === T.DUNE ? (K.chance(0.4) ? ['fox', 1] : null) : null;
+    var who = tt === T.SNOW ? (K.chance(0.6) ? K.south(W, my) ? ['penguin', 4] : ['deer', 3] : ['fox', 1]) : tt === T.PLAIN ? ['deer', 4] : tt === T.JUNGLE ? ['parrot', 3] : tt === T.FOREST ? (K.chance(0.5) ? ['deer', 2] : ['fox', 1]) : tt === T.GRASS || tt === T.MEADOW ? (K.chance(0.6) ? ['rabbit', 3] : ['deer', 3]) : tt === T.SAND ? (lt2 > 2 && K.chance(0.6) ? ['turtle', 2] : ['crab', 2]) : tt === T.SEA ? ['fish', 4] : tt === T.ROCK || tt === T.PEAK ? ['goat', 2] : tt === T.DUNE ? (K.chance(0.4) ? ['fox', 1] : null) : null;
     if (who && W.animals.length < 260) for (var n = 0; n < who[1]; n++) { var ax = mx + K.ri(-2, 2), ay = my + K.ri(-2, 2); if (K.beastOk(W, who[0], ax, ay)) W.animals.push({ id: W.nid++, k: who[0], x: ax, y: ay, tx: ax, ty: ay, t: K.ri(0, 30) }); }
   });
 };
@@ -254,7 +258,7 @@ K.warmEnough = function (a) { return a.worn.concat(a.inv).some(function (it) { r
 K.nextLand = function (W, a) { // nearest shore nobody has stood on, with a little chance in it
   var best = null, bs = 1e9; W.lands.forEach(function (L) {
     if (!L || W.been[L.id] || L.id === W.homeLand || L.id === W.isletLand) return; var d = 1e9, sy = L.y; L.coast.forEach(function (p) { var q = K.gdist(W, a.x, a.y, p[0], p[1]); if (q < d) { d = q; sy = p[1]; } });
-    var ex = K.latTemp(W, sy) + (W.t % (K.DAY * K.SEASON_DAYS * 4) > K.DAY * K.SEASON_DAYS * 1.4 ? -5 : 0), cold = Math.max(0, 4 - ex, 9 - K.tempAt(W, sy)); if (cold > (K.warmEnough(a) ? 13 : 5)) return; // the frozen ends of the world are for summer, and a cloak
+    var ex = K.latTemp(W, sy) + ((W.t + (K.south(W, sy) ? K.DAY * K.SEASON_DAYS * 2 : 0)) % (K.DAY * K.SEASON_DAYS * 4) > K.DAY * K.SEASON_DAYS * 1.4 ? -5 : 0), cold = Math.max(0, 4 - ex, 9 - K.tempAt(W, sy)); if (cold > (K.warmEnough(a) ? 13 : 5)) return; // the frozen ends of the world are for summer, and a cloak
     d += cold * 3 + (L.n < 220 ? 12 : 0) + K.hash2(L.id, K.dayOf(W.t)) * 16; if (d < bs) { bs = d; best = L; }
   });
   return best;

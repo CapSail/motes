@@ -331,7 +331,7 @@ U.m_guide = function () {
     { em: '🐝', name: 'Bees', ok: kinds('beehive'), note: A.some(function (a) { return a.known.items.honey; }) ? 'They found honey (and stings)' : 'A buzzing hive' },
     { em: '🐦', name: 'Birds', ok: kinds('nest'), note: 'Nests with eggs' },
     { em: '🦪', name: 'Oysters', ok: kinds('oysters'), note: 'On the far island' }
-  ].concat([['deer', '🦌', 'Deer', 'Graze the wide grass, quick to run'], ['goat', '🐐', 'Mountain goats', 'At home on the rocks'], ['fox', '🦊', 'Foxes', 'Slip away when anyone comes near'], ['penguin', '🐧', 'Penguins', 'In the white lands, not shy at all'], ['parrot', '🦜', 'Bright birds', 'Loud, in the jungle'], ['turtle', '🐢', 'Turtles', 'Slow, on warm sand']].map(function (b) { return { em: b[1], name: b[2], ok: kinds('a_' + b[0]), note: b[3] }; })));
+  ].concat([['deer', '🦌', 'Deer', 'Graze the wide grass, quick to run'], ['goat', '🐐', 'Mountain goats', 'At home on the rocks'], ['fox', '🦊', 'Foxes', 'Slip away when anyone comes near'], ['penguin', '🐧', 'Penguins', 'In the frozen south, not shy at all'], ['parrot', '🦜', 'Bright birds', 'Loud, in the jungle'], ['turtle', '🐢', 'Turtles', 'Slow, on warm sand']].map(function (b) { return { em: b[1], name: b[2], ok: kinds('a_' + b[0]), note: b[3] }; })));
   var foods = Object.keys(K.ITEMS).filter(function (id) { var it = K.ITEMS[id]; return it.food > 0 && !/^dish/.test(id); });
   h += sec('Foods tasted', foods.map(function (id) {
     var eaters = who(function (a) { var k = a.known.items[id]; return k && k.ate > 0; });

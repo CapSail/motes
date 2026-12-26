@@ -231,8 +231,8 @@ F.live = function (W, pl) {
   }
   for (i = 0; i < P.length; i++) { // children
     p = P[i]; if (p.d || p.ag != null) continue; if (p.pg) { if (t > p.pg) { p.pg = 0; var fa = F.by(W, p.pf); if (!fa || fa.f) continue; if (pl.nn < F.NAMED && (home || O.live < F.ALL)) { if (F.child(W, p, fa, pl)) pl.nn++; } else pl.more++; } continue; }
-    var a3 = (t - p.b) / K.DAY; if (!p.f || !p.sp || a3 < F.ADULT || a3 > Math.min(p.life * 0.5, 44 + p.life * 0.08) || p.nx > t || pl.food < 0.2 || pop > cap * 1.08) continue; var h = F.by(W, p.sp); if (!h || h.d || h.pl !== pl.id || h.f) continue;
-    p.pg = t + K.DAY * 0.75; p.pf = h.id; p.nx = t + K.DAY * K.rf(5, 9) * (pop < cap * 0.75 ? 0.6 : 1); // where there is room, families are large
+    var a3 = (t - p.b) / K.DAY, prime = Math.min(p.life * 0.5, 44 + p.life * 0.08), late = p.life < 110 ? p.life * 0.64 : prime; if (!p.f || !p.sp || a3 < F.ADULT || a3 > late || p.nx > t || pl.food < 0.2 || pop > cap * 1.08) continue; var h = F.by(W, p.sp); if (!h || h.d || h.pl !== pl.id || h.f) continue;
+    p.pg = t + K.DAY * 0.75; p.pf = h.id; p.nx = t + K.DAY * K.rf(5, 9) * (pop < cap * 0.75 ? 0.6 : 1) * (a3 > prime ? 1 + 2.5 * (a3 - prime) / (late - prime) : 1); // where there is room, families are large. After about 35 the gaps grow, until about 45
   }
   if (pl.more > 0) { var gr = 0.03 * (1 - pop / cap) * (pl.food > 0.2 ? 1 : 0) - (hungry ? 0.03 : 0) - (pl.sick > t ? 0.014 : 0); pl.more = Math.max(0, pl.more * (1 + gr * dt)); }
   if (pl.more >= 1 && (pl.nn < 7 || pl.nn < F.NAMED && (home || O.live < F.ALL)) && K.chance(dt * 2)) { // another face to know

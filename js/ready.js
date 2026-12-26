@@ -13,7 +13,7 @@ K.packedFood = function (W, a) { // food they carry between them that they trust
   return n;
 };
 K.coldAhead = function (W, y) { // the coldest this place will be in the next few days
-  var s = K.seasonOf(W.t), d = K.seasonDay(W.t), winter = s === 3 && d < K.SEASON_DAYS - 0.8 || s === 2 && d > 2.5;
+  var s = K.seasonHere(W, y), d = K.seasonDay(W.t), winter = s === 3 && d < K.SEASON_DAYS - 0.8 || s === 2 && d > 2.5;
   return (winter ? -5 : s === 2 || s === 3 ? 4 : 9) + K.latTemp(W, y);
 };
 K.taught = function (a) { return !!(a.facts && a.facts.trips); };
