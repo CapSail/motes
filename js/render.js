@@ -123,6 +123,11 @@ R.ahead = function (W) {
   }
   if (best != null) R.buildChunk(W, best); return best != null;
 };
+R.rough = function (W, id) { // a soft first sketch of a piece that is not painted yet: never bare squares
+  var cv = R.sketch || (R.sketch = document.createElement('canvas')), CW = W.w >> 4, x0 = (id % CW) * 16 - 1, y0 = ((id / CW) | 0) * 16 - 1; if (!cv.width || cv.width !== 18) cv.width = cv.height = 18; var x2 = cv.getContext('2d'), img = x2.createImageData(18, 18), d = img.data;
+  for (var y = 0; y < 18; y++) { var ty = K.clamp(y0 + y, 0, W.h - 1), s = K.seasonAt(W, ty); for (var x = 0; x < 18; x++) { var q = R.seasonTint(W.ter[ty * W.w + (x0 + x + W.w) % W.w], s), i = (y * 18 + x) * 4; d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; } }
+  x2.putImageData(img, 0, 0); return cv;
+};
 R.drawGround = function (W, c, x0, y0, x1, y1) {
   var n = K.CH * R.TS, CW = W.w >> 4, CHh = W.h >> 4, t0 = performance.now(), built = 0;
   for (var cy = Math.max(0, y0 >> 4); cy <= Math.min(CHh - 1, y1 >> 4); cy++) for (var cx = x0 >> 4; cx <= x1 >> 4; cx++) {
@@ -132,7 +137,7 @@ R.drawGround = function (W, c, x0, y0, x1, y1) {
       ch.u = Date.now(); c.imageSmoothingEnabled = true; c.drawImage(ch.cv, cx * n, cy * n, n + 0.5, n + 0.5); c.imageSmoothingEnabled = false;
       if (ch.foam) { c.globalAlpha = 0.16 + 0.34 * (0.5 + 0.5 * Math.sin(Date.now() / 1300)); c.drawImage(ch.foam, cx * n, cy * n, n + 0.5, n + 0.5); c.globalAlpha = 1; }
     }
-    else for (var q = 0; q < 256; q++) { c.fillStyle = R.TCOL[W.ter[(cy * 16 + (q >> 4)) * W.w + (id % CW) * 16 + q % 16]]; c.fillRect(cx * n + (q % 16) * 16, cy * n + (q >> 4) * 16, 16, 16); }
+    else { c.imageSmoothingEnabled = true; c.drawImage(R.rough(W, id), 1, 1, 16, 16, cx * n, cy * n, n + 0.5, n + 0.5); c.imageSmoothingEnabled = false; }
   }
 };
 // cloud lies over every place neither of them has ever seen
