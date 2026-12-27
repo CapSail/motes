@@ -280,7 +280,7 @@ F.comeBack = function (W) {
   E.forEach(function (p, i) {
     var a = W.agents[i]; delete p.d; delete p.why; p.ag = i; p.f = i; p.n = i ? 'Eve' : 'Adam'; p.sp = E[1 - i].id; p.wid = 0; if (home) p.pl = home.id;
     var L = a.look = Object.assign({}, p.look); L.fem = !!i; if (i && L.style !== 1 && L.style !== 4) L.style = 1; if (!i && (L.style === 1 || L.style === 4)) L.style = 0; p.look = L; a.pid = p.id; a.tempName = p.n; a.eps = a.eps.filter(function (e) { return e.subj !== 'the ones before us'; });
-    K.remember(W, a, 'wake', 'We were gone, and then we were not. The children of our children have grey hair.', 0.8, 1, { core: 1, subj: 'coming back' });
+    K.remember(W, a, 'wake', 'We were gone, and then we were not. The children of our children have gray hair.', 0.8, 1, { core: 1, subj: 'coming back' });
   });
   O.died = Math.max(0, O.died - 2); if (home) { home.dead = Math.max(0, (home.dead || 0) - 2); home.dirty = 1; } delete O.elders; O.due = 0; W.names = {}; W.convo = null; F._ix = null;
   F.tell(W, 'Adam and Eve walk back into the firelight as if they had only been for water. Nobody asks. They are not going to leave again.', 'wonder'); return true;

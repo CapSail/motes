@@ -159,7 +159,7 @@ K.specName = function (spec) {
   var names = { wood: 'wood', fiber: 'fibre', binding: 'something to tie with', tinder: 'tinder', blade: 'a sharp stone', stone: 'a stone',
     hammer: 'a hammer stone', cut: 'a cutting edge', chop: 'an axe', dig: 'a digging stick', food: 'food', cookable: 'something to cook',
     seed: 'seeds', herb: 'herbs', decor: 'something pretty', shell: 'a shell', fuel: 'fuel', hunt: 'a hunting spear', fish: 'something to fish with',
-    knappable: 'a knappable stone', firestarter: 'a way to make fire', flower: 'a flower', dye: 'colour', drink: 'water', smoke: 'smoke' };
+    knappable: 'a knappable stone', firestarter: 'a way to make fire', flower: 'a flower', dye: 'color', drink: 'water', smoke: 'smoke' };
   return names[spec] || spec;
 };
 
@@ -283,7 +283,7 @@ K.RECIPES = [
   { id: 'hammock', in: [{ t: 'rope', n: 2 }, { t: 'leaf', n: 3 }], out: { s: 'hammock' }, tm: 100, serves: ['sleep', 'rest'], hint: 'a bed that hangs in the air and rocks', tier: 3 },
   { id: 'flute', in: [{ t: 'reed', n: 1 }], tool: ['cut'], out: 'flute', tm: 50, serves: ['music'], hint: 'wind blowing across a hollow reed and singing', tier: 2 },
   { id: 'drum', in: [{ t: 'hide', n: 1 }, { t: 'bowl', n: 1 }], out: 'drum', tm: 80, serves: ['music'], hint: 'a skin stretched tight over a hollow', tier: 4 },
-  { id: 'paint', in: [{ t: 'dye', n: 1 }, { t: 'shell', n: 1 }], out: 'paint', tm: 30, serves: ['beauty'], hint: 'crushed petals making colour in a shell', tier: 2 },
+  { id: 'paint', in: [{ t: 'dye', n: 1 }, { t: 'shell', n: 1 }], out: 'paint', tm: 30, serves: ['beauty'], hint: 'crushed petals making color in a shell', tier: 2 },
   { id: 'painted_stone', in: [{ t: 'paint', n: 1 }, { t: 'stone', n: 1 }], out: 'painted_stone', art: 1, tm: 60, serves: ['beauty'], hint: 'a stone carrying a picture', tier: 3 },
   { id: 'carving', in: [{ t: 'wood', n: 1 }], tool: ['cut'], out: 'carving', art: 1, tm: 110, serves: ['beauty'], hint: 'a shape coming out of the wood', tier: 3 },
   { id: 'necklace', in: [{ t: 'decor', n: 2 }, { t: 'cordage', n: 1 }], out: 'necklace', art: 1, tm: 60, serves: ['beauty'], hint: 'pretty things strung on a cord', tier: 2 },

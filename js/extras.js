@@ -55,11 +55,11 @@ SKY.use = function (id) {
     W.rainbow = W.t;
     K.log(W, 'A rainbow arches over them.', 'sky');
     aw.forEach(function (a) {
-      SKY.react(W, a, 'wonder', 0.7, K.pick(['Colours! Across the whole sky!', 'Look at it... every colour at once.', 'The sky made a bridge of colours.']), 'spark');
+      SKY.react(W, a, 'wonder', 0.7, K.pick(['Colors! Across the whole sky!', 'Look at it... every color at once.', 'The sky made a bridge of colors.']), 'spark');
       K.feel(a, 'joy', 0.4);
-      K.remember(W, a, 'sky', 'A bow of every colour stood over us.', 0.8, 0.8, { subj: 'the rainbow', core: a.sky.b > 0.3 ? 1 : 0 });
+      K.remember(W, a, 'sky', 'A bow of every color stood over us.', 0.8, 0.8, { subj: 'the rainbow', core: a.sky.b > 0.3 ? 1 : 0 });
     });
-    SKY.together(W, aw, 'We stood and watched the colours together.');
+    SKY.together(W, aw, 'We stood and watched the colors together.');
   } else if (id === 'star') {
     if (!night) return 'Falling stars only show at night.';
     W.star = { rt: Date.now(), x: Math.random(), y: Math.random() * 0.25 };

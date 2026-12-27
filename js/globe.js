@@ -340,7 +340,7 @@ K.LM = {
   lm_oldring: ['an old ring of stones', 'A ring of standing stones, half fallen. It is just like something they would build.'],
   lm_spring: ['a warm pool', 'The ground breathes steam, and the water in the pool is as warm as a bath.'],
   lm_star: ['a fallen star', 'A black stone, still faintly humming, at the bottom of a perfectly round hole. It fell from the sky.'],
-  lm_boat: ['an old broken raft', 'A raft, split and grey with salt. It is not theirs.'],
+  lm_boat: ['an old broken raft', 'A raft, split and gray with salt. It is not theirs.'],
   lm_light: ['the other tower', 'A tower with a fire on top. The fire is burning. Two cups sit beside it, still warm. There is nobody here.']
 };
 for (var _lm in K.LM) { K.OBJ_NAMES[_lm] = K.LM[_lm][0].replace(/^(an?|the) /, ''); K.SOURCES[_lm] = []; K.BLOCKS[_lm] = 1; }
@@ -365,7 +365,7 @@ K.marvel = function (W, a, i) {
 };
 // what is met out on open water
 K.SEASIGHT = [
-  ['whale', 'Something bigger than the raft rises out of the sea, breathes, looks at the raft, and goes down again.', 'something huge that breathed in the sea'], ['dolphin', 'Quick grey shapes race alongside the raft, leaping, for no reason but joy.', 'the leaping ones'],
+  ['whale', 'Something bigger than the raft rises out of the sea, breathes, looks at the raft, and goes down again.', 'something huge that breathed in the sea'], ['dolphin', 'Quick gray shapes race alongside the raft, leaping, for no reason but joy.', 'the leaping ones'],
   ['glowsea', 'At night every stroke of the paddle lights the water blue.', 'the sea that lit up'], ['birds', 'A line of birds crosses the whole sky, all going one way. There must be land that way.', 'the birds that knew the way'], ['ice', 'A white mountain floats by, silent and cold.', 'the floating mountain']
 ];
 K.atSea = function (W, a, act) {

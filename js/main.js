@@ -176,7 +176,7 @@ M.awayReport = function (a) {
 // ---------- loop
 M.setSpeed = function (s) {
   M.speed = s; if (K.Show) K.Show.hushT = 0;
-  document.querySelectorAll('#speed button').forEach(function (b) { b.classList.toggle('on', +b.dataset.s === s); });
+  document.querySelectorAll('#speed button').forEach(function (b) { b.classList.toggle('on', +b.dataset.s === s); if (s) b.classList.toggle('cur', +b.dataset.s === s); });
 };
 // The night goes by quickly while nobody is watching closely: fast when both sleep, a little less so when one is only up
 // for a drink or on the way to bed. Any touch, or anything worth seeing, brings back the chosen speed.
@@ -199,7 +199,7 @@ M.camTick2 = function (W, dt) {
     back.push([o, kx, ky, x, y]); o[kx] = px + (x - px) * f; o[ky] = py + (y - py) * f;
   };
   W.agents.forEach(function (a) { g(a, 'x', 'y'); }); W.animals.forEach(function (a) { g(a, 'x', 'y'); }); W.structs.forEach(function (s) { if (s.sx != null) g(s, 'sx', 'sy'); });
-  try { if (K.Atlas.on) K.Atlas.frame(); if (!K.Atlas.on) M.camTick(W, dt); if (K.Atlas.mix < 1) R.draw(W, $('map')); M.early(W); } finally { back.forEach(function (b) { b[0][b[1]] = b[3]; b[0][b[2]] = b[4]; }); }
+  var d0 = performance.now(); try { if (K.Atlas.on) K.Atlas.frame(); if (!K.Atlas.on) M.camTick(W, dt); if (K.Atlas.mix < 1) R.draw(W, $('map')); M.drew = (M.drew || 0) * 0.8 + (performance.now() - d0) * 0.2; M.early(W); } finally { back.forEach(function (b) { b[0][b[1]] = b[3]; b[0][b[2]] = b[4]; }); }
 };
 M.frame = function (ts) {
   requestAnimationFrame(M.frame);
@@ -209,8 +209,8 @@ M.frame = function (ts) {
     var goal = M.nightSpeed(W), fast = goal > M.speed; M.rush = fast ? Math.min(goal, Math.max(M.rush, M.speed) + dt * 40) : 0;
     var hush = K.Show.hush() && !fast; M.acc += dt * 10 * (hush ? Math.min(1, M.speed) : fast ? M.rush : M.speed);
     var n = Math.floor(M.acc); M.acc -= n;
-    var t0 = performance.now();
-    for (var i = 0; i < n; i++) { if (i === n - 1) M.mark(W); M.stepSafe(W); if (!hush && !fast && K.Show.hush()) { M.acc = 0; break; } if (M.rush && M.nightSpeed(W) !== goal) { M.acc = 0; break; } if (performance.now() - t0 > 24) { M.acc = 0; break; } }
+    var t0 = performance.now(), most = M.speed < 10 || M.cam.down ? 24 : K.clamp(M.drew || 0, 24, 60); // at 10 and 30 times, a slow phone gives as long to living as to drawing
+    for (var i = 0; i < n; i++) { if (i === n - 1) M.mark(W); M.stepSafe(W); if (!hush && !fast && K.Show.hush()) { M.acc = 0; break; } if (M.rush && M.nightSpeed(W) !== goal) { M.acc = 0; break; } if (performance.now() - t0 > most) { M.acc = 0; break; } }
     if (n) M.dirty = true;
     if (fast) M.slept = 1; else if (M.slept && K.hourOf(W.t) >= 5 && K.hourOf(W.t) < 11) { M.slept = 0; K.Show.morning(W); }
   }
@@ -238,7 +238,7 @@ M.frame = function (ts) {
     K.Show.watch(W); K.UI.renderCards(); K.Show.glow(W);
     if (K.UI.open != null) K.UI.renderSheet();
   }
-  if (Date.now() - M.lastSave > 20000 && M.dirty) { M.dirty = false; M.save(); }
+  if (M.dirty && Date.now() - M.lastSave > (M.cam.down || K.Atlas.fingers || M.cam.tz != null ? 90000 : 40000)) { M.dirty = false; M.save(); }
   M.sndT = (M.sndT || 0) + dt;
   if (M.sndT > 0.25) { M.sndT = 0; try { K.Snd.ambient(W); } catch (e) { } }
   $('findBtn').hidden = R.follow != null; M.lost = !K.Atlas.on && !!R.allMist; $('findBtn').classList.toggle('glow', M.lost);
@@ -373,7 +373,11 @@ M.input = function () {
     c.vx = c.vy = 0; if (d > 0 && R.cam.z <= M.Z0 * 1.01 && M.canRise()) { K.Atlas.enter(); K.Atlas.wheel(Math.exp(-Math.min(d, 160) * (e.ctrlKey ? 0.008 : 0.0022)), e.clientX, e.clientY); return; }
     c.ax = e.clientX; c.ay = e.clientY; c.slow = 0; c.to = null; c.tz = K.clamp((c.tz || R.cam.z) * Math.exp(-K.clamp(d, -160, 160) * (e.ctrlKey ? 0.008 : 0.0016)), M.Z0, M.Z1);
   }, { passive: false });
-  document.querySelectorAll('#speed button').forEach(function (b) { b.onclick = function () { M.setSpeed(+b.dataset.s); }; });
+  document.querySelectorAll('#speed button').forEach(function (b) { b.onclick = function () { // on a phone only pause and the speed in use are shown. Touching the one in use brings out the rest
+    var s = +b.dataset.s, box = $('speed'), open = box.classList.contains('open'), small = window.innerWidth <= 520; clearTimeout(M.spT); box.classList.remove('open');
+    if (!s && !M.speed) { M.setSpeed(M.was || 1); return; } if (small && !open && s && M.speed === s) { box.classList.add('open'); M.spT = setTimeout(function () { box.classList.remove('open'); }, 5000); return; }
+    if (M.speed) M.was = M.speed; M.setSpeed(s); if (s) M.was = s;
+  }; });
   $('bannerX').onclick = function () { K.UI.mode = null; $('banner').hidden = true; };
   $('skyBtn').onclick = function () { $('skyBtn').classList.remove('glow'); K.Sky.open(); }; K.Power.init();
   $('clock').onclick = function () { K.FolkView.open(); };
@@ -405,7 +409,7 @@ M.input = function () {
 M.personAt = function (sx, sy) {
   var W = K.W; if (!W) return null;
   var p = R.toWorld(sx, sy), best = null, bd = 1.1;
-  W.agents.forEach(function (a) { var d = Math.hypot(a.x + 0.5 - p.x, a.y + 0.2 - p.y); if (d < bd) { bd = d; best = a; } });
+  W.agents.forEach(function (a) { var d = Math.hypot(K.gdx(W, p.x, a.x + 0.5), a.y + 0.2 - p.y); if (d < bd) { bd = d; best = a; } });
   M.personD = bd; return best;
 };
 // whoever was tapped, opened or patted last is the one a hold on the ground will guide
@@ -415,7 +419,7 @@ M.ring = function (x, y, red) { var e = $('holdRing'); e.classList.remove('go');
 M.guide = function (sx, sy) {
   var W = K.W, a = W.agents[M.target] || W.agents[0], p = R.toWorld(sx, sy), n = K.nameOf(W, a);
   (R.ripples = R.ripples || []).push({ x: sx, y: sy, rt: Date.now() }); K.Snd.cue('tap');
-  var r = K.guide(W, a, Math.floor(p.x), Math.floor(p.y)); if (r === 'ok' || r === 'asleep') M.dirty = true;
+  var r = K.guide(W, a, ((Math.floor(p.x) % W.w) + W.w) % W.w, Math.floor(p.y)); if (r === 'ok' || r === 'asleep') M.dirty = true;
   K.UI.toast({ ok: n + ' is heading over there.', asleep: n + ' is asleep, and will go there after waking.', down: n + ' is too weak to walk right now.', sea: n + ' is out at sea.', far: n + ' can\'t walk there from here.' }[r], 'sky');
 };
 M.tap = function (sx, sy) {
@@ -443,7 +447,7 @@ M.tap = function (sx, sy) {
   var fv = K.FolkView, fp = fv.at(sx, sy); if (best && fp && fv.atD + 0.15 < M.personD) best = null; // in a crowd, whoever is nearest the finger
   if (best) { K.UI.openSheet(best.idn); M.snap(best.idn); return; }
   if (!fp && fv.shipAt && fv.shipAt(sx, sy)) return; var hv = !fp && fv.houseAt(sx, sy); if (fp) { fv.sel = fp.id; fv.person(fp.id); return; } if (hv) { fv.village(hv.id); return; } fv.sel = 0;
-  if (K.inb(W, tx, ty)) K.UI.peek(W, tx, ty, sx, sy);
+  tx = ((tx % W.w) + W.w) % W.w; if (K.inb(W, tx, ty)) K.UI.peek(W, tx, ty, sx, sy);
 };
 
 // ---------- toasts from the story
@@ -503,6 +507,15 @@ K.Talk.local = function (W, a, text) {
   var said = concepts.map(function (c) { var w = K.lexTop(a, c); return w ? w[0] : null; }).filter(Boolean).slice(0, 3);
   var sound = { fear: 'eh?!', love: 'mmh.', joy: 'ah!', pride: 'ha!', sad: 'oh...', wonder: 'oh?' }[feel];
   var words = said.length ? K.cap(said.join(' ')) + (feel === 'wonder' ? '?' : feel === 'fear' ? '!' : '.') : sound;
+  // asleep, too weak or out at sea: the voice still reaches them, but they do not get up and answer it
+  var st = a.asleep ? 'z' : a.down ? 'd' : a.act && a.act.k === 'sail' ? 's' : '';
+  if (st) {
+    var tint = { fear: 'It frightens ' + (a.look.fem ? 'her' : 'him') + '.', love: 'Something in it is kind.', joy: 'It helps, a little.', pride: 'It sounds pleased.', sad: 'It sounds sad.', wonder: 'It sounds like a question.' }[feel];
+    if (st === 'z') a.skyDream = feel;
+    return Promise.resolve(K.Talk.apply(W, a, st === 'z' ? { reply: nm + ' does not wake. ' + K.cap(her) + ' eyes move under their lids, and ' + she + ' turns over. Whatever the sky said has gone into ' + her + ' sleep.', words: '', feeling: feel, idea: ideas, memory: '' } :
+      st === 'd' ? { reply: nm + ' is too weak to stand. ' + K.cap(her) + ' eyes open and find the sky for a moment. ' + tint, words: '', feeling: feel, idea: [], memory: 'I could not get up, and the sky spoke to me.' } :
+      { reply: nm + ' holds on to the raft and looks up from the water. There is nothing out here but the voice. ' + tint, words: words, feeling: feel, idea: ideas, memory: 'The sky spoke to me out at sea, with no land anywhere.' }));
+  }
   // what they do
   var b = a.sky.b, first = b < 0.05;
   var open = first ? nm + ' freezes and looks up. Nothing up there has ever made a sound before.' :
@@ -523,7 +536,7 @@ K.Talk.local = function (W, a, text) {
   return Promise.resolve(K.Talk.apply(W, a, { words: words, reply: open + ' ' + tone + idea + other + need, feeling: feel, idea: ideas, memory: mem }));
 };
 K.Talk.ask = async function (W, a, text) {
-  if (!K.Talk.fn) return K.Talk.local(W, a, text);
+  if (!K.Talk.fn || a.asleep || a.down || a.act && a.act.k === 'sail') return K.Talk.local(W, a, text);
   var o = K.findOther(W, a);
   var core = a.eps.filter(function (e) { return e.core; }).slice(-8).map(function (e) { return '- ' + e.txt; });
   var recent = a.eps.slice(-8).map(function (e) { return '- ' + e.txt; });
@@ -568,15 +581,15 @@ K.Talk.apply = function (W, a, r) {
   K.feel(a, feel, 0.35);
   a.sky.b = Math.min(1, a.sky.b + 0.08);
   if (said) a.say = { text: said, gloss: 'to the sky', t: W.t, to: -1, long: true };
-  a.emote = { k: feel === 'love' ? 'heart' : feel === 'fear' ? '!' : 'spark', t: W.t };
+  if (!a.asleep) a.emote = { k: feel === 'love' ? 'heart' : feel === 'fear' ? '!' : 'spark', t: W.t };
   if (Array.isArray(r.idea)) {
     var ids = r.idea.filter(function (id) { return typeof id === 'string' && K.ITEMS[id] && a.known.items[id]; }).slice(0, 3);
     if (ids.length) a.ideas.push({ ids: ids, why: 'the sky\'s voice', str: 1.2, t: W.t });
   }
   var mem = String(r.memory || '').slice(0, 160);
   if (mem) K.remember(W, a, 'sky', mem, 0.5, 0.8, { core: a.sky.b > 0.4 ? 1 : 0, subj: 'the voice from the sky' });
-  a.thoughts.push({ t: W.t, text: 'The sky spoke to me.', k: 'sky' });
-  K.log(W, 'The sky spoke to ' + K.nameOf(W, a) + '.', 'sky', a.idn);
+  if (!a.asleep) a.thoughts.push({ t: W.t, text: 'The sky spoke to me.', k: 'sky' });
+  K.log(W, 'The sky spoke to ' + K.nameOf(W, a) + (a.asleep ? ' in ' + (a.look.fem ? 'her' : 'his') + ' sleep.' : '.'), 'sky', a.idn);
   M.dirty = true;
   return { reply: reply, words: said };
 };

@@ -22,7 +22,7 @@ K.GIFTS = [
   { g: 'Finished things', id: 'crowns', name: 'Two flower crowns', c: 1, pic: 'crown', items: ['crown', 'crown'], note: 'For no reason at all', say: 'Two crowns of flowers come down together' },
   { g: 'Living things', id: 'tree', name: 'A fruit tree', c: 2, pic: 'apple_baked', grow: 'tree_fruit', note: 'Full grown, and it stays', say: 'A fruit tree stands where there was only grass' },
   { g: 'Living things', id: 'berries', name: 'Berry bushes', c: 2, pic: 'berry_red', grow: 'bush_gold', n: 4, note: 'Four bushes, forever', say: 'Four berry bushes have grown in a breath' },
-  { g: 'Living things', id: 'meadow', name: 'Wildflowers', c: 1, pic: 'flower', grow: 'flowers', n: 9, note: 'A patch of colour', say: 'Flowers open all at once across the ground' },
+  { g: 'Living things', id: 'meadow', name: 'Wildflowers', c: 1, pic: 'flower', grow: 'flowers', n: 9, note: 'A patch of color', say: 'Flowers open all at once across the ground' },
   { g: 'Living things', id: 'rabbit', name: 'A gentle rabbit', c: 2, pic: 'hide', em: '🐇', beast: 'rabbit', note: 'It is not afraid of them', say: 'A small rabbit looks around, not afraid of anything' }
 ];
 K.GIFT = {}; K.GIFTS.forEach(function (g) { K.GIFT[g.id] = g; });

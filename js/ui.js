@@ -83,7 +83,7 @@ U.renderSheet = function () {
   $('sheetName').textContent = K.nameOf(W, a);
   $('sheetDoing').textContent = U.tab === 'mind' ? K.cap(U.desc(W, a)) : (a.asleep ? 'Asleep' : K.cap(a.doing)) + ' · ' + U.desc(W, a);
   R.portrait(a, $('sheetPic'));
-  $('tabs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === U.tab); });
+  $('tabs').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === U.tab); }); U.tabEdge();
   var html = U['tab_' + U.tab](W, a); if (/memory|thoughts|bond/.test(U.tab)) html = U.names(html);
   if (html !== U.lastBody) { // what they are reading stays put, even when something new arrives above it
     var tb = $('tabBody'), st = tb.scrollTop, h0 = tb.scrollHeight, fed = U.lastBody && st > 6 && (U.tab === 'thoughts' || U.tab === 'memory');
@@ -135,7 +135,7 @@ U.mindHtml = function (W, a) {
   var wants = Object.keys(a.desires).filter(function (d) { return a.desires[d] > 0.2; }).sort(function (p, q) { return a.desires[q] - a.desires[p]; });
   if (wants.length) { h += '<h3>Wishes</h3><div class="chips">' + wants.slice(0, 6).map(function (d) { return '<span class="chip" style="padding-left:10px">to ' + K.esc(K.desireText(d)) + '</span>'; }).join('') + '</div>'; }
   if (a.ideas.length) { h += '<h3>Hunches to try</h3><div class="chips">' + a.ideas.slice(-4).map(function (i) { return '<span class="chip" style="padding-left:10px">' + K.esc(K.listText(i.ids.map(K.iname))) + ' <span class="muted">(' + K.esc(i.why) + ')</span></span>'; }).join('') + '</div>'; }
-  h += '<h3>Who they are</h3><p class="muted">' + K.esc(K.cap(U.TRAIT(a.traits).join(', '))) + '. Loves ' + K.esc(a.hobby) + '. Afraid of ' + K.esc(a.fear) + '.' + (a.favFood ? ' Favourite food: ' + K.esc(K.iname(a.favFood)) + '.' : '') + '</p>';
+  h += '<h3>Who they are</h3><p class="muted">' + K.esc(K.cap(U.TRAIT(a.traits).join(', '))) + '. Loves ' + K.esc(a.hobby) + '. Afraid of ' + K.esc(a.fear) + '.' + (a.favFood ? ' Favorite food: ' + K.esc(K.iname(a.favFood)) + '.' : '') + '</p>';
   return h;
 };
 U.tab_brain = function (W, a) {
@@ -148,7 +148,7 @@ U.tab_brain = function (W, a) {
 U.tab_thoughts = function (W, a) {
   var h = '';
   if (a.dream) h += '<p class="th dream">' + K.esc(a.dream.text) + '<small>last dream · ' + K.agoText(W.t - a.dream.t) + '</small></p>';
-  h += a.thoughts.slice().reverse().slice(0, 40).map(function (t) { return '<p class="th' + (t.k === 'dream' ? ' dream' : t.k === 'sky' ? ' sky' : '') + '">' + K.esc(t.text) + '<small>' + K.agoText(W.t - t.t) + '</small></p>'; }).join('');
+  h += a.thoughts.filter(function (t) { return !a.dream || t.k !== 'dream' || t.text !== a.dream.text; }).reverse().slice(0, 40).map(function (t) { return '<p class="th' + (t.k === 'dream' ? ' dream' : t.k === 'sky' ? ' sky' : '') + '">' + K.esc(t.text) + '<small>' + K.agoText(W.t - t.t) + '</small></p>'; }).join('');
   return h || '<p class="muted">Quiet so far.</p>';
 };
 U.tab_memory = function (W, a) {
@@ -162,16 +162,20 @@ U.tab_memory = function (W, a) {
   h += '<p class="muted">Each night, dreams keep the strong memories and let the small ones go. The longer they watch the world change, the more this mind can hold and the slower it forgets.</p>';
   return h;
 };
+U.tabEdge = function () { var t = $('tabs'); if (!t.onscroll) t.onscroll = U.tabEdge; t.classList.toggle('more', t.scrollLeft + t.clientWidth < t.scrollWidth - 6); }; // the row fades where there is more of it
+U.recPic = function (r, id) { // a picture of what comes out of it, whether it is held, built or lit
+  var out = r ? K.recipeOutIds(r)[0] : null, sp = !out && r && r.out && r.out.s ? R.structSprite({ type: r.out.s, got: {} }) : null;
+  return out ? '<img alt="" src="' + R.iconURL(out) + '">' : sp ? '<img alt="" style="object-fit:contain" src="' + sp.toDataURL() + '">' : id === 'plant' ? '<img alt="" src="' + R.iconURL('seeds') + '">' : '<span></span>';
+};
 U.tab_knows = function (W, a) {
   var h = '<h3>Things they can make (' + Object.keys(a.recipes).length + ')</h3>';
   var how = { self: 'worked it out', watch: 'learned by watching', taught: 'was taught', dream: 'dreamt it', sky: 'an urge from the sky', find: 'learned from something old they found' };
   var recs = Object.keys(a.recipes).map(function (rid) { return [rid, a.recipes[rid]]; }).sort(function (p, q) { return q[1].t - p[1].t; });
   h += recs.map(function (e) {
-    var r = K.RID[e[0]], out = r ? K.recipeOutIds(r)[0] : null;
+    var r = K.RID[e[0]];
     var nm = e[0] === 'plant' ? 'planting seeds' : K.recipeName(e[0]);
     var ins = r ? r.in.map(function (x) { return (x.n > 1 ? x.n + '× ' : '') + K.specName(x.t); }).concat(r.tool.map(function (t) { return 'using ' + K.specName(t); })).join(', ') + (r.st ? ' at a ' + r.st : '') : '';
-    var sp = !out && r && r.out && r.out.s ? R.structSprite({ type: r.out.s, got: {} }) : null;
-    var img = out ? '<img alt="" src="' + R.iconURL(out) + '">' : sp ? '<img alt="" style="object-fit:contain" src="' + sp.toDataURL() + '">' : e[0] === 'plant' ? '<img alt="" src="' + R.iconURL('seeds') + '">' : '<span></span>';
+    var img = U.recPic(r, e[0]);
     return '<div class="rec">' + img + '<div>' + K.esc(K.cap(nm)) + '<small>' + K.esc(ins) + ' · ' + (how[e[1].by] || 'picked it up somewhere') + (e[1].gen ? '' : ' · knows just one way so far') + '</small></div></div>';
   }).join('') || '<p class="muted">Nothing yet. Their hands are still learning.</p>';
   var items = Object.keys(a.known.items);
@@ -230,7 +234,7 @@ U.action = function (k, a) {
   else if (k === 'whisper') U.whisperPicker(a);
   else if (k === 'talk') U.talkBox(a);
 };
-U.overlay = function (title, html) { $('ovTitle').textContent = title; $('ovBody').innerHTML = html; $('overlay').hidden = false; };
+U.overlay = function (title, html) { U.ovN = (U.ovN || 0) + 1; $('ovTitle').textContent = title; $('ovBody').innerHTML = html; $('overlay').hidden = false; };
 U.closeOverlay = function () { $('overlay').hidden = true; U.fromMenu = false; var f = document.activeElement; if (f && /textarea|input/i.test(f.tagName)) f.blur(); };
 U.giftPicker = function (a) { // for somebody, or for a place on the map
   var W = K.W, h = '<p class="muted">' + (a ? 'Pick one. It lands beside ' + K.esc(K.nameOf(W, a)) + '.' : 'Pick one, then tap the map where it should land.') + '</p>', g0 = '';
@@ -283,7 +287,7 @@ U.talkBox = function (a) {
     go.disabled = true; out.innerHTML = '<p class="muted">Listening...</p>';
     K.Talk.ask(W, a, text).then(function (r) {
       go.disabled = false;
-      out.innerHTML = (r.words ? '<p style="font:700 18px Pixelify Sans;color:var(--moss)">' + K.esc(r.words) + '</p>' : '') + '<div class="quote">' + K.esc(r.reply) + '</div>';
+      out.innerHTML = (r.words ? '<p style="font:700 18px \'Pixelify Sans\',monospace;color:var(--moss)">' + K.esc(r.words) + '</p>' : '') + '<div class="quote">' + K.esc(r.reply) + '</div>';
       box.value = '';
       if (!out.isConnected || $('overlay').hidden) U.toast(K.nameOf(W, a) + ' heard you' + (r.words ? ': "' + r.words + '"' : '.'), 'sky', a.idn);
     }).catch(function (e) { go.disabled = false; out.innerHTML = '<p class="muted">' + K.esc(e && e.message || 'They could not hear you just now.') + '</p>'; });
@@ -337,7 +341,7 @@ U.m_guide = function () {
     var eaters = who(function (a) { var k = a.known.items[id]; return k && k.ate > 0; });
     var bad = A.some(function (a) { var k = a.known.items[id]; return k && k.tox > 0.5 && k.ate > 0; });
     var fav = A.filter(function (a) { return a.favFood === id; }).map(function (a) { return K.nameOf(W, a); });
-    return { name: K.ITEMS[id].name, ok: eaters.length > 0, img: eaters.length ? R.iconURL(id) : null, note: bad ? 'Made someone sick' : fav.length ? fav[0] + '\'s favourite' : 'Eaten by ' + K.listText(eaters) };
+    return { name: K.ITEMS[id].name, ok: eaters.length > 0, img: eaters.length ? R.iconURL(id) : null, note: bad ? 'Made someone sick' : fav.length ? fav[0] + '\'s favorite' : 'Eaten by ' + K.listText(eaters) };
   }), true);
   var dishes = W.dishes || [];
   if (dishes.length) h += '<p class="muted">Dishes they invented: ' + K.esc(K.listText(dishes.slice(-8))) + '</p>';
@@ -385,13 +389,15 @@ U.m_guide = function () {
 };
 U.m_sky = function () { K.Sky.open(); };
 U.m_getapp = function () { K.GetApp.open(); };
-U.m_photo = function () {
-  var cv = $('map');
+U.m_photo = function () { // the panel opens at once, and the picture arrives in it, unless something else has been opened since
+  if (U.picURL) { URL.revokeObjectURL(U.picURL); U.picURL = null; }
+  var cv = $('map'), day = K.dayOf(K.W.t); U.overlay('A picture', '<p class="muted">Developing…</p>'); var mine = U.ovN;
   cv.toBlob(function (b) {
-    if (!b) return;
-    var file = new File([b], 'kith-day' + K.dayOf(K.W.t) + '.png', { type: 'image/png' });
-    var url = URL.createObjectURL(b);
-    U.overlay('A picture', '<img alt="The island right now" src="' + url + '" style="width:100%;border-radius:12px;image-rendering:pixelated"><p style="display:flex;gap:8px;margin-top:10px"><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none" download="' + file.name + '" href="' + url + '">Save</a>' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="btn" id="shareP">Share</button>' : '') + '</p>');
+    if (U.ovN !== mine || $('overlay').hidden) return;
+    if (!b) { $('ovBody').innerHTML = '<p>That picture did not come out. Try once more.</p>'; return; }
+    var file = new File([b], 'motes-day' + day + '.png', { type: 'image/png' });
+    var url = U.picURL = URL.createObjectURL(b);
+    $('ovBody').innerHTML = '<img alt="The world right now" src="' + url + '" style="width:100%;border-radius:12px;image-rendering:pixelated"><p style="display:flex;gap:8px;margin-top:10px"><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none" download="' + file.name + '" href="' + url + '">Save</a>' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="btn" id="shareP">Share</button>' : '') + '</p>';
     if ($('shareP')) $('shareP').onclick = function () { navigator.share({ files: [file], title: 'Motes' }).catch(function () { }); };
   });
 };
@@ -409,14 +415,15 @@ U.m_book = function () {
   var known = K.RECIPES.filter(function (r) { return A.some(function (a) { return a.recipes[r.id]; }); });
   var h = '<p class="muted">' + known.length + ' of ' + K.RECIPES.length + ' things worked out, plus endless dishes and art. ' + (A.some(function (a) { return a.recipes.plant; }) ? 'They also know how to plant.' : '') + '</p>';
   h += known.map(function (r) {
-    var out = K.recipeOutIds(r)[0];
+    var img = U.recPic(r);
     var who = A.filter(function (a) { return a.recipes[r.id]; }).map(function (a) { return K.nameOf(W, a); });
-    return '<div class="rec">' + (out ? '<img alt="" src="' + R.iconURL(out) + '">' : '<span></span>') + '<div>' + K.esc(K.cap(K.recipeName(r))) + '<small>Known by ' + K.esc(K.listText(who)) + '</small></div></div>';
+    return '<div class="rec">' + img + '<div>' + K.esc(K.cap(K.recipeName(r))) + '<small>Known by ' + K.esc(K.listText(who)) + '</small></div></div>';
   }).join('');
   var left = K.RECIPES.length - known.length;
   if (left) h += '<p class="muted" style="margin-top:12px">' + left + ' more are still out there, waiting to be found.</p>';
   U.overlay('Discoveries', h);
 };
+U.the = function (s) { var is = function (L) { return Object.keys(L).some(function (i) { return L[i].name && L[i].name.toLowerCase() === String(s).toLowerCase(); }); }; return is(K.ITEMS) || is(K.STRUCTS) ? 'the first ' + s : s; }; // a kiln becomes the first kiln
 U.m_island = function () {
   var W = K.W;
   var shared = K.sharedWords(W).length;
@@ -425,7 +432,7 @@ U.m_island = function () {
   h += '<h3>Their language</h3><p>' + shared + ' shared words.</p>';
   h += '<h3>Things built</h3><p>' + (Object.keys(counts).map(function (k) { return counts[k] + ' ' + (counts[k] > 1 ? K.STRUCTS[k].name.replace(/ch$/, 'che') + 's' : K.STRUCTS[k].name); }).join(', ') || 'Nothing yet.') + '</p>';
   var works = W.structs.filter(function (s) { return s.type === 'work'; });
-  if (works.length) h += '<h3>Great works</h3>' + works.map(function (s) { return '<div class="now amb" style="margin-bottom:6px"><b>' + K.esc(K.cap(K.WORKS[s.w].name)) + '</b>' + (s.done ? ' <span class="muted">finished on day ' + K.dayOf(s.done) + (s.of ? ', in memory of ' + K.esc(s.of) : '') + '</span>' : '<span class="ab"><i style="width:' + Math.round(4 + K.workFrac(s) * 96) + '%"></i></span>') + '</div>'; }).join('');
+  if (works.length) h += '<h3>Great works</h3>' + works.map(function (s) { return '<div class="now amb" style="margin-bottom:6px"><b>' + K.esc(K.cap(K.WORKS[s.w].name)) + '</b>' + (s.done ? ' <span class="muted">finished on day ' + K.dayOf(s.done) + (s.of ? ', in memory of ' + K.esc(U.the(s.of)) : '') + '</span>' : '<span class="ab"><i style="width:' + Math.round(4 + K.workFrac(s) * 96) + '%"></i></span>') + '</div>'; }).join('');
   h += K.farIsland(W);
   if ((W.stars || []).length) h += '<h3>Shapes in their stars</h3><p>' + K.esc(K.cap(K.listText(W.stars.map(function (s) { return s.n; })))) + '.</p>';
   var fe = Object.keys(W.feasts || {}); if (fe.length) h += '<h3>Their feasts</h3>' + fe.map(function (k) { var f = W.feasts[k]; return '<p><b>' + K.esc(f.w) + '</b>, the ' + K.FEAST[k] + ' feast. Held ' + (f.n === 1 ? 'once' : f.n === 2 ? 'twice' : f.n + ' times') + '.</p>'; }).join('');
@@ -438,7 +445,7 @@ U.m_how = function () {
     '<h3>Watching</h3><p>Drag to move around. Pinch or double-tap to zoom. Tap a person, or their card at the bottom, to go to them and open their mind. Tap a <b>name</b> anywhere in the writing and you go straight to that person. Press and hold a person to give them a pat. Press and hold the <b>ground</b> until the ring fills to guide whoever you tapped last (let go early to cancel): they walk over there, then carry on with their own life. Tap anything else to see what it is. ⌖ finds them again. Tap a message at the top to go to whoever it is about. A bar over someone shows how far along their work is: gold for building, green for everything else. Big moments are kept in the <b>Photo album</b>, in the menu.</p><p><b>If you are not sure what to do:</b> set it to 10×, open someone\'s <b>Mind</b>, and see what they are dreaming of. Then give them a gift that might help.</p>' +
     '<h3>The world</h3><p>The island is one small place on a whole round world. Tap 🌍, or keep pinching out, to see it from far away: drag to turn it, pinch to come closer, and tap anywhere they have been to go down there. Haze and cloud lie over what nobody has seen. They have to work out how to cross the water themselves, and that can take them a few seasons. After that, where they go is up to them. Every land has something that is found nowhere near home, like silk, coffee or wool, and each one changes life in the hut. Some of it runs out, and then they go back for more. Some lands are dangerous. A fire, a roof, a spear and each other all help, and they remember which places bit them. Tap a land under the globe to see what it is known for.</p><h3>Their minds</h3><p>At the top of <b>Mind</b> you can read what they just did, what they are doing now and what comes next. Under that, <b>Mind</b> shows what they want right now and the plan they have made, and what else they were weighing up. <b>Thoughts</b> is their inner voice. <b>Memory</b> is what they will keep. <b>Knows</b> is everything they can make. <b>Words</b> is their language. <b>Bond</b> is how they feel about each other. <b>Brain</b> is a picture of the whole mind at work.</p><p>Each of them usually has a dream: one far-off thing they work toward for days. You can see it under <b>Mind</b>. Whispering the right things to them can help.</p>' +
     '<h3>The two of them</h3><p>They think ahead: they pack before a journey, fill the store before winter, and stay off the cold sea without a cloak. They start as strangers. How close they become is up to them, and <b>Bond</b> shows how far they have come. In the first days of each season they may light a big fire and hold a feast, and give it a name of their own. Where they walk most, the grass wears into paths.</p>' +
-    '<h3>The families</h3><p>In time the two of them have children, and the children grow up, one year for every day. Some stay and some leave, on foot or by boat, and start places of their own. Left apart for long enough they build differently, dress differently and speak differently, until they are strangers to each other. The first two live far longer than anybody born after them, but not for ever. Tap anybody to see whose child they are, tap a house to see the village, and open <b>The families</b> in the menu, or tap the day at the top.</p>' +
+    '<h3>The families</h3><p>In time the two of them have children, and the children grow up, one year for every day. Some stay and some leave, on foot or by boat, and start places of their own. Left apart for long enough they build differently, dress differently and speak differently, until they are strangers to each other. The first two do not grow old the way everybody born after them does, and they always survive. Tap anybody to see whose child they are, tap a house to see the village, and open <b>The families</b> in the menu, or tap the day at the top.</p>' +
     '<h3>The sky</h3><p>You are the sky. Tap ✦ and a tray opens at the bottom with four shelves. <b>Help</b> looks after them. <b>Create</b> puts something on the land. <b>Weather</b> changes the sky at once. <b>Destroy</b> breaks things. Pick one, then tap the map, as many times as you like. The line at the top of the tray says what to do, and suggests something when it would help. ✦ glows when one of them is in trouble. If they come to believe in you, they may start to leave you gifts.</p><p>Nothing in <b>Destroy</b> goes off by accident: you have to <b>press and hold</b> on the map until the red ring fills. For a little while afterwards you can <b>Take it back</b>, and it never happened. Adam and Eve can be knocked flat, but they always survive. Everybody else is mortal. Towns clear the rubble and build again.</p><p>You can also speak to them: tap a person, then Speak.' + '</p>' +
     '<h3>Time</h3><p>A day lasts six minutes at 1×. Use 10× or 30× to let seasons pass. To jump much further, tap Motes at the top, choose ⏩ Skip ahead, then press and hold 100 years, 500, 1,000 or the next age: villages and peoples grow while you watch the globe, and you can stop whenever you like. At night, while they sleep and you are not touching anything, time goes by quickly. Tap anywhere to slow it down. The first time something big happens while time is fast, it slows for a few seconds so you can see it. Their world only moves while the game is open. Close it and time stops until you come back.</p>');
 };
@@ -458,7 +465,9 @@ U.m_settings = function () {
 
 // ---- toasts
 U.toast = function (text, kind, who) {
-  var now = Date.now(); if (kind !== 'sky' && now - (U._ans || 0) < 2200) return; if (kind === 'sky') U._ans = now; // an answer to a touch is never pushed away by passing news
+  var now = Date.now(), wait = 2200 - (now - (U._ans || 0));
+  if (kind !== 'sky' && wait > 0) { if (kind === 'danger' && (U._late = U._late || []).length < 3) { U._late.push(1); setTimeout(function () { U._late.pop(); U.toast(text, kind, who); }, wait + 50 + (U._late.length - 1) * 2600); } return; } // an answer to a touch is never pushed away by passing news, but a danger still gets its turn
+  if (kind === 'sky') U._ans = now; else if (kind === 'danger') U._dan = now; else if (now - (U._dan || 0) < 2500) return;
   var el = document.createElement('div');
   el.className = 'toast ' + (kind || '');
   el.textContent = text;
@@ -474,7 +483,7 @@ U.peek = function (W, x, y, sx, sy) {
   var o = K.objAt(W, x, y);
   if (o) { var n = K.OBJ_NAMES[o.k] || o.k; if (o.k.indexOf('bush') === 0 || o.k === 'tree_fruit' || o.k === 'tree_oak' || o.k === 'grain' || o.k === 'nest') n += (o.f >= 1 ? ' · ' + Math.floor(o.f) + ' ripe' : ' · none ripe'); lines.push(n); }
   var s = K.structAt(W, x, y);
-  if (s) { var sn = (s.type === 'work' ? K.WORKS[s.w].name + (s.done ? '' : ' · ' + Math.round(K.workFrac(s) * 100) + '% built') : K.STRUCTS[s.type].name) + (s.fuel != null ? (s.fuel > 0 ? ' · burning' : ' · cold') : '') + (s.caught ? ' · caught something' : ''); lines.push(sn + ' · made by ' + K.nameOf(W, W.agents[s.by] || W.agents[0])); if (s.type === 'cistern') lines.push(s.water >= 1 ? 'Rainwater: ' + Math.floor(s.water) + ' drinks' : 'Waiting for rain'); if (s.roofHealth != null && s.roofHealth <= 0.68) lines.push(s.roofHealth < 0.45 ? 'Roof leaks' : 'Roof needs mending'); if (s.type === 'hut' && (W.shelf || []).length && K.isHome(W, s)) lines.push('On the shelf: ' + W.shelf.length + (W.shelf.length === 1 ? ' keepsake' : ' keepsakes')); if (s.w === 'stair' && s.lvl) lines.push(s.lvl + (s.lvl === 1 ? ' turn' : ' turns') + ' high so far'); if (s.item) lines.push(K.iname(s.item)); if (s.inv && s.inv.length) lines.push('holds ' + s.inv.length + ' things'); }
+  if (s) { var sn = (s.type === 'work' ? K.WORKS[s.w].name + (s.done ? '' : ' · ' + Math.round(K.workFrac(s) * 100) + '% built') : K.STRUCTS[s.type].name) + (s.fuel != null ? (s.fuel > 0 ? ' · burning' : ' · cold') : '') + (s.caught ? ' · caught something' : ''); lines.push(sn + ' · made by ' + K.nameOf(W, W.agents[s.by] || W.agents[0])); if (s.type === 'cistern') lines.push(s.water >= 1 ? 'Rainwater: ' + Math.floor(s.water) + ' drinks' : 'Waiting for rain'); if (s.roofHealth != null && s.roofHealth <= 0.68) lines.push(s.roofHealth < 0.45 ? 'Roof leaks' : 'Roof needs mending'); if (s.type === 'hut' && (W.shelf || []).length && K.isHome(W, s)) lines.push('On the shelf: ' + W.shelf.length + (W.shelf.length === 1 ? ' keepsake' : ' keepsakes')); if (s.w === 'stair' && s.lvl) lines.push(s.lvl + (s.lvl === 1 ? ' turn' : ' turns') + ' high so far'); if (s.item) lines.push(K.iname(s.item)); if (s.inv && s.inv.length) lines.push('holds ' + s.inv.length + (s.inv.length === 1 ? ' thing' : ' things')); }
   var g = K.groundAt(W, x, y); if (g.length) lines.push('On the ground: ' + K.listText(g.slice(0, 4).map(K.iname)));
   W.animals.forEach(function (an) { if (Math.round(an.x) === x && Math.round(an.y) === y) lines.push(an.nm ? an.nm + ' the rabbit · ' + K.nameOf(W, W.agents[an.tame]) + '\'s friend' : 'A ' + an.k); });
   var el = $('peek'); el.innerHTML = U.names(lines.map(function (l) { return K.esc(l); }).join('<br>'));

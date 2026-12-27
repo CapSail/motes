@@ -832,10 +832,14 @@ K.dream = function (W, a) {
   recent.sort(function (p, q) { return (q.s + Math.abs(q.v) * 0.5) - (p.s + Math.abs(p.v) * 0.5); });
   var other = K.findOther(W, a), oname = other ? K.nameOf(W, other) : 'someone';
   var text = null;
+  if (a.skyDream) { // somebody spoke to them while they slept
+    text = { fear: 'I dreamt the sky was shouting, and I could not find where to hide.', love: 'I dreamt the sky leaned down and said something kind.', joy: 'I dreamt somebody sat beside me all night and told me it was all right.', pride: 'I dreamt the sky was pleased with me.', sad: 'I dreamt the sky was crying, and I did not know how to help.', wonder: 'I dreamt the sky asked me something. I knew the answer until I woke.' }[a.skyDream];
+    a.skyDream = null; K.remember(W, a, 'sky', text, 0.4, 0.8, { subj: 'the voice in my sleep' });
+  }
   // an idea, sometimes
   var unmet = K.unmetDesire(a);
   var pIdea = 0.12 + 0.22 * a.traits.iq + unmet * 0.25 + a.traits.open * 0.1;
-  if (K.chance(pIdea)) {
+  if (!text && K.chance(pIdea)) {
     var cands = K.RECIPES.filter(function (r) { return !a.recipes[r.id] && !r.needSky && K.exampleIds(a, r); });
     var best = K.wpick(cands, function (r) { var rel = 0.15; r.serves.forEach(function (d) { rel = Math.max(rel, a.desires[d] || 0); }); var stOk = !r.st || K.findStation(W, a, r.st, K.simOf(a)); return (stOk ? 1 : 0.08) * rel / (r.tier * r.tier * 0.5 + 0.5); });
     if (best) {

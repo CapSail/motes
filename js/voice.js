@@ -53,7 +53,7 @@ K.VOICE = {
   learned_taught: ['{x} showed me how to {y}!', 'I understand now. {x} taught me to {y}.'],
   sick: ['My stomach... something I ate. {x}?', 'I feel terrible. It must have been the {x}.', 'N:I\'m sick. Was it the {x}? I\'ll never eat that again.'],
   ate_good: ['Better.', 'There. The hollow is gone.', 'Sweet enough.', 'Mm. {x}.', '{x}. Good.', 'That {x} was good.', 'Filling.'],
-  ate_fav: ['{x}! My favourite.', 'Nothing beats {x}.'],
+  ate_fav: ['{x}! My favorite.', 'Nothing beats {x}.'],
   ate_bad: ['Ugh. {x}.', 'Not nice: {x}.', 'I\'d rather not eat {x} again.'],
   spoiled: ['My {x} went bad.', 'The {x} rotted. Waste.'],
   stung: ['Ow! OW! The bees!', 'Stung! They don\'t want me near.', 'N:Never again. Those bees.'],

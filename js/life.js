@@ -34,7 +34,7 @@ K.DREAMS = [
   { rid: 'tent', d: 'a home that comes along', t: 5, need: 'horizon' }, { rid: 'cloth', d: 'grass that turns into something to wear', t: 6 }, { rid: 'quilt', d: 'a night that is warm right through', t: 7 }, { rid: 'cart', d: 'making the ground carry the weight', t: 7 },
   { rid: 'book', d: 'never forgetting any of it', t: 7 }, { rid: 'kite', d: 'holding the wind on a string', t: 7 }, { rid: 'spyglass', d: 'seeing the far shore up close', t: 8 }, { rid: 'needle', d: 'always knowing the way', t: 8, need: 'sky_iron' }, { rid: 'sky_boat', d: 'leaving the ground', t: 9, need: 'horizon' },
   { rid: 'glass', d: 'water that stays still forever', t: 5 }, { rid: 'lantern', d: 'a light to carry into the dark', t: 6 }, { rid: 'mirror', d: 'seeing what the other one sees', t: 7 },
-  { rid: 'crown', d: 'something on your head that says who you are', t: 2 }, { rid: 'poultice', d: 'something that stops the hurting', t: 3 }, { rid: 'painted_stone', d: 'keeping a colour forever', t: 3 }, { rid: 'torch', d: 'fire that can walk', t: 3 }
+  { rid: 'crown', d: 'something on your head that says who you are', t: 2 }, { rid: 'poultice', d: 'something that stops the hurting', t: 3 }, { rid: 'painted_stone', d: 'keeping a color forever', t: 3 }, { rid: 'torch', d: 'fire that can walk', t: 3 }
 ];
 K.dreamDef = function (rid) { return K.DREAMS.find(function (d) { return d.rid === rid; }); };
 K.STATION_RID = { fire: 'campfire', kiln: 'kiln', rack: 'rack', quern: 'quern' };
@@ -299,7 +299,7 @@ K.LIFE = {
     if (f >= 1) {
       s.done = W.t; W.lastWork = W.t; W.agents.forEach(function (p) { if (p.down) return; K.feel(p, 'pride', 0.9); K.feel(p, 'joy', 0.7); K.fun(p, 0.5, 0.4); p.emote = { k: 'spark', t: W.t }; K.remember(W, p, 'work', 'We finished ' + K.WORKS[s.w].d + '. It will be here after us.', 1, 1, { core: 1, subj: K.WORKS[s.w].d }); if (p.amb && p.amb.work) { p.amb = null; p.ambRest = W.t + K.DAY; } });
       K.closer(W, W.agents[0], W.agents[1], 0.15); K.think(a, 'work_done', { x: K.WORKS[s.w].d });
-      K.log(W, (s.w === 'figure' ? 'They have raised a great figure, in memory of ' + (s.of || 'the first morning') + '. ' : '') + K.WORKS[s.w].line, 'hope', a.idn); K.fx(W, 'build', s.x, s.y); if (K.onBig) K.onBig('discovery', a);
+      K.log(W, (s.w === 'figure' ? 'They have raised a great figure, in memory of ' + K.UI.the(s.of || 'the first morning') + '. ' : '') + K.WORKS[s.w].line, 'hope', a.idn); K.fx(W, 'build', s.x, s.y); if (K.onBig) K.onBig('discovery', a);
     }
   } },
   light: { name: 'Light the tower', doing: 'lighting the tower', done: function (W, a, act) {

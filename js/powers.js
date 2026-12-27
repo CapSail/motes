@@ -27,7 +27,7 @@ P.LIST = [
   { id: 'storm', t: 'air', n: 'Storm', i: '⛈️', now: 'storm', s: 'Wind, thunder and heavy rain.', ok: 'The sky goes dark.' },
   { id: 'warm', t: 'air', n: 'Warm air', i: '🍃', now: 'warm', s: 'Warms them now, and softens a cold season.', ok: 'A warm wind goes round them.' },
   { id: 'wind', t: 'air', n: 'Fair wind', i: '⛵', now: 'wind', s: 'Adam and Eve cross the sea in half the time for 3 days.', ok: 'The wind is behind them.' },
-  { id: 'rainbow', t: 'air', n: 'Rainbow', i: '🌈', now: 'rainbow', when: 'day', s: 'Only shows by day.', ok: 'Every colour at once.' },
+  { id: 'rainbow', t: 'air', n: 'Rainbow', i: '🌈', now: 'rainbow', when: 'day', s: 'Only shows by day.', ok: 'Every color at once.' },
   { id: 'star', t: 'air', n: 'Falling star', i: '🌠', now: 'star', when: 'night', s: 'Only shows at night.', ok: 'There it goes.' },
   { id: 'aurora', t: 'air', n: 'Sky lights', i: '🌌', now: 'aurora', when: 'night', s: 'Only shows at night.', ok: 'The whole sky dances.' },
   { id: 'bolt', t: 'end', n: 'Lightning', i: '⚡', s: 'Strikes one spot and may start a fire.' },
@@ -83,8 +83,10 @@ P.tap = function (x, y, a, fp, sx, sy) {
 };
 P.dig = function (W, x, y) { var no = '', L = K.freeNear(W, x, y, 5, function (X2, Y2) { return K.buildable(W, X2, Y2); }); for (var i = 0; i < L.length; i++) { no = K.DO.spring(W, ((L[i][0] % W.w) + W.w) % W.w, L[i][1]); if (!no) return ''; } return no || 'Water needs open ground. Try a little further out.'; }; // the nearest place it can rise
 // ---- breaking things. A full ring got us here
-P.keep = function (k) { try { P.back.push({ s: K.serialize(K.W), t: now(), k: k }); if (P.back.length > 4) P.back.shift(); } catch (e) { } P.undoBar(); };
-P.undoBar = function () { P.back = P.back.filter(function (b) { return now() - b.t < b.ms || now() - b.t < 45000; }); $('undo').hidden = !P.back.length || now() < (P.hush || 0); clearTimeout(P.ut); if (P.back.length) P.ut = setTimeout(P.undoBar, 1000); };
+P.keep = function (k) { try { P.back.push({ s: K.serialize(K.W), t: now(), k: k, w: K.W.t }); if (P.back.length > 4) P.back.shift(); } catch (e) { } P.undoBar(); };
+P.undoBar = function () { P.back = P.back.filter(function (b) { return now() - b.t < b.ms || now() - b.t < 12000 || now() - b.t < 45000 && K.W.t - b.w < K.DAY; }); var last = P.back[P.back.length - 1], gone = last ? K.W.t - last.w : 0; // however fast time goes, no more than about a day is ever taken back
+  if (last) $('undoB').textContent = '↶ Take it back' + (gone < K.DAY / 24 ? '' : ', to ' + (K.dayOf(last.w) !== K.dayOf(K.W.t) ? 'day ' + K.dayOf(last.w).toLocaleString('en') : K.fmtTime(last.w)));
+  $('undo').hidden = !P.back.length || now() < (P.hush || 0); clearTimeout(P.ut); if (P.back.length) P.ut = setTimeout(P.undoBar, 1000); };
 P.undo = function () { var b = P.back.pop(), rest = P.back; if (!b) return; P.stop(); var c = R.cam, k = [c.x, c.y, c.z], sp = K.Main.speed, on = P.on, tab = P.tab, md = U.mode; K.Main.start(K.deserialize(b.s)); P.back = rest; c.x = k[0]; c.y = k[1]; c.z = k[2]; R.follow = null; K.Main.setSpeed(sp); V.act = {}; if (K.Main.dirty != null) K.Main.dirty = true; if (on) { P.open(tab); U.mode = md; P.rest(); P.draw(); P.say('Taken back. It never happened.', 'good'); } else U.toast('Taken back. It never happened.', 'sky'); P.undoBar(); };
 P.fresh = function () { P.back = []; P.stop(); P.undoBar(); }; // another world, or another century: there is nothing here to take back
 P.stop = function () { P.live = null; P.fx = []; (P.tm || []).forEach(clearTimeout); P.tm = []; $('deluge').className = ''; P.hush = 0; };

@@ -129,7 +129,7 @@ V.open = function () {
   var W = K.W, O = K.folkInit(W), tab = V.tab || 'fam', h = '<div class="seg">' + [['fam', 'Family'], ['peo', 'Peoples'], ['his', 'History']].map(function (t) { return '<button data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>', al = O.p.filter(function (p) { return !p.d; });
   if (tab === 'fam') {
     var A = F.by(W, W.agents[0].pid), E = F.by(W, W.agents[1].pid), kids = O.p.filter(function (p) { return p.mo === E.id || p.fa === A.id && !p.wash; });
-    h += '<p class="big"><b>' + F.total(W).toLocaleString('en') + '</b> alive, <b>' + O.born.toLocaleString('en') + '</b> born that you could name, <b>' + O.died.toLocaleString('en') + '</b> buried.</p>';
+    h += '<p class="big"><b>' + F.total(W).toLocaleString('en') + '</b> alive, <b>' + O.born.toLocaleString('en') + '</b> born that you could name, <b>' + O.died.toLocaleString('en') + '</b> buried.</p>' + (O.died > O.born ? '<p class="muted">Most of the buried were born in villages far away, and only came to be known by name once they were grown.</p>' : '');
     h += '<h3>The first two</h3><p>' + tag(W, A) + tag(W, E) + '</p><h3>Their children</h3><p>' + (kids.map(function (p) { return tag(W, p); }).join('') || 'None yet. They have to know each other well, have a real roof, and be sure of the next meal.') + '</p>';
     var pl = O.pl[0], live = pl ? F.at(W, pl).filter(function (p) { return p.ag == null && kids.indexOf(p) < 0; }) : []; if (live.length) h += '<h3>Others in ' + esc(pl.n) + '</h3><p>' + live.map(function (p) { return tag(W, p); }).join('') + '</p>';
   } else if (tab === 'peo') {

@@ -37,7 +37,8 @@ S.start = function (years) {
 S.peoples = function (W) { return W.folk.tr.filter(function (T) { return T.n0 || !T.id; }).length; };
 S.keep = function (W, n) { // what they carry and store is as fresh as when you left, and they are well
   var sh = function (L) { if (L) for (var i = 0; i < L.length; i++) if (L[i].b != null) L[i].b += n; };
-  W.agents.forEach(function (a) { for (var k in a.needs) if (a.needs[k] < 0.75) a.needs[k] = 0.75; a.down = false; a.sick = 0; sh(a.inv); sh(a.worn); });
+  W.agents.forEach(function (a) { for (var k in a.needs) if (a.needs[k] < 0.75) a.needs[k] = 0.75; a.down = false; a.sick = 0; sh(a.inv); sh(a.worn);
+    if (a.amb) { a.amb.t += n; if (a.amb.t2) a.amb.t2 += n; } if (a.dream) a.dream.t += n; if (a.lastArt) a.lastArt += n; if (a.ambRest) a.ambRest += n; }); // nor have they been dreaming of one thing for a thousand years
   for (var k in W.gi) sh(W.gi[k]); W.structs.forEach(function (s) { sh(s.inv); });
 };
 S.stride = function (W) { W.t += S.STRIDE; S.keep(W, S.STRIDE); K.folkTick(W); };

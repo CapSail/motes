@@ -123,7 +123,7 @@ K.MUSE = {
   b4: ['{o} smiled at me and I dropped what I was holding.', 'My hands know what to do. Then {o} walks past.', 'I found a smooth stone and it made me think of {o}. Everything does.', 'N:Does {o} feel it too?'],
   b5: ['We promised. I think about that word a lot.', 'I looked for {o} this morning before I looked for the sun.', 'We will be old here. I would like that.', 'Whatever comes over the sea, there are two of us.'],
   s0: ['Green things are pushing up through everything.', 'The air smells like the start of something.', 'O:How does a flower know when?'], s1: ['The stones are warm even after dark.', 'Long light. There is time for everything.', 'Bees. Busy, busy.'],
-  s2: ['The leaves let go one at a time. They do not seem sad about it.', 'C:Every nut now is a meal later.', 'The light has gone the colour of honey.'], s3: ['My breath makes little clouds.', 'So quiet. Snow eats the sound.', 'N:The dark comes early. Stay near the fire.'],
+  s2: ['The leaves let go one at a time. They do not seem sad about it.', 'C:Every nut now is a meal later.', 'The light has gone the color of honey.'], s3: ['My breath makes little clouds.', 'So quiet. Snow eats the sound.', 'N:The dark comes early. Stay near the fire.'],
   home: ['This was only grass once. Now it is ours.', 'I can walk home from anywhere with my eyes shut.', 'We have worn a path. I did not notice us doing it.', 'C:The roof is good. I made that.'],
   far: ['Nobody has ever stood here before. Only us.', 'The birds here do not know to be afraid.', 'O:How many places are there?', 'I wonder if the path at home is growing over.']
 };
