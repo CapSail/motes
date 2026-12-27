@@ -5,17 +5,45 @@ var M = K.Main = { speed: 1, acc: 0, last: 0, hot: null, db: null, uid: null, la
 var LS_KEY = 'kith.save.v2', EPOCH = 2; // Dec 24, 2026: everybody starts on a fresh world. Worlds from before (v1) are never read again, and never touched
 
 // ---------- saving
-M.saveLocal = function () {
+M.saveLocal = function () { // M.saved says whether it really went in
   if (!K.W || !M.started) return; // the island behind the title screen is never saved over a real one
-  var s = K.serialize(K.W);
-  try {
-    var old = localStorage.getItem(LS_KEY);
-    if (old && old.indexOf('"seed":' + (K.W.seed || 0) + ',') < 0 && old.length > 2000) try { localStorage.setItem(LS_KEY + '.prev', old); } catch (e) { } // a different island: keep the old one as a backup
-    localStorage.setItem(LS_KEY, s);
-  } catch (e) { // the phone is out of room: the island being played matters more than the backup
-    try { localStorage.removeItem(LS_KEY + '.prev'); localStorage.setItem(LS_KEY, s); } catch (e2) { if (!M.warned) { M.warned = 1; K.UI.toast('This phone is out of room, so the island can\'t be saved right now.', 'danger'); } }
+  if (K.Skip.on) K.Skip.settle(K.W);
+  var s = K.serialize(K.W), prev = M.prevSave(); M.saved = false;
+  if (M.keepOld(K.W.seed)) try { localStorage.setItem(LS_KEY, s); M.saved = true; } catch (e) { // no room. What was there before is still there
+    if (prev && M.prevSave() !== prev) try { localStorage.setItem(LS_KEY + '.prev', prev); } catch (e2) { }
   }
+  if (!M.saved && Date.now() - (M.warned || 0) > 6e5) { M.warned = Date.now(); K.UI.toast('This phone is out of room, so this world can\'t be saved right now. Free up some space, and it will try again.', 'danger'); }
   return s;
+};
+// ---- the world before this one. A saved world is only ever written over once it has been kept, or once the player has said to let it go
+M.YOUNG = 3; // days. A world this new never pushes out an older one that was kept
+M.dayIn = function (s) { try { return K.dayOf(JSON.parse(s).t) || 0; } catch (e) { return 0; } };
+M.isSeed = function (s, seed) { return s.indexOf('"seed":' + (seed || 0) + ',') >= 0; };
+M.barely = function (old, prev) { var d = M.dayIn(old); return d <= M.YOUNG && M.dayIn(prev) > d; };
+M.keepOld = function (seed) { // true when it is safe to write world number `seed` over the main save
+  try {
+    var old = localStorage.getItem(LS_KEY); if (!old || old.length < 2000 || M.isSeed(old, seed) || M.letGo === seed) return true;
+    var prev = M.prevSave(); if (prev && !M.isSeed(prev, seed) && M.barely(old, prev)) return true;
+    if (prev !== old) localStorage.setItem(LS_KEY + '.prev', old); return true;
+  } catch (e) { return false; }
+};
+M.bestSave = function () { var b = M.localSave(); return M.cloud && (!b || M.cloud.at > b.at + 5000) ? M.cloud : b; };
+M.fate = function () { // what a new world would do to the ones already here, in words
+  var now = K.W && M.started, b = now ? null : M.bestSave(), cur = now ? K.serialize(K.W) : b && b.s, prev = M.prevSave(); if (!cur) return '';
+  var d = M.dayIn(cur), same = prev && M.isSeed(cur, (/"seed":(-?\d+),/.exec(prev) || [])[1]);
+  if (prev && !same && M.barely(cur, prev)) return 'Your world has only reached day ' + d + ', so it will not be kept. The older one you kept, from day ' + M.dayIn(prev) + ', stays safe in Settings.';
+  return 'Your world, on day ' + d + ', will be kept, and you can bring it back from Settings.' + (prev && !same ? ' Only one can be kept, so the one kept before it, from day ' + M.dayIn(prev) + ', will be <b>gone for good</b>.' : '');
+};
+M.askNew = function (box, no) { // the same question on the first screen and in Settings
+  var ask = function (h, yes, go) {
+    box.innerHTML = '<div class="now">' + h + '<p style="display:flex;gap:8px;margin:10px 0 0;flex-wrap:wrap"><button class="btn main" id="noNew">' + no + '</button><button class="btn" id="yesNew">' + yes + '</button></p></div>';
+    $('noNew').onclick = function () { box.innerHTML = ''; };
+    $('yesNew').onclick = go;
+  };
+  ask('A new world begins with two new people. ' + M.fate(), 'Start a new world', function () {
+    if (M.newIsland()) { box.innerHTML = ''; return; }
+    ask('<b>This phone is out of room, so your world can\'t be kept beside a new one.</b> Nothing has changed. You can free up some space and try again. If you start anyway, your world is gone for good.', 'Start anyway and lose it', function () { box.innerHTML = ''; M.newIsland(true); });
+  });
 };
 M.packStr = async function (s) {
   if (typeof CompressionStream === 'undefined') return { z: 0, d: s };
@@ -97,13 +125,18 @@ M.claim = function () {
     if (M.bc) M.bc.postMessage({ k: 'here', id: M.tabId });
   } catch (e) { }
 };
-M.newIsland = function () {
-  M.saveLocal(); // so the island being left behind is backed up as it is right now
-  var seed = (Math.random() * 1e9) | 0;
+M.newIsland = function (letGo) { // false when the world being left behind could not be kept, and then nothing has changed
+  var seed = (Math.random() * 1e9) | 0, b = M.bestSave();
+  if (!letGo) {
+    if (M.started) { M.saveLocal(); if (!M.saved) return false; } // so the island being left behind is backed up as it is right now
+    else if (b && b === M.cloud) { if (!M.keepOld((/"seed":(-?\d+),/.exec(b.s) || [])[1])) return false; try { localStorage.setItem(LS_KEY, b.s); } catch (e) { return false; } }
+    if (!M.keepOld(seed)) return false;
+  } else M.letGo = seed;
+  $('overlay').hidden = true;
   var W = K.newGame(seed); W.seed = seed;
   K.UI.closeSheet && K.UI.open != null && K.UI.closeSheet();
   M.start(W, null);
-  M.save();
+  M.save(); return true;
 };
 M.resume = function (str) {
   var W = K.deserialize(str);
@@ -114,9 +147,14 @@ M.resume = function (str) {
 // the island before this one, if there was one: swaps the two, so nothing is lost either way
 M.prevSave = function () { try { return localStorage.getItem(LS_KEY + '.prev'); } catch (e) { return null; } };
 M.swapBack = function () {
-  var s = M.prevSave(); if (!s) return;
-  var W; try { W = K.deserialize(s); } catch (e) { K.UI.toast('That island could not be opened.', 'danger'); return; }
-  M.saveLocal(); M.start(W, null); M.save();
+  var s = M.prevSave(), was = { W: K.W, n: K.noiseSeed }; if (!s) return;
+  M.saveLocal(); if (!M.saved) { K.UI.toast('This phone is out of room, so the two can\'t be swapped safely. Nothing has changed.', 'danger'); return; }
+  was.rs = K.rs;
+  try { var W = K.deserialize(s); M.start(W, null); } catch (e) { // a damaged backup: put everything back as it was
+    console.warn('swap', e && e.message); K.W = was.W; K.noiseSeed = was.n; K.rs = was.rs; K.Folk._ix = K.Folk._fb = null; M.start(was.W, null);
+    K.UI.toast('That world is damaged and can\'t be opened. You are back in the one you were playing.', 'danger'); return;
+  }
+  M.save();
 };
 // one bad moment in the simulation must never freeze the screen: let go of what they were doing and carry on
 M.stepSafe = function (W) {
@@ -581,11 +619,10 @@ M.boot = async function () {
   $('getAppBtn').onclick = function () { K.GetApp.go(); };
   $('getAppX').onclick = function () { try { localStorage.setItem('kith.getapp.snooze', Date.now() + 3 * 864e5); } catch (e) { } K.GetApp.hide(); };
   K.GetApp.boot();
-  $('beginBtn').onclick = function () { K.Snd.init(); M.newIsland(); };
+  $('beginBtn').onclick = function () { K.Snd.init(); if (M.bestSave()) M.askNew($('askNew'), 'Keep my world'); else M.newIsland(true); };
   $('continueBtn').onclick = function () {
     K.Snd.init();
-    var best = M.localSave();
-    if (M.cloud && (!best || M.cloud.at > best.at + 5000)) best = M.cloud;
+    var best = M.bestSave();
     var tries = [best && best.s, M.cloud && M.cloud.s, M.prevSave()].filter(Boolean), ok = false;
     for (var i = 0; i < tries.length && !ok; i++) try { M.resume(tries[i]); ok = true; } catch (e) { console.warn('save', e && e.message); K.W = null; M.started = false; }
     if (!ok) { $('intro').hidden = false; $('continueBtn').textContent = 'That island could not be opened'; $('continueBtn').disabled = true; }

@@ -41,14 +41,17 @@ S.keep = function (W, n) { // what they carry and store is as fresh as when you 
   for (var k in W.gi) sh(W.gi[k]); W.structs.forEach(function (s) { sh(s.inv); });
 };
 S.stride = function (W) { W.t += S.STRIDE; S.keep(W, S.STRIDE); K.folkTick(W); };
+S.whole = function (W) { return (W.t - S.t0) % K.DAY === 0; };
+S.settle = function (W) { try { while (!S.whole(W)) S.stride(W); } catch (e) { console.warn('settle', e && e.message); while (!S.whole(W)) W.t += S.STRIDE; } if (W.t >= S.end) S.ending = 1; }; // on to the same hour of day, so a save made on the way out keeps the clock right
 S.frame = function (W, dt) {
   if (document.hidden) return; var t0 = performance.now(), day = K.DAY / S.STRIDE; S.acc = Math.min(S.acc + dt * S.RATE * day, day * 6); K.Atlas.vs = 0.16; K.Atlas.touchT = t0;
   try {
+    if (S.ending && S.whole(W)) { S.finish(W); return; }
     while (S.acc >= 1 && performance.now() - t0 < 20) {
       S.acc--; S.stride(W); if (W.t >= S.end || S.age && S.top(W) >= S.age) S.ending = 1;
-      if (S.ending && (W.t - S.t0) % K.DAY === 0) { S.finish(W); return; } // always a whole number of days, so it is the same time of day
+      if (S.ending && S.whole(W)) { S.finish(W); return; } // always a whole number of days, so it is the same time of day
     }
-  } catch (e) { K.Main.trips = (K.Main.trips || 0) + 1; console.warn('skip', e && e.stack); while ((W.t - S.t0) % K.DAY) W.t += S.STRIDE; S.finish(W); return; }
+  } catch (e) { K.Main.trips = (K.Main.trips || 0) + 1; console.warn('skip', e && e.stack); while (!S.whole(W)) W.t += S.STRIDE; S.finish(W); return; }
   K.Main.dirty = true; S.ui += dt; if (S.ui > 0.12) { S.ui = 0; S.paint(W); }
 };
 S.news = function (W) { return W.folk.hist.filter(function (h) { return h.t > S.hist0 && h.k !== 'folk'; }); };

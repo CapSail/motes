@@ -452,9 +452,7 @@ U.m_settings = function () {
   $('sndB').onclick = function () { K.Snd.set(!K.Snd.on); U.m_settings(); };
   $('hintB').onclick = function () { try { localStorage.removeItem('kith.hints'); } catch (e) { } U.closeOverlay(); K.Hints.show(); };
   $('newBtn').onclick = function () {
-    $('confirmNew').innerHTML = '<div class="now">A new world begins with two new people. This one is kept, and you can bring it back from here until you start another. <p style="display:flex;gap:8px;margin:10px 0 0"><button class="btn main" id="yesNew">Yes, start over</button><button class="btn" id="noNew">Keep them</button></p></div>';
-    $('yesNew').onclick = function () { U.closeOverlay(); K.Main.newIsland(); };
-    $('noNew').onclick = function () { $('confirmNew').innerHTML = ''; };
+    K.Main.askNew($('confirmNew'), 'Keep playing this one');
   };
 };
 
