@@ -200,12 +200,20 @@ M.camTick2 = function (W, dt) {
     back.push([o, kx, ky, x, y]); o[kx] = px + (x - px) * f; o[ky] = py + (y - py) * f;
   };
   W.agents.forEach(function (a) { g(a, 'x', 'y'); }); W.animals.forEach(function (a) { g(a, 'x', 'y'); }); W.structs.forEach(function (s) { if (s.sx != null) g(s, 'sx', 'sy'); });
-  var d0 = performance.now(); try { if (K.Atlas.on) K.Atlas.frame(); if (!K.Atlas.on) M.camTick(W, dt); if (K.Atlas.mix < 1) R.draw(W, $('map')); M.drew = (M.drew || 0) * 0.8 + (performance.now() - d0) * 0.2; M.early(W); } finally { back.forEach(function (b) { b[0][b[1]] = b[3]; b[0][b[2]] = b[4]; }); }
+  var d0 = performance.now(); try { if (K.Atlas.on) K.Atlas.frame(); if (!K.Atlas.on) M.camTick(W, dt); M.odd = !M.odd; var skip = M.speed >= 10 && M.drew > 14 && M.odd; if (K.Atlas.mix < 1 && !skip) R.draw(W, $('map')); if (!skip) M.drew = (M.drew || 0) * 0.8 + (performance.now() - d0) * 0.2; M.early(W); } finally { back.forEach(function (b) { b[0][b[1]] = b[3]; b[0][b[2]] = b[4]; }); }
 };
+// A phone that can't keep up gets a slightly softer picture, one step at a time, and never sharper again until the game is opened next
+M.pace = function (gap) {
+  if (document.hidden || K.Atlas.on || K.Skip.on || M.speed >= 10 || M.rush || gap > 0.24) { M.pn = M.pt = 0; return; }
+  M.pn = (M.pn || 0) + 1; M.pt = (M.pt || 0) + gap; if (M.pt < 5) return; var ms = M.pt / M.pn * 1000; M.pn = M.pt = 0; if (ms < 36) return;
+  var now = R.sharp || Math.min(window.devicePixelRatio || 1, 2.5); if (now > 1.25) R.sharp = Math.max(1.25, now - 0.5);
+};
+// Writing the whole world down takes a moment, so it waits for one when nothing else is going on
+M.saveSoon = function () { if (M.svq) return; if (!window.requestIdleCallback) { M.save(); return; } M.svq = 1; requestIdleCallback(function () { M.svq = 0; if (M.started && K.W) M.save(); }, { timeout: 4000 }); };
 M.frame = function (ts) {
   requestAnimationFrame(M.frame);
   var W = K.W; if (!W) return;
-  var dt = Math.min(0.25, (ts - (M.last || ts)) / 1000); M.last = ts;
+  var dt = Math.min(0.25, (ts - (M.last || ts)) / 1000); M.last = ts; M.pace(dt);
   if (K.Skip.on) K.Skip.frame(W, dt); else if (M.speed > 0 && !document.hidden) {
     var goal = M.nightSpeed(W), fast = goal > M.speed; M.rush = fast ? Math.min(goal, Math.max(M.rush, M.speed) + dt * 40) : 0;
     var hush = K.Show.hush() && !fast; M.acc += dt * 10 * (hush ? Math.min(1, M.speed) : fast ? M.rush : M.speed);
@@ -239,7 +247,7 @@ M.frame = function (ts) {
     K.Show.watch(W); K.UI.renderCards(); K.Show.glow(W);
     if (K.UI.open != null) K.UI.renderSheet();
   }
-  if (M.dirty && Date.now() - M.lastSave > (M.cam.down || K.Atlas.fingers || M.cam.tz != null ? 90000 : 40000)) { M.dirty = false; M.save(); }
+  if (M.dirty && Date.now() - M.lastSave > (M.cam.down || K.Atlas.fingers || M.cam.tz != null ? 90000 : 40000)) { M.dirty = false; M.lastSave = Date.now(); M.saveSoon(); }
   M.sndT = (M.sndT || 0) + dt;
   if (M.sndT > 0.25) { M.sndT = 0; try { K.Snd.ambient(W); } catch (e) { } }
   $('findBtn').hidden = R.follow != null; M.lost = !K.Atlas.on && !!R.allMist; $('findBtn').classList.toggle('glow', M.lost);

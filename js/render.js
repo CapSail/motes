@@ -601,7 +601,7 @@ R.drawEmote = function (c, k, x, y) {
 
 // ---- the frame
 R.resize = function (cv) {
-  var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  var dpr = Math.min(window.devicePixelRatio || 1, R.sharp || 2.5); // R.sharp comes down when a phone can't keep up (M.pace)
   var w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   R.dpr = dpr; R.vw = w; R.vh = h;

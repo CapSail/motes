@@ -31,7 +31,7 @@ H.vote = function (W, T, P, dt) {
   }
   if (!T.rep) return; if (!q || q.tr !== T.id) { if (!P[0]) { T.rep = null; return; } T.cap = P[0].id; q = P[0]; C.sig = null; }
   p = T.rep.id && F.by(W, T.rep.id); if (!p || p.d || W.t > T.rep.v) { var A = C.adults(W, q).filter(function (o) { return F.age(W, o) > 28; }); if (A.length) { p = K.pick(A); T.rep.id = p.id; T.rep.n = p.n; T.rep.f = p.f; T.rep.v = W.t + DAY * K.pick([4, 5, 5, 8]); } }
-  if (p && W.t - T.rep.t > DAY * 15 && K.chance(dt * (q.fam > W.t || P.some(function (o) { return o.fam > W.t; }) ? 0.005 : 0.0015))) { T.rep = null; T.house = K.cap(F.syl(T, 2)); C.crown(W, T, p, 'took'); C.sig = null; F.tell(W, p.n + ' was chosen to lead ' + T.n + ', and when the time came to choose again, there was no jar. They call ' + (p.f ? 'her queen' : 'him king') + '.', 'folk'); }
+  if (p && W.t - T.rep.t > DAY * 15 && K.chance(dt * (q.fam > W.t || P.some(function (o) { return o.fam > W.t; }) ? 0.0025 : 0.0006))) { T.rep = null; T.house = K.cap(F.syl(T, 2)); C.crown(W, T, p, 'took'); C.sig = null; F.tell(W, p.n + ' was chosen to lead ' + T.n + ', and when the time came to choose again, there was no jar. They call ' + (p.f ? 'her queen' : 'him king') + '.', 'folk'); }
 };
 
 // ---- small boats along the coast, long before tall ships
