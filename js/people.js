@@ -64,17 +64,20 @@ R.pose = function (a, tms) {
   var act = a.act, k = act && act.k, lk = k === 'lact' ? act.lk : null, id = a.idn || 0, t = tms + id * 777, br = sin(t / 850), P = { hip: -7.12, x: 0, lean: 0, tilt: 0, br: br, view: 0, near: null, far: null, hn: null, hf: null, sit: 0, sw: sin(t / 1300) * 0.25, mouth: 0, tool: null, eyes: 1, look: 0 }, q, u;
   var mv = (k === 'move' || k === 'hunt') && a.path && a.path.length;
   P.near = [-0.95, 0]; P.far = [1.05, -0.15]; P.hn = [-0.7, 1.6 + br * 0.1]; P.hf = [1.1, 1.4]; // hands are measured from the shoulder line, feet from the ground
-  if (a.asleep || a.down) { P.eyes = 0; P.hn = [1.6, 2.4]; P.hf = [1.8, 1.2]; P.near = [-0.2, 0]; P.far = [0.5, -0.4]; return P; }
+  if (a.asleep || a.down) { P.eyes = 0; P.hn = [0.5, 4.6]; P.hf = [0.8, 4.3]; P.near = [-0.2, 0]; P.far = [0.5, -0.4]; return P; }
   if (mv) {
     var ph = a.walk || 0, run = k === 'hunt', A = run ? 3.5 : 2.7, c0 = cos(ph), s0 = sin(ph), n0 = a.path[0], vx = n0[0] - a.x, vy = n0[1] - a.y;
     P.view = abs(vy) > abs(vx) * 1.7 ? (vy < 0 ? 2 : 1) : 0; if (P.view) A *= 0.45; // going away or coming closer: the steps are seen end on
     P.near = [c0 * A * (P.view ? 0.25 : 1) + (P.view ? -1.1 : 0), -Math.max(0, -s0) * (run ? 2.4 : 1.7)]; P.far = [-c0 * A * (P.view ? 0.25 : 1) + (P.view ? 1.1 : 0), -Math.max(0, s0) * (run ? 2.4 : 1.7)];
     P.hip += -0.1 + (1 - abs(c0)) * 0.1 + abs(c0) * 0.55; P.lean = run ? 0.3 : 0.1; if (P.view) P.lean = 0; P.bob = abs(c0);
-    var arm = c0 * (run ? 3 : 2.1); P.hn = P.view ? [-2.4, 3.8 - c0 * 0.8] : [-arm - 0.2, 4 - abs(c0) * 0.6]; P.hf = P.view ? [2.4, 3.8 + c0 * 0.8] : [arm + 0.4, 4 - abs(c0) * 0.6]; P.sw = -0.9 - s0 * 0.3; P.go = 1;
+    // the arms swing from the shoulder, opposite the legs; end on, the one coming forward only looks shorter
+    var aw = c0 * (run ? 0.85 : 0.52), hang = function (th, up) { var r = 5.45 - (th > 0 ? th * 0.9 : 0); return [sin(th) * r + (up ? 0.25 : 0.1), cos(th) * r]; };
+    if (P.view) { P.hn = [-0.55, 5.1 - Math.max(0, -c0) * 0.9]; P.hf = [0.55, 5.1 - Math.max(0, c0) * 0.9]; } else { P.hn = hang(-aw + 0.06, 0); P.hf = hang(aw + 0.06, 1); }
+    P.sw = -0.9 - s0 * 0.3; P.go = 1;
     if (run && !act.fetch && act.pk !== 'crab') { if (P.view) { P.hn = [-2.3, 3.1]; P.tool = { spec: 'hunt', ang: -1.35, hand: 0 }; } else { P.hn = [0.5 - c0 * 0.5, 3.9]; P.tool = { spec: 'hunt', ang: -0.12, hand: 0 }; } P.brow = -1; } // the spear hangs low in a long arm
     return P;
   }
-  P.hn = [-0.75, 4.7 + br * 0.12]; P.hf = [0.95, 4.75 + br * 0.12];
+  P.hn = [0.05, 5.2 + br * 0.1]; P.hf = [0.75, 5.1 + br * 0.1];
   var crouch = function (d, l) { P.hip = -7.1 + d; P.lean = l; P.near = [-1.7, 0]; P.far = [1.9, 0]; }, seat = function () { P.sit = 1; P.hip = -1.9; P.near = [3.9, -0.1]; P.far = [4.6, -0.3]; P.lean = -0.05; }, kneel = function (l) { P.kneel = 1; P.hip = -3.6; P.near = [-3.1, 0]; P.far = [1.9, 0]; P.lean = l == null ? 0.22 : l; };
   var swing = function (spec, per, low) { // up slowly, down fast, and a jolt when it lands
     q = (t / per) % 1; u = q < 0.55 ? 1 - Math.pow(1 - q / 0.55, 2) : q < 0.68 ? 1 - Math.pow((q - 0.55) / 0.13, 2) : 0; var an = lerp(low ? 1.15 : 0.55, -1.95, u), rr = 4.5; P.lean = lerp(0.3, -0.12, u); P.hip = -7.1 + (1 - u) * (low ? 1.3 : 0.7); P.near = [-1.9, 0]; P.far = [2, 0];
@@ -87,36 +90,36 @@ R.pose = function (a, tms) {
     P.brow = -1; P.look = 0.5; return P;
   }
   if (k === 'bow') { u = sin(clamp((act.q || 0), 0, 1) * 3.14); P.lean = 0.12 + u * 0.72; P.hip = -7.1 + u * 0.5; P.hn = [1.7, 2.6 + u * 0.8]; P.hf = [1.5, 2.9 + u * 0.8]; P.near = [-0.9, 0]; P.far = [0.9, 0]; P.tilt = u * 0.25; return P; } // a slow bow, hands together
-  if (k === 'guard') { P.hn = [2.5, 2.2 + br * 0.06]; P.hf = [-0.3, 4.6]; P.tool = { spec: 'hunt', ang: -1.53, hand: 0 }; P.near = [-1.3, 0]; P.far = [1.3, 0]; return P; } // spear upright, going nowhere
+  if (k === 'guard') { P.hn = [2.5, 2.2 + br * 0.06]; P.hf = [0.6, 5.1]; P.tool = { spec: 'hunt', ang: -1.53, hand: 0 }; P.near = [-1.3, 0]; P.far = [1.3, 0]; return P; } // spear upright, going nowhere
   if (k === 'hunt' && act.fetch && !act.kneel) return P;
   if (k === 'gather' || k === 'hunt') {
     var src = act.src || {}, sk = act.st && act.st.k || '', tall = /^tree|bamboo|banana|vines|beehive/.test(sk);
     if (src.tool && K.hasTool && a.inv && K.hasTool(a, src.tool)) swing(src.tool, 760, !tall);
-    else if (tall) { q = sin(t / 260); P.hf = [3.2, -3.4 + q * 0.7]; P.hn = [2.2, -1.2 - q * 0.9]; P.lean = 0.06; P.look = -0.8; P.near = [-1.2, 0]; }
+    else if (tall) { q = sin(t / 260); P.hf = [3.9, -3.3 + q * 0.6]; P.hn = [4.3, -1.5 - q * 0.7]; P.lean = 0.06; P.look = -0.8; P.near = [-1.2, 0]; }
     else { kneel(0.38); hands(3.6, 4.3, 190); }
   } else if (k === 'till' || k === 'plant') { if (a.inv && K.hasTool && K.hasTool(a, 'dig')) swing('dig', 820, 1); else { kneel(0.42); hands(3.6, 4.4, 210); } }
   else if (k === 'craft' || k === 'try' || k === 'store' || k === 'retrieve') { kneel(0.24); q = (t / 420) % 1; hands(3.5, 3.4, 150); if (k === 'craft') { P.hf = [3.4, q < 0.6 ? lerp(3.6, 0.8, q / 0.6) : lerp(0.8, 3.7, (q - 0.6) / 0.4)]; P.hn = [3, 4.1]; P.hold = act.rid || (act.st && act.st.rid); P.hit = q > 0.94; } if (k === 'try') P.brow = 0.7; }
-  else if (k === 'repair' || lk === 'raise' || lk === 'pitch' || lk === 'clear') { q = sin(t / 150); P.hf = [3.1, -2.8 + q * 1.1]; P.hn = [2.6, -1.8 - q * 0.5]; P.look = -0.6; P.near = [-1.6, 0]; P.far = [1.6, 0]; P.lean = 0.1; if (lk === 'raise') { P.hip += 0.8 + q * 0.6; P.lean = 0.18; } }
+  else if (k === 'repair' || lk === 'raise' || lk === 'pitch' || lk === 'clear') { q = sin(t / 150); P.hf = [3.9, -2.4 + q * 0.9]; P.hn = [4.3, -1.3 - q * 0.5]; P.look = -0.6; P.near = [-1.6, 0]; P.far = [1.6, 0]; P.lean = 0.1; if (lk === 'raise') { P.hip += 0.8 + q * 0.6; P.lean = 0.18; } }
   else if (k === 'eat') { q = 0.5 + 0.5 * sin(t / 330); P.hf = [lerp(2.9, 2.5, q), lerp(2.6, -2.5, q)]; P.hn = [1.6, 3.2]; P.eat = act.i || act.st && act.st.i; P.mouth = q > 0.72 ? 2 : sin(t / 90) > 0 ? 3 : 0; }
   else if (k === 'drink' || k === 'fill') { kneel(0.5); q = 0.5 + 0.5 * sin(t / 520); P.hf = [3, lerp(4.8, -1, q)]; P.hn = [2.6, lerp(4.8, -0.8, q)]; P.lean = lerp(0.5, 0.12, q); P.mouth = q > 0.8 ? 2 : 0; }
   else if (k === 'fish') { P.hf = [3.2, 1.2 + br * 0.2]; P.hn = [1.8, 2.2 + br * 0.2]; P.tool = { spec: 'fish', ang: -0.75 + br * 0.03, hand: 1 }; P.near = [-1.7, 0]; P.far = [1.6, 0]; P.lean = -0.04; P.look = 0.4; }
   else if (k === 'warm' || k === 'relight' || k === 'fuel') { if (k === 'warm') { seat(); P.hf = [3.7, 1 + br * 0.3]; P.hn = [3.2, 1.6 - br * 0.3]; } else { kneel(0.35); hands(3.5, 3.6, 110); } }
   else if (k === 'play') { if (/drum/.test(act.i || act.st && act.st.i || '')) { seat(); hands(3.2, 2.6, 95); } else { P.hf = [2.9, -1.1]; P.hn = [2.2, -0.9]; P.mouth = 2; P.flute = 1; } P.tilt = sin(t / 420) * 0.14; P.sw = sin(t / 420) * 0.7; }
-  else if (k === 'phone') { P.hf = [2.7, 0.5 + br * 0.15]; P.hn = [0.3, 3.7]; P.look = 0.75; P.tilt = 0.1; P.phone = 1; }
+  else if (k === 'phone') { P.hf = [2.7, 0.5 + br * 0.15]; P.hn = [0.05, 5.15]; P.look = 0.75; P.tilt = 0.1; P.phone = 1; }
   else if (k === 'watch') { P.hf = [1.9, -1]; P.hn = [1.4, 2.9]; P.brow = 0.7; P.tilt = 0.1; P.look = 0.2; }
-  else if (k === 'offer') { kneel(-0.05); P.hf = [2.6, -3.6 + br * 0.3]; P.hn = [1.9, -3.2 + br * 0.3]; P.look = -1; }
+  else if (k === 'offer') { kneel(-0.05); P.hf = [3.6, -3.5 + br * 0.3]; P.hn = [4.2, -2.5 + br * 0.3]; P.look = -1; }
   else if (k === 'tend' || k === 'snare') { kneel(0.36); hands(3.6, 3.6, 300); }
   else if (lk === 'dance') { q = t / 250; P.hf = [2.8 + sin(q) * 0.8, -3 + cos(q * 2) * 1.3]; P.hn = [-2.6 + sin(q) * 0.8, -2.6 - cos(q * 2) * 1.3]; P.near = [-1.2 + sin(q) * 0.9, -Math.max(0, sin(q)) * 1.6]; P.far = [1.4 + sin(q) * 0.6, -Math.max(0, -sin(q)) * 1.6]; P.hip = -7.1 + abs(cos(q)) * 0.8; P.lean = sin(q) * 0.16; P.tilt = -sin(q) * 0.14; P.sw = -sin(q) * 1.6; P.mouth = 2; P.view = 1; }
   else if (/^(sit|pet|feed|feast|story|read)$/.test(lk || '')) { seat(); P.hn = [2.6, 3.4 + br * 0.15]; P.hf = [3, 3 + br * 0.15]; if (lk === 'feed') P.hf = [4.6, 3.2]; if (lk === 'feast') { q = 0.5 + 0.5 * sin(t / 380); P.hf = [2.6, lerp(3, -2.4, q)]; P.mouth = q > 0.7 ? 2 : 1; } if (lk === 'read') { P.hf = [4, 0.6 + sin(t / 400)]; P.look = 0.2; } if (lk === 'pet') hands(3.2, 3.2, 420); }
-  else if (lk === 'stars') { P.hn = [-1.8, -2.4]; P.hf = [-1.6, -2]; }
+  else if (lk === 'stars') { P.hn = [1.5, 3.7 + br * 0.1]; P.hf = [1.5, 3.2 + br * 0.1]; }
   else if (/^(snowman|sandcastle|fold|reap|mail)$/.test(lk || '')) { kneel(0.36); hands(3.6, 3.8, 200); }
   else if (lk === 'skim') { q = (t / 900) % 1; u = q < 0.5 ? q * 2 : q < 0.62 ? 1 - (q - 0.5) / 0.12 : 0; P.hf = [lerp(4.4, -3.2, u), lerp(1.4, 2.2, u)]; P.lean = lerp(0.24, -0.2, u); P.near = [-2.2, 0]; P.far = [2.2, 0]; }
   else if (lk === 'hug' || lk === 'vow') { P.hf = [3.8, 0.6 + br * 0.1]; P.hn = [3.4, 1.3]; P.eyes = lk === 'hug' ? 0 : 1; P.mouth = 1; P.lean = 0.07; }
-  else if (lk === 'kite') { P.hf = [2.6, -3 + br * 0.6]; P.hn = [1.7, -0.4]; P.look = -1; P.mouth = 1; }
-  else if (a.say && K.W && K.W.t - (a.say.t || 0) < 80 || k === 'talk') { q = t / 260; P.hf = [2.9 + sin(q) * 0.5, 1 + sin(q * 1.4) * 1.1]; P.hn = [-0.2, 3.8]; P.mouth = sin(t / 75) > 0 ? 2 : 0; P.tilt = sin(q * 0.6) * 0.06; }
+  else if (lk === 'kite') { P.hf = [3.8, -2.7 + br * 0.5]; P.hn = [4, -0.7]; P.look = -1; P.mouth = 1; }
+  else if (a.say && K.W && K.W.t - (a.say.t || 0) < 80 || k === 'talk') { q = t / 260; P.hf = [2.9 + sin(q) * 0.5, 1 + sin(q * 1.4) * 1.1]; P.hn = [0.05, 5.15]; P.mouth = sin(t / 75) > 0 ? 2 : 0; P.tilt = sin(q * 0.6) * 0.06; }
   else if (K.W && K.W.t && a.needs && a.needs.warmth < 0.25) { P.hf = [-0.6, 1.4 + sin(t / 28) * 0.12]; P.hn = [1.9, 1.7 + sin(t / 28) * 0.12]; P.x = sin(t / 28) * 0.12; P.brow = 0.8; }
   else if (a.needs && a.needs.energy < 0.18) { P.lean = 0.16; P.look = 0.8; P.tired = 1; }
-  else { q = (t / 5200) % 1; if (q > 0.72 && q < 0.86) { P.hf = [2.4, -2.6 + sin(t / 120) * 0.2]; P.tilt = 0.08; } else if (q < 0.2) P.look = 0; P.x = sin(t / 2100) * 0.25; P.view = q > 0.4 && q < 0.7 ? 1 : 0; }
+  else { q = (t / 5200) % 1; if (q > 0.72 && q < 0.86) { P.hf = [2.9, -2.5 + sin(t / 120) * 0.2]; P.tilt = 0.08; } else if (q < 0.2) P.look = 0; P.x = sin(t / 2100) * 0.25; if (q > 0.4 && q < 0.7) { P.view = 1; P.hn = [-0.5, 5.1 + br * 0.1]; P.hf = [0.5, 5.1 + br * 0.1]; } }
   return P;
 };
 
@@ -182,16 +185,25 @@ R.figure = function (x, a, P, F, tms) {
   // --- arms: the hand target is measured from the shoulder
   var TL = P.tool && a.inv && (K.hasTool && K.hasTool(a, P.tool.spec) || P.tool.spec === 'hunt' && a.inv.find(function (i) { return K.ITEMS[i.id].tool && K.ITEMS[i.id].tool.hunt; }));
   var drawTool = function (hX, hY) { if (!TL) return; x.save(); x.translate(hX, hY); x.rotate(P.tool.ang); R.toolArt(x, TL.id, P.tool.spec); x.restore(); };
+  var end = front || back, ARM = 2.85, aW = (fem ? 1.25 : 1.5) * (1 - kid * 0.12);
   var arm = function (h, far) {
-    var sx = shX + (front || back ? (far ? wS : -wS) : far ? 0.75 : -0.55), sy = shY + 0.9, hX = sx + h[0], hY = sy + h[1], len = 2.55, dd = Math.sqrt(h[0] * h[0] + h[1] * h[1]); if (dd > len * 2) { hX = sx + h[0] / dd * len * 2; hY = sy + h[1] / dd * len * 2; }
-    var el = knee(sx, sy, hX, hY, len, front || back ? (far ? -1 : 1) : -1), c1 = far ? skD : skin, w = fem ? 1.35 : 1.7;
+    var sx = shX + (end ? (far ? 1 : -1) * (wS - (fem ? 0 : 0.2)) : far ? 0.75 : -0.45), sy = shY + (end ? 1.15 : 1), dd = Math.sqrt(h[0] * h[0] + h[1] * h[1]) || 0.01, rc = Math.min(1, ARM * 2 / dd), hX = sx + h[0] * rc + (end && h[1] > 2 ? (far ? 1 : -1) * (fem ? 0.75 : 0.35) : 0), hY = sy + h[1] * rc; dd *= rc;
+    var jut = Math.min(end ? 0.5 + Math.max(0, 2 - h[1]) * 0.4 : 1.6, Math.sqrt(Math.max(0, ARM * ARM - dd * dd / 4))), el = knee(sx, sy, hX, hY, Math.sqrt(dd * dd / 4 + jut * jut), end && far ? 1 : -1); // a bent arm points partly at us, so the elbow never sticks out like a wing
+    if (end && h[1] < 0) el = [(sx + hX) / 2 + (far ? 1 : -1) * 0.5, Math.max(sy, hY) + 0.35];
+    var c1 = far ? skD : skin, ed = sh(skin, 0.36), w = aW, wf = w * 0.84, at = function (u) { return u < 1 ? [lerp(sx, el[0], u), lerp(sy, el[1], u)] : [lerp(el[0], hX, u - 1), lerp(el[1], hY, u - 1)]; }, an = Math.atan2(hY - el[1], hX - el[0]);
     if (TL && P.tool.hand === (far ? 1 : 0)) drawTool(hX, hY);
-    limb(x, [[sx, sy], el, [hX, hY]], w, c1, sh(skin, 0.36)); if (!far) line(x, sx + 0.25, sy + 0.2, el[0] + 0.25, el[1], 0.4, skL);
-    var sl = F.wool ? '#e4dac4' : F.tier > 1 && !F.short ? top : null; if (sl) { sl = F.wool ? g(sl) : sl; limb(x, [[sx, sy], el, [lerp(el[0], hX, 0.55), lerp(el[1], hY, 0.55)]], w + 0.35, far ? sh(sl, 0.62) : sl, sh(sl, 0.42)); if (!F.mod) oval(x, lerp(el[0], hX, 0.62), lerp(el[1], hY, 0.62), 0.9, 0.9, trim); }
-    else { if (!bareM) limb(x, [[sx, sy], [lerp(sx, el[0], 0.36), lerp(sy, el[1], 0.36)]], w + 0.2, far ? tpD : top, sh(top, 0.42)); if (F.tier > 0 && !F.mod) { limb(x, [[lerp(el[0], hX, 0.45), lerp(el[1], hY, 0.45)], [lerp(el[0], hX, 0.75), lerp(el[1], hY, 0.75)]], w + 0.2, hide); } }
-    oval(x, hX, hY, 0.98, 0.95, far ? sh(skD, 1.18) : skin); return [hX, hY];
+    // the outline first, then the upper arm, the slimmer forearm and the hand, so that it reads as one arm
+    oval(x, hX + cos(an) * 0.2, hY + sin(an) * 0.2, 1.17, 1, ed, an); limb(x, [[sx, sy], el], w + 0.62, ed); limb(x, [el, [hX, hY]], wf + 0.62, ed);
+    limb(x, [[sx, sy], el], w, c1); limb(x, [el, [hX, hY]], wf, c1); oval(x, hX + cos(an) * 0.2, hY + sin(an) * 0.2, 0.88, 0.72, far ? sh(skD, 1.18) : skin, an);
+    if (!far) line(x, sx + 0.2, sy + 0.3, el[0] + 0.2, el[1], 0.35, skL);
+    var long = F.wool || F.tier > 1 && !F.short, sc = F.wool ? g('#e4dac4') : top, sf = far ? sh(sc, 0.62) : sc, se = sh(sc, 0.42), cu;
+    if (long) { cu = at(1.62); limb(x, [[sx, sy], el, cu], w + 0.85, se); limb(x, [[sx, sy], el], w + 0.3, sf); limb(x, [el, cu], wf + 0.35, sf); if (!F.mod) limb(x, [at(1.6), at(1.64)], wf + 0.3, far ? sh(trim, 0.75) : trim); }
+    else if (!bareM) { cu = at(0.62); limb(x, [[sx, sy], cu], w + 0.85, se); limb(x, [[sx, sy], cu], w + 0.3, sf); }
+    if (!long && F.tier > 0 && !F.mod) limb(x, [at(1.38), at(1.6)], wf + 0.15, far ? sh(hide, 0.78) : hide);
+    if (!far && !end && (long || !bareM)) oval(x, sx + 0.05, sy - 0.3, w / 2 + 0.3, w / 2 + 0.25, sf); // no seam where the sleeve joins the shoulder
+    return [hX, hY];
   };
-  leg(P.far, 1); var hF = arm(P.hf, 1), armF = !front && !back && !P.go; leg(P.near, 0);
+  leg(P.far, 1); var hF = arm(P.hf, 1), armF = !end && P.hf[1] < 0.6; if (end) var hN = arm(P.hn, 0); leg(P.near, 0); // seen end on, both arms hang at the sides of the body, not on top of it
   // --- body
   var hb = P.sit || P.kneel ? 1.2 : F.mod && !F.dress ? (F.coat ? 2.4 : 1.3) : fem ? (F.tier > 2 && !kid ? 5.6 : 3.7) : F.coat ? 3.5 : 2.2, wH = fem ? wS + (F.tier > 2 ? 1 : 0.7) : wS + 0.05, sway = drag * (fem ? 0.55 : 0.25), hem = hipY + hb;
   poly(x, [[shX - wS, shY + 0.35], [shX, shY - 0.35, shX + wS, shY + 0.35], [shX + wS + (fem ? 0.15 : 0.35), shY + 2, hipX + (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [hipX + wH, hipY, hipX + wH + sway + 0.2, hem], [hipX, hem + 0.7, hipX - wH + sway - 0.2, hem], [hipX - wH, hipY, hipX - (fem ? wS - 0.45 : wS - 0.1), hipY - 1.7], [shX - wS - (fem ? 0.15 : 0.35), shY + 2, shX - wS, shY + 0.35]], sh(top, 0.42));
@@ -251,7 +263,7 @@ R.figure = function (x, a, P, F, tms) {
   }
   // --- the near arm last, over everything
   if (P.phone && !back) { x.fillStyle = '#1c2028'; x.fillRect(hF[0] + 0.1, hF[1] - 2.3, 1.1, 2.3); x.fillStyle = '#bfe8ff'; x.fillRect(hF[0] + 0.1, hF[1] - 2.1, 0.4, 1.8); }
-  if (armF) hF = arm(P.hf, 1); var hN = arm(P.hn, 0);
+  if (armF) hF = arm(P.hf, 1); if (!end) hN = arm(P.hn, 0);
   if (P.eat && K.ITEMS[P.eat]) { x.imageSmoothingEnabled = true; x.drawImage(R.icon(P.eat, 32), hF[0] - 1.6, hF[1] - 2.2, 3.4, 3.4); }
   if (P.hold != null) { var rc = K.RID && K.RID[P.hold], out = rc && typeof rc.out === 'string' ? rc.out : null; if (out && K.ITEMS[out]) x.drawImage(R.icon(out, 32), hN[0] - 1.2, hN[1] - 1.9, 4.2, 4.2); }
   if (P.flute) { line(x, HX + 2.2, HY + 2.6, HX + 6, HY + 4.6, 0.9, '#4a5a2a'); line(x, HX + 2.2, HY + 2.4, HX + 6, HY + 4.4, 0.55, '#b8c87a'); }
@@ -305,7 +317,7 @@ R.drawPerson = function (c, a, wx, wy, tms) {
   var st = (a.act ? a.act.k + (lk || '') : '') + flip + lying, again = !R._still && b.st === st && tms - b.t < (a.vil ? (R.cam.z < 1.9 ? 170 : P0(a) ? 62 : 190) : R.lite ? 48 : 31) && tms >= b.t; if (again) P = b.P; else { b.st = st; b.t = tms; b.P = P;
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, b.width, b.height); x.setTransform(D * (flip ? -1 : 1), 0, 0, D, b.width / 2, (BH - 4) * D);
   if (lying) { x.translate(8.5, -1.7); x.rotate(-Math.PI / 2); }
-  if (swim) { x.translate(0, 9.6 + sin(tms / 350) * 0.6); P.hn = [-3.4 + sin(tms / 300), 2]; P.hf = [3.6 + sin(tms / 300), 1.8]; }
+  if (swim) { x.translate(0, 9.6 * (a.look.h || 1) + sin(tms / 350) * 0.6); P.hn = [-3.4 + sin(tms / 300), 0.8]; P.hf = [3.6 + sin(tms / 300), 0.7]; }
   R.figure(x, a, P, F, tms);
   x.setTransform(1, 0, 0, 1, 0, 0); if (swim) x.clearRect(0, (BH - 4) * D - 2 * D, b.width, 6 * D);
   if (lying && a.asleep) { x.setTransform(D * (flip ? -1 : 1), 0, 0, D, b.width / 2, (BH - 4) * D); var bc = F.tier > 1 ? '#d97a8a' : F.tier ? '#8a5a33' : '#7f9a4e'; poly(x, [[-1.6, 0.4], [-1.4, -4.6 - P.br * 0.2, 3, -4.4 - P.br * 0.25], [8.6, -4, 9.6, 0.4]], sh(bc, 0.45)); poly(x, [[-1.2, 0], [-1, -4.2 - P.br * 0.2, 3, -4 - P.br * 0.25], [8.2, -3.6, 9.2, 0]], bc); for (var i = 0; i < 4; i++) line(x, 0.6 + i * 2.2, -3.4, 0.9 + i * 2.2, -0.4, 0.35, sh(bc, i % 2 ? 1.5 : 0.6)); line(x, -1.1, -0.6, -0.4, -3.6, 0.7, sh(bc, 1.5)); x.setTransform(1, 0, 0, 1, 0, 0); }
