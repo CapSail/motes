@@ -41,7 +41,7 @@ L.risk = function (W, pl, p, ag, lv, care, C, dt) { // chance of dying in one ye
   var hun = p.e < 0.8 ? Math.exp(3.4 * (0.8 - p.e)) : 1, ill = 1.3 - 0.6 * b.hardy, dd = b.dark - C.sun, dw = b.stocky - C.wide;
   var a0 = Math.max(0, a - dt), small = (a < 14 ? 0.373 * (Math.exp(-1.131 * a0) - Math.exp(-1.131 * a)) / dt : 0) * m * hun * ill * (1 + 5 * dd * dd) * (p.ib ? 1.5 : 1), day = 0.0105 * m * hun * (0.5 + 0.5 * ill) * (1 + 1.6 * dw * dw) * (1 + 0.8 * dd * dd), old = 0.000147 * Math.exp(0.086 * a) * (lv > 9 ? 0.55 : lv > 8 ? 0.8 : 1) * (0.88 + 0.24 * b.thrifty);
   var job = ag > 14 && (p.jb === 1 || p.jb === 2) ? 0.0025 : 0, sick = 0; if (pl.sick > W.t && !(p.im && p.im !== 2)) sick = 0.045 * ill * (0.4 + 0.6 * L.MED[Math.min(11, lv)]) * (a < 6 ? 2 : 1);
-  return { h: (small + day + job + old + sick) * (k < 1 && ag < 18 ? 0.45 : k), small: small, day: day, job: job, old: old, sick: sick, hun: hun };
+  return { h: (small + day + job + old + sick) * (ag < 18 && (k < 1 || p.g === 1) ? (p.g === 1 ? 0.35 : 0.45) : k), small: small, day: day, job: job, old: old, sick: sick, hun: hun };
 };
 L.why = function (p, ag, r) {
   var x = K.rand() * (r.small + r.day + r.job + r.old + r.sick); if ((x -= r.sick) < 0) return 'of the sickness'; if ((x -= r.old) < 0) return 'of old age'; if ((x -= r.job) < 0) return p.jb === 1 ? 'hunting' : 'while fishing';
@@ -73,7 +73,7 @@ F.live = function (W, pl, dt) {
   }
   var care = Math.min(1, cnt[5] / hands * 6), tot = 0; for (i = 0; i < pop; i++) tot += claim[i]; pl.mk = mk;
   var R = cap * pl.yr * (1 + 0.12 * Math.min(1, mk / Math.max(1, pop) * 8)), F0 = 1.1 * R * (lv > 8 ? 1 + 0.2 * (lv - 8) : 1) * (1 - Math.exp(-2.9 * all / Math.max(1, R))), rv = N ? F0 / N : 1, more = 0; // more hands bring in more, but each one a little less: the land is only so big
-  if (rv > 1) { pl.food += (rv - 1) * 0.6 * dt; more = -(rv - 1) * 0.6; } else { more = Math.min(1 - rv, pl.food / dt); pl.food -= more * dt; } pl.food = K.clamp(pl.food * (1 - 0.1 * dt), 0, 1.4);
+  if (rv > 1) { pl.food += (rv - 1) * 0.6 * dt; more = -(Math.min(rv, 1.5) - 1) * 0.6; } else { more = Math.min(1 - rv, pl.food / dt); pl.food -= more * dt; } pl.food = K.clamp(pl.food * (1 - 0.1 * dt), 0, 1.4);
   var each = tot ? F0 / tot : 0; for (i = 0; i < pop; i++) { p = P[i]; if (p.ag != null) continue; var q0 = hh[p._k]; var got = 0.6 * Math.min(1.8, q0[0] * each / Math.max(0.2, q0[1])) + 0.4 * rv + more; p.e = K.clamp(p.e + (K.clamp(got, 0.1, 1.2) - p.e) * Math.min(1, dt * 1.5), 0, 1.2); delete p._k; }
 
   var hungry = pl.food < 0.03 && rv < 0.72; if (hungry && !(pl.fam > t)) { pl.fam = t + DAY * 9; if (home || O.pl.length < 5) F.tell(W, 'There is nothing left in the stores at ' + pl.n + '.', 'danger'); else F.hist(W, 'A hungry season in ' + pl.n + '.'); }
