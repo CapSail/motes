@@ -9,7 +9,7 @@ M.saveLocal = function () { // M.saved says whether it really went in
   if (!K.W || !M.started) return; // the island behind the title screen is never saved over a real one
   if (K.Skip.on) K.Skip.settle(K.W);
   var s = K.serialize(K.W), prev = M.prevSave(); M.saved = false;
-  if (M.keepOld(K.W.seed)) try { localStorage.setItem(LS_KEY, s); M.saved = true; } catch (e) { // no room. What was there before is still there
+  if (M.keepOld(K.W.seed)) try { try { localStorage.setItem(LS_KEY, s); } catch (e0) { localStorage.removeItem(LS_KEY + '.v57'); localStorage.setItem(LS_KEY, s); } M.saved = true; } catch (e) { // no room. What was there before is still there
     if (prev && M.prevSave() !== prev) try { localStorage.setItem(LS_KEY + '.prev', prev); } catch (e2) { }
   }
   if (!M.saved && Date.now() - (M.warned || 0) > 6e5) { M.warned = Date.now(); K.UI.toast('This phone is out of room, so this world can\'t be saved right now. Free up some space, and it will try again.', 'danger'); }
@@ -102,6 +102,7 @@ M.start = function (W, away) {
   M.setSpeed(M.speed || 1);
   if (away) M.awayReport(away);
   M.lastDay = K.dayOf(W.t);
+  if (W.told58) { var t58 = W.told58; delete W.told58; K.UI.overlay('Everybody is real now', '<p>Your world used to say it had <b>' + t58[0].toLocaleString('en') + '</b> people. Nearly all of them were only a number.</p><p>Now there are <b>' + t58[1].toLocaleString('en') + '</b>, and every one is a real person. They have parents, a body that takes after them, work they are good or bad at, and enough to eat or not.</p><p>Nobody died. Every village, every name and all of your history are still here. Tap anybody to see what they are thinking.</p>'); }
   if (K.Snd.on) K.Snd.init();
   K.Snd.set(K.Snd.on);
   K.Hints.show();
@@ -140,7 +141,7 @@ M.newIsland = function (letGo) { // false when the world being left behind could
 };
 M.resume = function (str) {
   var W = K.deserialize(str);
-  K.W = W;
+  K.W = W; if (W.told58) try { localStorage.setItem(LS_KEY + '.v57', str); } catch (e) { } // how it was before everybody became real, in case anything about that was wrong
   // The island only lives while the game is open: no catching up on time spent away.
   M.start(W, null); K.Show.welcome(W);
 };

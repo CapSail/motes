@@ -20,7 +20,7 @@ D.year = function (W, l, hunt, net) { // one year for one land. hunt and net are
   // the ones that were not caught are the ones who have young
   kh /= 4; kd /= 4; w.sh = cl(w.sh + 0.025 * (cl(kd * 1.5 - 0.12, 0.06, 0.95) - w.sh) + K.rf(-0.004, 0.004), 0.05, 0.95); w.v = cl(w.v + 0.02 * (cl(w.sh * 1.1, 0.1, 0.95) - w.v) + K.rf(-0.004, 0.004), 0.05, 0.95); // shyness costs an animal meals, so it only pays where there is something to be shy of
   var best = cl(1.02 - w.t * 0.007, 0.88, 1.16) * ((L.n || 600) < 420 ? 0.82 : 1) - Math.min(0.2, hunt * 0.14); w.sz = cl(w.sz + 0.012 * (best - w.sz) + K.rf(-0.002, 0.002), 0.65, 1.25); w.wh = cl(w.wh + 0.05 * w.wh * (1 - w.wh) * (w.t < -4 ? 1 : w.t < 2 ? 0.1 : -0.8), 0.02, 0.98);
-  var isle = L.nm || L.name, say = isle && F.pop && W.folk && W.folk.pl.some(function (p) { return p.l === +l; });
+var near = W.folk && W.folk.pl.filter(function (p) { return p.l === +l; })[0], say = !!near, isle = say && (near.l === W.homeLand ? 'the home island' : 'the land around ' + near.n);
   if (!w.d && !w.xd && (L.n || 600) > 160) { w.xd = W.t; if (say) F.tell(W, 'Nobody has seen a deer on ' + isle + ' for years. The last one was somebody\'s supper.', 'folk'); } if (!w.f && !w.xf && (L.n || 600) > 260) { w.xf = W.t; if (say) F.tell(W, 'The last wolf on ' + isle + ' is gone. The hares have a very good summer.', 'folk'); }
   if (w.xd && W.t - w.xd > DAY * 120 && hunt < 0.5 && K.chance(0.004)) { w.d = 0.06; w.xd = 0; } if (w.xf && W.t - w.xf > DAY * 120 && hunt < 0.5 && w.h + w.d > 0.7 && K.chance(0.004)) { w.f = 0.05; w.xf = 0; } // a few swim over, or walk across the ice
 };
