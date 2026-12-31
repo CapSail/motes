@@ -60,7 +60,7 @@ F.FEEDS = [14, 16, 18, 20, 22, 24, 26, 28, 31, 39]; // how many people one place
 F.OLD = [13, 22, 40, 74, 130, 240, 480, 760, 980, 1200, 1500, 7200]; // what the same places were called when crowds were only a number
 F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round(F.FEEDS[T.lv] * K.clamp((L ? L.n : 600) / 900, 0.7, 1.3) * (W.folk.sq || 1)); };
 F.size = function (W, q) { var lv = F.tribe(W, q.tr).lv; return Math.round(F.pop(W, q) * F.OLD[lv] / F.FEEDS[Math.min(9, lv)] / (lv > 10 ? 1.1 : 1) / (W.folk.sq || 1)); }; // how big a town it is for its time: what decides about castles, stations and towers
-F.hist = function (W, text, kind) { var H = W.folk.hist; H.push({ t: W.t, x: text, k: kind || 'folk' }); if (H.length > 260) { var i = H.findIndex(function (h) { return h.k === 'folk'; }); H.splice(i < 0 || i > 200 ? 12 : i, 1); } }; // small news is forgotten first
+F.hist = function (W, text, kind) { var H = W.folk.hist; H.push({ t: W.t, x: text, k: kind || 'folk' }); if (H.length > 320) { var n = H.length - 50, i = H.findIndex(function (h, j) { return j < n && h.k === 'folk'; }); if (i < 0) i = H.findIndex(function (h, j) { return j > 30 && j < n && h.k === 'danger'; }); H.splice(i < 0 ? 12 : i, 1); } }; // small news is forgotten first
 F.tell = function (W, text, kind) { F.hist(W, text, kind); if (kind && kind !== 'folk') K.log(W, text, kind); };
 F.kin = function (W, a, b) { return a.id === b.mo || a.id === b.fa || b.id === a.mo || b.id === a.fa || a.mo && a.mo === b.mo || a.fa && a.fa === b.fa; };
 F.close = function (W, a, b) { // an uncle, an aunt, a cousin
@@ -205,7 +205,7 @@ F.weed = function (W, pl, pop) { // many feet and many hands: the middle of a vi
 F.court = function (W, p, pl, ag) { // nobody here to marry: ask at the other fires, near ones first
   var O = W.folk, L = O.pl.filter(function (q) { return q !== pl && !q.gone; }).sort(function (a, b) { return K.gdist(W, pl.x, pl.y, a.x, a.y) - K.gdist(W, pl.x, pl.y, b.x, b.y); }).slice(0, 5);
   for (var i = 0; i < L.length; i++) { var q = L[i], c = F.at(W, q).filter(function (o) { var a = F.age(W, o); return o.ag == null && !o.d && !o.sp && !o.q && o.f !== p.f && a >= F.ADULT && a < o.life * 0.6 && Math.abs(a - ag) < Math.max(14, ag * 0.5) && !F.kin(W, p, o) && F.close(W, p, o) < 2; })[0]; if (!c) continue;
-    p.sp = c.id; c.sp = p.id; var big = F.pop(W, pl) < F.pop(W, q), mv = big ? c : p, to = big ? pl : q; F.go(mv, to); F.hist(W, mv.n + ' leaves for ' + to.n + ', to live with ' + (big ? p : c).n + '.'); return true; }
+    p.sp = c.id; c.sp = p.id; var big = F.pop(W, pl) < F.pop(W, q), mv = big ? c : p, to = big ? pl : q; F.go(mv, to); if (O.live < 90 || F.ours(W, mv)) F.hist(W, mv.n + ' leaves for ' + to.n + ', to live with ' + (big ? p : c).n + '.'); return true; }
   return false;
 };
 F.strangers = function (W, pl, p) { // the first two were not the only ones ever set down on this world

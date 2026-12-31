@@ -76,7 +76,7 @@ F.live = function (W, pl, dt) {
   if (rv > 1) { pl.food += (rv - 1) * 0.6 * dt; more = -(Math.min(rv, 1.5) - 1) * 0.6; } else { more = Math.min(1 - rv, pl.food / dt); pl.food -= more * dt; } pl.food = K.clamp(pl.food * (1 - 0.1 * dt), 0, 1.4);
   var each = tot ? F0 / tot : 0; for (i = 0; i < pop; i++) { p = P[i]; if (p.ag != null) continue; var q0 = hh[p._k]; var got = 0.6 * Math.min(1.8, q0[0] * each / Math.max(0.2, q0[1])) + 0.4 * rv + more; p.e = K.clamp(p.e + (K.clamp(got, 0.1, 1.2) - p.e) * Math.min(1, dt * 1.5), 0, 1.2); delete p._k; }
 
-  var hungry = pl.food < 0.03 && rv < 0.72; if (hungry && !(pl.fam > t)) { pl.fam = t + DAY * 9; if (home || O.pl.length < 5) F.tell(W, 'There is nothing left in the stores at ' + pl.n + '.', 'danger'); else F.hist(W, 'A hungry season in ' + pl.n + '.'); }
+  var hungry = pl.food < 0.03 && rv < 0.72; if (hungry && !(pl.fam > t)) { pl.fam = t + DAY * 9; if ((home || O.pl.length < 5) && !(pl.famT > t - DAY * 40)) { pl.famT = t; var nl = 'There is nothing left in the stores at ' + pl.n + '.'; F.hist(W, nl); K.log(W, nl, 'danger'); } else F.hist(W, 'A hungry season in ' + pl.n + '.'); }
   if (!(pl.sick > t)) { if (pl.ill) { pl.ill = 0; P.forEach(function (z) { if (z.ag == null) z.im = 1; }); } else if (pop > 8 && K.chance(dt * 0.05)) { var open = 0; P.forEach(function (z) { if (!z.im) open++; }); if (K.chance(Math.pow(open / pop, 2) * Math.min(1, pop / 40))) { pl.sick = t + DAY * 2; pl.ill = 1; F.tell(W, 'A sickness goes from house to house in ' + pl.n + '.', home || O.pl.length < 5 ? 'danger' : 'folk'); } } } // whoever lives through it does not catch it twice, so it waits for the children
   if (O.plague) L.plague(W, pl, P, lv, dt);
 
@@ -135,14 +135,14 @@ var KEY = ['id', 'n', 'f', 'b', 'mo', 'fa', 'g', 'sp', 'pl', 'tr', 'g0', 'g1', '
 F.pack = function (O) {
   return O.p.map(function (p) {
     var g = p.gn || [0, 0], a = [p.id, p.n, p.f, Math.round(p.b), p.mo, p.fa, p.g, p.sp || 0, p.pl, p.tr, g[0], g[1], Math.round((p.e || 0) * 100), p.jb == null ? -1 : p.jb, !p.d && p.sk ? p.sk.map(function (v) { return String.fromCharCode(48 + Math.round(v * 60)); }).join('') : '', Math.round(p.nx || 0), p.kn || 0, p.d ? Math.round(p.d) : 0], x = null, k;
-    for (k in p) if (!IN[k] && k[0] !== '_' && p[k] !== 0 && p[k] != null && KEY.indexOf(k) < 0) (x = x || {})[k] = p[k]; if (p.life !== F.lifeOf(p.g)) (x = x || {}).life = p.life; if (p.lk || p.ag != null) (x = x || {}).look = p.look; if (!p.gn) (x = x || {}).ng = 1; if (x) a.push(x); return a;
+    for (k in p) if (!IN[k] && k[0] !== '_' && (p[k] !== 0 || k === 'ag') && p[k] != null && KEY.indexOf(k) < 0) (x = x || {})[k] = p[k]; if (p.life !== F.lifeOf(p.g)) (x = x || {}).life = p.life; if (p.lk || p.ag != null) (x = x || {}).look = p.look; if (!p.gn) (x = x || {}).ng = 1; if (x) a.push(x); return a;
   });
 };
 F.unpack = function (W) {
   var O = W.folk; if (!O || !O.pp) return; O.p = O.pp.map(function (a) {
     var p = {}; KEY.forEach(function (k, i) { p[k] = a[i]; }); p.gn = [p.g0, p.g1]; delete p.g0; delete p.g1; p.e /= 100; if (p.jb < 0) delete p.jb; if (p.sk) p.sk = p.sk.split('').map(function (c) { return (c.charCodeAt(0) - 48) / 60; }); else delete p.sk; if (!p.d) delete p.d; if (!p.kn) delete p.kn; p.life = F.lifeOf(p.g); p.q = 0;
     if (a[18]) for (var k in a[18]) p[k] = a[18][k]; if (p.ng) { delete p.gn; delete p.ng; } if (!p.look) p.look = G.look(p.gn, p.f, p.id); return p;
-  }); delete O.pp;
+  }); delete O.pp; if (!O.elders) (W.agents || []).forEach(function (a, i) { var p = O.p.filter(function (q) { return q.id === a.pid; })[0]; if (p) { p.ag = i; delete p.d; delete p.why; if (a.look) p.look = a.look; } }); // whatever a save says, the first two are alive
 };
 var ser0 = K.serialize; K.serialize = function (W) { var O = W.folk; if (!O) return ser0(W); W.folk = Object.assign({}, O, { pp: F.pack(O) }); delete W.folk.p; try { return ser0(W); } finally { W.folk = O; } };
 
@@ -154,11 +154,14 @@ F.convert = function (W) {
     O.tr.forEach(function (T) { var a = F.NEED0[T.lv], b = F.NEED0[T.lv + 1], x = F.NEED[T.lv], y = F.NEED[T.lv + 1]; T.k = b ? x + (y - x) * K.clamp((T.k - a) / (b - a), 0, 0.98) : Math.max(x, T.k * x / a); });
     O.p.forEach(function (p) { p.lk = 1; p.e = 0.9; if (p.d) return; if (p.ag == null && p.g > 6) p.life = F.lifeOf(p.g); G.of(p); if (p.ag == null && F.age(W, p) > 12) p.sk = [0, 1, 2, 3, 4, 5].map(function () { return K.rf(0.4, 0.75); }); });
     O.sqY = -1; F.world(W); O.pl.forEach(function (q) {
-      var P = F.at(W, q), n = Math.min(Math.floor(q.more || 0), Math.max(0, Math.round(F.cap(W, q) * 0.9) - P.length)), pool = G.count(P.length > 3 ? P : O.p.filter(function (p) { return !p.d && p.tr === q.tr; }).concat(P)), T = F.tribe(W, q.tr), g = Math.max(7, Math.round(W.t / DAY / 27)), wait = null; q.more = 0;
-      for (var i = 0; i < n; i++) { var ag = 62 * Math.pow(K.rand(), 1.5), f = i % 2, p = F.person(W, { n: F.nameFor(W, T, f), f: f, b: W.t - DAY * ag, g: g, pl: q.id, tr: q.tr, gn: G.draw(pool) }); if (ag > 12) p.sk = [0, 1, 2, 3, 4, 5].map(function () { return K.rf(0.4, 0.75); }); if (ag > 20 && ag < 50) { if (wait && wait.f !== p.f && Math.abs(wait.b - p.b) < DAY * 14) { p.sp = wait.id; wait.sp = p.id; p.kn = wait.kn = 2; wait = null; } else wait = p; } }
+      var P = F.at(W, q), T0 = F.tribe(W, q.tr), young = 0, n = Math.min(Math.floor(q.more || 0), Math.max(0, Math.round(F.cap(W, q) * (T0.lv < 9 ? 0.8 : 0.9)) - P.length)), pool = G.count(P.length > 3 ? P : O.p.filter(function (p) { return !p.d && p.tr === q.tr; }).concat(P)), T = F.tribe(W, q.tr), g = Math.max(7, Math.round(W.t / DAY / 27)), wait = null; q.more = 0;
+      young = (T0.lv < 9 ? 0.4 : 0.28) * (P.length + n) - P.filter(function (p) { return F.age(W, p) < 15; }).length; // about as many children as such a village really has, or it would dwindle
+      for (var i = 0; i < n; i++) { var ag = i < young ? 15 * K.rand() : 15 + 47 * Math.pow(K.rand(), 1.35), f = i % 2, p = F.person(W, { n: F.nameFor(W, T, f), f: f, b: W.t - DAY * ag, g: g, pl: q.id, tr: q.tr, gn: G.draw(pool) }); if (ag > 12) p.sk = [0, 1, 2, 3, 4, 5].map(function () { return K.rf(0.4, 0.75); }); if (ag > 20 && ag < 50) { if (wait && wait.f !== p.f && Math.abs(wait.b - p.b) < DAY * 14) { p.sp = wait.id; wait.sp = p.id; p.kn = wait.kn = 2; wait = null; } else wait = p; } }
       q.nn = F.at(W, q).length;
+    }); O.p.forEach(function (p) { // they have had the usual illnesses already, and some of them are expecting
+      if (p.d || p.ag != null) return; var ag = F.age(W, p); if (!p.im && ag > 4 && K.chance(0.9)) p.im = 1; if (!p.f || !p.sp || p.pg || ag < F.ADULT || ag > (p.life < 110 ? 40 : p.life * 0.5)) return; var hb = F.by(W, p.sp); if (hb && !hb.d && !hb.f && hb.pl === p.pl && K.chance(0.25)) { p.pg = W.t + DAY * K.rf(0.05, 0.75); p.pf = hb.id; p.nx = p.pg + DAY * 1.8; } else p.nx = Math.max(p.nx || 0, W.t + DAY * K.rf(0, 2.2));
     }); O.sail.forEach(function (s) { s.more = 0; });
   });
-  F._ix = F._mx = null; var now = F.total(W); O.peak = now; O.m = [10, 50, 100, 500, 1000].filter(function (m) { return now >= m; }).pop() || 0; O.old57 = 1; if (was > now * 1.2) { W.told58 = [was, now]; }
+  F._ix = F._mx = null; var now = F.total(W); O.peak = now; O.born = Math.max(O.born, now + O.died - 2); O.m = [10, 50, 100, 500, 1000].filter(function (m) { return now >= m; }).pop() || 0; O.old57 = 1; if (was > now * 1.2) { W.told58 = [was, now]; }
 };
 })();
