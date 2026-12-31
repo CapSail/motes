@@ -802,7 +802,7 @@ K.sleepTick = function (W, a) {
   if (W.t % 40 === 0) a.emote = { k: 'z', t: W.t };
   // a sleep lasts: no popping straight back up. At night they sleep on until morning unless something is urgent.
   var slept = W.t - (a.sleepStart || W.t);
-  var urgent = n.water < 0.08 || n.food < 0.05 || (n.warmth < 0.18 && slept > 200);
+  var urgent = n.water < 0.08 || n.food < 0.05 || (n.warmth < 0.18 && slept > 200 && !(a.teff > -1));
   var rested = day && (n.energy >= 0.995 || (n.energy > 0.85 && slept > 240));
   var wake = urgent || (rested && slept > 150);
   if (wake) { K.wake(W, a); a.act = null; }

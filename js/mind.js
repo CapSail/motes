@@ -395,8 +395,11 @@ K.goals = function (W, a) {
   if (n.water < 0.18 || n.food < 0.12) sleepU *= 0.4;
   if (n.energy > 0.3 && !night) sleepU = 0; // no daytime naps unless they are truly worn out
   if (a.goal && a.goal.g === 'sleep' && a.asleep) sleepU = Math.max(sleepU, 2.4); // once asleep, stay asleep unless something matters more
+  var warmU = n.warmth < 0.62 ? urge(1 - n.warmth) * 0.95 : 0;
+  // on a cold night the warmest place there is has walls and a roof, not a fire out in the snow
+  if (warmU && (hour > 20.5 || hour < 5.5) && K.tempAt(W, a.y) > -15 && W.structs.some(function (s) { return (s.type === 'hut' || s.type === 'tent') && a.bmS[s.id] && (s.roofHealth == null || s.roofHealth > 0.4) && K.here(W, a, s, 34); })) { sleepU = Math.max(sleepU, warmU + 0.2); warmU = 0; }
   add('sleep', sleepU, night ? 'it is night' : 'tired');
-  if (n.warmth < 0.62) add('warm', urge(1 - n.warmth) * 0.95, 'cold');
+  if (warmU) add('warm', warmU, 'cold');
   if (a.sick > 0.1 || n.health < 0.5) add('heal', (1 - n.health) * 1.8 + a.sick, 'unwell');
   a.onIslet = K.onIslet(W, Math.round(a.x), Math.round(a.y)); // however they got here
   if (a.onIslet && W.structs.some(function (s) { return s.type === 'raft' && K.onIslet(W, s.x, s.y); })) add('return', 0.25 + (t - (a.isletT || t)) / K.DAY * 0.8 + (1 - n.water) * 1.2 + (n.water < 0.35 || n.health < 0.45 || other && other.down ? 4 : 0), 'far from home');
