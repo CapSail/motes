@@ -97,7 +97,7 @@ D.tick = function (W, dt) {
     if ((a.sick > W.t) !== (b.sick > W.t) && K.chance(dt * 0.03)) { var ill = a.sick > W.t ? b : a, ot = ill === a ? b : a; if (W.t - (ill.illT || -1e9) < K.DAY * 45 || W.t - (ot.illT || -1e9) < K.DAY * 12) continue; ill.illT = W.t; ill.sick = W.t + K.DAY * 5; F.tell(W, 'The sickness comes ashore at ' + ill.n + ' with a cargo of ' + D.good(W, ot) + '.', 'folk'); }
   }
   D.pirates(W, dt, L);
-  if (!O.round && L.length > 6 && K.chance(dt * 0.012)) { var q0 = K.pick(O.pl.filter(function (q) { return q.hb && F.tribe(W, q.tr).lv >= D.LV; })), cp0 = q0 && D.captain(W, q0); if (cp0) { O.round = { n: cp0.n, q: q0.n, t: W.t }; F.tell(W, cp0.n + ' of ' + q0.n + ' sails east for three years and comes home from the west. The world is round. ' + (cp0.f ? 'She' : 'He') + ' is insufferable about it.', 'wonder'); if (K.onBig) K.onBig('people', null, 'round'); } }
+  if (!O.round && L.length > 6 && K.chance(dt * 0.012)) { var q0 = K.pick(O.pl.filter(function (q) { return q.hb && F.tribe(W, q.tr).lv >= D.LV; })), cp0 = q0 && D.captain(W, q0); if (cp0) { O.round = { n: cp0.n, q: q0.n, t: W.t }; F.tell(W, cp0.n + ' of ' + q0.n + ' sails east for three years and comes home from the west. The scholars had said for ages that the world is round. Now somebody has been to look. ' + (cp0.f ? 'She' : 'He') + ' is insufferable about it.', 'wonder'); if (K.onBig) K.onBig('people', null, 'round'); } }
 };
 D.arrive = function (W, q, from) { // the first time a thing nobody has seen comes off a ship
   var T = F.tribe(W, q.tr), g = D.GOODS[F.styleOf(W, from)]; T.got = T.got || {}; if (T.got[g[0]] || g[0] === D.good(W, q)) return; T.got[g[0]] = W.t; F.hist(W, 'The first ' + g[0] + (g[0] === 'furs' ? ' reach ' : ' reaches ') + q.n + '. ' + g[1]);

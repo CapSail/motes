@@ -98,14 +98,14 @@ F.live = function (W, pl, dt) {
   if (K.chance(dt * 0.9)) {
     var n = {}, B = pl.b, sz = F.size(W, pl); B.forEach(function (o) { n[o[2]] = (n[o[2]] || 0) + 1; }); var want = Math.min(home ? 8 : 15, Math.ceil((pop - (home ? 2 : 0)) / (lv > 7 ? 3 : 3.6)));
     if ((n.house || 0) > want + 2 && !O.old57) { var ei = B.findIndex(function (o) { return o[2] === 'house'; }), eb = B.splice(ei, 1)[0]; F.blocks(W)[eb[1] * W.w + eb[0]] = 0; F.hist(W, 'An empty house in ' + pl.n + ' is taken down, and the good timber kept.'); }
-    else if ((n.house || 0) < want) F.raise(W, pl, 'house'); else if (pop > 7 && (n.field || 0) < Math.min(home ? 3 : 7, Math.ceil(pop / 6))) F.raise(W, pl, 'field'); else if (pop > 9 && !n.store) F.raise(W, pl, 'store'); else if (lv > 0 && pop > 9 && !n.kiln) F.raise(W, pl, 'kiln');
+    else if ((n.house || 0) < want) F.raise(W, pl, 'house'); else if (pop > 7 && (lv > 0 || !home && pop > 14) && (n.field || 0) < Math.min(home ? 3 : 7, Math.ceil(pop / 6))) F.raise(W, pl, 'field'); else if (pop > 9 && !n.store) F.raise(W, pl, 'store'); else if (lv > 0 && pop > 9 && !n.kiln) F.raise(W, pl, 'kiln');
     else if (lv > 2 && sz > 45 && !n.hall) { if (F.raise(W, pl, 'hall')) F.tell(W, pl.n + ' has finished its great house. You can see it from the sea.', 'folk'); }
   }
   if (pl.b.length > 3 && K.chance(dt * 0.0022)) { var hi = pl.b.findIndex(function (o) { return o[2] === 'house'; }); if (hi >= 0) { var fb = pl.b.splice(hi, 1)[0]; F.blocks(W)[fb[1] * W.w + fb[0]] = 0; F.tell(W, 'A house burns down in ' + pl.n + '.', home ? 'danger' : 'folk'); } }
   // too many mouths: somebody goes
   if (pop > cap * 0.72 && O.pl.length + O.sail.length < F.SPREAD[O.top || 0] && pop > 10 && t - (pl.lv || pl.t) > DAY * 12 && K.chance(dt * (rv < 0.95 ? 0.4 : 0.2))) { pl.lv = t; F.leave(W, pl); }
   // apart for long enough
-  if (pl.sea && !pl.own && t - pl.t > DAY * 32 && pop > 6 && K.chance(dt * 0.07 / (1 + Math.pow(O.tr.filter(function (q) { return q.n0; }).length / 7, 3)))) { pl.own = 1; if (O.pl.some(function (q) { return q.tr === pl.tr && q !== pl && q.l !== pl.l; })) F.split(W, pl); }
+  if (pl.sea && !pl.own && t - pl.t > DAY * 90 && pop > 6 && K.chance(dt * 0.07 / (1 + Math.pow(O.tr.filter(function (q) { return q.n0; }).length / 7, 3)))) { pl.own = 1; if (O.pl.some(function (q) { return q.tr === pl.tr && q !== pl && q.l !== pl.l; })) F.split(W, pl); }
 };
 L.learn = function (W, pl, p, ag, P) { // once a year. Children pick up what their parents can do; everybody gets better at what they do all day
   var s = L.skill(p), j, m, f, best; if (ag < 5) { p.sk = [0, 0, 0, 0, 0, 0]; return; }

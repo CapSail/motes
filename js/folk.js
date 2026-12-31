@@ -53,9 +53,9 @@ F.moved = 0; F.go = function (p, q) { p.pl = q.id; if (p.ag == null) p.tr = q.tr
 F.pop = function (W, pl) { return (pl.nn || 0) + Math.floor(pl.more); };
 F.total = function (W) { var O = W.folk; if (!O) return 2; var n = 0; O.p.forEach(function (p) { if (!p.d) n++; }); O.pl.forEach(function (q) { n += Math.floor(q.more); }); O.sail.forEach(function (s) { n += s.more; }); return n; };
 F.tribePop = function (W, T) { var n = 0; W.folk.pl.forEach(function (q) { if (q.tr === T.id) n += F.pop(W, q); }); return n; };
-F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star', 'crowns and castles', 'tall ships and trade', 'steam and iron rails'];
+F.LV = ['stone', 'clay', 'copper', 'bronze and the wheel', 'iron', 'walled towns', 'sail and star', 'crowns and castles', 'tall ships and trade', 'steam and iron rails'];
 F.SPREAD = [5, 8, 11, 15, 19, 23, 27, 30, 33, 36]; // how many places the world holds, by the best anybody knows: the earth fills slowly
-F.NEED = [0, 200, 1900, 6200, 14200, 20800, 31500, 42500, 54000, 90000];
+F.NEED = [0, 200, 1900, 6200, 14400, 22500, 36000, 50000, 64000, 108000];
 F.FEEDS = [14, 16, 18, 20, 22, 24, 26, 28, 31, 39]; // how many people one place can feed, by what they know
 F.OLD = [13, 22, 40, 74, 130, 240, 480, 760, 980, 1200, 1500, 7200]; // what the same places were called when crowds were only a number
 F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round(F.FEEDS[T.lv] * K.clamp((L ? L.n : 600) / 900, 0.7, 1.3) * (W.folk.sq || 1)); };
@@ -161,7 +161,7 @@ F.landfall = function (W, s) {
 F.split = function (W, pl) { // long enough apart, and 'we' stops meaning the same thing
   var O = W.folk, P = F.tribe(W, pl.tr), used = O.tr.map(function (t) { return t.c[0]; }), free = F.COLS.filter(function (c) { return used.indexOf(c[0]) < 0; });
   var T = { id: O.tr.length, n: '', snd: (P.snd + K.ri(1, F.SOUND.length - 1)) % F.SOUND.length, c: free.length ? K.pick(free) : ['#' + F.mix(K.pick(F.COLS)[0], K.pick(F.COLS)[0]).slice(1), K.pick(F.COLS)[1]], gl: O.tr.length, val: K.pick(F.VALS), par: P.id, t: W.t, k: P.k * 0.92, lv: P.lv, rel: {}, w: Object.assign({}, P.w), dr: 0 };
-  for (var i = 0; i < 7; i++) F.drift(T); for (i = 0; i < 20 && T.w.water === P.w.water; i++) T.w.water = F.shift(T.w.water, T); T.n = 'the ' + K.cap(F.syl(T, 1) + K.pick(['i', 'an', 'ari', 'en', 'u'])); while (O.tr.some(function (q) { return q.n === T.n; })) T.n = 'the ' + K.cap(F.syl(T, 2));
+  for (var i = 0; i < 2; i++) F.drift(T); for (i = 0; i < 20 && T.w.water === P.w.water; i++) T.w.water = F.shift(T.w.water, T); T.n = 'the ' + K.cap(F.syl(T, 1) + K.pick(['i', 'an', 'ari', 'en', 'u'])); while (O.tr.some(function (q) { return q.n === T.n; })) T.n = 'the ' + K.cap(F.syl(T, 2));
   O.tr.push(T); O.pl.forEach(function (q) { if (q === pl || q.tr === pl.tr && q.l === pl.l && pl.l !== W.homeLand) { q.tr = T.id; F.at(W, q).forEach(function (p) { if (p.ag == null) p.tr = T.id; }); } });
   F.tell(W, 'In ' + pl.n + ' the word for water is "' + T.w.water + '" now. Their grandparents said "' + P.w.water + '". They call themselves ' + T.n + '.', O.tr.length < 8 ? 'wonder' : 'folk'); if (K.onBig && O.tr.length < 8) K.onBig('people', null, T.n); return T;
 };
@@ -247,13 +247,13 @@ K.folkTick = function (W) {
   for (i = O.sail.length - 1; i >= 0; i--) if (W.t - O.sail[i].t > O.sail[i].dur) { var s = O.sail.splice(i, 1)[0]; F.landfall(W, s); }
   var turns = dt > 0.1 ? 3 : 1, turn = Math.round(W.t / stride) % turns; O.pl.slice().forEach(function (q) { if (turns < 2 || q.id % turns === turn) F.live(W, q, dt * turns); }); // while centuries go by, each place is lived half a year at a time
   if (O.pl.some(function (q) { return q.gone; })) { O.pl = O.pl.filter(function (q) { return !q.gone; }); F._fb = null; }
-  O.tr.forEach(function (T) { var n = F.tribePop(W, T); T.n0 = n; if (!n) return; T.k += dt * F.minds(W, T, n) * (T.val === 'curious' ? 1.25 : 1); var lv = T.lv; while (T.lv < F.LV.length - 1 && T.k > F.NEED[T.lv + 1]) T.lv++; if (T.lv > lv) F.tell(W, F.LEARN[T.lv].replace('{t}', K.cap(T.n)), O.tr.length < 4 ? 'hope' : 'folk'); if (T.id && K.chance(dt * 0.11)) F.drift(T); });
+  O.tr.forEach(function (T) { var n = F.tribePop(W, T); T.n0 = n; if (!n) return; T.k += dt * F.minds(W, T, n) * (T.val === 'curious' ? 1.25 : 1); var lv = T.lv; while (T.lv < F.LV.length - 1 && T.k > F.NEED[T.lv + 1]) T.lv++; if (T.lv > lv) F.tell(W, F.LEARN[T.lv].replace('{t}', K.cap(T.n)), O.tr.length < 4 ? 'hope' : 'folk'); if (T.id && K.chance(dt * 0.026)) F.drift(T); });
   F.spread(W); O.top = O.tr.reduce(function (m, T) { return Math.max(m, T.n0 ? T.lv : 0); }, 0);
   if (O.tr.length > 1 && K.chance(dt * Math.min(0.5, 0.09 * O.tr.length))) F.meet(W);
   if (W.t % (F.STEP * 60) < stride) { F.prune(W); O.pl.forEach(function (q) { F.see(W, q.x, q.y, Math.min(20, 8 + F.tribe(W, q.tr).lv * 2)); }); }
   var n = F.total(W); O.peak = Math.max(O.peak, n); [10, 50, 100, 500, 1000, 5000, 10000, 100000, 1000000].forEach(function (m) { if (n >= m && !(O.m >= m)) { O.m = m; F.tell(W, 'There are ' + m.toLocaleString('en') + ' people alive in the world.', 'hope'); } });
 };
-F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals and get a better one.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls, and carts go in and out through a gate.', '{t} cross the open sea by the stars.', '{t} cut stone square, and stack it higher than any tree.', '{t} build ships with three masts, and stop being afraid of the horizon.', '{t} boil water in an iron belly. It pulls like forty horses, and never once asks for hay.'];
+F.LEARN = ['', '{t} learn to fire clay. Nothing leaks any more.', '{t} pull copper out of a green stone.', '{t} mix two metals, get a better one, and roll it home on wheels.', '{t} smelt iron. It is ugly, and it cuts everything.', '{t} raise walls around their towns, and lock the gate at night.', '{t} cross the open sea by the stars.', '{t} cut stone square, and stack it higher than any tree.', '{t} build ships with three masts, and stop being afraid of the horizon.', '{t} boil water in an iron belly. It pulls like forty horses, and never once asks for hay.'];
 var step0 = K.step;
 K.step = function (W) { step0(W); if (W.t % F.STEP === 60) K.folkTick(W); };
 K.fixPair = function (W) { // the first two are a man and a woman, in worlds that began differently too

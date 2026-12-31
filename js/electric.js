@@ -7,7 +7,7 @@ var E = K.Volt = { LV: 10, REACH: 80, STEP: 5, v: 0 };
 var hide = function (o, k, v) { Object.defineProperty(o, k, { value: v, enumerable: false, configurable: true, writable: true }); };
 var has = function (q, k) { return !!q && q.b.some(function (b) { return b[2] === k; }); };
 
-F.LV.push('electric light'); F.NEED.push(122000); F.SPREAD.push(38);
+F.LV.push('electric light'); F.NEED.push(148000); F.SPREAD.push(38);
 F.LEARN.push('{t} catch the thing in the lightning and send it down a wire. It makes no smoke, and nobody can say what it is.');
 var cap0 = F.cap; F.cap = function (W, q) { var T = F.tribe(W, q.tr), l = T.lv; if (l < E.LV) return cap0(W, q); T.lv = 9; try { return Math.round(cap0(W, q) * (q.pw ? 1.15 : 1.08)); } finally { T.lv = l; } };
 var era0 = N.era; N.era = function (lv) { return lv >= E.LV ? 5 : era0(lv); };

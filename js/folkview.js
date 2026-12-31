@@ -37,7 +37,7 @@ V.sprite = function (W, pl, b) {
   return null;
 };
 V.field = function (T, s, v) { // rows of something, as far as two people can hoe
-  return V.paint('fv_field' + s + v, 42, 26, function (x) { poly(x, [[2, 4], [20, 2.4, 40, 3.6], [40.6, 23], [22, 25, 1.4, 23.4]], s === 3 ? '#8c8478' : '#6d5136'); for (var r = 0; r < 5; r++) { var y = 6.4 + r * 4; line(x, 3.4, y + 0.8, 39, y + 0.6, 1.2, s === 3 ? '#a8a29a' : '#59402a'); if (s === 3) continue; for (var i = 0; i < 15; i++) { var a = 4.4 + i * 2.4 + h2(i, r) * 0.8, hg = s === 0 ? 1.4 : s === 1 ? 2.8 : 3.4, c = s === 2 ? (i % 2 ? '#c9a04a' : '#e0bd68') : (i % 2 ? '#5f8a42' : '#82a85a'); line(x, a, y, a + (h2(r, i) - 0.5), y - hg, 0.62, c); if (s === 2) oval(x, a, y - hg, 0.55, 0.9, '#efd080'); } } });
+  var cr = Math.floor(K.clamp(T.crop || 0, 0, 0.99) * 3), hi = 0.8 + cr * 0.2; return V.paint('fv_field' + s + v + cr, 42, 26, function (x) { poly(x, [[2, 4], [20, 2.4, 40, 3.6], [40.6, 23], [22, 25, 1.4, 23.4]], s === 3 ? '#8c8478' : '#6d5136'); for (var r = 0; r < 5; r++) { var y = 6.4 + r * 4; line(x, 3.4, y + 0.8, 39, y + 0.6, 1.2, s === 3 ? '#a8a29a' : '#59402a'); if (s === 3) continue; for (var i = 0; i < 15; i++) { var a = 4.4 + i * 2.4 + h2(i, r) * 0.8, hg = (s === 0 ? 1.4 : s === 1 ? 2.8 : 3.4) * hi, c = s === 2 ? (i % 2 ? '#c9a04a' : '#e0bd68') : (i % 2 ? '#5f8a42' : '#82a85a'); line(x, a, y, a + (h2(r, i) - 0.5), y - hg, 0.62, c); if (s === 2) oval(x, a, y - hg, 0.32 + cr * 0.22, 0.6 + cr * 0.32, '#efd080'); } } });
 };
 
 // ---- the people you can see. A body appears when the camera is near, and picks up its day where it would be

@@ -295,7 +295,7 @@ K.RECIPES = [
   { id: 'chime', in: [{ t: 'shell', n: 3 }, { t: 'cordage', n: 1 }, { t: 'stick', n: 1 }], out: { s: 'chime' }, tm: 80, serves: ['music', 'beauty'], hint: 'shells clicking together in the wind', tier: 3 },
   { id: 'shrine', in: [{ t: 'stone', n: 3 }, { t: 'decor', n: 1 }], out: { s: 'shrine' }, tm: 120, serves: ['sky'], hint: 'stones piled up so the sky can find them', tier: 3, needSky: 1 },
   { id: 'dish', in: [{ t: 'food', n: 2 }], st: 'fire', out: 'dish', tm: 70, serves: ['food', 'joy'], hint: 'two foods cooked together into something new', tier: 3 },
-  { id: 'cloth', in: [{ t: 'fiber', n: 3 }, { t: 'stick', n: 1 }], out: 'cloth', tm: 160, serves: ['warmth', 'beauty'], hint: 'threads crossing over and under until they are one thing', tier: 5 },
+  { id: 'cloth', in: [{ t: 'fiber', n: 3 }, { t: 'stick', n: 1 }], out: 'cloth', tm: 160, serves: ['warmth', 'beauty'], hint: 'threads crossing over and under until they are one thing', tier: 3 },
   { id: 'quilt', in: [{ t: 'cloth', n: 2 }, { t: 'feather', n: 1 }, { t: 'binding', n: 1 }], out: 'quilt', tm: 200, serves: ['warmth', 'sleep'], hint: 'something soft and heavy that keeps the night out', tier: 6 },
   { id: 'cart', in: [{ t: 'log', n: 3 }, { t: 'rope', n: 1 }], tool: ['chop'], out: 'cart', tm: 260, serves: ['carry', 'travel'], hint: 'round slices of a log, rolling', tier: 6 },
   { id: 'book', in: [{ t: 'bark', n: 3 }, { t: 'dye', n: 1 }, { t: 'cordage', n: 1 }], out: 'book', tm: 240, serves: ['beauty', 'sky'], hint: 'marks that remember for you', tier: 6 },
