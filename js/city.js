@@ -4,9 +4,9 @@
 // Then somebody looks into everybody's blood and finds out what Adam and Eve could have told them.
 var K = (typeof window !== 'undefined' ? window : globalThis).K, F = K.Folk, C = K.Crown, D = K.Trade, N = K.Road, S = K.Steam, E = K.Volt, L = K.Founders, DAY = K.DAY;
 var Y = K.City = { LV: 11, V: 0.62, REST: 520, LAUNCH: 5, v: 0 }, has = E.has;
-F.LV.push('computers'); F.NEED.push(640000); F.SPREAD.push(64);
+F.LV.push('computers'); F.NEED.push(640000); F.SPREAD.push(40);
 F.LEARN.push('{t} teach sand to count. It is very quick, and it will do anything at all, exactly as badly as it was told to.');
-var cap0 = F.cap; F.cap = function (W, q) { var T = F.tribe(W, q.tr), l = T.lv; if (l < Y.LV) return cap0(W, q); T.lv = 10; try { return Math.round(cap0(W, q) * 6); } finally { T.lv = l; } };
+var cap0 = F.cap; F.cap = function (W, q) { var T = F.tribe(W, q.tr), l = T.lv; if (l < Y.LV) return cap0(W, q); T.lv = 10; try { return Math.round(cap0(W, q) * 1.1); } finally { T.lv = l; } };
 var era0 = N.era; N.era = function (lv) { return lv >= Y.LV ? 6 : era0(lv); };
 var want0 = N.want; N.want = function (lv) { return lv >= Y.LV ? 6 : want0(lv); }; N.NAME.push('wide streets, with lines down the middle');
 var level0 = N.level; N.level = function (W, i) { // a city lays the same black road everywhere. 6 is a street, 7 the road out of town, 8 the path to a front door
@@ -60,7 +60,7 @@ Y.tidy = function (W, q, dt, home) { // one old thing at a time is made over
 Y.tick = function (W, dt) {
   var O = W.folk; if (!O || !O.tr.some(function (T) { return T.lv >= Y.LV; })) return; var away = !!(K.Skip && K.Skip.on), on = [], who;
   O.pl.forEach(function (q, i) {
-    if (!Y.on(W, q)) return; var T = F.tribe(W, q.tr), pop = F.pop(W, q), home = !i, h, s, b; if (pop < 90 && !home) return; on.push(q); T.k += dt * 2; q.food = Math.min(1, q.food + dt * 0.02); Y.tidy(W, q, dt, home); if (!q.pw) return;
+    if (!Y.on(W, q)) return; var T = F.tribe(W, q.tr), pop = F.size(W, q), home = !i, h, s, b; if (pop < 90 && !home) return; on.push(q); T.k += dt * 2; q.food = Math.min(1, q.food + dt * 0.02); Y.tidy(W, q, dt, home); if (!q.pw) return;
     // up, not out
     if (K.chance(dt * 0.3)) { h = q.b.filter(function (o) { return o[2] === 'house' && o[4] >= Y.LV; }); s = Math.min(6, Math.floor(pop / 420)); if (h.filter(function (o) { return o[5] > 0; }).length < s) { b = h.filter(function (o) { return !(o[5] > 0); }).sort(function (a, c) { return K.dist(a[0], a[1], q.x, q.y) - K.dist(c[0], c[1], q.x, q.y); })[0]; if (b) { b[5] = 4 + Math.floor(K.hash2(b[0], b[1]) * 5); b[3] = W.t; } } }
     var n = Y.count(q, 'tower'), w = Math.min(home ? 4 : 5, Math.floor((pop - 700) / 900)); if (n < w && K.chance(dt * (home ? 0.12 : 0.05)) && Y.count(q, 'house') > 5) { // the skyline goes up behind the town, where it hides nobody
@@ -73,7 +73,7 @@ Y.tick = function (W, dt) {
     if (C.castle(q) && !q.mus && K.chance(dt * 0.03)) { q.mus = W.t; if (home || !O.mus) { O.mus = 1; F.tell(W, 'The castle at ' + q.n + ' opens its gate to anybody with a ticket. The armour is behind a rope. The way out is through a shop.', C.big(W, 'folk')); } }
   });
   if (!on.length) return; Y.sweep(W); if (O.fly) { var fl = O.fly.length; O.fly = O.fly.filter(function (r) { return Y.span(W, r); }); }
-  var M = O.tr.filter(function (T) { return T.lv >= Y.LV && T.n0 > 200; }), i, j; O.rel = O.rel || {};
+  var M = O.tr.filter(function (T) { return T.lv >= Y.LV && T.n0 > 40; }), i, j; O.rel = O.rel || {};
   if (!O.bury && E.wires(W).some(function (r) { return Y.deep(W, r); })) { O.bury = W.t; F.hist(W, 'The wires go under the street, and the poles are taken away. For a week the birds stand about in the road like people whose bus has not come.'); }
   if (!O.web && M.length > 1 && K.chance(dt * 0.05)) { O.web = W.t; F.tell(W, 'Every computer in the world is joined to every other one. All the knowledge there is can now be read by anybody, in bed. They send each other pictures of their dinner.', 'wonder'); }
   if (O.web) for (i = 0; i < M.length; i++) for (j = 0; j < i; j++) { var k = C.key(M[i].id, M[j].id); O.rel[k] = Math.min(1, (O.rel[k] == null ? 0.1 : O.rel[k]) + dt * 0.012); }

@@ -43,7 +43,7 @@ C.adults = function (W, q) { return F.at(W, q).filter(function (p) { var a = F.a
 C.crown = function (W, T, p, how) {
   var L = T.kings = T.kings || [], no = L.filter(function (k) { return k.n === p.n; }).length + 1, m = Object.keys(C.MOOD);
   T.king = { id: p.id, n: p.n, f: p.f ? 1 : 0, no: no, since: W.t, mood: T.val === 'hard' && K.chance(0.35) ? 'cruel' : T.val === 'devout' && K.chance(0.4) ? 'devout' : K.pick(m), house: T.house }; L.push({ n: p.n, f: p.f ? 1 : 0, no: no, from: W.t, mood: T.king.mood, house: T.house, how: how }); if (L.length > 24) L.splice(1, 1);
-  var q = F.place(W, T.cap); if (q) { p.pl = q.id; p.tr = T.id; }
+  var q = F.place(W, T.cap); if (q) { F.go(p, q); p.tr = T.id; }
 };
 C.start = function (W, T, q) {
   var A = C.adults(W, q); if (!A.length) return; var men = A.filter(function (p) { return !p.f; }), p = K.pick(men.length ? men : A), O = W.folk; T.cap = q.id; T.house = K.cap(F.syl(T, 2)); C.crown(W, T, p, 'first'); O.crowns = (O.crowns || 0) + 1;
@@ -61,25 +61,23 @@ C.next = function (W, T) { // the crown passes on
   var y = Math.round((W.t - k.since) / K.DAY), old = C.title(T, k, y > 4);
   if (p) { var a = F.age(W, p); C.crown(W, T, p, 'heir'); F.tell(W, old + ' of ' + q.n + ' has died, ' + last.end + ', after ' + y + (y === 1 ? ' year' : ' years') + '. ' + p.n + (a < 14 ? ' is crowned at ' + a + '. Other people do the talking.' : ' is crowned.'), 'folk'); return; }
   P = C.adults(W, q); if (!P.length) { T.king = null; return; } p = K.pick(P.filter(function (o) { return !o.f; }).length ? P.filter(function (o) { return !o.f; }) : P); T.house = K.cap(F.syl(T, 2)); C.crown(W, T, p, 'new');
-  var far = C.places(W, T).filter(function (o) { return o !== q && o !== C.home(W) && F.pop(W, o) > 20; }).sort(function (a, b) { return K.gdist(W, q.x, q.y, b.x, b.y) - K.gdist(W, q.x, q.y, a.x, a.y); })[0];
+  var far = C.places(W, T).filter(function (o) { return o !== q && o !== C.home(W) && F.pop(W, o) > 11; }).sort(function (a, b) { return K.gdist(W, q.x, q.y, b.x, b.y) - K.gdist(W, q.x, q.y, a.x, a.y); })[0];
   F.tell(W, old + ' of ' + q.n + ' leaves no child behind. ' + p.n + ' of the house of ' + T.house + ' takes the crown' + (far ? ', and not everybody bows.' : '.'), C.big(W, 'folk'));
   if (far && C.places(W, T).length > 3 && C.alive(W) < 22 && K.chance(0.4)) { var N = F.split(W, far); N.rel = {}; W.folk.rel = W.folk.rel || {}; W.folk.rel[C.key(T.id, N.id)] = -0.8; (W.folk.war = W.folk.war || {})[C.key(T.id, N.id)] = W.t; }
 };
 C.family = function (W, T, dt) { // a crowned head is found a husband or a wife, and there are children
-  var p = C.ruler(W, T), q = C.capital(W, T); if (!p || !q) return; if (p.pl !== q.id && !p.sea) p.pl = q.id; p.tr = T.id; var a = F.age(W, p), s = p.sp && F.by(W, p.sp); if (s && s.d) { p.sp = 0; s = null; }
+  var p = C.ruler(W, T), q = C.capital(W, T); if (!p || !q) return; if (p.pl !== q.id && !p.sea) F.go(p, q); p.tr = T.id; var a = F.age(W, p), s = p.sp && F.by(W, p.sp); if (s && s.d) { p.sp = 0; s = null; }
   if (!s && a >= 18 && a < 60 && K.chance(dt * 0.25)) {
     var c = F.at(W, q).filter(function (o) { var b = F.age(W, o); return o.ag == null && !o.sp && o.f !== p.f && b >= 18 && b < 40 && !F.kin(W, p, o) && F.close(W, p, o) < 2; })[0];
-    if (!c) { var like = p.look, fm = !p.f; c = F.person(W, { n: F.nameFor(W, T, fm), f: fm ? 1 : 0, b: W.t - K.DAY * K.rf(19, 30), g: Math.max(4, p.g), life: K.ri(58, 92), pl: q.id, tr: T.id, look: F.lookOf({ skin: K.chance(0.7) ? like.skin : K.pick(K.SKINS), hair: K.pick(K.HAIRS).c }, like, fm) }); if (q.more >= 1) q.more--; }
-    p.sp = c.id; c.sp = p.id; c.pl = q.id;
-  } else if (s && s.pl === q.id && s.f !== p.f) {
-    var mo = p.f ? p : s, fa = p.f ? s : p, am = F.age(W, mo), n = W.folk.p.filter(function (o) { return !o.d && o.mo === mo.id; }).length; if (am >= 18 && am < 44 && !mo.pg && n < 4 && F.age(W, fa) >= 18 && K.chance(dt * 0.24)) F.child(W, mo, fa, q);
+    if (!c) C.places(W, T).some(function (o) { return o !== q && (c = F.at(W, o).filter(function (z) { var b = F.age(W, z); return z.ag == null && !z.sp && z.f !== p.f && b >= 18 && b < 40 && !F.kin(W, p, z); })[0]); }); if (!c) return; // somebody real, from another of their towns
+    p.sp = c.id; c.sp = p.id; F.go(c, q);
   }
 };
 
 // ---- what a crown does with its days
-C.take = function (W, q, T, how) { var old = q.tr; q.was = how === 'back' ? null : old; q.wasT = W.t; q.tr = T.id; q.more *= how === 'war' ? 0.92 : 1; if (how === 'war') q.food = Math.max(0.08, q.food - 0.3); F.at(W, q).forEach(function (p) { if (p.ag == null) p.tr = T.id; }); C.sig = null; return W.folk.tr[old]; };
+C.take = function (W, q, T, how) { var old = q.tr; q.was = how === 'back' ? null : old; q.wasT = W.t; q.tr = T.id; if (how === 'war') q.food = Math.max(0.08, q.food - 0.3); F.at(W, q).forEach(function (p) { if (p.ag == null) p.tr = T.id; }); C.sig = null; return W.folk.tr[old]; };
 C.ends = function (W, A, B) { // has B anywhere left to be?
-  var L = C.places(W, B), O = W.folk; if (L.length && B.cap && !L.some(function (q) { return q.id === B.cap; }) && B.king) { var q = L.filter(function (o) { return o !== C.home(W); }).sort(function (a, b) { return F.pop(W, b) - F.pop(W, a); })[0]; if (q) { B.cap = q.id; var r = C.ruler(W, B); if (r && !r.d) r.pl = q.id; F.tell(W, C.title(B) + ' flees to ' + q.n + ', and calls it the capital.', 'folk'); return; } }
+  var L = C.places(W, B), O = W.folk; if (L.length && B.cap && !L.some(function (q) { return q.id === B.cap; }) && B.king) { var q = L.filter(function (o) { return o !== C.home(W); }).sort(function (a, b) { return F.pop(W, b) - F.pop(W, a); })[0]; if (q) { B.cap = q.id; var r = C.ruler(W, B); if (r && !r.d) F.go(r, q); F.tell(W, C.title(B) + ' flees to ' + q.n + ', and calls it the capital.', 'folk'); return; } }
   if (L.length && !(B.king && !F.place(W, B.cap))) return; if (B.king) { C.fall(W, B, 'when the kingdom fell'); }
   B.n0 = F.tribePop(W, B); if (!B.n0) { F.tell(W, 'The kingdom of ' + B.n + ' is no more. Their children speak the way ' + A.n + ' speak.', C.big(W, 'danger')); for (var k in O.war || {}) if (k.split('_').map(Number).indexOf(B.id) >= 0) delete O.war[k]; }
 };
@@ -95,7 +93,7 @@ C.battle = function (W, key) {
 };
 C.peace = function (W, key, A, B) {
   var O = W.folk; delete O.war[key]; O.rel[key] = 0.05; var kid = function (T, f) { return T.king && O.p.filter(function (p) { var a = F.age(W, p); return !p.d && !p.sp && p.tr === T.id && (p.fa === T.king.id || p.mo === T.king.id) && a > 17 && a < 40 && (f == null || p.f === f); })[0]; }, a = kid(A), b = a && kid(B, a.f ? 0 : 1);
-  if (a && b && !F.kin(W, a, b)) { a.sp = b.id; b.sp = a.id; var w = a.f ? a : b, h = a.f ? b : a; w.pl = h.pl; w.tr = h.tr; O.rel[key] = 0.5; F.tell(W, 'The war between ' + A.n + ' and ' + B.n + ' ends in a wedding. ' + w.n + ' goes to live with ' + h.n + ', whom she has met once.', C.big(W, 'hope')); return; }
+  if (a && b && !F.kin(W, a, b)) { a.sp = b.id; b.sp = a.id; var w = a.f ? a : b, h = a.f ? b : a; w.pl = h.pl; w.tr = h.tr; F.moved++; O.rel[key] = 0.5; F.tell(W, 'The war between ' + A.n + ' and ' + B.n + ' ends in a wedding. ' + w.n + ' goes to live with ' + h.n + ', whom she has met once.', C.big(W, 'hope')); return; }
   F.tell(W, K.cap(A.n) + ' and ' + B.n + ' set stones along a new border and go home.', 'folk');
 };
 C.neighbour = function (W, T, ok, far) { // the nearest people that will do
@@ -105,11 +103,11 @@ C.tick = function (W, dt) {
   var O = W.folk; if (!O || !O.pl.length || !O.tr.some(function (T) { return T.lv >= C.LV; })) return; var hm = C.home(W), rel = O.rel = O.rel || {}, war = O.war = O.war || {};
   O.tr.forEach(function (T) {
     if (T.king && !T.n0) { C.fall(W, T, 'when the kingdom fell'); return; } if (T.lv < C.LV || !T.n0) return; var L = C.places(W, T).filter(function (q) { return q !== hm; }).sort(function (a, b) { return F.pop(W, b) - F.pop(W, a); }), q = L[0]; if (!q) { if (T.king) C.fall(W, T, 'when the kingdom fell'); return; }
-    if (!T.king) { if (F.pop(W, q) > 40 && K.chance(dt * 0.12)) C.start(W, T, q); return; }
+    if (!T.king) { if (F.size(W, q) > 40 && K.chance(dt * 0.12)) C.start(W, T, q); return; }
     var cap = F.place(W, T.cap); if (!cap || cap.tr !== T.id) { T.cap = q.id; cap = q; }
     var p = C.ruler(W, T); if (!p || p.d) { C.next(W, T); return; } C.family(W, T, dt); var m = T.king.mood; if (m === 'wise') T.k += dt * Math.sqrt(T.n0) * 0.3;
-    if (!C.castle(cap) && F.pop(W, cap) > 60 && K.chance(dt * (m === 'builder' ? 0.3 : 0.08)) && C.build(W, cap)) { O.castles = (O.castles || 0) + 1; F.tell(W, C.title(T) + ' has finished a castle at ' + cap.n + '. It took ' + K.ri(6, 19) + ' years and most of a hill.', C.big(W, O.castles === 1 ? 'wonder' : 'hope')); }
-    if (K.chance(dt * (m === 'builder' ? 0.12 : 0.04))) { var t = K.pick(L), has = {}; t.b.forEach(function (b) { has[b[2]] = 1; }); if (F.pop(W, t) > 55 && !has.market) F.raise(W, t, 'market'); else if (t !== cap && F.pop(W, t) > 90 && !has.keep && !has.castle) F.raise(W, t, 'keep'); }
+    if (!C.castle(cap) && F.size(W, cap) > 60 && K.chance(dt * (m === 'builder' ? 0.3 : 0.08)) && C.build(W, cap)) { O.castles = (O.castles || 0) + 1; F.tell(W, C.title(T) + ' has finished a castle at ' + cap.n + '. It took ' + K.ri(6, 19) + ' years and most of a hill.', C.big(W, O.castles === 1 ? 'wonder' : 'hope')); }
+    if (K.chance(dt * (m === 'builder' ? 0.12 : 0.04))) { var t = K.pick(L), has = {}; t.b.forEach(function (b) { has[b[2]] = 1; }); if (F.size(W, t) > 55 && !has.market) F.raise(W, t, 'market'); else if (t !== cap && F.size(W, t) > 90 && !has.keep && !has.castle) F.raise(W, t, 'keep'); }
     if (K.chance(dt * (m === 'bold' ? 0.022 : m === 'cruel' ? 0.016 : m === 'gentle' ? 0.001 : 0.005))) { // somebody else's land looks better
       var v = C.neighbour(W, T, function (B) { var r = rel[C.key(T.id, B.id)]; return B.n0 && !war[C.key(T.id, B.id)] && (r == null || r < 0.35); }, 110), B = v && O.tr[v.tr];
       if (B) { var key = C.key(T.id, B.id); if (!B.king && B.lv < C.LV - 1 && B.id && C.alive(W) > 7 && B.n0 < T.n0 * 0.5) { C.take(W, v, T, 'kneel'); F.tell(W, v.n + ' kneels to ' + C.title(T) + ' without a fight. Riders had been seen on the hill.', 'folk'); C.ends(W, T, B); } else { rel[key] = -0.75; war[key] = W.t; F.tell(W, C.title(T) + ' declares war on ' + B.n + ', over ' + K.pick(['a crown', 'a bridge', 'a marriage that did not happen', 'a map', 'the price of salt', 'one good harbour']) + '.', C.big(W, 'danger')); } }

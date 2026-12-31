@@ -49,7 +49,7 @@ D.clearWay = function (W, w, strict) { // a lane that would cross dry land is no
   if (!w || w.length < 4) return false; var n = K.wayLen(w), bad = 0; for (var i = 0; i <= n; i += 1.5) { var p = K.wayAt(w, i / n), x = ((Math.round(p[0]) % W.w) + W.w) % W.w, y = Math.round(p[1]); if (i > 2 && i < n - 2 && !K.isSea(W, x, y)) bad++; } return bad < (strict ? 1 : 2);
 };
 D.open = function (W, q) { // a captain looks for somewhere worth going
-  var O = W.folk, L = O.trade = O.trade || [], me = D.good(W, q), mine = D.of(W, q.id), c = O.pl.filter(function (o) { return o !== q && !o.gone && F.pop(W, o) > 40 && F.tribe(W, o.tr).lv >= C.LV - 1 && K.gdist(W, q.x, q.y, o.x, o.y) > 24 && !mine.some(function (r) { return r.a === o.id || r.b === o.id; }) && D.of(W, o.id).length < 3 && D.load(W, o.id) < 4 && !(O.war && O.war[C.key(q.tr, o.tr)]) && !(q.no && q.no.indexOf(o.id) >= 0); })
+  var O = W.folk, L = O.trade = O.trade || [], me = D.good(W, q), mine = D.of(W, q.id), c = O.pl.filter(function (o) { return o !== q && !o.gone && F.size(W, o) > 40 && F.tribe(W, o.tr).lv >= C.LV - 1 && K.gdist(W, q.x, q.y, o.x, o.y) > 24 && !mine.some(function (r) { return r.a === o.id || r.b === o.id; }) && D.of(W, o.id).length < 3 && D.load(W, o.id) < 4 && !(O.war && O.war[C.key(q.tr, o.tr)]) && !(q.no && q.no.indexOf(o.id) >= 0); })
     .map(function (o) { return [o, K.gdist(W, q.x, q.y, o.x, o.y) * (D.good(W, o) === me ? 1.6 : 1) * (o.l === q.l ? 1.5 : 1) * K.rf(0.7, 1.3)]; }).sort(function (a, b) { return a[1] - b[1]; })[0]; if (!c) return null;
   var o = c[0], h = D.harbour(W, q), g = h && D.harbour(W, o); if (!h) return null; if (!g) { (q.no = q.no || []).push(o.id); return null; }
   var w = K.seaWay(W, h.x, h.y, g.x, g.y, D.shoal(W)); if (!D.clearWay(W, w)) { (q.no = q.no || []).push(o.id); return null; }
@@ -81,7 +81,7 @@ D.tick = function (W, dt) {
   var O = W.folk; if (!O || !O.tr.some(function (T) { return T.lv >= D.LV; })) return; var L = O.trade = O.trade || [], i;
   O.trade = L = L.filter(function (r) { var a = F.place(W, r.a), b = F.place(W, r.b); return a && b && a.hb && b.hb; });
   O.pl.forEach(function (q) {
-    var T = F.tribe(W, q.tr); if (T.lv < D.LV) return; var pop = F.pop(W, q); if (pop < 60) return; var mine = D.of(W, q.id);
+    var T = F.tribe(W, q.tr); if (T.lv < D.LV) return; var pop = F.size(W, q); if (pop < 60) return; var mine = D.of(W, q.id);
     if (L.length < D.MAX && mine.length < 2 + (q.gold > 30 ? 1 : 0) && K.chance(dt * (mine.length ? 0.012 : 0.05))) {
       var r = D.open(W, q); if (r) { var o = F.place(W, r.b), cp = D.captain(W, q), first = !O.sailed; O.sailed = 1; F.tell(W, (cp ? cp.n : 'A captain') + ' of ' + q.n + ' takes a tall ship to ' + o.n + ', ' + (r.len * 9).toLocaleString('en') + ' miles by sea, and comes back with ' + D.good(W, o) + '.' + (first ? ' By spring everybody wants a ship.' : ''), first ? 'wonder' : C.big(W, 'folk')); D.arrive(W, q, o); D.arrive(W, o, q); }
     }
