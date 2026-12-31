@@ -43,13 +43,13 @@ L.SEEN = [
   ['mill', bld('mill'), 'the windmill', 0.6, 'It has arms and it eats grain. The wind does the work. I spent years being annoyed at the wind.', 'The mill turns all day. I ground flour on my knees for longer than their kingdom has had a name.'],
   ['street', rl(5), 'the paved street', 0.4, 'The carts have the middle and we have the edges. A boy told me I was standing in the road. I was here before the road.', 'There is a separate place for walking. We used to call that everywhere.'],
   ['house3', function (W, q) { return q && N.era(F.tribe(W, q.tr).lv) >= 3; }, 'the glass windows', 0.6, 'You can see out of our house without the weather coming in. I have been at it all morning.', 'Glass. The light comes in and the cold stays out. I put my hand flat on it and left a hand there.'],
-  ['tenk', pop(10000), 'the day we were ten thousand', 0.4, 'Ten thousand. If they all came to supper I would have to go out again.', 'Ten thousand of us. I tried to picture it and saw the same six faces.'],
+  ['tenk', function (W) { return W.folk.born >= 10000; }, 'the ten thousandth child', 0.4, 'Ten thousand children have been born since the first one. I tried to picture it and saw the same small red face.', 'Ten thousand births. I was there for the first five, and I was busy.'],
   ['statue', bld('statue'), 'the stone us', 0.5, 'They made us out of stone and put us in the square. Mine is taller than me. I have not said anything.', 'There is a stone me in the square. The nose is wrong. The hand in his hand is right.'],
   ['round', function (W) { return !!W.folk.round; }, 'the world being round', 0.7, 'A sailor says the world is a ball. I walked on it all this time and it never mentioned it.', 'The world is round. So everybody who ever left was also on the way back.'],
   ['y250', yrs(250), 'two hundred and fifty years', 0.3, 'I told a story by the fire, and a woman told me I had it wrong. I was there.', 'Nobody alive remembers the first hut but us. We say it to each other sometimes, the way it smelled.'],
   ['y500', yrs(500), 'five hundred years', 0.4, 'Five hundred winters. I still do not trust them.', 'Five hundred years. He still leaves his spear where I will trip on it.'],
   ['y1000', yrs(1000), 'a thousand years', 0.6, 'A thousand years. The hills are in the same place. I find that decent of them.', 'A thousand years. I remember the first morning better than last week.'],
-  ['fifty', pop(50000), 'the lights all over the world', 0.7, 'They say there are fires on every shore now. There was one fire. I was blowing on it.', 'At night the sailors see lights on every coast. Once it was all dark, and we were the only light in it.'],
+  ['fifty', function (W) { return W.folk.pl.length >= 30; }, 'the lights all over the world', 0.7, 'They say there are fires on every shore now. There was one fire. I was blowing on it.', 'At night the sailors see lights on every coast. Once it was all dark, and we were the only light in it.'],
   ['y2000', yrs(2000), 'two thousand years', 0.5, 'Two thousand years, and they still ask me where the good fishing is.', 'Two thousand years. I have forgotten more names than there were stars to begin with. Not the first ones, though.'],
   ['y3000', yrs(3000), 'three thousand years', 0.6, 'Three thousand years. I am beginning to think we are staying.', 'Three thousand years, and I still like the bit where it gets light.'],
   ['steam', function (W) { return any(W, function (T) { return T.lv >= 9; }); }, 'the first steam', 0.6, 'They boil water and it pushes. I have been boiling water since before there were pots, and it never pushed me.', 'A kettle can do the work of forty horses now. I have started being polite to the kettle.'],
@@ -60,7 +60,7 @@ L.SEEN = [
   ['clock', function (W, q) { return !!q && q.b.some(function (b) { return b[2] === 'hall' && b[4] >= 9; }); }, 'the town clock', -0.1, 'There is a clock on the town hall, and it says I am late. For what? I was here first.', 'They have cut the day into pieces and put it up on a tower. I liked it better in one piece.'],
   ['boat', function (W) { return !!W.folk.boat; }, 'the ship with no sails', 0.5, 'A ship went out this morning straight into the wind, as if nobody had told it.', 'The new ships go when they like. I miss waiting for the wind. It gave you time to say goodbye.'],
   ['fair', function (W) { return !!W.folk.fair; }, 'the great fair', 0.6, 'They put everything anybody ever made under one glass roof. At the back, in a box, was a stone axe. I said nothing. It was one of mine.', 'They asked me what I thought of the engines. I said they were very fine. I had found a clay pot with my thumb in it, and I was not really listening.'],
-  ['lakh', pop(100000), 'a hundred thousand', 0.4, 'A hundred thousand people. I shook hands with some of them. It was a long day.', 'A hundred thousand. If each of them told me one thing, I would like that. I have the time.'],
+  ['lakh', function (W) { return W.folk.born >= 100000; }, 'the hundred thousandth child', 0.4, 'A hundred thousand people have come and gone. I shook hands with some of them. It was a long day.', 'A hundred thousand. If each of them had told me one thing, I would have liked that. I have the time.'],
   ['y4000', yrs(4000), 'four thousand years', 0.6, 'Four thousand years. I have worn out the same doorstep nine times.', 'Four thousand years. Everything we ever made is gone, except everybody.'],
   ['y5000', yrs(5000), 'five thousand years', 0.7, 'Five thousand years. I asked it what it was all for. It said, supper. I think that was Eve.', 'Five thousand years. He asked me if I would do it again. I said, do what? We have not finished.']
 ];
@@ -92,7 +92,7 @@ L.honour = function (W, dt) {
 };
 L.word = function (W, T, a) { var k = a.idn === 1 ? 'mo1' : 'fa1'; if (!T[k]) T[k] = K.cap(F.syl(T, 2)); return T[k]; };
 // ---- what the children know, the first two learn from them, so nobody invents the stone axe next to a railway
-L.cap = function (W) { var q = W.folk && W.folk.pl[0]; return !q || W.t < K.DAY * 60 || F.pop(W, q) < 6 ? -1 : Math.min(8, 2 + Math.floor(F.tribe(W, q.tr).lv * 0.8)); }; // how clever a thing has to be before it is news in Home
+L.cap = function (W) { var q = W.folk && W.folk.pl[0]; return !q || W.t < K.DAY * 60 || F.pop(W, q) < 6 ? -1 : Math.min(8, 2 + Math.floor(Math.max(F.tribe(W, q.tr).lv, W.folk.wise || 0) * 0.8)); }; // how clever a thing has to be before it is news in Home
 L.stale = function (W, r) { return !r.needSky && !r.rich && r.tier <= L.cap(W); };
 L.catchUp = function (W) { // an old world whose first two never learned what the town has known for centuries
   var q = W.folk && W.folk.pl[0]; if (!q || L.cap(W) < 0 || F.tribe(W, q.tr).lv < 2) return; var n0 = L.learned, i, lv = F.tribe(W, q.tr).lv;
@@ -100,7 +100,7 @@ L.catchUp = function (W) { // an old world whose first two never learned what th
   if (L.learned - n0 > 3) K.log(W, 'Their children sit Adam and Eve down and show them everything they have missed.', 'learn');
 };
 L.learned = 0; L.learn = function (W, dt) {
-  var q = W.folk.pl[0]; if (!q || W.t < K.DAY * 60) return; var lv = F.tribe(W, q.tr).lv, cap = L.cap(W), away = L.rush || !!(K.Skip && K.Skip.on); if (F.pop(W, q) < 6) return;
+  var q = W.folk.pl[0]; if (!q || W.t < K.DAY * 60) return; var lv = Math.max(F.tribe(W, q.tr).lv, W.folk.wise || 0), cap = L.cap(W), away = L.rush || !!(K.Skip && K.Skip.on); if (F.pop(W, q) < 6) return;
   W.agents.forEach(function (a) {
     if (!away && (a.asleep || a.down || !K.isHome(W, a))) return;
     var c = K.RECIPES.filter(function (r) { return !a.recipes[r.id] && !r.needSky && !r.rich && r.tier <= cap && r.id !== 'needle' && r.id !== 'sky_boat'; }); if (!c.length) return;

@@ -84,7 +84,7 @@ F.live = function (W, pl, dt) {
     p = P[i]; if (p.d || p.ag != null) continue; ag = ages[i]; var r = L.risk(W, pl, p, ag, lv, care, C, dt); if (K.rand() < 1 - Math.exp(-r.h * dt)) { F.die(W, p, L.why(p, ag, r)); if (ag < 2) { var mum = F.by(W, p.mo); if (mum) mum.nx = Math.min(mum.nx || 0, t + DAY * 0.6); } continue; }
     if (p.sp || ag < F.ADULT || ag > p.life * 0.7 || !K.chance(dt * 0.4)) continue;
     var c = P.filter(function (q) { var a2 = (t - q.b) / DAY; return q !== p && !q.d && !q.sp && q.ag == null && a2 >= F.ADULT && Math.abs(a2 - ag) < Math.max(10, ag * 0.4) && (p.q ? q.f === p.f && q.q : q.f !== p.f && !q.q) && !F.kin(W, p, q); }).map(function (q) { return [q, F.close(W, p, q)]; }), far = c.filter(function (q) { return !q[1]; }); c = (far.length ? far : ag > 25 ? c.filter(function (q) { return q[1] === 1; }) : []).map(function (q) { return q[0]; }); // the least related there is; cousins only when there is nobody else
-    if (c.length) { c = K.pick(c); p.sp = c.id; c.sp = p.id; if (F.ours(W, p) || F.ours(W, c)) F.tell(W, p.n + ' and ' + c.n + ' put up a roof together.', O.born < 30 ? 'hope' : 'folk'); }
+    if (c.length) { c = c.filter(function (q) { return q.id === p.fav || q.fav === p.id; })[0] || K.pick(c); p.sp = c.id; c.sp = p.id; if (F.ours(W, p) || F.ours(W, c)) F.tell(W, p.n + ' and ' + c.n + ' put up a roof together.', O.born < 30 ? 'hope' : 'folk'); }
     else if (!p.q && ag > 19 && O.pl.length > 1 && F.court(W, p, pl, ag)) continue;
     else if (!p.q && (O.wash < 7 || O.live < 40) && home && t - (O.washT || 0) > DAY * 9 && ag > 19) F.strangers(W, pl, p);
   }

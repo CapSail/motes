@@ -57,7 +57,7 @@ V.plan = function (W, m) { // what next
   var pl = F.place(W, m.p.pl), hr = K.hourOf(W.t), h = V.homeOf(pl, m.p), kid = m.age < 12, late = hr > 20.4 || hr < 6 || hr < 7.4 && h2(m.p.id, 11) > 0.5, wet = /rain|storm/.test(W.weather.k) && h2(m.p.id, W.t / 900 | 0) > 0.4; m.act = null; m.path = null; m.asleep = false;
   if (late && !wet && V.gaze(W, pl)) { if (m.inside && h) { m.inside = 0; m.x = h[0]; m.y = h[1] + 1; } var sky = V.spot(W, pl, pl.x, pl.y + 1, 7); if (sky) { V.go(W, m, sky.x, sky.y, 'gaze'); return; } }
   if (late || wet) { if (h) { if (m.inside) { m.wait = 40; return; } V.go(W, m, h[0], h[1] + 1, 'in'); } else if (late) { var fr = Math.hypot(m.x - pl.x, m.y - pl.y) > 4.5 && V.spot(W, pl, pl.x, pl.y + 1, 3); if (fr) V.go(W, m, fr.x, fr.y, 'bed'); else { m.asleep = true; m.wait = 200; } } return; } // no roof: down by the fire with the others
-  m.inside = 0; var k = kid ? K.pick(['walk', 'walk', 'talk', 'sit']) : K.wpick(V.wants(W, m), function (d) { return d[1]; })[0], q = null;
+  m.inside = 0; var k = m.k0 ? m.k0 : kid ? K.pick(['walk', 'walk', 'talk', 'sit']) : K.wpick(V.wants(W, m), function (d) { return d[1]; })[0], q = null;
   if (k === 'till') { var f = pl.b.filter(function (b) { return b[2] === 'field'; }); if (f.length && K.seasonAt(W, pl.y) < 3) { f = K.pick(f); q = V.spot(W, pl, f[0], f[1], 1.2); } else k = 'gather'; }
   if (k === 'guard' || k === 'court' || k === 'market' || k === 'dock' || k === 'train' || k === 'film') { q = V.goal(W, m, k); if (!q) k = 'walk'; }
   if (k === 'fish') { var wt = V.shore(W, pl); if (wt) { q = wt; m.wx = wt.wx; } else k = 'hunt'; }
