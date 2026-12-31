@@ -5,7 +5,7 @@
 (function () {
 var K = (typeof window !== 'undefined' ? window : globalThis).K, F = K.Folk, G = K.Genes, DAY = K.DAY;
 var L = K.Living = {};
-F.WORLD = 1500; // about as many people as a phone can really live out, all of them at once
+F.WORLD = 800; // room for about 1,200 people in all: as many as a phone can really live out, every one of them at once
 
 // ---- how much there is to go round
 F.world = function (W) { // when every place together would hold more than the world can, all of them hold a little less
@@ -36,10 +36,10 @@ L.pickJob = function (W, pl, p, lv, cnt, n) { // what somebody does with the yea
 // ---- dying. The shape is the one measured among people who live by hunting and gathering (Gurven and Kaplan 2007): most dangerous
 // in the first year, safest at about twelve, and doubling every eight years or so later on
 L.MED = [1, 1, 0.98, 0.96, 0.93, 0.9, 0.86, 0.82, 0.74, 0.48, 0.2, 0.06]; // what each age knows about keeping a child alive
-L.risk = function (W, pl, p, ag, lv, care, C) { // chance of dying in one year, and why
+L.risk = function (W, pl, p, ag, lv, care, C, dt) { // chance of dying in one year, and why
   var k = p.life > 110 ? 75 / p.life : 1, a = ag < 18 || k === 1 ? ag : 18 + (ag - 18) * k, b = L.body(p), m = L.MED[Math.min(11, lv)] * (1.12 - 0.3 * care);
   var hun = p.e < 0.8 ? Math.exp(3.4 * (0.8 - p.e)) : 1, ill = 1.3 - 0.6 * b.hardy, dd = b.dark - C.sun, dw = b.stocky - C.wide;
-  var small = 0.422 * Math.exp(-1.131 * a) * m * hun * ill * (1 + 5 * dd * dd) * (p.ib ? 1.5 : 1), day = 0.0105 * m * hun * (0.5 + 0.5 * ill) * (1 + 1.6 * dw * dw) * (1 + 0.8 * dd * dd), old = 0.000147 * Math.exp(0.086 * a) * (lv > 9 ? 0.55 : lv > 8 ? 0.8 : 1) * (0.88 + 0.24 * b.thrifty);
+  var a0 = Math.max(0, a - dt), small = (a < 14 ? 0.373 * (Math.exp(-1.131 * a0) - Math.exp(-1.131 * a)) / dt : 0) * m * hun * ill * (1 + 5 * dd * dd) * (p.ib ? 1.5 : 1), day = 0.0105 * m * hun * (0.5 + 0.5 * ill) * (1 + 1.6 * dw * dw) * (1 + 0.8 * dd * dd), old = 0.000147 * Math.exp(0.086 * a) * (lv > 9 ? 0.55 : lv > 8 ? 0.8 : 1) * (0.88 + 0.24 * b.thrifty);
   var job = ag > 14 && (p.jb === 1 || p.jb === 2) ? 0.0025 : 0, sick = 0; if (pl.sick > W.t && !(p.im && p.im !== 2)) sick = 0.045 * ill * (0.4 + 0.6 * L.MED[Math.min(11, lv)]) * (a < 6 ? 2 : 1);
   return { h: (small + day + job + old + sick) * (k < 1 && ag < 18 ? 0.45 : k), small: small, day: day, job: job, old: old, sick: sick, hun: hun };
 };
@@ -49,8 +49,8 @@ L.why = function (p, ag, r) {
 };
 
 // ---- one place, one little stretch of time
-F.live = function (W, pl) {
-  var O = W.folk, T = F.tribe(W, pl.tr), P = F.at(W, pl), dt = F.dt(), t = W.t, lv = T.lv, i, j, p, home = pl.l === W.homeLand && O.pl[0] === pl, pop = pl.nn = P.length; pl.more = 0;
+F.live = function (W, pl, dt) {
+  var O = W.folk, T = F.tribe(W, pl.tr), P = F.at(W, pl), t = W.t, lv = T.lv, i, j, p, home = pl.l === W.homeLand && O.pl[0] === pl, pop = pl.nn = P.length; pl.more = 0;
   if (!pop) { pl.gone = 1; F.tell(W, 'Nobody lives in ' + pl.n + ' any more. The roofs will last a few winters.', home || O.pl.length < 6 ? 'danger' : 'folk'); return; }
   if (!home && pop < 5 && t - pl.t > DAY * 30 && K.chance(dt * 0.25)) { // too few to keep a place going: they walk or row to their kin
     var kin = O.pl.filter(function (q) { return q !== pl && !q.gone && F.pop(W, q) > 4; }).sort(function (a, b) { return (a.tr === pl.tr ? 0 : 60) + K.gdist(W, pl.x, pl.y, a.x, a.y) - (b.tr === pl.tr ? 0 : 60) - K.gdist(W, pl.x, pl.y, b.x, b.y); })[0];
@@ -72,25 +72,25 @@ F.live = function (W, pl) {
     if (turn) L.learn(W, pl, p, ag, P);
   }
   var care = Math.min(1, cnt[5] / hands * 6), tot = 0; for (i = 0; i < pop; i++) tot += claim[i]; pl.mk = mk;
-  var R = cap * pl.yr * (1 + 0.12 * Math.min(1, mk / Math.max(1, pop) * 8)), F0 = 1.1 * R * (1 - Math.exp(-2.9 * all / Math.max(1, R))), rv = N ? F0 / N : 1, more = 0; // more hands bring in more, but each one a little less: the land is only so big
+  var R = cap * pl.yr * (1 + 0.12 * Math.min(1, mk / Math.max(1, pop) * 8)), F0 = 1.1 * R * (lv > 8 ? 1 + 0.2 * (lv - 8) : 1) * (1 - Math.exp(-2.9 * all / Math.max(1, R))), rv = N ? F0 / N : 1, more = 0; // more hands bring in more, but each one a little less: the land is only so big
   if (rv > 1) { pl.food += (rv - 1) * 0.6 * dt; more = -(rv - 1) * 0.6; } else { more = Math.min(1 - rv, pl.food / dt); pl.food -= more * dt; } pl.food = K.clamp(pl.food * (1 - 0.1 * dt), 0, 1.4);
   var each = tot ? F0 / tot : 0; for (i = 0; i < pop; i++) { p = P[i]; if (p.ag != null) continue; var q0 = hh[p._k]; var got = 0.6 * Math.min(1.8, q0[0] * each / Math.max(0.2, q0[1])) + 0.4 * rv + more; p.e = K.clamp(p.e + (K.clamp(got, 0.1, 1.2) - p.e) * Math.min(1, dt * 1.5), 0, 1.2); delete p._k; }
 
   var hungry = pl.food < 0.03 && rv < 0.72; if (hungry && !(pl.fam > t)) { pl.fam = t + DAY * 9; if (home || O.pl.length < 5) F.tell(W, 'There is nothing left in the stores at ' + pl.n + '.', 'danger'); else F.hist(W, 'A hungry season in ' + pl.n + '.'); }
   if (!(pl.sick > t)) { if (pl.ill) { pl.ill = 0; P.forEach(function (z) { if (z.ag == null) z.im = 1; }); } else if (pop > 8 && K.chance(dt * 0.05)) { var open = 0; P.forEach(function (z) { if (!z.im) open++; }); if (K.chance(Math.pow(open / pop, 2) * Math.min(1, pop / 40))) { pl.sick = t + DAY * 2; pl.ill = 1; F.tell(W, 'A sickness goes from house to house in ' + pl.n + '.', home || O.pl.length < 5 ? 'danger' : 'folk'); } } } // whoever lives through it does not catch it twice, so it waits for the children
-  if (O.plague) L.plague(W, pl, P, lv);
+  if (O.plague) L.plague(W, pl, P, lv, dt);
 
   for (i = 0; i < pop; i++) { // who dies, and who is looking for somebody
-    p = P[i]; if (p.d || p.ag != null) continue; ag = ages[i]; var r = L.risk(W, pl, p, ag, lv, care, C); if (K.rand() < 1 - Math.exp(-r.h * dt)) { F.die(W, p, L.why(p, ag, r)); if (ag < 2) { var mum = F.by(W, p.mo); if (mum) mum.nx = Math.min(mum.nx || 0, t + DAY * 0.6); } continue; }
+    p = P[i]; if (p.d || p.ag != null) continue; ag = ages[i]; var r = L.risk(W, pl, p, ag, lv, care, C, dt); if (K.rand() < 1 - Math.exp(-r.h * dt)) { F.die(W, p, L.why(p, ag, r)); if (ag < 2) { var mum = F.by(W, p.mo); if (mum) mum.nx = Math.min(mum.nx || 0, t + DAY * 0.6); } continue; }
     if (p.sp || ag < F.ADULT || ag > p.life * 0.7 || !K.chance(dt * 0.4)) continue;
     var c = P.filter(function (q) { var a2 = (t - q.b) / DAY; return q !== p && !q.d && !q.sp && q.ag == null && a2 >= F.ADULT && Math.abs(a2 - ag) < Math.max(10, ag * 0.4) && (p.q ? q.f === p.f && q.q : q.f !== p.f && !q.q) && !F.kin(W, p, q); }).map(function (q) { return [q, F.close(W, p, q)]; }), far = c.filter(function (q) { return !q[1]; }); c = (far.length ? far : ag > 25 ? c.filter(function (q) { return q[1] === 1; }) : []).map(function (q) { return q[0]; }); // the least related there is; cousins only when there is nobody else
     if (c.length) { c = K.pick(c); p.sp = c.id; c.sp = p.id; if (F.ours(W, p) || F.ours(W, c)) F.tell(W, p.n + ' and ' + c.n + ' put up a roof together.', O.born < 30 ? 'hope' : 'folk'); }
     else if (!p.q && ag > 19 && O.pl.length > 1 && F.court(W, p, pl, ag)) continue;
-    else if (!p.q && O.wash < 7 && home && t - (O.washT || 0) > DAY * 9 && ag > 19) F.strangers(W, pl, p);
+    else if (!p.q && (O.wash < 7 || O.live < 40) && home && t - (O.washT || 0) > DAY * 9 && ag > 19) F.strangers(W, pl, p);
   }
   for (i = 0; i < pop; i++) { // children
     p = P[i]; if (!p.f || p.d || p.ag != null) continue; if (p.pg) { if (t > p.pg) { p.pg = 0; var fa = F.by(W, p.pf); if (!fa || fa.f) continue; var kid = F.child(W, p, fa, pl); if (kid) { p.kn = (p.kn || 0) + 1; if (kid.g > 3 && F.close(W, p, fa)) kid.ib = 1; } if (p.life < 110 && K.chance(0.011 * L.MED[Math.min(11, lv)])) F.die(W, p, 'giving birth'); } continue; }
-    var a3 = ages[i], prime = p.life < 110 ? 35 : p.life * 0.5, late = p.life < 110 ? 45 : p.life * 0.62; if (!p.sp || a3 < F.ADULT || a3 > late || p.nx > t || !K.chance(dt * 1.7 * Math.pow(K.clamp((p.e - 0.58) / 0.36, 0, 1), 1.6))) continue; var hb = F.by(W, p.sp); if (!hb || hb.d || hb.pl !== pl.id || hb.f || (p.kn || 0) >= (lv > 10 ? 2 + (p.id % 5 === 0 ? 1 : p.id % 4 === 0 ? -1 : 0) : lv > 9 ? 4 : 99)) continue; // once few children die, people have fewer of them
+    var a3 = ages[i], prime = p.life < 110 ? 35 : p.life * 0.5, late = p.life < 110 ? 45 : p.life * 0.62; if (!p.sp || a3 < F.ADULT || a3 > late || p.nx > t || !K.chance(dt * 1.7 * Math.pow(K.clamp((p.e - 0.58) / 0.36, 0, 1), 1.6))) continue; var hb = F.by(W, p.sp); if (!hb || hb.d || hb.pl !== pl.id || hb.f || (p.kn || 0) >= (lv > 9 ? (pop < cap * 1.35 ? 3 : 2) + (p.id % 3 ? 0 : lv > 10 ? -1 : 1) : 99)) continue; // once few children die, people have fewer of them
     p.pg = t + DAY * 0.75; p.pf = hb.id; p.nx = t + DAY * 0.75 + DAY * K.rf(1.6, 2.9) * (lv ? 1 : 1.12) / K.clamp(p.e * 1.1, 0.6, 1.1) * (a3 > prime ? 1 + 2.5 * (a3 - prime) / (late - prime) : 1); // about three years between, less for farmers, more when food is short
   }
   if (pop < 12 && (pl.from || home) && K.chance(dt * 0.15)) { var old1 = home ? O.pl.filter(function (q) { return q !== pl && F.pop(W, q) > 14; })[0] : F.place(W, pl.from), mv = old1 && F.pop(W, old1) > 14 && F.at(W, old1).filter(function (q) { var a4 = (t - q.b) / DAY; return q.ag == null && !q.sp && a4 >= F.ADULT && a4 < 40; }).slice(0, 2); if (mv && mv.length) { mv.forEach(function (q) { F.go(q, pl); }); var who = K.listText(mv.map(function (q) { return q.n; })), one = mv.length < 2; F.hist(W, home ? who + (one ? ' comes' : ' come') + ' back to ' + pl.n + ' to see if the stories are true, and ' + (one ? 'stays.' : 'stay.') : who + (one ? ' follows' : ' follow') + ' the others to ' + pl.n + '.'); } }
@@ -118,8 +118,8 @@ F.minds = function (W, T, n) { var m = 0; W.folk.pl.forEach(function (q) { if (q
 F.spread = function (W) { var O = W.folk, R = O.rel; if (!R || !K.chance(F.dt())) return; for (var k in R) { if (R[k] < 0.1 || O.war && O.war[k]) continue; var i = k.split('_'), A = O.tr[i[0]], B = O.tr[i[1]]; if (!A || !B || !A.n0 || !B.n0) continue; if (A.k < B.k) { var z = A; A = B; B = z; } B.k += (A.k - B.k) * (A.lv > 8 ? 0.03 : A.lv > 5 ? 0.008 : 0.003); } }; // whoever trades with cleverer neighbors catches up
 
 // ---- once in a very long while, a sickness nobody has met before. It goes where the roads and the ships go
-L.plague = function (W, pl, P, lv) {
-  var g = W.folk.plague, t = W.t, dt = F.dt(); if (pl.pq === g.id && pl.pqT > t) { P.forEach(function (p) { if (p.d || p.ag != null || p.pi === g.id) return; if (K.chance(dt * 1.1)) { p.pi = g.id; if (K.chance(0.42 * (1.3 - 0.6 * L.body(p).hardy) * L.MED[Math.min(11, lv)])) { g.n++; F.die(W, p, 'of ' + g.n0); } } }); return; }
+L.plague = function (W, pl, P, lv, dt) {
+  var g = W.folk.plague, t = W.t; if (pl.pq === g.id && pl.pqT > t) { P.forEach(function (p) { if (p.d || p.ag != null || p.pi === g.id) return; if (K.chance(dt * 1.1)) { p.pi = g.id; if (K.chance(0.42 * (1.3 - 0.6 * L.body(p).hardy) * L.MED[Math.min(11, lv)])) { g.n++; F.die(W, p, 'of ' + g.n0); } } }); return; }
   if (pl.pq === g.id) return; var O = W.folk; if (O.pl.some(function (q) { return q !== pl && q.pq === g.id && q.pqT > t && (K.gdist(W, q.x, q.y, pl.x, pl.y) < (q.l === pl.l ? 60 : 32) || (O.trade || []).some(function (r) { return r.a === q.id && r.b === pl.id || r.b === q.id && r.a === pl.id; })); }) && K.chance(dt * 0.8)) L.catch(W, pl, g);
 };
 L.catch = function (W, pl, g) { pl.pq = g.id; pl.pqT = W.t + DAY * 2.2; g.q++; g.t = W.t; };

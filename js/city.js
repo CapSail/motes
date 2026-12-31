@@ -4,7 +4,7 @@
 // Then somebody looks into everybody's blood and finds out what Adam and Eve could have told them.
 var K = (typeof window !== 'undefined' ? window : globalThis).K, F = K.Folk, C = K.Crown, D = K.Trade, N = K.Road, S = K.Steam, E = K.Volt, L = K.Founders, DAY = K.DAY;
 var Y = K.City = { LV: 11, V: 0.62, REST: 520, LAUNCH: 5, v: 0 }, has = E.has;
-F.LV.push('computers'); F.NEED.push(640000); F.SPREAD.push(40);
+F.LV.push('computers'); F.NEED.push(152000); F.SPREAD.push(40);
 F.LEARN.push('{t} teach sand to count. It is very quick, and it will do anything at all, exactly as badly as it was told to.');
 var cap0 = F.cap; F.cap = function (W, q) { var T = F.tribe(W, q.tr), l = T.lv; if (l < Y.LV) return cap0(W, q); T.lv = 10; try { return Math.round(cap0(W, q) * 1.1); } finally { T.lv = l; } };
 var era0 = N.era; N.era = function (lv) { return lv >= Y.LV ? 6 : era0(lv); };

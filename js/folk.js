@@ -17,7 +17,9 @@ F.SOUND = [
   { c: ['h', 'f', 'st', 'n', 'v', 'gr'], v: ['o', 'e', 'i', 'a'], e: ['r', 'd', 'ld', 'n'] }, { c: ['t', 'x', 'ch', 'tl', 'q', 'n'], v: ['a', 'e', 'i', 'o'], e: ['', 'c', 'tl', 'n'] }];
 F.syl = function (T, n) { return K.unreal(function () { return F.syl1(T, n); }); }; F.syl1 = function (T, n) { var S = F.SOUND[T.snd], o = ''; for (var i = 0; i < n; i++) o += K.pick(S.c) + K.pick(S.v); return o + K.pick(S.e); };
 F.nameFor = function (W, T, fem) {
-  var used = {}, P = W.folk.p, i; for (i = 0; i < P.length; i++) if (!P[i].d) used[P[i].n] = 1;
+  var P = W.folk.p, i, y = Math.floor(W.t / K.DAY / 3), c = F._nm; if (!c || c.O !== W.folk || c.y !== y) { c = F._nm = { O: W.folk, y: y, m: {} }; for (i = 0; i < P.length; i++) if (!P[i].d) c.m[P[i].n] = 1; } var n = F.name1(W, T, fem, c.m); c.m[n] = 1; return n; // the names in use, gone over every few years
+};
+F.name1 = function (W, T, fem, used) { var i;
   if (T.id === 0) { var L = (fem ? F.SHE : F.HE).filter(function (n) { return !used[n]; }); if (L.length > 6 || L.length && K.chance(0.5)) return W.folk.born < 12 ? L[0] : K.pick(L); }
   for (i = 0; i < 12; i++) { var n = K.cap(F.syl(T, K.ri(1, 2)) + (fem ? K.pick(['a', 'i', 'e']) : '')); if (n.length > 2 && n.length < 10 && !used[n] && !K.REAL.test(n)) return n; } return n;
 };
@@ -53,7 +55,7 @@ F.total = function (W) { var O = W.folk; if (!O) return 2; var n = 0; O.p.forEac
 F.tribePop = function (W, T) { var n = 0; W.folk.pl.forEach(function (q) { if (q.tr === T.id) n += F.pop(W, q); }); return n; };
 F.LV = ['stone', 'clay', 'copper', 'bronze', 'iron', 'the wheel and the wall', 'sail and star', 'crowns and castles', 'tall ships and trade', 'steam and iron rails'];
 F.SPREAD = [5, 8, 11, 15, 19, 23, 27, 30, 33, 36]; // how many places the world holds, by the best anybody knows: the earth fills slowly
-F.NEED = [0, 530, 5000, 14500, 31000, 52000, 84000, 122000, 172000, 230000];
+F.NEED = [0, 200, 1900, 6200, 14200, 20800, 31500, 42500, 54000, 90000];
 F.FEEDS = [14, 16, 18, 20, 22, 24, 26, 28, 31, 39]; // how many people one place can feed, by what they know
 F.OLD = [13, 22, 40, 74, 130, 240, 480, 760, 980, 1200, 1500, 7200]; // what the same places were called when crowds were only a number
 F.cap = function (W, pl) { var T = F.tribe(W, pl.tr), L = W.lands[pl.l]; return Math.round(F.FEEDS[T.lv] * K.clamp((L ? L.n : 600) / 900, 0.7, 1.3) * (W.folk.sq || 1)); };
@@ -117,7 +119,8 @@ F.lot = function (W, pl, k) { // the next good spot, going outward from the fire
   return best;
 };
 F.clear = function (W, x, y, r) { for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) { if (Math.hypot(dx, dy) > r + 0.3 || !K.inb(W, x + dx, y + dy)) continue; var i = (y + dy) * W.w + x + dx, o = W.obj[i]; if (o && !/^(lm_|rich_|ruin|bush_|tree_fruit|grain)/.test(o.k) || o && !dx && !dy && !/^(lm_|rich_)/.test(o.k)) W.obj[i] = null; } };
-F.raise = function (W, pl, k) { var s = F.lot(W, pl, k); if (!s) return false; pl.b.push([s[0], s[1], k, W.t]); F.clear(W, s[0], s[1], 1); if (k !== 'field') F.blocks(W)[s[1] * W.w + s[0]] = 1; return true; };
+F.raise = function (W, pl, k) { var no = pl.nr || (pl.nr = {}); if (W.t - no[k] < K.DAY * 12) return false; var s = F.lot(W, pl, k); if (!s) { no[k] = W.t; return false; } // no room for one: ask again in a few years
+  pl.b.push([s[0], s[1], k, W.t]); F.clear(W, s[0], s[1], 1); if (k !== 'field') F.blocks(W)[s[1] * W.w + s[0]] = 1; return true; };
 F.found = function (W, x, y, tr, name, lead) {
   var O = W.folk, l = K.landAt(W, x, y), pl = { id: O.nid++, n: name, x: x, y: y, l: l, tr: tr, t: W.t, more: 0, food: 0.75, b: [], yr: 1, nn: 0, by: lead ? lead.id : 0 }; O.pl.push(pl);
   if (O.pl.length > 1) { K.wakeLand(W, x, y, 14); F.clear(W, x, y, 3); F.see(W, x, y, 9); } return pl;
@@ -242,7 +245,8 @@ F.few = function (W) { var h = W.folk.pl[0]; return F.total(W) < 14 || !!h && F.
 K.folkTick = function (W) {
   var O = K.folkInit(W), i; F.world(W); O.live = 0; O.p.forEach(function (p) { if (!p.d) O.live++; }); F.first(W);
   for (i = O.sail.length - 1; i >= 0; i--) if (W.t - O.sail[i].t > O.sail[i].dur) { var s = O.sail.splice(i, 1)[0]; F.landfall(W, s); }
-  O.pl.slice().forEach(function (q) { F.live(W, q); }); if (O.pl.some(function (q) { return q.gone; })) { O.pl = O.pl.filter(function (q) { return !q.gone; }); F._fb = null; }
+  var turns = dt > 0.1 ? 3 : 1, turn = Math.round(W.t / stride) % turns; O.pl.slice().forEach(function (q) { if (turns < 2 || q.id % turns === turn) F.live(W, q, dt * turns); }); // while centuries go by, each place is lived half a year at a time
+  if (O.pl.some(function (q) { return q.gone; })) { O.pl = O.pl.filter(function (q) { return !q.gone; }); F._fb = null; }
   O.tr.forEach(function (T) { var n = F.tribePop(W, T); T.n0 = n; if (!n) return; T.k += dt * F.minds(W, T, n) * (T.val === 'curious' ? 1.25 : 1); var lv = T.lv; while (T.lv < F.LV.length - 1 && T.k > F.NEED[T.lv + 1]) T.lv++; if (T.lv > lv) F.tell(W, F.LEARN[T.lv].replace('{t}', K.cap(T.n)), O.tr.length < 4 ? 'hope' : 'folk'); if (T.id && K.chance(dt * 0.11)) F.drift(T); });
   F.spread(W); O.top = O.tr.reduce(function (m, T) { return Math.max(m, T.n0 ? T.lv : 0); }, 0);
   if (O.tr.length > 1 && K.chance(dt * Math.min(0.5, 0.09 * O.tr.length))) F.meet(W);
