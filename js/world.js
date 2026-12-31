@@ -626,20 +626,21 @@ K.snareTick = function (W) {
 
 K.animalsTick = function (W) {
   var s = K.seasonOf(W.t);
-  var counts = { rabbit: 0, fish: 0, crab: 0 };
-  for (var i = 0; i < W.animals.length; i++) {
-    var an = W.animals[i]; if (!W.agents.some(function (a) { return Math.abs(a.x - an.x) < 30 && Math.abs(a.y - an.y) < 30; })) continue; if (an.tame == null) counts[an.k] = (counts[an.k] || 0) + 1;
+  var counts = { rabbit: 0, fish: 0, crab: 0, deer: 0, fox: 0 }, D = K.Wild, folk = K.FolkView && K.FolkView.W === W ? K.FolkView.act : {}, cam = K.R && K.R.cam && K.R.cam.z > 1 ? K.R.cam : null, L0 = W.animals.slice();
+  for (var i = 0; i < L0.length; i++) {
+    var an = L0[i], close = W.agents.some(function (a) { return Math.abs(a.x - an.x) < 30 && Math.abs(a.y - an.y) < 30; }); if (!close && !(cam && Math.abs(an.x - cam.x) < 26 && Math.abs(an.y - cam.y) < 30) || W.animals.indexOf(an) < 0) continue; if (close && an.tame == null) counts[an.k] = (counts[an.k] || 0) + 1;
     var spd = { rabbit: 0.12, fish: 0.05, deer: 0.13, fox: 0.11, goat: 0.09, parrot: 0.14, turtle: 0.02, penguin: 0.05, wolf: 0.13, cat: 0.14, bear: 0.08 }[an.k] || 0.06;
     // flee people
     var scared = false;
     if (an.k !== 'fish' && an.k !== 'turtle' && an.k !== 'penguin' && an.tame == null && !(an.calm > W.t)) W.agents.forEach(function (a) {
-      if (K.dist(a.x, a.y, an.x, an.y) < (an.k === 'deer' || an.k === 'fox' ? 4 : an.k === 'rabbit' ? 3 : 1.6)) {
+      if (K.dist(a.x, a.y, an.x, an.y) < (an.k === 'deer' || an.k === 'fox' ? 4 : an.k === 'rabbit' ? 3 : 1.6) * (an.sh == null ? 1 : 0.55 + 0.9 * an.sh)) {
         scared = true;
         var dx = an.x - a.x, dy = an.y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
         an.tx = Math.round(an.x + dx / l * 3); an.ty = Math.round(an.y + dy / l * 3);
       }
     });
-    if (scared) spd *= 2.2; else if (an.tame != null && K.dist(an.x, an.y, an.tx, an.ty) > 1.5) spd *= 1.6;
+    var wild = D && an.tame == null && an.k !== 'fish' && !an.until; if (wild && !scared && ((W.t / 6 | 0) + an.id) % 3 === 0 && D.scare(W, an, folk)) scared = true;
+    if (scared || an.m === 'run' || an.m === 'hunt') spd *= 2.2; else if (an.tame != null && K.dist(an.x, an.y, an.tx, an.ty) > 1.5) spd *= 1.6;
     var ok = function (x, y) {
       return an.k === 'parrot' && K.inb(W, x, y) && !K.isSea(W, x, y) || K.beastOk(W, an.k, x, y, an);
     };
@@ -649,7 +650,7 @@ K.animalsTick = function (W) {
       var st = Math.min(d2, spd * 6), nx = an.x + dx2 / d2 * st, ny = an.y + dy2 / d2 * st;
       if (ok(Math.round(nx), Math.round(ny))) { an.x = nx; an.y = ny; } else { an.tx = Math.round(an.x); an.ty = Math.round(an.y); }
     } else if (--an.t <= 0) {
-      an.t = K.ri(3, 15);
+      an.t = K.ri(3, 15); if (wild && D.want(W, an)) continue;
       var tx = Math.round(an.x) + K.ri(-2, 2), ty = Math.round(an.y) + K.ri(-2, 2);
       if (ok(tx, ty)) { an.tx = tx; an.ty = ty; }
       // rabbits nibble berries
@@ -658,13 +659,15 @@ K.animalsTick = function (W) {
   }
   // populations recover
   if (W.t % 600 === 0) {
-    if (counts.rabbit < (s === 3 ? 3 : 6) && K.chance(s === 0 ? 0.5 : 0.2)) K.spawnAnimal(W, 'rabbit');
-    if (counts.fish < 14) K.spawnAnimal(W, 'fish');
+    var kp = D && D.keep(W) || { rabbit: 6, fish: 14, deer: 0, fox: 0 }; // as many as this land has, and no more
+    if (counts.deer < kp.deer && K.chance(s === 0 ? 0.3 : 0.08)) K.spawnAnimal(W, 'deer'); if (counts.fox < kp.fox && K.chance(0.06)) K.spawnAnimal(W, 'fox');
+    if (counts.rabbit < (s === 3 ? Math.ceil(kp.rabbit / 2) : kp.rabbit) && K.chance(s === 0 ? 0.5 : 0.2)) K.spawnAnimal(W, 'rabbit');
+    if (counts.fish < kp.fish) K.spawnAnimal(W, 'fish');
     if (counts.crab < 4 && K.chance(0.4)) K.spawnAnimal(W, 'crab');
   }
 };
 K.spawnAnimal = function (W, k) {
-  var terr = k === 'rabbit' ? [K.T.GRASS, K.T.MEADOW] : k === 'fish' ? [K.T.SEA, K.T.FRESH] : [K.T.SAND];
+  var terr = k === 'deer' || k === 'fox' ? [K.T.GRASS, K.T.MEADOW, K.T.FOREST, K.T.PLAIN] : k === 'rabbit' ? [K.T.GRASS, K.T.MEADOW] : k === 'fish' ? [K.T.SEA, K.T.FRESH] : [K.T.SAND];
   for (var tries = 0; tries < 200; tries++) {
     var p = K.anySpot(W, 24), x = p.x, y = p.y, i = y * W.w + x;
     if (terr.indexOf(W.ter[i]) < 0) continue;

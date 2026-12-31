@@ -16,7 +16,7 @@ L.FIT = [[1, 0.95, 0.85, 0.75, 0.65, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.3], [1.05
 L.spot = {}; L.water = function (W, pl) { // is there anything to fish in, near enough to walk to
   if (L.sW !== W) { L.sW = W; L.spot = {}; } var c = L.spot[pl.id]; if (c != null) return c; c = 0; for (var y = -13; y <= 13 && !c; y += 2) for (var x = -14; x <= 14; x += 2) if (K.inb(W, pl.x + x, pl.y + y) && K.isWater(W, pl.x + x, pl.y + y)) { c = 1; break; } return L.spot[pl.id] = c;
 };
-L.fit = function (W, pl, lv, j) { return j === 2 && !L.water(W, pl) ? 0 : j === 3 && !pl.b.some(function (b) { return b[2] === 'field'; }) ? 0 : L.FIT[j][Math.min(11, lv)] * (j === 1 && K.Wild ? K.Wild.game(W, pl.l) : 1); };
+L.fit = function (W, pl, lv, j) { return j === 2 && !L.water(W, pl) ? 0 : j === 3 && !pl.b.some(function (b) { return b[2] === 'field'; }) ? 0 : L.FIT[j][Math.min(11, lv)] * (j === 1 && K.Wild ? K.Wild.game(W, pl.l) : j === 2 && K.Wild ? K.Wild.fish(W, pl.l) : 1); };
 // what a body can do. Worked out once from the genes and kept beside the person, never saved
 L.body = function (p) {
   var f = p._f; if (f) return f; var g = G.of(p), t = {}; for (var k in G.AT) t[k] = G.trait(g, k); t.dark = G.dark(g); t.tall = ((p.look && p.look.h || 1) - 1) / 0.13;
