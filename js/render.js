@@ -65,10 +65,12 @@ R.groundShade = function (tt, x, y, ja, jb, hsh) { // the grain of each kind of 
   }
   return s;
 };
+// where one season meets the next it is patches and drifts, never speckles
+R.drift = function (x, y) { return (K.noise(x * 0.72 + 50, y * 0.72 + 50) - 0.5) * 7 + (K.noise(x * 2.6, y * 2.6) - 0.5) * 1.4; };
 R.groundPaint = function (d, cols, ss, X, Y, n, N, P, tyA, dW, dL, JA, JB, HH, LO) {
-  var shore = 0, q4 = n >> 2;
+  var shore = 0, q4 = n >> 2, mix = ss.some(function (q) { return q !== ss[0]; });
   for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
-    var ti = (y + P) * N + x + P, tt = tyA[ti], hh = HH[ti], ja = JA[ti], jb = JB[ti], gx = x + X, gy = y + Y, sr = (y / 16 + 5 + (hh - 0.5) * 5) | 0;
+    var ti = (y + P) * N + x + P, tt = tyA[ti], hh = HH[ti], ja = JA[ti], jb = JB[ti], gx = x + X, gy = y + Y, sr = mix ? (y / 16 + 5 + R.drift(gx / 16, gy / 16) + (hh - 0.5) * 0.4) | 0 : 5;
     var cc = cols[ss[sr < 0 ? 0 : sr > 26 ? 26 : sr]][tt], r = cc[0], g = cc[1], b = cc[2], sh = R.groundShade(tt, gx, gy, ja, jb, K.hash2(gx * 3 + 7, gy * 5 + 1)), k;
     if (tt === 18) { var pk = K.fbm(gx * 0.09, gy * 0.12); sh += (pk - 0.5) * 120; if (pk > 0.6) { r = 226; g = 232; b = 238; sh = (pk - 0.7) * 60; } }
     else if (tt === 20) { var lv = K.fbm(gx * 0.12, gy * 0.12); if (lv < 0.42) { r = 58; g = 34; b = 34; } sh += (lv - 0.5) * 110; }
@@ -624,6 +626,7 @@ R.part = function (W, a) {
   if (n - q.t > 6) { var still = function (o) { return !o.asleep && !o.down && !(o.act && /^(move|sail|hunt)$/.test(o.act.k)); }, dx = R.wx(B.x) - R.wx(A.x), dy = Math.abs(B.y - A.y), hug = [A, B].every(function (o) { return o.act && /^(hug|vow)$/.test(o.act.lk); }), any = [A, B].some(function (o) { return o.act && /^(hug|vow)$/.test(o.act.lk); }), on = (any ? !A.asleep && !B.asleep && !A.down && !B.down : still(A) && still(B)) && Math.abs(dx) < 0.7 && dy < 1.3; if (q.f < 0.03) q.s = dx < 0 ? -1 : 1; q.f += ((on ? 1 : 0) - q.f) * Math.min(1, (n - q.t) / 160); q.t = n; q.hug = hug && on; q.dy = B.y - A.y; }
   if (q.f < 0.02) return [0, 0, 0]; var i = a.idn ? 1 : -1; return [i * q.s * 5.5 * q.f, q.hug ? -i * q.dy * 6 * q.f : 0, q.hug ? -i * q.s : 0];
 };
+R.TREE = /^tree_/;
 R.draw = function (W, cv, alpha) {
   R.resize(cv);
   var c = cv.getContext('2d'), dpr = R.dpr, z = R.cam.z, TS = R.TS, tms = Date.now() - R.t0;
@@ -635,7 +638,7 @@ R.draw = function (W, cv, alpha) {
   c.imageSmoothingEnabled = false;
   var tl = R.toWorld(0, 0), br = R.toWorld(R.vw, R.vh);
   var x0 = Math.floor(tl.x) - 2, y0 = Math.max(0, Math.floor(tl.y) - 1), x1 = Math.ceil(br.x) + 2, y1 = Math.min(W.h - 1, Math.ceil(br.y) + 2), WX = function (x) { return ((x % W.w) + W.w) % W.w; };
-  var s = K.seasonAt(W, R.cam.y), sAt = function (x, y) { return K.seasonAt(W, y + (K.hash2(x, y) - 0.5) * 5); }, cx0 = R.cam.x, cy0 = R.cam.y, per = function (v, m, p) { return m - p / 2 + (((v - m + p / 2) % p) + p) % p; };
+  var s = K.seasonAt(W, R.cam.y), sAt = function (x, y) { return K.seasonAt(W, y + R.drift(x + 0.5, y + 0.9)); }, cx0 = R.cam.x, cy0 = R.cam.y, per = function (v, m, p) { return m - p / 2 + (((v - m + p / 2) % p) + p) % p; };
   R.drawGround(W, c, x0, y0, x1, y1);
   var tx, ty; R.water(W, c, x0, y0, x1, y1, tms, s, WX);
   R.grass(W, c, x0, y0, x1, y1, tms, WX, sAt);
@@ -681,10 +684,11 @@ R.draw = function (W, cv, alpha) {
       var os = sAt(WX(d.x), d.ty), sp = R.objSprite(d.o, os, WX(d.x), d.ty); if (!sp) return;
       if (os === 3 && (R.CAPS[d.o.k] || R.FROST[d.o.k]) && snowAt(d.x, d.ty)) sp = R.snowy(sp, R.FROST[d.o.k]);
       var px = d.x * TS + (TS - sp.width) / 2 + d.jx, py = (d.ty + 1) * TS - sp.height + d.jy;
+      var thin = R.TREE.test(d.o.k) && W.agents.some(function (a) { var dy = d.ty - a.y; return dy > 0.3 && dy < 1.7 && Math.abs(R.wx(a.x) - d.x) < 1.2; }); if (thin) c.globalAlpha = 0.4; // nobody is lost behind a tree
       if (/^tree|burning|^tallgrass|^reeds|^grain|^flowers|^bamboo|^banana|^bush/.test(d.o.k)) { var lt = /grass|reeds|grain|flowers/.test(d.o.k) ? 3 : 1, sw = (Math.sin(tms / 900 - d.x * 0.55 - d.ty * 0.32) + (lt > 1 ? 0 : Math.sin(tms / 2100 + d.x) * 0.5)) * (W.weather.k === 'storm' ? 1.3 : W.weather.k === 'clear' ? 0.35 : 0.6) * lt; c.save(); c.translate(px + sp.width / 2, py + sp.height); c.transform(d.fl ? -1 : 1, 0, sw * 0.04, 1, 0, 0); R.dw(c, sp, -sp.width / 2, -sp.height); c.restore(); }
       else if (d.fl) { c.save(); c.translate(px + sp.width, py); c.scale(-1, 1); R.dw(c, sp, 0, 0); c.restore(); }
       else R.dw(c, sp, px, py);
-      // fruit and berries show how much is there
+      if (thin) c.globalAlpha = 1; // fruit and berries show how much is there
       if (d.o.k.indexOf('bush_') === 0 && d.o.f >= 1 && os !== 3) {
         var bc = { bush_red: '#e0303b', bush_blue: '#4a63db', bush_gold: '#f0c030' }[d.o.k];
         for (var b = 0; b < Math.min(6, Math.floor(d.o.f)); b++) { var bp = [[5, 8], [10, 10], [7, 12], [9, 7], [4, 11], [11, 13]][b]; R.fruit(c, px + bp[0] + 1, py + bp[1] + 1, bc, 1.05); }

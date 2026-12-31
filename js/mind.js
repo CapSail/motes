@@ -107,8 +107,9 @@ K.wearing = function (a, id) { return a.worn.some(function (it) { return it.id =
 K.bodyTick = function (W, a) {
   var n = a.needs, t = W.t;
   var down = a.down ? 0.08 : 1;
-  n.food -= (1 / 4300) * down * (K.seasonOf(t) === 3 ? (K.dayOf(t) < 25 ? 0.6 : 0.72) : 1); // winter: they move less and burn less
-  n.water -= (1 / 3000) * (K.seasonOf(t) === 1 ? 1.25 : 1) * down;
+  var rest = a.asleep ? 0.55 : 1; // a sleeping body burns less, and lasts until morning
+  n.food -= (1 / 4300) * down * rest * (K.seasonOf(t) === 3 ? (K.dayOf(t) < 25 ? 0.6 : 0.72) : 1); // winter: they move less and burn less
+  n.water -= (1 / 3000) * rest * (K.seasonOf(t) === 1 ? 1.25 : 1) * down;
   if (a.asleep) {
     var bed = a.sleepQ || 1;
     n.energy += (1 / 650) * bed;
@@ -388,6 +389,7 @@ K.goals = function (W, a) {
   var urge = function (x) { return x * x * 3 + (x > 0.75 ? 2 : 0) + (x > 0.88 ? 2.5 : 0); };
   add('drink', urge(1 - n.water) + (n.water < 0.5 ? 0.3 : 0), 'thirst ' + Math.round((1 - n.water) * 100) + '%');
   add('eat', urge(1 - n.food) + (n.food < 0.55 ? 0.25 : 0), 'hunger ' + Math.round((1 - n.food) * 100) + '%');
+  if (hour > 18.5 && hour < 22 && !a.asleep) { if (n.water < 0.65) add('drink', 1.5, 'a drink before bed'); if (n.food < 0.5 && K.isHome(W, a)) add('eat', 1.4, 'supper'); } // so that nobody has to get up for it at three in the morning
   var sleepU = Math.min(3.6, (1 - n.energy) * 1.6 + (night ? 1.1 + (1 - n.energy) : 0) + (n.energy < 0.15 ? 1.5 : 0));
   if (hour >= 23 || hour < 4.8 || hour > 21 && (W.temp < 3 || W.weather.k === 'storm')) sleepU = Math.min(3.6, sleepU + 1.5); // deep in the night, or a bad one, back to bed even if they have slept
   if (n.water < 0.18 || n.food < 0.12) sleepU *= 0.4;

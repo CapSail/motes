@@ -782,6 +782,7 @@ K.giveItem = function (W, a, b, it) {
 // ---- sleep and dreams
 K.oldNews = function (W, r) { return !!(K.Founders && K.Founders.stale(W, r)); }; // everybody in town has known it for generations
 K.fallAsleep = function (W, a, st) {
+  if (K.isWater(W, Math.round(a.x), Math.round(a.y))) { var dry = K.bankOf(W, Math.round(a.x), Math.round(a.y)); if (dry) { a.x = dry.x; a.y = dry.y; } } // never in the sea
   a.asleep = true; a.sleepStart = W.t;
   var s = st.sid ? W.structs.find(function (q) { return q.id === st.sid; }) : null;
   var q = 1;

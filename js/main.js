@@ -88,6 +88,7 @@ M.localSave = function () {
 
 // ---------- start
 M.start = function (W, away) {
+  if (K.Atlas.on) K.Atlas.close();
   K.W = W;
   K.UI.mode = null; $('banner').hidden = true; R.seen = {}; K.Power.close();
   $('intro').hidden = true;
@@ -240,7 +241,7 @@ M.frame = function (ts) {
     M.uiT = 0;
     $('day').textContent = 'Day ' + K.dayOf(W.t);
     var wx = W.weather.k === 'clear' ? '' : ' · ' + W.weather.k;
-    var narrow = window.innerWidth < 520, wy = W.agents[R.follow || 0].y, tmp = Math.round(K.tempAt(W, wy)), sea = K.cap(K.SEASONS[K.seasonAt(W, wy)]);
+    var narrow = window.innerWidth < 520, wy = R.follow == null ? R.cam.y : W.agents[R.follow].y, tmp = Math.round(K.tempAt(W, wy)), sea = K.cap(K.SEASONS[K.seasonAt(W, wy)]);
     $('tinfo').textContent = narrow ? K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + tmp + '°' : sea + ' · ' + K.fmtTime(W.t) + wx + ' · ' + tmp + '°';
     $('day').textContent = narrow ? { Spring: '🌱', Summer: '☀️', Autumn: '🍂', Winter: '❄️' }[sea] + ' Day ' + K.dayOf(W.t) : 'Day ' + K.dayOf(W.t);
     var pp = W.folk ? K.Folk.total(W) : 2; if (pp > 2) { if (narrow) $('tinfo').textContent = K.fmtTime(W.t).replace(/:\d+ ?/, '') + ' · ' + (pp > 999499 ? (pp / 1e6).toFixed(1) + 'm' : pp > 9999 ? Math.round(pp / 1000) + 'k' : pp) + (pp > 99499 ? '' : ' alive'); else $('day').textContent += ' · ' + pp.toLocaleString('en') + ' people'; }

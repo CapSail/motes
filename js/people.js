@@ -55,7 +55,7 @@ R.outfit = function (a) {
   if (a.fit) return a.fit;
   var W = K.W, on = W && W.richOn && W.t ? function (k) { return W.richOn[k] > W.t; } : function () { return false; }, wears = function (id) { return !!(a.worn && a.worn.some(function (w) { return w.id === id; })); }, knows = function (r) { return !!(a.recipes && a.recipes[r]); }, holds = function (id) { return !!(a.inv && a.inv.some(function (i) { return i.id === id; })); };
   var cloth = W && K.has && a.recipes && W.agents && (K.has(W, 'cloth') || K.has(W, 'quilt')), T = W && a.y != null && W.temp != null ? K.tempAt(W, a.y) : 15;
-  return { tier: cloth ? 2 : knows('leather') || knows('basket') && knows('hut') ? 1 : 0, cloak: wears('cloak'), crown: wears('crown'), neck: wears('necklace'), sandals: wears('sandals'), wool: on('wool'), down: on('feather'), staff: on('black'), frame: on('float'), paint: on('paint') || knows('paint'), pack: holds('basket') || holds('cart'), cold: T < 5, day: W && W.t ? W.t / K.DAY : 0 };
+  return { tier: cloth ? 2 : knows('leather') || knows('basket') && knows('hut') ? 1 : 0, cloak: wears('cloak'), crown: wears('crown'), neck: wears('necklace'), sandals: wears('sandals'), wool: on('wool'), down: on('feather'), staff: on('black'), frame: on('float'), paint: on('paint') || knows('paint'), pack: holds('basket') || holds('cart'), cold: T < 5 || !!(W && a.y != null && K.seasonAt(W, a.y) === 3), day: W && W.t ? W.t / K.DAY : 0 };
 };
 
 // ---- what the body is doing
@@ -151,7 +151,7 @@ R.figure = function (x, a, P, F, tms) {
   var L = a.look, H = L.h || 1, fem = L.fem, id = a.idn || 0, dn = a.down, ag = R.ageOf(a),  g = function (h) { return dn ? sh(greyH(h), 1) : h; };
   var skin = g(L.skin), skD = warm(skin), skL = sh(skin, 1.3), hair = g(grey(L.hair, ag)), hrD = sh(hair, 0.55), hrL = sh(hair, 1.55), s0 = L.shirt, d0 = hx(s0), d1 = hx(L.skin);
   if (abs(d0[0] - d1[0]) + abs(d0[1] - d1[1]) + abs(d0[2] - d1[2]) < 90) s0 = sh(s0, 0.45);
-  var bareM = !fem && F.tier < 1 && !kid0(a), top0 = bareM ? blend(worn(s0), '#6b4a2e', 0.7) : worn(s0), top = g(apart(top0, L.skin)), tpD = sh(top, 0.58), tpL = sh(top, 1.35), trim = g(F.trim || (F.tier > 1 ? '#c9ac74' : '#a98a5a')), hide = g(F.tier ? '#6d4a30' : '#7d5a3c'), hdD = sh(hide, 0.6), ink = '#241a2c', back = P.view === 2, front = P.view === 1;
+  var bareM = !fem && F.tier < 1 && !kid0(a) && !F.cold, top0 = bareM ? blend(worn(s0), '#6b4a2e', 0.7) : worn(s0), top = g(apart(top0, L.skin)), tpD = sh(top, 0.58), tpL = sh(top, 1.35), trim = g(F.trim || (F.tier > 1 ? '#c9ac74' : '#a98a5a')), hide = g(F.tier ? '#6d4a30' : '#7d5a3c'), hdD = sh(hide, 0.6), ink = '#241a2c', back = P.view === 2, front = P.view === 1;
   var hipX = P.x || 0, hipY = P.hip < -5 ? P.hip - 1.1 : P.hip, kid = a.kid || 0, hs = lerp(0.85, 1.14, kid), ls = P.lean, tl = fem ? 5.3 : 5.7, shX = hipX + sin(ls) * tl, shY = hipY - cos(ls) * tl, br = P.br * 0.12, wS = front || back ? (fem ? 2.05 : 2.65) : (fem ? 1.5 : 1.95); if (kid) wS *= 1 - kid * 0.16; if (ag > 0.72) ls += (ag - 0.72) * 0.7;
   var HX = shX + sin(ls * 0.7) * 3.4 + (P.look > 0 ? P.look * 0.4 : 0), HY = shY - 0.45 - 3.2 * hs - br * 0.6 + (P.look > 0 ? P.look * 0.5 : 0), tilt = ls * 0.35 + P.tilt + P.look * 0.16, drag = P.sw || 0;
   x.save(); x.scale(H, H);
