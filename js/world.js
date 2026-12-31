@@ -510,7 +510,7 @@ K.growTick = function (W) {
     if (W.wear[i] > 0) { W.wear[i] *= Math.pow(0.996, dt * 30); if (W.ter[i] === K.T.PATH && W.wear[i] < 6) { W.ter[i] = W.ter0[i] === K.T.PATH ? K.T.GRASS : W.ter0[i]; K.terChanged(W, i); } }
     if (W.ter[i] === K.T.BURNT && K.chance(dt / 3)) { W.ter[i] = K.T.GRASS; K.terChanged(W, i); }
     var o = W.obj[i]; if (!o) continue;
-    o.age = (o.age || 0) + dt;
+    o.age = (o.age || 0) + dt; if (K.Earth && o.age > 9) { K.Earth.wood(W, i, o, dt); if (W.obj[i] !== o) continue; }
     var r = K.REGROW[o.k];
     if (r) {
       var soil = W.ter[i] === K.T.SOIL ? 2 : 1;
@@ -522,7 +522,7 @@ K.growTick = function (W) {
       o.life -= dt * K.DAY * (wet ? 2.5 : 1);
       if (o.life <= 0) { W.obj[i] = { k: 'stump', n: 1, f: 0, v: o.v, age: 0 }; W.ter[i] = W.ter[i] === K.T.FOREST ? K.T.BURNT : W.ter[i]; K.terChanged(W, i); }
     } else if (o.k === 'stump' && o.age > 5) W.obj[i] = { k: 'sapling', n: 0, f: 0, v: o.v || 'tree_oak', age: 0 };
-    else if (o.k === 'sapling' && o.age > (o.v && o.v.indexOf('bush') === 0 ? 2 : 3.5)) {
+    else if (o.k === 'sapling' && o.age > (o.v && o.v.indexOf('bush') === 0 ? 2 : /oak|pine|jungle/.test(o.v || 'oak') ? 7 : 3.5)) {
       var nk = o.v || 'tree_oak', nr = K.REGROW[nk];
       W.obj[i] = { k: nk, n: nr ? 1 : 0, f: 0, age: 0, by: o.by, planted: o.planted };
       K.event(W, 'grown', i % W.w, (i / W.w) | 0, { k: nk, by: o.by });
