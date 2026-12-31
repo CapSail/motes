@@ -219,7 +219,7 @@ F.first = function (W) {
   var O = W.folk, A = W.agents[0], B = W.agents[1], pa = F.by(W, A.pid), pb = F.by(W, B.pid), t = W.t, home = O.pl[0]; if (!pa || !pb) return; if (pa.f && !pb.f) { var sw = pa; pa = pb; pb = sw; } var pair = pb.f && !pa.f;
   var hut = W.structs.find(function (s) { return K.STRUCTS[s.type].roof && s.type !== 'tent' && K.isHome(W, s); }), both = K.isHome(W, A) && K.isHome(W, B) && !A.down && !B.down, ok = K.bondLv(W) >= 3 || O.born > 0;
   var few = F.few(W), kids = O.p.filter(function (p) { return p.mo === pb.id || p.fa === pa.id && pa.id; }).length;
-  if (O.due) { if (t > O.due && both) { O.due = 0; if (!home) { var c = hut || A.home || W.spawn; home = F.found(W, c.x, c.y, 0, 'Home', pa); pa.pl = pb.pl = home.id; home.nn = 2; } var kid = F.child(W, pb, pa, home); if (kid) F.arrival(W, kid, kids); } }
+  if (O.due) { if (t > O.due && both) { O.due = 0; if (!home) { var c = hut || A.home || W.spawn; home = F.found(W, c.x, c.y, 0, 'Home', pa); pa.pl = pb.pl = home.id; home.nn = 2; F.moved++; } var kid = F.child(W, pb, pa, home); if (kid) F.arrival(W, kid, kids); } }
   else if (pair && both && ok && (hut || few && K.Skip && K.Skip.on) && t > (O.nextC || 0) && t > K.DAY * 7 && Math.min(A.needs.food, B.needs.food) > 0.3 && (kids < 13 && !(K.Founders && K.Founders.years(W, B) > K.Founders.REST) || few) && (!home || F.pop(W, home) < F.cap(W, home)) && K.chance(dt * 1.6)) {
     O.due = t + K.DAY * 0.75; O.nextC = t + K.DAY * (few || kids < 5 ? K.rf(7, 10) : K.rf(14, 30)); if (kids < 4) F.tell(W, pb.n + ' is going to have a child.', kids ? 'folk' : 'hope'); else if (few && O.peak > 20 && !(t - (O.agT || 0) < K.DAY * 40) && (O.agT = t)) F.tell(W, 'There are not many left. ' + pa.n + ' and ' + pb.n + ' begin again.', 'hope');
   }

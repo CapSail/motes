@@ -63,7 +63,7 @@ F.live = function (W, pl, dt) {
   var cnt = [0, 0, 0, 0, 0, 0], ages = [], N = 0, all = 0, hands = 0, hh = {}, claim = [], need = [], C = { sun: G.want(W, pl.y), wide: G.build(W, pl.y) }, mk = 0;
   for (i = 0; i < pop; i++) { p = P[i]; ages[i] = (t - p.b) / DAY; if (p.ag == null && p.jb != null && ages[i] > 6) { cnt[p.jb]++; hands++; } }
   hands = Math.max(hands, 1); for (i = 0; i < pop; i++) {
-    p = P[i]; claim[i] = need[i] = 0; if (p.ag != null) continue; var ag = ages[i], b = L.body(p), arm = L.arm(ag, ag / p.life), s = L.skill(p), turn = Math.floor(ag) !== Math.floor(ag - dt);
+    p = P[i]; claim[i] = need[i] = 0; if (p.ag != null) { var eve = F.by(W, W.agents[1].pid), hk = 'm' + (eve ? eve.id : p.id), hx = hh[hk] || (hh[hk] = [0, 0]); claim[i] = 1.5; hx[0] += 1.5; all += 1.5; continue; } /* the first two feed whoever eats at their fire */ var ag = ages[i], b = L.body(p), arm = L.arm(ag, ag / p.life), s = L.skill(p), turn = Math.floor(ag) !== Math.floor(ag - dt);
     if (ag > 6 && (p.jb == null || turn)) { if (p.jb != null) cnt[p.jb]--; p.jb = L.pickJob(W, pl, p, lv, cnt, hands); cnt[p.jb]++; }
     j = p.jb; var w = arm ? (j < 4 ? L.fit(W, pl, lv, j) / (1 + 2.2 * cnt[j] / hands) : 0.5) * b.ab[j] * (0.6 + 0.8 * s[j]) * arm * (0.55 + 0.45 * Math.min(1, p.e)) * (p.yd || 1) : 0; if (p.yd && turn) p.yd = 1 + (p.yd - 1) * 0.3;
     claim[i] = w; if (j < 4) all += w; else if (j === 4 && p.e > 0.65) mk += s[4] * arm * b.ab[4];
