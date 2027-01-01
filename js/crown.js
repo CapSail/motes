@@ -67,9 +67,9 @@ C.next = function (W, T) { // the crown passes on
 };
 C.family = function (W, T, dt) { // a crowned head is found a husband or a wife, and there are children
   var p = C.ruler(W, T), q = C.capital(W, T); if (!p || !q) return; if (p.pl !== q.id && !p.sea) F.go(p, q); p.tr = T.id; var a = F.age(W, p), s = p.sp && F.by(W, p.sp); if (s && s.d) { p.sp = 0; s = null; }
-  if (!s && a >= 18 && a < 60 && K.chance(dt * 0.25)) {
-    var c = F.at(W, q).filter(function (o) { var b = F.age(W, o); return o.ag == null && !o.sp && o.f !== p.f && b >= 18 && b < 40 && !F.kin(W, p, o) && F.close(W, p, o) < 2; })[0];
-    if (!c) C.places(W, T).some(function (o) { return o !== q && (c = F.at(W, o).filter(function (z) { var b = F.age(W, z); return z.ag == null && !z.sp && z.f !== p.f && b >= 18 && b < 40 && !F.kin(W, p, z); })[0]); }); if (!c) return; // somebody real, from another of their towns
+  if (!s && !F.held(W, p) && a >= 18 && a < 60 && K.chance(dt * 0.25)) {
+    var c = F.at(W, q).filter(function (o) { var b = F.age(W, o); return o.ag == null && !o.sp && !F.held(W, o) && o.f !== p.f && b >= 18 && b < 40 && !F.kin(W, p, o) && F.close(W, p, o) < 2; })[0];
+    if (!c) C.places(W, T).some(function (o) { return o !== q && (c = F.at(W, o).filter(function (z) { var b = F.age(W, z); return z.ag == null && !z.sp && !F.held(W, z) && z.f !== p.f && b >= 18 && b < 40 && !F.kin(W, p, z); })[0]); }); if (!c) return; // somebody real, from another of their towns
     p.sp = c.id; c.sp = p.id; F.go(c, q);
   }
 };
@@ -92,7 +92,7 @@ C.battle = function (W, key) {
   if (O.war[key] && K.chance(0.35)) C.peace(W, key, A, B);
 };
 C.peace = function (W, key, A, B) {
-  var O = W.folk; delete O.war[key]; O.rel[key] = 0.05; var kid = function (T, f) { return T.king && O.p.filter(function (p) { var a = F.age(W, p); return !p.d && !p.sp && p.tr === T.id && (p.fa === T.king.id || p.mo === T.king.id) && a > 17 && a < 40 && (f == null || p.f === f); })[0]; }, a = kid(A), b = a && kid(B, a.f ? 0 : 1);
+  var O = W.folk; delete O.war[key]; O.rel[key] = 0.05; var kid = function (T, f) { return T.king && O.p.filter(function (p) { var a = F.age(W, p); return !p.d && !p.sp && !F.held(W, p) && p.tr === T.id && (p.fa === T.king.id || p.mo === T.king.id) && a > 17 && a < 40 && (f == null || p.f === f); })[0]; }, a = kid(A), b = a && kid(B, a.f ? 0 : 1);
   if (a && b && !F.kin(W, a, b)) { a.sp = b.id; b.sp = a.id; var w = a.f ? a : b, h = a.f ? b : a; w.pl = h.pl; w.tr = h.tr; F.moved++; O.rel[key] = 0.5; F.tell(W, 'The war between ' + A.n + ' and ' + B.n + ' ends in a wedding. ' + w.n + ' goes to live with ' + h.n + ', whom she has met once.', C.big(W, 'hope')); return; }
   F.tell(W, K.cap(A.n) + ' and ' + B.n + ' set stones along a new border and go home.', 'folk');
 };

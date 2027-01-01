@@ -114,7 +114,7 @@ var arrive0 = V.arrive; V.arrive = function (W, m) {
   arrive0(W, m); if (k === 'gather' && m.wx != null) m.dir = m.wx < m.x ? -1 : 1;
 };
 Q.fright = function (W) { // a wolf among the houses: everybody has an opinion about that at once
-  for (var i in V.act) { var m = V.act[i], pl = F.place(W, m.p.pl); if (!pl || m.inside || m.asleep || m.run > W.t) continue; var a = W.animals.filter(function (z) { return (z.k === 'wolf' || z.k === 'bear') && Math.hypot(z.x - m.x, z.y - m.y) < 6; })[0]; if (!a) continue; m.run = W.t + 300; m.doing = null; m.act = null; m.path = null; m.hur = performance.now() + 5000; m.em = { fear: 0.8 }; Q.think(W, m, ['{a}! Inside, inside!', 'Do not run. Do not run. Run.'], { a: K.cap(K.aOrAn(K.BEASTS[a.k])) }); Q.note(W, m.p, 'Got away from ' + K.aOrAn(K.BEASTS[a.k]) + '.'); var h = V.homeOf(pl, m.p); V.paths = 0; if (h) V.go(W, m, h[0], h[1] + 1, 'in'); }
+  for (var i in V.act) { var m = V.act[i], pl = F.place(W, m.p.pl); if (!pl || m.me || m.inside || m.asleep || m.run > W.t) continue; var a = W.animals.filter(function (z) { return (z.k === 'wolf' || z.k === 'bear') && Math.hypot(z.x - m.x, z.y - m.y) < 6; })[0]; if (!a) continue; m.run = W.t + 300; m.doing = null; m.act = null; m.path = null; m.hur = performance.now() + 5000; m.em = { fear: 0.8 }; Q.think(W, m, ['{a}! Inside, inside!', 'Do not run. Do not run. Run.'], { a: K.cap(K.aOrAn(K.BEASTS[a.k])) }); Q.note(W, m.p, 'Got away from ' + K.aOrAn(K.BEASTS[a.k]) + '.'); var h = V.homeOf(pl, m.p); V.paths = 0; if (h) V.go(W, m, h[0], h[1] + 1, 'in'); }
 };
 var tick0 = V.tick; V.tick = function (W, tms) { tick0(W, tms); if (W.folk && K.Main && K.Main.speed && !(tms - (Q.fT || -1e9) < 400 && tms >= Q.fT)) { Q.fT = tms; Q.fright(W); } };
 

@@ -44,6 +44,7 @@ K.folkInit = function (W) {
 F.by = function (W, id) { var c = F._ix; if (!c || c.O !== W.folk || c.n !== W.folk.p.length || c.nid !== W.folk.nid) { c = F._ix = { O: W.folk, n: W.folk.p.length, nid: W.folk.nid, m: {} }; W.folk.p.forEach(function (p) { c.m[p.id] = p; }); } return c.m[id] || null; };
 F.age = function (W, p) { return Math.floor(((p.d || W.t) - p.b) / K.DAY); };
 F.place = function (W, id) { return W.folk.pl.find(function (q) { return q.id === id; }) || null; };
+F.held = function (W, p) { var o = W.folk.me; return !!o && o.id === p.id; }; // the one the sky is in decides for themselves: nobody marries them off or packs their bags
 F.tribe = function (W, id) { return W.folk.tr[id]; };
 F.at = function (W, pl) { // everybody here, from a list by place that is made afresh whenever time has moved or somebody has
   var O = W.folk, c = F._mx; if (!c || c.O !== O || c.n !== O.p.length || c.t !== W.t || c.v !== F.moved) { c = F._mx = { O: O, n: O.p.length, t: W.t, v: F.moved, m: {} }; for (var i = 0; i < O.p.length; i++) { var p = O.p[i]; if (!p.d && !p.sea) (c.m[p.pl] = c.m[p.pl] || []).push(p); } }
@@ -145,7 +146,7 @@ F.styleOf = function (W, pl) { var L = W.lands[pl.l]; return pl.l === W.homeLand
 
 // ---- leaving, and becoming somebody else
 F.leave = function (W, pl) {
-  var O = W.folk, A = F.at(W, pl).filter(function (p) { return p.ag == null && F.age(W, p) >= F.ADULT && F.age(W, p) < 50 && !p.pg; }), go = [], more = 0, T = F.tribe(W, pl.tr); if (O.sail.length > 5) return;
+  var O = W.folk, A = F.at(W, pl).filter(function (p) { return p.ag == null && F.age(W, p) >= F.ADULT && F.age(W, p) < 50 && !p.pg && !F.held(W, p) && !(p.sp && F.held(W, { id: p.sp })); }), go = [], more = 0, T = F.tribe(W, pl.tr); if (O.sail.length > 5) return;
   K.shuffle(A).forEach(function (p) { if (go.length > Math.min(10, pl.nn * 0.45) || go.indexOf(p) >= 0) return; var s = p.sp && F.by(W, p.sp); if (s && (s.ag != null || s.d || s.pg)) return; go.push(p); if (s && s.pl === pl.id) { go.push(s); F.at(W, pl).forEach(function (c) { if (c.ag == null && F.age(W, c) < 14 && (c.mo === p.id || c.fa === p.id) && go.indexOf(c) < 0) go.push(c); }); } });
   if (go.length < 4 || go.length < 2) return; var lead = go[0], here = W.lands[pl.l], s0 = here && here.n > 900 ? F.site(W, here, pl) : null, L = here, d = 0, to = s0;
   if (!to) { var N = F.newLand(W, pl); if (!N) return; L = N.L; d = N.d; to = F.site(W, L); if (!to) return; }
@@ -188,7 +189,7 @@ F.meet = function (W) {
   }
   var x = K.rand(), big = O.tr.length < 7 ? 'hope' : 'folk';
   if (r > -0.15 && x < 0.55) { R[key] = Math.min(1, r + 0.07); A.k += 10 + A.lv * 25; B.k += 10 + B.lv * 25; pa.food = Math.min(1.4, pa.food + 0.12); pb.food = Math.min(1.4, pb.food + 0.12); if (K.chance(0.4)) F.tell(W, pa.n + ' and ' + pb.n + ' trade ' + K.pick(['salt for hides', 'copper for grain', 'pots for dried fish', 'seed for cloth', 'songs, mostly', 'obsidian for wool']) + '.', 'folk'); }
-  else if (r > 0.25 && x < 0.75) { var c = F.at(W, pa).filter(function (p) { return !p.sp && p.ag == null && F.age(W, p) >= 18 && F.age(W, p) < 40; })[0], e = c && F.at(W, pb).filter(function (p) { return !p.sp && p.ag == null && p.f !== c.f && F.age(W, p) >= 18 && F.age(W, p) < 40; })[0]; if (e) { c.sp = e.id; e.sp = c.id; F.go(c, pb); R[key] = Math.min(1, r + 0.15); F.tell(W, c.n + ' of ' + A.n + ' marries ' + e.n + ' of ' + B.n + '. Neither family approves of the food.', big); } }
+  else if (r > 0.25 && x < 0.75) { var c = F.at(W, pa).filter(function (p) { return !p.sp && !F.held(W, p) && p.ag == null && F.age(W, p) >= 18 && F.age(W, p) < 40; })[0], e = c && F.at(W, pb).filter(function (p) { return !p.sp && !F.held(W, p) && p.ag == null && p.f !== c.f && F.age(W, p) >= 18 && F.age(W, p) < 40; })[0]; if (e) { c.sp = e.id; e.sp = c.id; F.go(c, pb); R[key] = Math.min(1, r + 0.15); F.tell(W, c.n + ' of ' + A.n + ' marries ' + e.n + ' of ' + B.n + '. Neither family approves of the food.', big); } }
   else if (r < -0.1 && x < 0.6) { // a raid: it costs lives on both sides
     var n = 0; [pa, pb].forEach(function (q) { var lost = K.rf(0.02, 0.07); q.food = Math.max(0.05, q.food - 0.18); F.at(W, q).forEach(function (p) { var ag = F.age(W, p); if (p.ag == null && ag > 17 && ag < 60 && K.chance(lost * 1.2)) { F.die(W, p, 'in the fighting'); n++; } }); });
     R[key] = Math.max(-1, r - 0.12); var war = R[key] < -0.7 && !(O.war && O.war[key]); if (war) { O.war = O.war || {}; O.war[key] = W.t; } F.tell(W, war ? K.cap(A.n) + ' and ' + B.n + ' are at war. It started over ' + K.pick(['a well', 'a stolen goat', 'an insult nobody can translate', 'fishing water', 'a boundary stone']) + '.' : 'Men from ' + pa.n + ' attack ' + pb.n + ' before dawn.' + (n ? n === 1 ? ' One of the people you know by name is dead.' : ' ' + n + ' of the people you know by name are dead.' : ''), 'danger'); }
@@ -204,7 +205,7 @@ F.weed = function (W, pl, pop) { // many feet and many hands: the middle of a vi
 };
 F.court = function (W, p, pl, ag) { // nobody here to marry: ask at the other fires, near ones first
   var O = W.folk, L = O.pl.filter(function (q) { return q !== pl && !q.gone; }).sort(function (a, b) { return K.gdist(W, pl.x, pl.y, a.x, a.y) - K.gdist(W, pl.x, pl.y, b.x, b.y); }).slice(0, 5);
-  for (var i = 0; i < L.length; i++) { var q = L[i], c = F.at(W, q).filter(function (o) { var a = F.age(W, o); return o.ag == null && !o.d && !o.sp && !o.q && o.f !== p.f && a >= F.ADULT && a < o.life * 0.6 && Math.abs(a - ag) < Math.max(14, ag * 0.5) && !F.kin(W, p, o) && F.close(W, p, o) < 2; })[0]; if (!c) continue;
+  for (var i = 0; i < L.length; i++) { var q = L[i], c = F.at(W, q).filter(function (o) { var a = F.age(W, o); return o.ag == null && !o.d && !o.sp && !F.held(W, o) && !o.q && o.f !== p.f && a >= F.ADULT && a < o.life * 0.6 && Math.abs(a - ag) < Math.max(14, ag * 0.5) && !F.kin(W, p, o) && F.close(W, p, o) < 2; })[0]; if (!c) continue;
     p.sp = c.id; c.sp = p.id; var big = F.pop(W, pl) < F.pop(W, q), mv = big ? c : p, to = big ? pl : q; F.go(mv, to); if (O.live < 90 || F.ours(W, mv)) F.hist(W, mv.n + ' leaves for ' + to.n + ', to live with ' + (big ? p : c).n + '.'); return true; }
   return false;
 };
