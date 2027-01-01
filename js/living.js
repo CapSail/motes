@@ -77,7 +77,7 @@ F.live = function (W, pl, dt) {
   var each = tot ? F0 / tot : 0; for (i = 0; i < pop; i++) { p = P[i]; if (p.ag != null) continue; var q0 = hh[p._k]; var got = 0.6 * Math.min(1.8, q0[0] * each / Math.max(0.2, q0[1])) + 0.4 * rv + more; p.e = K.clamp(p.e + (K.clamp(got, 0.1, 1.2) - p.e) * Math.min(1, dt * 1.5), 0, 1.2); delete p._k; }
 
   var hungry = pl.food < 0.03 && rv < 0.72; if (hungry && !(pl.fam > t)) { pl.fam = t + DAY * 9; if ((home || O.pl.length < 5) && !(pl.famT > t - DAY * 40)) { pl.famT = t; var nl = 'There is nothing left in the stores at ' + pl.n + '.'; F.hist(W, nl); K.log(W, nl, 'danger'); } else F.hist(W, 'A hungry season in ' + pl.n + '.'); }
-  if (!(pl.sick > t)) { if (pl.ill) { pl.ill = 0; P.forEach(function (z) { if (z.ag == null) z.im = 1; }); } else if (pop > 8 && K.chance(dt * 0.05)) { var open = 0; P.forEach(function (z) { if (!z.im) open++; }); if (K.chance(Math.pow(open / pop, 2) * Math.min(1, pop / 40))) { pl.sick = t + DAY * 2; pl.ill = 1; F.tell(W, 'A sickness goes from house to house in ' + pl.n + '.', home || O.pl.length < 5 ? 'danger' : 'folk'); } } } // whoever lives through it does not catch it twice, so it waits for the children
+  if (!(pl.sick > t)) { if (pl.ill) { pl.ill = 0; P.forEach(function (z) { if (z.ag == null) z.im = 1; }); } else L.fever(W, pl, P, pop, home, dt); } // whoever lives through it does not catch it twice, so it waits for the children
   if (O.plague) L.plague(W, pl, P, lv, dt);
 
   for (i = 0; i < pop; i++) { // who dies, and who is looking for somebody
@@ -117,10 +117,21 @@ L.learn = function (W, pl, p, ag, P) { // once a year. Children pick up what the
 F.minds = function (W, T, n) { var m = 0; W.folk.pl.forEach(function (q) { if (q.tr === T.id) m += q.mk || 0; }); return Math.sqrt(n) * (0.5 + Math.min(1.2, 5 * m / n)); }; // ideas come from people who make things and have enough to eat
 F.spread = function (W) { var O = W.folk, R = O.rel; if (!R || !K.chance(F.dt())) return; for (var k in R) { if (R[k] < 0.1 || O.war && O.war[k]) continue; var i = k.split('_'), A = O.tr[i[0]], B = O.tr[i[1]]; if (!A || !B || !A.n0 || !B.n0) continue; if (A.k < B.k) { var z = A; A = B; B = z; } B.k += (A.k - B.k) * (A.lv > 8 ? 0.03 : A.lv > 5 ? 0.008 : 0.003); } }; // whoever trades with cleverer neighbors catches up
 
+// ---- the common sickness. It needs a crowd: in a small place everybody has soon had it, and it dies out. So it can only start where
+// enough people live within reach of each other, and then it walks to the places they visit, small ones too
+L.CROWD = 120; L.TOWN = 25; // out of a world of 1,200
+L.touch = function (W, a, b) { return K.gdist(W, a.x, a.y, b.x, b.y) < (a.l === b.l ? 60 : 32) || (W.folk.trade || []).some(function (r) { return r.a === a.id && r.b === b.id || r.b === a.id && r.a === b.id; }); };
+L.crowd = function (W, pl) { var n = F.pop(W, pl); W.folk.pl.forEach(function (q) { if (q !== pl && !q.gone && L.touch(W, q, pl)) n += F.pop(W, q); }); return n; };
+L.fever = function (W, pl, P, pop, home, dt) {
+  var O = W.folk, from = null, near = function () { return O.pl.filter(function (q) { return q !== pl && q.ill && q.sick > W.t && L.touch(W, q, pl); })[0]; }; if (K.chance(dt * 0.6)) from = near(); var start = !from && pop >= L.TOWN && K.chance(dt * 0.04); if (!from && !start) return;
+  var open = 0; P.forEach(function (z) { if (!z.im) open++; }); if (!K.chance(Math.pow(open / pop, 2)) || start && L.crowd(W, pl) < L.CROWD) return; pl.sick = W.t + DAY * 2; pl.ill = 1;
+  if (from) { var x = 'The sickness in ' + from.n + ' reaches ' + pl.n + '.'; if (home) F.tell(W, x, 'danger'); else F.hist(W, x); } else F.tell(W, 'A sickness goes from house to house in ' + pl.n + '.', home ? 'danger' : 'folk');
+};
+
 // ---- once in a very long while, a sickness nobody has met before. It goes where the roads and the ships go
 L.plague = function (W, pl, P, lv, dt) {
   var g = W.folk.plague, t = W.t; if (pl.pq === g.id && pl.pqT > t) { P.forEach(function (p) { if (p.d || p.ag != null || p.pi === g.id) return; if (K.chance(dt * 1.1)) { p.pi = g.id; if (K.chance(0.42 * (1.3 - 0.6 * L.body(p).hardy) * L.MED[Math.min(11, lv)])) { g.n++; F.die(W, p, 'of ' + g.n0); } } }); return; }
-  if (pl.pq === g.id) return; var O = W.folk; if (O.pl.some(function (q) { return q !== pl && q.pq === g.id && q.pqT > t && (K.gdist(W, q.x, q.y, pl.x, pl.y) < (q.l === pl.l ? 60 : 32) || (O.trade || []).some(function (r) { return r.a === q.id && r.b === pl.id || r.b === q.id && r.a === pl.id; })); }) && K.chance(dt * 0.8)) L.catch(W, pl, g);
+  if (pl.pq === g.id) return; var O = W.folk; if (O.pl.some(function (q) { return q !== pl && q.pq === g.id && q.pqT > t && L.touch(W, q, pl); }) && K.chance(dt * 0.8)) L.catch(W, pl, g);
 };
 L.catch = function (W, pl, g) { pl.pq = g.id; pl.pqT = W.t + DAY * 2.2; g.q++; g.t = W.t; };
 L.outbreak = function (W) {
